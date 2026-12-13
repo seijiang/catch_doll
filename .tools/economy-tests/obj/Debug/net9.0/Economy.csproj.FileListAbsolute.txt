@@ -1,0 +1,14 @@
+D:\Own\unity_project\catch_doll\.tools\economy-tests\bin\Debug\net9.0\Economy.exe
+D:\Own\unity_project\catch_doll\.tools\economy-tests\bin\Debug\net9.0\Economy.deps.json
+D:\Own\unity_project\catch_doll\.tools\economy-tests\bin\Debug\net9.0\Economy.runtimeconfig.json
+D:\Own\unity_project\catch_doll\.tools\economy-tests\bin\Debug\net9.0\Economy.dll
+D:\Own\unity_project\catch_doll\.tools\economy-tests\bin\Debug\net9.0\Economy.pdb
+D:\Own\unity_project\catch_doll\.tools\economy-tests\obj\Debug\net9.0\Economy.GeneratedMSBuildEditorConfig.editorconfig
+D:\Own\unity_project\catch_doll\.tools\economy-tests\obj\Debug\net9.0\Economy.AssemblyInfoInputs.cache
+D:\Own\unity_project\catch_doll\.tools\economy-tests\obj\Debug\net9.0\Economy.AssemblyInfo.cs
+D:\Own\unity_project\catch_doll\.tools\economy-tests\obj\Debug\net9.0\Economy.csproj.CoreCompileInputs.cache
+D:\Own\unity_project\catch_doll\.tools\economy-tests\obj\Debug\net9.0\Economy.dll
+D:\Own\unity_project\catch_doll\.tools\economy-tests\obj\Debug\net9.0\refint\Economy.dll
+D:\Own\unity_project\catch_doll\.tools\economy-tests\obj\Debug\net9.0\Economy.pdb
+D:\Own\unity_project\catch_doll\.tools\economy-tests\obj\Debug\net9.0\Economy.genruntimeconfig.cache
+D:\Own\unity_project\catch_doll\.tools\economy-tests\obj\Debug\net9.0\ref\Economy.dll

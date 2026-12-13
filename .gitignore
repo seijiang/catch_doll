@@ -1,0 +1,42 @@
+# Unity 生成目录
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+/[Tt]est[Rr]esults/
+
+# 资源 .meta 必须提交，这里显式兜底
+!/[Aa]ssets/**/*.meta
+
+# IDE / 构建生成文件
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.vsconfig
+.vs/
+.idea/
+.consulo/
+
+# 操作系统
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 第三方缓存
+/Assets/AssetStoreTools*
+/.tools/*.log

@@ -1,0 +1,11 @@
+var h=UnityEngine.GameObject.Find("UI最终验收").GetComponent<CatchDoll.UI.GameHUDController>();var g=h.GachaStage;
+var lines=new System.Collections.Generic.List<string>();
+lines.Add((g.burstDollImage.sprite!=CatchDoll.Data.CollectibleIconFactory.GetCardBackSprite()?"PASS":"FAIL")+" 点击入口使用娃娃而非封签卡背");
+lines.Add((g.totalMoneyText.rectTransform.anchorMax.y<.25f?"PASS":"FAIL")+" 结算金额处于固定底栏");
+var bar=g.cardsScrollRect.verticalScrollbar;float w=bar.GetComponent<UnityEngine.RectTransform>().rect.width;
+lines.Add((w>=24?"PASS":"FAIL")+" 可见拖条宽度>=24，实际="+w);
+var face=g.Cards[0].frontContainer.transform.Find("FrontFace");var color=face!=null?face.GetComponent<UnityEngine.UI.Image>().color:g.Cards[0].frontFrameImage.color;lines.Add((color.grayscale<.4f?"PASS":"FAIL")+" 卡面恢复网页深色底，亮度="+color.grayscale);
+lines.Add((g.Cards.Count==100?"PASS":"FAIL")+" 百连100张完整卡");
+bool sorted=true;for(int i=1;i<g.Cards.Count;i++)if(g.Cards[i-1].Result.finalPrice<g.Cards[i].Result.finalPrice)sorted=false;
+lines.Add((sorted?"PASS":"FAIL")+" 按最终价值降序");
+return string.Join("\n",lines);

@@ -1,0 +1,134 @@
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using CatchDoll.World;
+
+namespace CatchDoll.Editor
+{
+    /// <summary>不修改玩家存档的物理红线回归；结果既写日志也返回给自动化调用。</summary>
+    public static class PhysicsAcceptance
+    {
+        [MenuItem("CatchDoll/验证/物理红线")]
+        public static void RunMenu() { Debug.Log(Run()); }
+
+        public static string Run()
+        {
+            var checks = new List<string>();
+            var go = new GameObject("PhysicsAcceptance_TemporaryRoom");
+            // 禁用对象，避免编辑模式的生命周期或自动生成娃娃。
+            go.SetActive(false);
+            var room = go.AddComponent<GiantDollRoom>();
+            int failures = 0;
+            Check(typeof(PlushDoll).GetMethod("AttachToClaw") == null,
+                "娃娃无吸附/跟随抓槽接口", checks, ref failures);
+            Check(!room.IsInsideChuteCollectZone(new Vector3(0f, 0.1f, 0f)),
+                "房内地板不计入出口", checks, ref failures);
+            Check(!room.IsInsideChuteCollectZone(GiantDollRoom.ChuteCenter + Vector3.down * 100f),
+                "出口有下边界，掉出世界不能计分", checks, ref failures);
+            Check(!room.IsInsideChuteCollectZone(GiantDollRoom.ChuteCenter + Vector3.up * 8f),
+                "出口上方悬空不计分", checks, ref failures);
+            Check(room.IsInsideChuteCollectZone(GiantDollRoom.ChuteCenter + Vector3.up * 0.6f),
+                "实际落入出口内部有效", checks, ref failures);
+            Object.DestroyImmediate(go);
+            return "物理红线：" + (checks.Count - failures) + "/" + checks.Count + "通过\n" + string.Join("\n", checks);
+        }
+
+        /// <summary>独立 PhysX 场景，真实关节夹持单只娃娃；不触碰主场景或正式存档。</summary>
+        public static string RunMechanicalBench(float targetY = 3.05f, float dollPitch = 90f, float strength = 1f)
+        {
+            if (!Application.isPlaying) return "SKIP 请在Play模式运行独立物理台架";
+            var originalGravity = Physics.gravity;
+            Physics.gravity = new Vector3(0, -9.81f, 0);
+            var scene = UnityEngine.SceneManagement.SceneManager.CreateScene("夹持隔离验收", new UnityEngine.SceneManagement.CreateSceneParameters(UnityEngine.SceneManagement.LocalPhysicsMode.Physics3D));
+            var physics = scene.GetPhysicsScene();
+            var root = new GameObject("夹持台架");
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, scene);
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.SetParent(root.transform, false); floor.transform.position = new Vector3(0,-0.25f,0); floor.transform.localScale = new Vector3(12,0.5f,12);
+            var material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            var rigRoot = new GameObject("机械装配"); rigRoot.transform.SetParent(root.transform, false);
+            var rig = rigRoot.AddComponent<PhysicalClawRig>();
+            rig.Build(new Vector3(0,4.5f,0),1f,material,material,material,material);
+            var roomGo = new GameObject("被动娃娃"); roomGo.transform.SetParent(root.transform, false);
+            var room = roomGo.AddComponent<GiantDollRoom>();
+            var doll = room.SpawnDoll(new Vector3(0,0.75f,0),Quaternion.Euler(dollPitch,0,0),0.62f,0,0);
+            var farDoll = room.SpawnDoll(new Vector3(3,0.75f,0),Quaternion.Euler(90,0,0),0.62f,1,0);
+            const float dt = 1f / 60f;
+            for(int i=0;i<90;i++) physics.Simulate(dt);
+            float initialFarX = farDoll.rb.position.x;
+            for(int i=0;i<90;i++) { rig.MoveAnchor(new Vector3(0,Mathf.Lerp(4.5f,targetY,(i+1f)/90f),0)); physics.Simulate(dt); }
+            rig.SetClosed(true,strength);
+            for(int i=0;i<150;i++) physics.Simulate(dt);
+            string closedAngles = rig.AverageFingerAngle.ToString("F1");
+            string atClose = "闭合娃位置="+doll.rb.position+",闭合爪头="+rig.hubBody.position;
+            for(int i=0;i<150;i++) { rig.MoveAnchor(new Vector3(0,Mathf.Lerp(targetY,5.0f,(i+1f)/150f),0)); physics.Simulate(dt); }
+            string atLift = "提起娃位置="+doll.rb.position+",提起爪头="+rig.hubBody.position;
+            float liftY=doll.rb.position.y;
+            bool passive = doll.rb.useGravity && doll.GetComponents<Joint>().Length==0;
+            bool untouched = Mathf.Abs(farDoll.rb.position.x-initialFarX)<0.1f;
+            rig.SetClosed(false,1f);
+            for(int i=0;i<210;i++) physics.Simulate(dt);
+            float releaseY=doll.rb.position.y;
+            string result="夹持台架：升起高度="+liftY.ToString("F2")+",释放后高度="+releaseY.ToString("F2")+",闭合角="+closedAngles+",娃娃无额外约束="+passive+",远处娃娃不吸附="+untouched+",真实托起="+(liftY>1.6f)+",松开落下="+(releaseY<1.1f);
+            Object.DestroyImmediate(root); Object.DestroyImmediate(material);
+            if (Application.isPlaying) SceneManager.UnloadSceneAsync(scene); else EditorSceneManager.CloseScene(scene,true);
+            Physics.gravity=originalGravity;
+            return result + " | " + atClose + " | " + atLift;
+        }
+
+        public static string RunWorldAccounting()
+        {
+            const string key = "BigCatchDoll_PhysicalWorld_v2";
+            bool existed = PlayerPrefs.HasKey(key); string original = PlayerPrefs.GetString(key, "");
+            var root = new GameObject("世界存量隔离验收"); root.SetActive(false);
+            var second = new GameObject("点金重读隔离验收"); second.SetActive(false);
+            var lines = new List<string>(); int failures = 0;
+            try
+            {
+                var room = root.AddComponent<GiantDollRoom>(); room.targetDollCount = 100;
+                var ids = (HashSet<int>)typeof(GiantDollRoom).GetField("_removedIds", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(room);
+                PlayerPrefs.SetString(key,"7,99");
+                room.PrepareWorld(1,new[]{GiantDollRoom.DollReceiptPrefix+7});
+                Check(ids.SetEquals(new[]{7}),"未结算的额外移除记录在重启后恢复",lines,ref failures);
+                room.PrepareWorld(0,new string[0]);
+                Check(ids.Count==0,"确认新档不继承旧移除记录",lines,ref failures);
+                PlayerPrefs.SetString(key,"6,7");room.PrepareWorld(4);
+                Check(ids.Count==4 && ids.Contains(6) && ids.Contains(7),"旧档保留等量有限存量",lines,ref failures);
+                var store = new CatchDoll.Data.GameStore("WorldAcceptance_NoSave",false);
+                room.PrepareWorld(0,store.State.settledDollIds,store.State.worldBlessings);
+                for(int i=0;i<3;i++)room.SpawnDoll(new Vector3(i*2,1+i*0.1f,0),Quaternion.identity,0.62f,i,0,i);
+                store.State.money=100000;store.TryBuyConsumable("gold_bless");
+                int applied=room.ApplyPendingBlessings(store);
+                Check(applied==3 && store.State.worldBlessings.Count==3 && store.State.pendingBlessings==0,"点金效果与待执行凭据一次提交",lines,ref failures);
+                var saved = store.State.worldBlessings[0];
+                var reloaded = second.AddComponent<GiantDollRoom>();
+                reloaded.PrepareWorld(0,store.State.settledDollIds,store.State.worldBlessings);
+                var restored=reloaded.SpawnDoll(Vector3.one,Quaternion.identity,0.62f,0,0,saved.worldId);
+                Check(restored.tier==saved.tier,"点金后的娃娃重读保持品质",lines,ref failures);
+                var left=new GameObject("验收左门");left.transform.SetParent(root.transform,false);room.vaultDoorLeft=left.transform;
+                var right=new GameObject("验收右门");right.transform.SetParent(root.transform,false);room.vaultDoorRight=right.transform;
+                room.OpenVaultDoor();left.transform.localPosition=new Vector3(-8.8f,0,0);right.transform.localPosition=new Vector3(8.8f,0,0);
+                room.SpawnInitialSandpile();
+                bool open=(bool)typeof(GiantDollRoom).GetField("_vaultOpened",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(room);
+                Check(!open && Mathf.Abs(left.transform.localPosition.x+3.1f)<0.01f && Mathf.Abs(right.transform.localPosition.x-3.1f)<0.01f,"重开复位金库门与开门状态",lines,ref failures);
+                var restore=typeof(GiantDollRoom).GetMethod("RestoreVaultState");
+                if(restore!=null)restore.Invoke(room,new object[]{true});
+                Check(restore!=null && Mathf.Abs(left.transform.localPosition.x+8.8f)<0.01f,"通关存档可恢复已开启金库",lines,ref failures);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root); Object.DestroyImmediate(second);
+                if(existed)PlayerPrefs.SetString(key,original);else PlayerPrefs.DeleteKey(key);
+            }
+            return "世界账本："+(7-failures)+"/7通过\n"+string.Join("\n",lines);
+        }
+
+        private static void Check(bool ok, string label, List<string> checks, ref int failures)
+        {
+            if (!ok) failures++;
+            checks.Add((ok ? "PASS " : "FAIL ") + label);
+        }
+    }
+}

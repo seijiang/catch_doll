@@ -1,0 +1,14 @@
+满级爪 Lv12尺寸/Lv12夹持/Lv8速度；隔离备份后临时升级，结束恢复。
+trial=1,seconds=14.23,caught=0,rise=4.11,contactTicks=5249,aim=(0.00, 0.00, 0.00)
+trial=2,seconds=15.17,caught=0,rise=4.35,contactTicks=19852,aim=(0.00, 0.00, 0.00)
+trial=3,seconds=15.15,caught=1,rise=7.80,contactTicks=15749,aim=(0.00, 0.00, 0.00)
+trial=4,seconds=15.44,caught=0,rise=6.41,contactTicks=11068,aim=(0.00, 0.00, 0.00)
+trial=5,seconds=16.14,caught=0,rise=1.10,contactTicks=27202,aim=(0.00, 0.00, 0.00)
+trial=6,seconds=14.71,caught=0,rise=6.87,contactTicks=17949,aim=(0.00, 0.00, 0.00)
+trial=7,seconds=15.06,caught=0,rise=4.44,contactTicks=19754,aim=(0.00, 0.00, 0.00)
+trial=8,seconds=15.38,caught=0,rise=1.91,contactTicks=23669,aim=(0.00, 0.00, 0.00)
+trial=9,seconds=15.58,caught=0,rise=1.75,contactTicks=18614,aim=(0.00, 0.00, 0.00)
+trial=10,seconds=16.26,caught=0,rise=2.32,contactTicks=22898,aim=(0.00, 0.00, 0.00)
+trial=11,seconds=15.28,caught=0,rise=0.84,contactTicks=19924,aim=(0.00, 0.00, 0.00)
+trial=12,seconds=15.25,caught=0,rise=5.38,contactTicks=12299,aim=(0.00, 0.00, 0.00)
+DONE 已恢复正式存档，测试没有免费发放资源。若再次进入Play，房间从原存量恢复。

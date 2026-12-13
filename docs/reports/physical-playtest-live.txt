@@ -1,0 +1,14 @@
+最终基础爪，无临时升级，无资源发放；只移动与下爪，结束恢复存档。
+trial=1,seconds=16.36,caught=1,rise=8.86,contactTicks=5771,aim=(-4.75, 4.78, -4.42)
+trial=2,seconds=17.03,caught=1,rise=9.61,contactTicks=4819,aim=(-3.16, 4.71, -5.14)
+trial=3,seconds=17.73,caught=1,rise=9.20,contactTicks=12558,aim=(0.26, 4.50, -6.64)
+trial=4,seconds=18.30,caught=1,rise=9.44,contactTicks=13197,aim=(3.23, 4.44, -6.85)
+trial=5,seconds=18.86,caught=1,rise=9.33,contactTicks=10490,aim=(6.61, 4.50, -6.66)
+trial=6,seconds=17.05,caught=1,rise=9.37,contactTicks=10011,aim=(-6.26, 4.54, -1.97)
+trial=7,seconds=17.42,caught=1,rise=9.30,contactTicks=8490,aim=(-3.12, 4.58, -2.21)
+trial=8,seconds=18.04,caught=1,rise=9.52,contactTicks=10403,aim=(0.25, 4.50, -2.21)
+trial=9,seconds=18.46,caught=1,rise=9.33,contactTicks=11001,aim=(3.37, 4.64, -2.22)
+trial=10,seconds=19.08,caught=1,rise=9.09,contactTicks=13919,aim=(6.38, 4.61, -1.73)
+trial=11,seconds=17.35,caught=1,rise=9.15,contactTicks=6189,aim=(-4.63, 4.46, 0.46)
+trial=12,seconds=18.06,caught=1,rise=8.90,contactTicks=7470,aim=(-1.21, 4.50, -0.20)
+DONE 已恢复正式存档，测试没有免费发放资源。若再次进入Play，房间从原存量恢复。

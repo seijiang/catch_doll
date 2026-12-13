@@ -1,0 +1,42 @@
+// 只供独立经济测试使用；不引用 Unity、不访问注册表或正式 PlayerPrefs。
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+namespace UnityEngine
+{
+    public struct Color { public float r,g,b,a; public Color(float r,float g,float b,float a=1) { this.r=r;this.g=g;this.b=b;this.a=a; } }
+    public static class ColorUtility { public static bool TryParseHtmlString(string s,out Color c) { c=new Color();return true; } }
+    public static class Mathf
+    {
+        public static int Min(int a,int b)=>Math.Min(a,b);
+        public static int Max(int a,int b)=>Math.Max(a,b);
+        public static float Max(float a,float b)=>Math.Max(a,b);
+        public static int Clamp(int a,int b,int c)=>Math.Clamp(a,b,c);
+        public static float Clamp(float a,float b,float c)=>Math.Clamp(a,b,c);
+    }
+    public static class Random
+    {
+        static System.Random rng = new System.Random(1);
+        public static void InitState(int seed) { rng=new System.Random(seed); }
+        public static float value=>(float)rng.NextDouble();
+        public static int Range(int a,int b)=>rng.Next(a,b);
+        public static float Range(float a,float b)=>a+(b-a)*value;
+    }
+    public static class PlayerPrefs
+    {
+        static readonly Dictionary<string,string> data=new Dictionary<string,string>();
+        public static int Saves;
+        public static bool HasKey(string k)=>data.ContainsKey(k);
+        public static string GetString(string k,string fallback="")=>data.TryGetValue(k,out var s)?s:fallback;
+        public static void SetString(string k,string s) { data[k]=s; }
+        public static void Save() { Saves++; }
+        public static void Clear() { data.Clear(); Saves=0; }
+    }
+    public static class JsonUtility
+    {
+        static readonly JsonSerializerOptions opts=new JsonSerializerOptions { IncludeFields=true };
+        public static bool SuppressSerialization;
+        public static string ToJson(object obj)=>SuppressSerialization?"{}":JsonSerializer.Serialize(obj,opts);
+        public static T FromJson<T>(string json)=>JsonSerializer.Deserialize<T>(json,opts);
+    }
+}

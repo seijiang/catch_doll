@@ -1,0 +1,587 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CatchDoll.Data
+{
+    [Serializable]
+    public class StashedDoll
+    {
+        public int tier; // 0普通 / 1鎏金 / 2绯红
+        public int themeIndex;
+        public string name;
+        // 可选稳定出口凭据（例如固定房间种子+娃娃索引）；跨存档重复上报时防止重复入库。
+        public string collectionId;
+    }
+
+    [Serializable]
+    public class CollectionRecord
+    {
+        public string itemId;
+        public int count;
+        public long bestPrice;
+        public string bestCond;
+    }
+
+    [Serializable]
+    public class UpgradeSaveEntry
+    {
+        public string id;
+        public int level;
+    }
+
+    [Serializable]
+    public class DollBlessingSave
+    {
+        public int worldId;
+        public int tier;
+    }
+
+    [Serializable]
+    public class SaveData
+    {
+        public long money = 50_000; // 开局可承担数次基础升级；旧存档资金保持原值。
+        public long totalEarned = 0;
+        public bool escaped = false;
+        public int totalCaught = 0;
+        public int totalOpened = 0;
+        public int pity5Counter = 0;
+        public int pity6Counter = 0;
+        public int feverCharges = 0;
+        public int countR3 = 0;
+        public int countR4 = 0;
+        public int countR5 = 0;
+        public int countR6 = 0;
+        public long bestPullPrice = 0;
+        public string bestPullName = "";
+        public float playTimeSeconds = 0f;
+        public List<StashedDoll> dollStash = new List<StashedDoll>();
+        public List<UpgradeSaveEntry> upgrades = new List<UpgradeSaveEntry>();
+        public List<CollectionRecord> collection = new List<CollectionRecord>();
+        public List<string> settledDollIds = new List<string>();
+        public int pendingBlessings;
+        public List<DollBlessingSave> worldBlessings = new List<DollBlessingSave>();
+    }
+
+    public class UpgradeDef
+    {
+        public string id;
+        public string name;
+        public string tag;
+        public string desc;
+        public int maxLevel;
+        public long baseCost;
+        public double costScale;
+        public Func<int, string> effectText;
+        public Func<int, string> nextEffectText;
+
+        public long GetCost(int currentLevel)
+        {
+            return (long)Math.Round(baseCost * Math.Pow(costScale, currentLevel));
+        }
+    }
+
+    public class ConsumableDef
+    {
+        public string id;
+        public string name;
+        public string tag;
+        public string desc;
+        public long baseCost;
+
+        public long GetCost(long totalEarned)
+        {
+            double factor = Math.Max(1.0, Math.Min(60.0, 1.0 + totalEarned / 1_500_000.0));
+            return (long)Math.Round((baseCost * factor) / 1000.0) * 1000L;
+        }
+    }
+
+    public struct ComputedPlayerStats
+    {
+        public float clawScale;
+        public int maxCatchCount; // 仅兼容旧 UI 的容量参考，不是实际抓取数上限或保成功参数。
+        public float valueMult;
+        public float luckBonus;
+        public float speedMult;
+        public float critChance;
+        public float gripStrength;
+    }
+
+    /// <summary>
+    /// 全局游戏经济状态管理器：负责资金、娃娃暂存仓、升级树、图鉴、保底计数与本地 JSON 持久化
+    /// </summary>
+    public class GameStore
+    {
+        private const string PrefKey = "BigCatchDoll_UnitySave_v1";
+
+        public static readonly UpgradeDef[] UpgradeDefs =
+        {
+            new UpgradeDef
+            {
+                id = "clawSize",
+                name = "巨型钛金爪",
+                tag = "CLAW",
+                desc = "扩大三瓣机械爪张开跨度；能否抓住仍由接触、夹持与滑落决定",
+                maxLevel = 12,
+                baseCost = 8000,
+                costScale = 1.92,
+                effectText = lv => $"爪径 ×{1f + lv * 0.07f:F2}",
+                nextEffectText = lv => $"爪径 ×{1f + (lv + 1) * 0.07f:F2}"
+            },
+            new UpgradeDef
+            {
+                id = "valueMult",
+                name = "顶级拍卖行渠道",
+                tag = "VALUE",
+                desc = "提升所有藏品拍卖成交价百分比，直冲 1 亿元大关的核心引擎",
+                maxLevel = 15,
+                baseCost = 6500,
+                costScale = 1.85,
+                effectText = lv => $"售价 +{lv * 26}%",
+                nextEffectText = lv => $"售价 +{(lv + 1) * 26}%"
+            },
+            new UpgradeDef
+            {
+                id = "clawGrip",
+                name = "超导液压锁扣",
+                tag = "GRIP",
+                desc = "增强爪瓣闭合扭矩与夹持稳定性；实际抓取只数由接触与滑落决定", 
+                maxLevel = 12,
+                baseCost = 9500,
+                costScale = 1.95,
+                effectText = lv => $"夹持力 ×{1f + lv * 0.12f:F2}",
+                nextEffectText = lv => $"夹持力 ×{1f + (lv + 1) * 0.12f:F2}"
+            },
+            new UpgradeDef
+            {
+                id = "luck",
+                name = "欧皇透视雷达",
+                tag = "LUCK",
+                desc = "显著提升 5★ 耀金传说与 6★ 绯红神话出货率",
+                maxLevel = 12,
+                baseCost = 14000,
+                costScale = 2.02,
+                effectText = lv => $"幸运权重 +{lv * 0.65f:F2}",
+                nextEffectText = lv => $"幸运权重 +{(lv + 1) * 0.65f:F2}"
+            },
+            new UpgradeDef
+            {
+                id = "clawSpeed",
+                name = "涡轮龙门电机",
+                tag = "SPEED",
+                desc = "全面提升天车平移、下探、拉升与运送速度，节奏丝滑飞快",
+                maxLevel = 8,
+                baseCost = 7000,
+                costScale = 1.88,
+                effectText = lv => $"速度 ×{1f + lv * 0.09f:F2}",
+                nextEffectText = lv => $"速度 ×{1f + (lv + 1) * 0.09f:F2}"
+            },
+            new UpgradeDef
+            {
+                id = "critSell",
+                name = "富豪竞价暴击",
+                tag = "CRIT",
+                desc = "每件藏品独立判定豪客抬价，触发时该件成交价翻倍 2×",
+                maxLevel = 10,
+                baseCost = 18000,
+                costScale = 2.05,
+                effectText = lv => $"{lv * 3.5f:F1}% 概率 2× 暴击",
+                nextEffectText = lv => $"{(lv + 1) * 3.5f:F1}% 概率 2× 暴击"
+            }
+        };
+
+        public static readonly ConsumableDef[] ConsumableDefs =
+        {
+            new ConsumableDef
+            {
+                id = "fever_charm",
+                name = "狂热幸运券 (下15抽)",
+                tag = "FEVER",
+                desc = "接下来15个实际拆开的娃娃获得幸运权重加成；只影响藏品，不改变物理抓取", 
+                baseCost = 8000
+            },
+            new ConsumableDef
+            {
+                id = "gold_bless",
+                name = "神娃点金脉冲",
+                tag = "GOLD",
+                desc = "将最多24只表层普通娃娃点化为鎏金或绯红娃；不足24只时提升全部剩余普通娃", 
+                baseCost = 28000
+            }
+        };
+
+        public SaveData State { get; private set; }
+        private readonly Dictionary<string, int> _upgradeMap = new Dictionary<string, int>();
+        private readonly Dictionary<string, CollectionRecord> _collectionMap = new Dictionary<string, CollectionRecord>();
+        private readonly HashSet<StashedDoll> _receivedDolls = new HashSet<StashedDoll>();
+        private readonly HashSet<string> _settledDollIds = new HashSet<string>();
+        private readonly string _saveKey;
+        private readonly bool _persistenceEnabled;
+
+        public event Action OnStateChanged;
+
+        public GameStore() : this(PrefKey, true) { }
+
+        // 无持久化模式用于隔离模拟；测试不得读写玩家正式 PlayerPrefs。
+        public GameStore(string saveKey, bool persistenceEnabled)
+        {
+            if (string.IsNullOrEmpty(saveKey)) throw new ArgumentException("存档键不能为空", nameof(saveKey));
+            _saveKey = saveKey;
+            _persistenceEnabled = persistenceEnabled;
+            Load();
+        }
+
+        public void Load()
+        {
+            State = null;
+            if (_persistenceEnabled && PlayerPrefs.HasKey(_saveKey))
+            {
+                try
+                {
+                    string json = PlayerPrefs.GetString(_saveKey, "");
+                    if (!string.IsNullOrEmpty(json))
+                        State = JsonUtility.FromJson<SaveData>(json);
+                }
+                catch
+                {
+                    State = null;
+                }
+            }
+
+            if (State == null)
+            {
+                State = new SaveData();
+            }
+
+            NormalizeState();
+            RebuildMaps();
+        }
+
+        private void NormalizeState()
+        {
+            State.money = Math.Max(0, State.money);
+            State.totalEarned = Math.Max(0, State.totalEarned);
+            State.totalCaught = Math.Max(0, State.totalCaught);
+            State.totalOpened = Math.Max(0, State.totalOpened);
+            State.pity5Counter = Mathf.Clamp(State.pity5Counter, 0, 9);
+            State.pity6Counter = Mathf.Clamp(State.pity6Counter, 0, 44);
+            State.feverCharges = Math.Max(0, State.feverCharges);
+            State.countR3 = Math.Max(0, State.countR3);
+            State.countR4 = Math.Max(0, State.countR4);
+            State.countR5 = Math.Max(0, State.countR5);
+            State.countR6 = Math.Max(0, State.countR6);
+            State.bestPullPrice = Math.Max(0, State.bestPullPrice);
+            if (float.IsNaN(State.playTimeSeconds) || float.IsInfinity(State.playTimeSeconds) || State.playTimeSeconds < 0)
+                State.playTimeSeconds = 0;
+            if (State.dollStash == null) State.dollStash = new List<StashedDoll>();
+            if (State.upgrades == null) State.upgrades = new List<UpgradeSaveEntry>();
+            if (State.collection == null) State.collection = new List<CollectionRecord>();
+            if (State.settledDollIds == null) State.settledDollIds = new List<string>();
+            State.pendingBlessings = Math.Max(0, State.pendingBlessings);
+            if (State.worldBlessings == null) State.worldBlessings = new List<DollBlessingSave>();
+            State.worldBlessings.RemoveAll(b => b == null || b.worldId < 0 || b.tier < 1 || b.tier > 2);
+            var stashIds = new HashSet<string>();
+            State.dollStash.RemoveAll(d => d == null || (!string.IsNullOrEmpty(d.collectionId) && !stashIds.Add(d.collectionId)));
+            foreach (var d in State.dollStash) d.tier = Mathf.Clamp(d.tier, 0, 2);
+        }
+
+        private static long AddMoney(long a, long b)
+        {
+            return a > long.MaxValue - b ? long.MaxValue : a + b;
+        }
+
+        private void RebuildMaps()
+        {
+            _upgradeMap.Clear();
+            foreach (var def in UpgradeDefs) _upgradeMap[def.id] = 0;
+            if (State.upgrades != null)
+            {
+                foreach (var u in State.upgrades)
+                {
+                    if (u == null || string.IsNullOrEmpty(u.id)) continue;
+                    var def = Array.Find(UpgradeDefs, x => x.id == u.id);
+                    if (def != null)
+                        _upgradeMap[u.id] = Mathf.Max(_upgradeMap[u.id], Mathf.Clamp(u.level, 0, def.maxLevel));
+                }
+            }
+
+            _collectionMap.Clear();
+            if (State.collection != null)
+            {
+                foreach (var c in State.collection)
+                {
+                    if (c == null || string.IsNullOrEmpty(c.itemId) || c.count <= 0 || CollectibleDatabase.GetById(c.itemId) == null) continue;
+                    c.bestPrice = Math.Max(0, c.bestPrice);
+                    if (_collectionMap.TryGetValue(c.itemId, out var existing))
+                    {
+                        // 重复 JSON 记录不叠加制造藏品；保留最大计数和最高估价。
+                        existing.count = Math.Max(existing.count, c.count);
+                        if (c.bestPrice > existing.bestPrice) { existing.bestPrice = c.bestPrice; existing.bestCond = c.bestCond; }
+                    }
+                    else _collectionMap[c.itemId] = c;
+                }
+            }
+            _receivedDolls.Clear();
+            _settledDollIds.Clear();
+            foreach (var id in State.settledDollIds)
+                if (!string.IsNullOrEmpty(id)) _settledDollIds.Add(id);
+            foreach (var d in State.dollStash)
+            {
+                _receivedDolls.Add(d);
+                if (!string.IsNullOrEmpty(d.collectionId)) _settledDollIds.Add(d.collectionId);
+            }
+        }
+
+        public void Save()
+        {
+            State.upgrades.Clear();
+            foreach (var kv in _upgradeMap)
+                State.upgrades.Add(new UpgradeSaveEntry { id = kv.Key, level = kv.Value });
+
+            State.collection.Clear();
+            foreach (var kv in _collectionMap)
+                State.collection.Add(kv.Value);
+
+            State.settledDollIds.Clear();
+            State.settledDollIds.AddRange(_settledDollIds);
+            if (!_persistenceEnabled) return;
+            string json = JsonUtility.ToJson(State);
+            PlayerPrefs.SetString(_saveKey, json);
+            PlayerPrefs.Save();
+        }
+
+        public void Notify()
+        {
+            Save();
+            OnStateChanged?.Invoke();
+        }
+
+        public int GetUpgradeLevel(string id)
+        {
+            return _upgradeMap.TryGetValue(id, out int lv) ? lv : 0;
+        }
+
+        public CollectionRecord GetCollectionRecord(string itemId)
+        {
+            return _collectionMap.TryGetValue(itemId, out var rec) ? rec : null;
+        }
+
+        public int UnlockedCollectionCount => _collectionMap.Count;
+
+        public ComputedPlayerStats GetComputedStats()
+        {
+            int uSize = GetUpgradeLevel("clawSize");
+            int uVal = GetUpgradeLevel("valueMult");
+            int uGrip = GetUpgradeLevel("clawGrip");
+            int uLuck = GetUpgradeLevel("luck");
+            int uSpd = GetUpgradeLevel("clawSpeed");
+            int uCrit = GetUpgradeLevel("critSell");
+
+            return new ComputedPlayerStats
+            {
+                clawScale = 1f + uSize * 0.07f,
+                maxCatchCount = 2 + uGrip * 2, // 兼容旧 UI 的参考值；不得用于选择娃娃或强制成功。
+                valueMult = 1f + uVal * 0.26f,
+                luckBonus = uLuck * 0.65f + (State.feverCharges > 0 ? 6f : 0f),
+                speedMult = 1f + uSpd * 0.09f,
+                critChance = uCrit * 0.035f,
+                gripStrength = 1f + uGrip * 0.12f
+            };
+        }
+
+        public void AddCaughtDolls(List<StashedDoll> dolls)
+        {
+            if (dolls == null || dolls.Count == 0) return;
+            int accepted = 0;
+            foreach (var d in dolls)
+            {
+                if (d == null || _receivedDolls.Contains(d)) continue;
+                if (!string.IsNullOrEmpty(d.collectionId) && !_settledDollIds.Add(d.collectionId)) continue;
+                _receivedDolls.Add(d);
+                d.tier = Mathf.Clamp(d.tier, 0, 2);
+                State.dollStash.Add(d);
+                accepted++;
+            }
+            if (accepted == 0) return;
+            State.totalCaught = (int)Math.Min(int.MaxValue, (long)State.totalCaught + accepted);
+            Notify();
+        }
+
+        public List<StashedDoll> ConsumeDolls(int requestedCount)
+        {
+            int actual = Mathf.Clamp(requestedCount, 0, State.dollStash.Count);
+            if (actual == 0) return new List<StashedDoll>();
+            var taken = new List<StashedDoll>(actual);
+            for (int i = 0; i < actual; i++)
+                taken.Add(State.dollStash[i]);
+            State.dollStash.RemoveRange(0, actual);
+            Notify();
+            return taken;
+        }
+
+        public (List<PullResult> results, long totalEarned, bool critApplied) ExecuteGachaPull(int requestedCount)
+        {
+            int actual = Mathf.Clamp(requestedCount, 0, State.dollStash.Count);
+            var results = new List<PullResult>(actual);
+            if (actual == 0) return (results, 0L, false);
+            var dolls = State.dollStash.GetRange(0, actual);
+            var stats = GetComputedStats();
+
+            int localPity5 = State.pity5Counter;
+            int localPity6 = State.pity6Counter;
+
+            for (int i = 0; i < dolls.Count; i++)
+            {
+                var d = dolls[i];
+                RarityTier? minR = null;
+                if (localPity6 >= 44)
+                {
+                    minR = RarityTier.Mythic6;
+                }
+                else if (localPity5 >= 9)
+                {
+                    minR = RarityTier.Legend5;
+                }
+
+                // 券按每个实际拆开的娃娃消耗；不能把剩余1张券扩展到整批100抽。
+                float pullLuck = GetUpgradeLevel("luck") * 0.65f + (i < State.feverCharges ? 6f : 0f);
+                var pull = CollectibleDatabase.RollItem(pullLuck, stats.valueMult, minR, d.tier);
+                pull.isCrit = stats.critChance > 0f && UnityEngine.Random.value < stats.critChance;
+                if (pull.rarity >= RarityTier.Legend5)
+                {
+                    localPity5 = 0;
+                }
+                else
+                {
+                    localPity5++;
+                }
+
+                if (pull.rarity >= RarityTier.Mythic6) localPity6 = 0;
+                else localPity6++;
+
+                results.Add(pull);
+            }
+
+            bool critApplied = false;
+            long earned = 0;
+            // 所有随机结果生成成功后才提交库存、保底、图鉴、资金；对外只通知一次。
+            State.dollStash.RemoveRange(0, actual);
+
+            foreach (var r in results)
+            {
+                critApplied |= r.isCrit;
+                r.finalPrice = r.isCrit ? r.baseRolledPrice * 2L : r.baseRolledPrice;
+                earned = AddMoney(earned, r.finalPrice);
+                if (State.totalOpened < int.MaxValue) State.totalOpened++;
+
+                if (State.feverCharges > 0) State.feverCharges--;
+
+                if (r.rarity >= RarityTier.Legend5) State.pity5Counter = 0;
+                else State.pity5Counter++;
+
+                if (r.rarity >= RarityTier.Mythic6) State.pity6Counter = 0;
+                else State.pity6Counter++;
+
+                switch (r.rarity)
+                {
+                    case RarityTier.Rare3: if (State.countR3 < int.MaxValue) State.countR3++; break;
+                    case RarityTier.Epic4: if (State.countR4 < int.MaxValue) State.countR4++; break;
+                    case RarityTier.Legend5: if (State.countR5 < int.MaxValue) State.countR5++; break;
+                    case RarityTier.Mythic6: if (State.countR6 < int.MaxValue) State.countR6++; break;
+                }
+
+                if (r.finalPrice > State.bestPullPrice)
+                {
+                    State.bestPullPrice = r.finalPrice;
+                    State.bestPullName = r.item.name;
+                }
+
+                if (!_collectionMap.TryGetValue(r.item.id, out var rec))
+                {
+                    r.isNew = true;
+                    _collectionMap[r.item.id] = new CollectionRecord
+                    {
+                        itemId = r.item.id,
+                        count = 1,
+                        bestPrice = r.finalPrice,
+                        bestCond = r.condition.label
+                    };
+                }
+                else
+                {
+                    if (rec.count < int.MaxValue) rec.count++;
+                    if (r.finalPrice > rec.bestPrice)
+                    {
+                        rec.bestPrice = r.finalPrice;
+                        rec.bestCond = r.condition.label;
+                    }
+                }
+            }
+
+            State.money = AddMoney(State.money, earned);
+            State.totalEarned = AddMoney(State.totalEarned, earned);
+            Notify();
+            return (results, earned, critApplied);
+        }
+
+        public bool TryBuyUpgrade(string id)
+        {
+            UpgradeDef def = Array.Find(UpgradeDefs, u => u.id == id);
+            if (def == null) return false;
+            int lv = GetUpgradeLevel(id);
+            if (lv >= def.maxLevel) return false;
+            long cost = def.GetCost(lv);
+            if (State.money < cost) return false;
+
+            State.money -= cost;
+            _upgradeMap[id] = lv + 1;
+            Notify();
+            return true;
+        }
+
+        public bool TryBuyConsumable(string id)
+        {
+            ConsumableDef def = Array.Find(ConsumableDefs, c => c.id == id);
+            if (def == null) return false;
+            long cost = def.GetCost(State.totalEarned);
+            if (State.money < cost) return false;
+
+            State.money -= cost;
+            if (id == "fever_charm") State.feverCharges = (int)Math.Min(int.MaxValue, (long)State.feverCharges + 15);
+            if (id == "gold_bless") State.pendingBlessings = (int)Math.Min(int.MaxValue, (long)State.pendingBlessings + 24);
+            Notify();
+            return true;
+        }
+
+        public bool CanAffordAnyUpgrade()
+        {
+            foreach (var def in UpgradeDefs)
+            {
+                int lv = GetUpgradeLevel(def.id);
+                if (lv < def.maxLevel && State.money >= def.GetCost(lv))
+                    return true;
+            }
+            return false;
+        }
+
+        public void MarkEscaped()
+        {
+            if (State.money < CollectibleDatabase.GoalMoney) return;
+            State.escaped = true;
+            Notify();
+        }
+
+        public void AddPlayTime(float dt)
+        {
+            if (dt <= 0 || float.IsNaN(dt) || float.IsInfinity(dt)) return;
+            State.playTimeSeconds = Mathf.Clamp(State.playTimeSeconds + dt, 0, float.MaxValue);
+        }
+
+        public void ResetSave()
+        {
+            State = new SaveData();
+            RebuildMaps();
+            Notify();
+        }
+    }
+}

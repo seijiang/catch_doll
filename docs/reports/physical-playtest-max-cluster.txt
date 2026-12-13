@@ -1,0 +1,14 @@
+满级爪密集双娃落点；Lv12尺寸/Lv12夹持/Lv8速度；只移动和下爪，隔离备份，结束恢复。
+trial=1,seconds=14.76,caught=1,rise=6.86,contactTicks=1802,aim=(-3.96, 4.78, -4.75)
+trial=2,seconds=15.14,caught=0,rise=0.19,contactTicks=9392,aim=(-3.48, 4.42, -6.34)
+trial=3,seconds=15.74,caught=0,rise=0.47,contactTicks=10902,aim=(-0.14, 4.15, -6.23)
+trial=4,seconds=16.05,caught=0,rise=2.04,contactTicks=4511,aim=(3.20, 4.39, -6.08)
+trial=5,seconds=16.48,caught=1,rise=6.89,contactTicks=14407,aim=(6.64, 4.44, -6.14)
+trial=6,seconds=15.36,caught=2,rise=7.12,contactTicks=12408,aim=(-6.26, 4.42, -1.25)
+trial=7,seconds=15.70,caught=0,rise=4.12,contactTicks=15769,aim=(-2.23, 4.19, -3.03)
+trial=8,seconds=15.96,caught=1,rise=7.26,contactTicks=9759,aim=(0.68, 4.15, -3.29)
+trial=9,seconds=16.24,caught=1,rise=6.94,contactTicks=15143,aim=(3.37, 4.13, -1.93)
+trial=10,seconds=16.57,caught=2,rise=6.88,contactTicks=16382,aim=(6.37, 4.47, -1.45)
+trial=11,seconds=15.49,caught=0,rise=0.14,contactTicks=10480,aim=(-5.57, 3.93, 0.68)
+trial=12,seconds=15.86,caught=1,rise=7.02,contactTicks=12283,aim=(-1.60, 4.50, 0.58)
+DONE 已恢复正式存档，测试没有免费发放资源。若再次进入Play，房间从原存量恢复。

@@ -1,0 +1,2 @@
+最终普通Play：timeScale=1,模式=FixedUpdate,自动步进=True,周期完成=True,秒=19.04,入仓=1,平滑帧间隔=0.0166
+DONE 已恢复正式存档；重进Play恢复原存量。

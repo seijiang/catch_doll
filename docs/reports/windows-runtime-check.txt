@@ -1,0 +1,10 @@
+﻿独立进程=93336
+窗口标题=亿万娃娃屋
+客户区=1600x900
+响应=True
+工作集MB=287
+抽样非黑比例=1
+错误着色器近似洋红比例=0
+截图=D:\Own\unity_project\catch_doll\docs\reports\windows-player-startup.png
+注意：像素检查只作黑屏/错误着色器初筛，不是人工或模型审美验收。
+正常关闭并退出；退出码=0
