@@ -40,3 +40,9 @@ desktop.ini
 # 第三方缓存
 /Assets/AssetStoreTools*
 /.tools/*.log
+
+# 本地技能调研与字体下载临时目录（技能本体在 .dsh/skills，字体在 Assets）
+/.tools/skill-sources/
+/.tools/skills-inbox/
+/.tools/fonts-inbox/
+/.tools/backup-font/

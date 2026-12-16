@@ -23,6 +23,8 @@ namespace CatchDoll.World
         public Vector3 ClawWorldPosition => PhysicalRig != null && PhysicalRig.hubBody != null ? PhysicalRig.hubBody.position : new Vector3(_posX, _clawY, _posZ);
         public event Action<List<StashedDoll>> OnDollsCollected;
         public event Action<string> OnStatusChanged;
+        /// <summary>视觉冲击事件：trauma 0..1、相对基础FOV的短促偏移。只用于镜头反馈，不参与物理或计分。</summary>
+        public event Action<float, float> OnFeedback;
         public int CompletedCycles { get; private set; }
         public int LastCycleCollected { get; private set; }
         public int TotalPhysicalContacts { get; private set; }
@@ -35,7 +37,9 @@ namespace CatchDoll.World
         private Vector2 _moveVelocity;
         private float _verticalVelocity, _stateTimer, _appliedScale = -1;
         private int _cycleStartCount;
-        private LineRenderer _aimRingLine;
+        private LineRenderer _aimRingLine, _aimDotLine;
+        private Material _aimRingMaterial;
+        private Light _clawLight;
         private readonly List<StashedDoll> _collected = new List<StashedDoll>();
         private readonly RaycastHit[] _probeHits = new RaycastHit[64];
         private float _collectTimer;
@@ -73,6 +77,7 @@ namespace CatchDoll.World
             _targetY = Mathf.Clamp(surface + fingerReach - 0.72f, fingerReach + 0.43f, _restY - 0.3f);
             EnterState(CraneState.Descending, "下探中 · 再按空格可提前收爪");
             ProceduralAudioEngine.Instance?.PlayDrop();
+            ProceduralAudioEngine.Instance?.PlayWinchStart();
             return true;
         }
 
@@ -84,8 +89,13 @@ namespace CatchDoll.World
         private void Update()
         {
             _keyboardInput = _inputLocked ? Vector2.zero : new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
-            if (!_inputLocked && Input.GetKeyDown(KeyCode.Space)) TryStartDrop();
+            if (!_inputLocked && Input.GetKeyDown(KeyCode.Space))
+            {
+                // 下探中再按空格会提前收爪；其余忙碌阶段给出明确的拒绝音，而不是静默吞键。
+                if (!TryStartDrop() && CurrentState != CraneState.Descending) ProceduralAudioEngine.Instance?.PlayDeny();
+            }
             UpdateAim();
+            UpdateClawLight();
         }
 
         private void FixedUpdate()
@@ -108,8 +118,9 @@ namespace CatchDoll.World
                     forward = Camera.main.transform.forward; forward.y = 0; forward.Normalize();
                     right = Camera.main.transform.right; right.y = 0; right.Normalize();
                 }
-                Vector3 desired = (right * input.x + forward * input.y) * (5.8f * speed);
-                _moveVelocity = Vector2.MoveTowards(_moveVelocity, new Vector2(desired.x, desired.z), 8f * speed * dt);
+                Vector3 desired = (right * input.x + forward * input.y) * (6.2f * speed);
+                float acceleration = input.sqrMagnitude > 0.0025f ? 12f : 15f;
+                _moveVelocity = Vector2.MoveTowards(_moveVelocity, new Vector2(desired.x, desired.z), acceleration * speed * dt);
                 _posX += _moveVelocity.x * dt;
                 _posZ += _moveVelocity.y * dt;
                 float margin = 2.6f * PhysicalRig.RigScale;
@@ -156,7 +167,17 @@ namespace CatchDoll.World
 
             PhysicalRig.MoveAnchor(new Vector3(_posX, _clawY, _posZ));
             SyncCarriage();
-            float motor = CurrentState == CraneState.Idle ? _moveVelocity.magnitude / 6f : (CurrentState == CraneState.Closing || CurrentState == CraneState.Releasing ? 0.15f : 0.45f);
+            float motor;
+            switch (CurrentState)
+            {
+                case CraneState.Idle: motor = _moveVelocity.magnitude / 6.2f * 0.68f; break;
+                case CraneState.Descending: motor = 0.58f; break;
+                case CraneState.Closing: motor = 0.74f; break;
+                case CraneState.Ascending: motor = 0.56f; break;
+                case CraneState.ReturningToChute: motor = 0.64f; break;
+                case CraneState.Releasing: motor = 0.24f; break;
+                default: motor = 0.3f; break;
+            }
             ProceduralAudioEngine.Instance?.SetMotorHum(Mathf.Clamp01(motor));
         }
 
@@ -175,8 +196,9 @@ namespace CatchDoll.World
             CurrentState = state; _stateTimer = 0f;
             StatusHint = hint;
             OnStatusChanged?.Invoke(hint);
-            if (state == CraneState.Closing) { PhysicalRig.SetClosed(true, GetStats().gripStrength); ProceduralAudioEngine.Instance?.PlayGrab(); }
+            if (state == CraneState.Closing) { PhysicalRig.SetClosed(true, GetStats().gripStrength); ProceduralAudioEngine.Instance?.PlayGrab(); OnFeedback?.Invoke(0.13f, 0f); }
             if (state == CraneState.Releasing || state == CraneState.Idle) PhysicalRig.SetClosed(false, GetStats().gripStrength);
+            if (state == CraneState.Releasing) { ProceduralAudioEngine.Instance?.PlayRelease(); OnFeedback?.Invoke(0.06f, 0.32f); }
         }
 
         private void EnsureRig(ComputedPlayerStats stats)
@@ -196,6 +218,11 @@ namespace CatchDoll.World
             PhysicalRig.Build(new Vector3(_posX, _clawY, _posZ), scale, metalMaterial, darkMaterial, accentMaterial, tipMaterial);
             clawRoot = PhysicalRig.hubBody.transform;
             _appliedScale = scale;
+            // 视觉工作灯只照亮附近娃娃与爪体，不改变任何刚体或碰撞体。
+            var lightGo = new GameObject("爪体工作灯"); lightGo.transform.SetParent(clawRoot, false);
+            lightGo.transform.localPosition = new Vector3(0f, -1.05f * scale, 0f);
+            _clawLight = lightGo.AddComponent<Light>(); _clawLight.type = LightType.Point;
+            _clawLight.color = new Color(1f, 0.84f, 0.62f, 1f); _clawLight.range = 8.5f * scale; _clawLight.intensity = 0.8f; _clawLight.shadows = LightShadows.None;
         }
 
         private static Material MakeMaterial(Color color, float metal)
@@ -227,6 +254,7 @@ namespace CatchDoll.World
             if (_collected.Count > 0)
             {
                 ProceduralAudioEngine.Instance?.PlayCollect();
+                OnFeedback?.Invoke(Mathf.Min(0.38f, 0.20f + 0.08f * _collected.Count), -(1.5f + 0.35f * Mathf.Min(_collected.Count, 3)));
                 OnDollsCollected?.Invoke(new List<StashedDoll>(_collected));
             }
         }
@@ -247,27 +275,75 @@ namespace CatchDoll.World
 
         private void CreateAimRing()
         {
+            if (_aimRingLine != null) return;
             if (laserRing != null) laserRing.gameObject.SetActive(false);
             if (laserBeam != null) laserBeam.gameObject.SetActive(false);
+            // AimLine.mat 放在 Resources 中随包携带，避免独立构建裁剪掉 Sprites/Default 后瞄准圈变粉。
+            var sharedAimMaterial = Resources.Load<Material>("AimLine");
+            var aimShader = Shader.Find("Sprites/Default");
+            _aimRingMaterial = sharedAimMaterial != null ? sharedAimMaterial : (aimShader != null ? new Material(aimShader) { name = "瞄准圈发光材质" } : accentMaterial);
             var go = new GameObject("细线瞄准圈"); go.transform.SetParent(transform, false);
             _aimRingLine = go.AddComponent<LineRenderer>();
-            _aimRingLine.sharedMaterial = accentMaterial;
+            _aimRingLine.sharedMaterial = _aimRingMaterial;
             _aimRingLine.useWorldSpace = true; _aimRingLine.loop = true;
-            _aimRingLine.positionCount = 64; _aimRingLine.widthMultiplier = 0.035f;
+            _aimRingLine.positionCount = 64; _aimRingLine.widthMultiplier = 0.07f;
             _aimRingLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _aimRingLine.receiveShadows = false;
+            var dot = new GameObject("瞄准中心点"); dot.transform.SetParent(transform, false);
+            _aimDotLine = dot.AddComponent<LineRenderer>();
+            _aimDotLine.sharedMaterial = _aimRingMaterial;
+            _aimDotLine.useWorldSpace = true; _aimDotLine.loop = true;
+            _aimDotLine.positionCount = 24; _aimDotLine.widthMultiplier = 0.085f;
+            _aimDotLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _aimDotLine.receiveShadows = false;
         }
 
         private void UpdateAim()
         {
             if (_aimRingLine == null) return;
-            _aimRingLine.enabled = CurrentState == CraneState.Idle && !_inputLocked;
-            if (!_aimRingLine.enabled) return;
-            float y = ProbeSurface() + 0.06f, r = 1.30f * _appliedScale;
+            bool show = CurrentState == CraneState.Idle && !_inputLocked;
+            _aimRingLine.enabled = show;
+            if (_aimDotLine != null) _aimDotLine.enabled = show;
+            if (!show) return;
+            float y = ProbeSurface() + 0.06f;
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.2f);
+            float radius = (1.30f + 0.045f * pulse) * _appliedScale;
+            Color ringColor = Color.Lerp(new Color(0.22f, 0.82f, 1f, 0.78f), new Color(0.78f, 0.97f, 1f, 1f), pulse * 0.55f);
+            _aimRingLine.startColor = _aimRingLine.endColor = ringColor;
+            _aimRingLine.widthMultiplier = Mathf.Lerp(0.055f, 0.085f, pulse);
             for (int i = 0; i < 64; i++)
             {
                 float a = i * Mathf.PI * 2f / 64f;
-                _aimRingLine.SetPosition(i, new Vector3(_posX + Mathf.Cos(a) * r, y, _posZ + Mathf.Sin(a) * r));
+                _aimRingLine.SetPosition(i, new Vector3(_posX + Mathf.Cos(a) * radius, y, _posZ + Mathf.Sin(a) * radius));
             }
+            if (_aimDotLine != null)
+            {
+                float dotRadius = 0.16f * _appliedScale;
+                _aimDotLine.startColor = _aimDotLine.endColor = new Color(0.9f, 0.99f, 1f, 0.95f);
+                for (int i = 0; i < 24; i++)
+                {
+                    float a = i * Mathf.PI * 2f / 24f;
+                    _aimDotLine.SetPosition(i, new Vector3(_posX + Mathf.Cos(a) * dotRadius, y + 0.01f, _posZ + Mathf.Sin(a) * dotRadius));
+                }
+            }
+        }
+
+        private void UpdateClawLight()
+        {
+            if (_clawLight == null) return;
+            float targetIntensity = 0.8f;
+            Color targetColor = new Color(1f, 0.84f, 0.62f, 1f);
+            switch (CurrentState)
+            {
+                case CraneState.Descending: targetIntensity = 1.7f; break;
+                case CraneState.Closing: targetIntensity = 2.5f; targetColor = new Color(1f, 0.76f, 0.4f, 1f); break;
+                case CraneState.Ascending: targetIntensity = 1.25f; break;
+                case CraneState.ReturningToChute: targetIntensity = 1.15f; break;
+                case CraneState.Releasing: targetIntensity = 0.7f; break;
+            }
+            float k = 1f - Mathf.Exp(-9f * Mathf.Min(Time.unscaledDeltaTime, 0.05f));
+            _clawLight.intensity = Mathf.Lerp(_clawLight.intensity, targetIntensity, k);
+            _clawLight.color = Color.Lerp(_clawLight.color, targetColor, k);
         }
     }
 }

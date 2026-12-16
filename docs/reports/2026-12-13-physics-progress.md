@@ -55,11 +55,12 @@
 
 ## 最后复核与交付构建
 
-- 最终正常1倍Play再次运行完整抓放：19.04游戏秒、实际入仓1只，自动FixedUpdate与控制器启用，正式存档恢复。末段平滑帧间隔0.0166秒，只是本机单次观测。[原始记录](<D:/Own/unity_project/catch_doll/docs/reports/final-normal-cycle.txt>)。
+- 最终正常1倍Play再次运行完整抓放：2026-12-13记录为19.04游戏秒、实际入仓1只，自动FixedUpdate与控制器启用，正式存档恢复。**该报告文件在2026-12-16重跑时被覆盖**，当前内容为18.94秒、自然入仓0只；随后基础爪12轮为10/12入仓，详见[画风与手感改版记录](<../art-feel-2026-12-16.md>)。物理参数未因改版改变。[当前记录](<D:/Own/unity_project/catch_doll/docs/reports/final-normal-cycle.txt>)。
 - 发现躺放90度后五官实际朝下：几何回归先FAIL（深色五官的高度偏移-0.438），仅将共享渲染网格绕Y旋转180度，转为PASS（+0.438）；刚体、碰撞体、生成姿态和质量均未改动，先前真实抓取证据没有因偷换碰撞几何而作废。
 - 另复现Play退出后缓存Mesh已销毁仍被返回，加入Unity空引用检查并实测销毁后的重建=True。
 - 最后生产C#批次编译0错误；物理5/5、账本7/7，经济25/25通过。只读独立审查未发现可证的P0/P1/P2发布阻断。
 - 发现建场景Editor脚本中的targetFrameRate不会带入独立进程，现已在运行时明确60FPS目标，避免独立游戏无限制占用GPU；这不是对任何硬件稳定60FPS的保证。
-- Windows x64、Mono、非开发构建：Succeeded，0错误、0警告，报告大小95154312字节。[构建报告](<D:/Own/unity_project/catch_doll/docs/reports/windows-build-result.txt>)。独立启动记录见[运行检查](<D:/Own/unity_project/catch_doll/docs/reports/windows-runtime-check.txt>)。
+- 2026-12-13 Windows x64、Mono、非开发构建：Succeeded，0错误、0警告，当时报告大小95154312字节；该结果文件和运行检查在后续版本中已被覆盖，仅作历史记录。
+- 2026-12-16 画风与手感改版后的最终构建：Succeeded、0错误、0警告、99591800字节；独立启动1600×900、无错误着色器洋红、正常关闭退出码0。[当前构建报告](<D:/Own/unity_project/catch_doll/docs/reports/windows-build-result.txt>)、[当前运行检查](<D:/Own/unity_project/catch_doll/docs/reports/windows-runtime-check.txt>)、[改版记录](<../art-feel-2026-12-16.md>)。
 
 

@@ -49,5 +49,37 @@ namespace CatchDoll.Editor
             EditorUtility.SetDirty(main);AssetDatabase.SaveAssets();
             return "开放字体已配置："+main.characterTable.Count+"字形，"+main.atlasTextures.Length+"图集；SIL OFL许可随字体保留。";
         }
+
+        /// <summary>生成资源目录中的展示字体 SDF；缺字回退到已配置的 Noto Sans SC。</summary>
+        [MenuItem("CatchDoll/配置展示字体")]
+        public static string ConfigureDisplayFont()
+        {
+            const string sourcePath = "Assets/Fonts/Licensed/ZCOOLKuaiLe-Regular.ttf";
+            const string assetPath = "Assets/Resources/Fonts/ZCOOLKuaiLe_SDF.asset";
+            var font = AssetDatabase.LoadAssetAtPath<Font>(sourcePath);
+            if (font == null) return "展示字体尚未导入，先让 Unity 导入 TTF";
+            Directory.CreateDirectory("Assets/Resources/Fonts");
+            var display = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(assetPath);
+            if (display == null)
+            {
+                display = TMP_FontAsset.CreateFontAsset(font, 48, 5, GlyphRenderMode.SDFAA, 2048, 2048, AtlasPopulationMode.Dynamic, true);
+                display.name = "ZCOOLKuaiLe_项目展示字形";
+                AssetDatabase.CreateAsset(display, assetPath);
+                var chars = new HashSet<char>();
+                for (char c = ' '; c <= '~'; c++) chars.Add(c);
+                foreach (var file in Directory.GetFiles("Assets/Scripts", "*.cs", SearchOption.AllDirectories))
+                    foreach (char c in File.ReadAllText(file))
+                        if (c >= '\u3000' || c == '★' || c == '×' || c == '¥' || c == '→' || c == '·') chars.Add(c);
+                display.TryAddCharacters(new string(new List<char>(chars).ToArray()), out string missing);
+                foreach (var atlas in display.atlasTextures) if (atlas != null && !AssetDatabase.Contains(atlas)) AssetDatabase.AddObjectToAsset(atlas, display);
+                if (!AssetDatabase.Contains(display.material)) AssetDatabase.AddObjectToAsset(display.material, display);
+                display.atlasPopulationMode = AtlasPopulationMode.Static;
+            }
+            var fallback = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Fonts/Licensed/NotoSansSC_Fallback.asset");
+            if (fallback != null) display.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
+            EditorUtility.SetDirty(display);
+            AssetDatabase.SaveAssets();
+            return "展示字体已配置：" + display.characterTable.Count + " 字形，" + display.atlasTextures.Length + " 图集；SIL OFL 许可保留。";
+        }
     }
 }

@@ -5,7 +5,7 @@ $p=Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentLis
 $processHandle=$p.Handle # 退出后仍可可靠读取退出码，避免重新Get-Process丢失句柄。
 $p.Id | Set-Content -Encoding ascii '.tools\windows-player-pid.txt'
 try {
- if($p.WaitForExit(8000)){throw "独立程序在启动观察期内退出：$($p.ExitCode)"}
+ if($p.WaitForExit(11000)){throw "独立程序在启动观察期内退出：$($p.ExitCode)"}
  & (Join-Path $PSScriptRoot 'capture-player.ps1')
 } finally {
  if(-not $p.HasExited){

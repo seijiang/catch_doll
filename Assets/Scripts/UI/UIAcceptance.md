@@ -1,6 +1,6 @@
 # 收藏展厅 UI 验收（由 Lead 执行）
 
-本文件保留原UI手动验收清单，不等于全部项目已实测。本轮抽卡已回归网页版，最新运行证据见[网页式抽卡实测](<D:/Own/unity_project/catch_doll/docs/reports/web-gacha-2026-12-13.md>)；没有将自动布局验证冒充看图审美验收。
+本文件保留历史UI手动验收清单，不等于全部项目已实测。2026-12-16 已改为“夜晚糖果游乐厅”画风与展示字体，最新证据见[画风与手感改版记录](<D:/Own/unity_project/catch_doll/docs/reports/art-feel-2026-12-16.md>)；抽卡流程仍沿用回归网页版的方向，证据见[网页式抽卡实测](<D:/Own/unity_project/catch_doll/docs/reports/web-gacha-2026-12-13.md>)。没有将自动布局验证冒充看图审美验收。
 
 ## 先行回归与预期
 

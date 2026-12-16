@@ -12,6 +12,7 @@ namespace CatchDoll.World
 
     /// <summary>
     /// 观察窗侧的受限轨道机位：全景、夹持跟随与顶视瞄准，避免绕到不透明墙后。
+    /// 机位自身只做帧率无关的平滑；夹紧/入仓等事件通过短促冲量叠加，衰减后回到玩家留下的机位。
     /// </summary>
     public class OrbitCameraController : MonoBehaviour
     {
@@ -30,10 +31,32 @@ namespace CatchDoll.World
         private Vector3 _lastMousePos;
         private bool _locked;
 
+        private Camera _camera;
+        private float _baseFov = 46f;
+        private float _trauma;
+        private float _fovKick;
+
+        public float Trauma => _trauma;
+        public float FovKick => _fovKick;
+        public float CurrentFov => _camera != null ? _camera.fieldOfView : _baseFov;
+
+        private void Awake()
+        {
+            _camera = GetComponent<Camera>();
+            if (_camera != null) _baseFov = _camera.fieldOfView;
+        }
+
         public void SetInputLocked(bool locked)
         {
             _locked = locked;
             if (locked) _dragging = false;
+        }
+
+        /// <summary>trauma 0..1、fovKick 为相对基础FOV的短促偏移；只允许事件反馈，不替玩家转动镜头。</summary>
+        public void AddCameraImpulse(float trauma, float fovKick = 0f)
+        {
+            _trauma = Mathf.Max(_trauma, Mathf.Clamp01(trauma));
+            if (Mathf.Abs(fovKick) > Mathf.Abs(_fovKick)) _fovKick = fovKick;
         }
 
         public string GetModeLabel()
@@ -133,18 +156,44 @@ namespace CatchDoll.World
                 desiredFocus = new Vector3(0.5f, 4.8f, -0.5f);
             }
 
-            float dt = Time.unscaledDeltaTime;
-            _yaw = Mathf.Lerp(_yaw, _targetYaw, dt * 8f);
-            _pitch = Mathf.Lerp(_pitch, _targetPitch, dt * 8f);
-            _distance = Mathf.Lerp(_distance, _targetDistance, dt * 8f);
-            _lookTarget = Vector3.Lerp(_lookTarget, desiredFocus, dt * 7f);
+            // 指数阻尼与帧率无关；固定比例 Lerp 在30/144Hz会变成两种手感。
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            _yaw = Mathf.Lerp(_yaw, _targetYaw, 1f - Mathf.Exp(-10f * dt));
+            _pitch = Mathf.Lerp(_pitch, _targetPitch, 1f - Mathf.Exp(-10f * dt));
+            _distance = Mathf.Lerp(_distance, _targetDistance, 1f - Mathf.Exp(-9f * dt));
+            _lookTarget = Vector3.Lerp(_lookTarget, desiredFocus, 1f - Mathf.Exp(-7f * dt));
 
             Quaternion rot = Quaternion.Euler(_pitch, _yaw, 0f);
-            Vector3 pos = _lookTarget - rot * Vector3.forward * _distance;
-            pos.y = Mathf.Max(2.8f, pos.y);
+            Vector3 basePosition = _lookTarget - rot * Vector3.forward * _distance;
+            basePosition.y = Mathf.Max(2.8f, basePosition.y);
 
-            transform.position = pos;
-            transform.LookAt(_lookTarget);
+            // 事件反馈只叠加视觉偏移，使用不受暂停影响的实际时间衰减，最终精确回到玩家机位。
+            _trauma = Mathf.Max(0f, _trauma - (2.4f + _trauma * 2.2f) * dt);
+            _fovKick = Mathf.Lerp(_fovKick, 0f, 1f - Mathf.Exp(-8f * dt));
+            if (_trauma < 0.001f) _trauma = 0f;
+            if (Mathf.Abs(_fovKick) < 0.01f) _fovKick = 0f;
+            float shake = _trauma * _trauma;
+            float t = Time.unscaledTime * 44f;
+            Vector3 localOffset = new Vector3(
+                (Mathf.Sin(t * 1.7f) + Mathf.Sin(t * 2.9f + 0.7f) * 0.4f) * 0.9f,
+                (Mathf.Sin(t * 2.3f + 1.1f) + Mathf.Sin(t * 3.1f + 0.3f) * 0.35f) * 0.6f,
+                0f) * shake;
+            float yawOffset = Mathf.Sin(t * 2.1f + 0.5f) * 0.9f * shake;
+            float rollOffset = Mathf.Sin(t * 1.3f + 0.9f) * 0.6f * shake;
+
+            transform.position = basePosition;
+            transform.rotation = Quaternion.LookRotation(_lookTarget - basePosition, Vector3.up);
+            transform.position += transform.rotation * localOffset;
+            transform.rotation *= Quaternion.Euler(0f, yawOffset, rollOffset);
+            if (_camera != null) _camera.fieldOfView = _baseFov + _fovKick;
+        }
+
+        private void OnDisable()
+        {
+            _dragging = false;
+            _trauma = 0f;
+            _fovKick = 0f;
+            if (_camera != null) _camera.fieldOfView = _baseFov;
         }
     }
 }

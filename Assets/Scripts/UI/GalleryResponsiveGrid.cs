@@ -3,13 +3,13 @@ using UnityEngine.UI;
 
 namespace CatchDoll.UI
 {
-    /// <summary>按实际视口计算列数。只改变网格格宽，不与 ContentSizeFitter 争夺高度。</summary>
+    /// <summary>按实际视口计算列数与格宽。只改变网格格宽，不与 ContentSizeFitter 争夺高度；多卡时铺满视口宽度。</summary>
     public class GalleryResponsiveGrid : MonoBehaviour
     {
         public RectTransform viewport;
         public GridLayoutGroup grid;
-        public float preferredWidth = 226f;
-        public float maxCellWidth; // 默认不限制；网页式抽卡卡阵居中，避免宽屏把卡片拉满。
+        public float preferredWidth = 230f;
+        public float maxCellWidth; // 0 = 不限；抽卡多卡铺满视口，单开用 330 左右的大卡。
         public float aspect = 0.7f;
         public float fixedHeight;
         public int maxColumns = 6;
@@ -30,7 +30,10 @@ namespace CatchDoll.UI
             float cellWidth = (width - grid.spacing.x * (columns - 1)) / columns;
             if (singleFeature && count == 1)
             {
-                cellWidth = Mathf.Min(470, width, Mathf.Max(180, viewport.rect.height - grid.padding.vertical) * aspect);
+                // 单开大卡：宽度优先落在 280–340 区间，同时不能高过视口可容纳的高度。
+                float cap = maxCellWidth > 0 ? maxCellWidth : 470f;
+                float heightBudget = Mathf.Max(180f, viewport.rect.height - grid.padding.vertical) * aspect;
+                cellWidth = Mathf.Min(cap, width, heightBudget);
                 columns = 1;
             }
             if (maxCellWidth > 0) cellWidth = Mathf.Min(cellWidth, maxCellWidth);
@@ -44,7 +47,7 @@ namespace CatchDoll.UI
             {
                 // 顶锚内容仍按实际高度滚动；单张用上留白居中，不挪动整个ScrollRect。
                 var padding = grid.padding;
-                padding.top = count == 1 ? Mathf.Max(16, Mathf.RoundToInt((viewport.rect.height - height) * .5f)) : 16;
+                padding.top = count == 1 ? Mathf.Max(12, Mathf.RoundToInt((viewport.rect.height - height) * .5f)) : 12;
                 grid.padding = padding;
             }
             grid.constraintCount = columns;

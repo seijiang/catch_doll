@@ -71,6 +71,8 @@ namespace CatchDoll
             {
                 cameraController.crane = craneController;
             }
+            // 夹紧/入仓等真实物理事件的短促镜头反馈；不改变镜头控制权，也不影响物理。
+            if (craneController != null && cameraController != null) craneController.OnFeedback += cameraController.AddCameraImpulse;
 
             var hudGo = new GameObject("GameHUDRoot");
             HUD = hudGo.AddComponent<GameHUDController>();
@@ -84,13 +86,23 @@ namespace CatchDoll
             var scaler = loading.GetComponent<UnityEngine.UI.CanvasScaler>(); scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(1600,900);
             var background = new GameObject("背景",typeof(RectTransform),typeof(UnityEngine.UI.Image)); background.transform.SetParent(loading.transform,false);
             var rect = background.GetComponent<RectTransform>(); rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
-            background.GetComponent<UnityEngine.UI.Image>().color=new Color(0.035f,0.075f,0.105f,1);
+            background.GetComponent<UnityEngine.UI.Image>().color = CollectibleDatabase.Hex("#090D1C");
+            var warm = new GameObject("暖色舞台光", typeof(RectTransform), typeof(UnityEngine.UI.Image)); warm.transform.SetParent(loading.transform, false);
+            var warmRect = warm.GetComponent<RectTransform>(); warmRect.anchorMin = warmRect.anchorMax = new Vector2(0.5f, 0.5f); warmRect.anchoredPosition = new Vector2(-280, 40); warmRect.sizeDelta = new Vector2(1200, 1000);
+            var warmImage = warm.GetComponent<UnityEngine.UI.Image>(); warmImage.sprite = GachaVisualStyle.Disc; warmImage.color = new Color(1f, 0.3f, 0.55f, 0.28f); warmImage.raycastTarget = false;
+            var cool = new GameObject("冷色舞台光", typeof(RectTransform), typeof(UnityEngine.UI.Image)); cool.transform.SetParent(loading.transform, false);
+            var coolRect = cool.GetComponent<RectTransform>(); coolRect.anchorMin = coolRect.anchorMax = new Vector2(0.5f, 0.5f); coolRect.anchoredPosition = new Vector2(300, -30); coolRect.sizeDelta = new Vector2(1200, 1000);
+            var coolImage = cool.GetComponent<UnityEngine.UI.Image>(); coolImage.sprite = GachaVisualStyle.Disc; coolImage.color = new Color(0.27f, 0.84f, 1f, 0.24f); coolImage.raycastTarget = false;
             var title = new GameObject("标题",typeof(RectTransform),typeof(TMPro.TextMeshProUGUI));title.transform.SetParent(loading.transform,false);
-            var titleRect=title.GetComponent<RectTransform>();titleRect.anchorMin=titleRect.anchorMax=new Vector2(0.5f,0.5f);titleRect.anchoredPosition=new Vector2(0,45);titleRect.sizeDelta=new Vector2(700,90);
-            var titleText=title.GetComponent<TMPro.TextMeshProUGUI>();titleText.text="THE PLUSH RESERVE";titleText.fontSize=32;titleText.alignment=TMPro.TextAlignmentOptions.Center;titleText.color=new Color(0.84f,0.75f,0.56f);
+            var titleRect=title.GetComponent<RectTransform>();titleRect.anchorMin=titleRect.anchorMax=new Vector2(0.5f,0.5f);titleRect.anchoredPosition=new Vector2(0,45);titleRect.sizeDelta=new Vector2(1000,110);
+            var titleText=title.GetComponent<TMPro.TextMeshProUGUI>();titleText.text="亿万娃娃屋";titleText.fontSize=64;titleText.fontStyle=TMPro.FontStyles.Bold;titleText.alignment=TMPro.TextAlignmentOptions.Center;titleText.color=CollectibleDatabase.Hex("#FFE7AE");
+            ArcadeFonts.Apply(titleText);
+            var accent = new GameObject("副标题",typeof(RectTransform),typeof(TMPro.TextMeshProUGUI));accent.transform.SetParent(loading.transform,false);
+            var accentRect=accent.GetComponent<RectTransform>();accentRect.anchorMin=accentRect.anchorMax=new Vector2(0.5f,0.5f);accentRect.anchoredPosition=new Vector2(0,-8);accentRect.sizeDelta=new Vector2(900,50);
+            var accentText=accent.GetComponent<TMPro.TextMeshProUGUI>();accentText.text="抓空娃娃山，凑齐一亿就逃跑";accentText.fontSize=22;accentText.alignment=TMPro.TextAlignmentOptions.Center;accentText.color=CollectibleDatabase.Hex("#FFD166");
             var caption=new GameObject("进度",typeof(RectTransform),typeof(TMPro.TextMeshProUGUI));caption.transform.SetParent(loading.transform,false);
-            var captionRect=caption.GetComponent<RectTransform>();captionRect.anchorMin=captionRect.anchorMax=new Vector2(0.5f,0.5f);captionRect.anchoredPosition=new Vector2(0,-35);captionRect.sizeDelta=new Vector2(700,70);
-            var captionText=caption.GetComponent<TMPro.TextMeshProUGUI>();captionText.fontSize=18;captionText.alignment=TMPro.TextAlignmentOptions.Center;captionText.color=new Color(0.73f,0.80f,0.80f);
+            var captionRect=caption.GetComponent<RectTransform>();captionRect.anchorMin=captionRect.anchorMax=new Vector2(0.5f,0.5f);captionRect.anchoredPosition=new Vector2(0,-80);captionRect.sizeDelta=new Vector2(800,60);
+            var captionText=caption.GetComponent<TMPro.TextMeshProUGUI>();captionText.fontSize=19;captionText.alignment=TMPro.TextAlignmentOptions.Center;captionText.color=GachaVisualStyle.Muted;
             yield return null;
             int warmed = 0;
             CollectibleIconFactory.GetCardBackSprite();
@@ -100,11 +112,11 @@ namespace CatchDoll
                 if (warmed < CollectibleDatabase.AllItems.Count) CollectibleIconFactory.GetIcon(CollectibleDatabase.AllItems[warmed++]);
                 float worldProgress = dollRoom == null ? 1f : (dollRoom.IsSettling ? dollRoom.SettlingProgress : 1f);
                 float progress = worldProgress * 0.85f + warmed / (float)CollectibleDatabase.AllItems.Count * 0.15f;
-                captionText.text="正在整备娃娃展厅  ·  "+Mathf.RoundToInt(progress*100)+"%";
+                captionText.text="正在唤醒娃娃山 · "+Mathf.RoundToInt(progress*100)+"%";
                 yield return null;
             }
             if (dollRoom != null) dollRoom.ApplyPendingBlessings(Store);
-            captionText.text="展厅已就绪";
+            captionText.text="娃娃山就绪，开抓！";
             yield return new WaitForSecondsRealtime(0.25f);
             Destroy(loading);
         }

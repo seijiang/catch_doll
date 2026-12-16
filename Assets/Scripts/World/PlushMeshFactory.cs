@@ -3,50 +3,35 @@ using UnityEngine;
 
 namespace CatchDoll.World
 {
-    /// <summary>共用低面数、顶点着色的毛绒模型，每只娃娃一个渲染器，避免数万个独立部件。</summary>
+    /// <summary>
+    /// 共用低面数、顶点着色的毛绒模型，每只娃娃一个渲染器，避免数万个独立部件。
+    /// 八个糖果主题靠几何轮廓区分（0/4 熊圆耳、1/6 兔长耳、2/7 猫尖耳、3 猪垂耳+圆鼻、5 企鹅无耳+橙喙），
+    /// 高罕度 tier1/2 只换金/绯红主色并在同一网格内加金色小皇冠；肚皮、眼睛、腮红全主题统一。
+    /// 顶点色按 sRGB 十六进制写入，PlushFabric 着色器内用 SRGBToLinear 转线性，避免线性管线下发灰。
+    /// </summary>
     public static class PlushMeshFactory
     {
         private static readonly Dictionary<int, Mesh> Cache = new Dictionary<int, Mesh>();
-        private static readonly string[] Palette = { "#DA91A0", "#91BCD5", "#95BDA1", "#B7A2CE", "#D7B67A", "#88B6BA", "#E5ADA1", "#969BC7" };
+
+        // 索引含义与 GiantDollRoom.Names 一致：0莓果小熊 1晴空长耳兔 2抹茶猫 3芋泥小猪 4蜂蜜小熊 5薄荷企鹅 6蜜桃长耳兔 7星夜猫。
+        private static readonly string[] ThemeColors = { "#FF6F91", "#38BDF8", "#41D69B", "#B78CFF", "#FFC74A", "#2DD4BF", "#FF9E8A", "#7C8CFF" };
+        private const string CreamHex = "#FFF1DC", EyeHex = "#131628", BlushHex = "#FF4D8D", GoldHex = "#FFD166", CrimsonHex = "#FF3B5C";
+        private const string InnerEarHex = "#FFB3C7", OrangeHex = "#FF8A1F", OrangeDarkHex = "#F2701A", LeafHex = "#41D69B", HoneyHex = "#FFB020";
+        private const string SnoutHex = "#FF8FB0", LightGoldHex = "#FFE3A1", SkyHex = "#45D7FF";
 
         public static Mesh Get(int theme, int tier)
         {
+            // 归一化主题/品质后再拼缓存键，既保持原先 theme*3+tier 的含义，也避免越界值串用别人的网格。
+            theme = ((theme % 8) + 8) % 8;
+            tier = Mathf.Clamp(tier, 0, 2);
             int key = theme * 3 + tier;
             if (Cache.TryGetValue(key, out var cached) && cached != null) return cached;
-            ColorUtility.TryParseHtmlString(tier == 2 ? "#B96379" : tier == 1 ? "#C5A05C" : Palette[theme % 8], out Color body);
-            var cream = new Color(0.96f, 0.91f, 0.82f);
-            var dark = new Color(0.07f, 0.10f, 0.14f);
-            var blush = Color.Lerp(body, new Color(0.9f, 0.42f, 0.47f), 0.55f);
-            var vertices = new List<Vector3>(); var normals = new List<Vector3>(); var colors = new List<Color>(); var triangles = new List<int>();
-            AddSphere(vertices, normals, colors, triangles, new Vector3(0, -0.12f, 0), new Vector3(0.97f, 1.08f, 0.82f), body);
-            AddSphere(vertices, normals, colors, triangles, new Vector3(0, -0.16f, 0.31f), new Vector3(0.64f, 0.73f, 0.27f), cream);
-            AddSphere(vertices, normals, colors, triangles, new Vector3(0, 0.58f, 0.02f), new Vector3(0.86f, 0.80f, 0.78f), body);
-            // 圆润的手脚让外轮廓不再像彩色小球；主体碰撞体覆盖身体和头部。
-            for (int sign = -1; sign <= 1; sign += 2)
-            {
-                AddSphere(vertices, normals, colors, triangles, new Vector3(sign * 0.46f, -0.05f, 0.03f), new Vector3(0.30f, 0.50f, 0.35f), body);
-                AddSphere(vertices, normals, colors, triangles, new Vector3(sign * 0.27f, -0.59f, 0.13f), new Vector3(0.37f, 0.31f, 0.46f), body);
-                AddSphere(vertices, normals, colors, triangles, new Vector3(sign * 0.27f, -0.60f, 0.31f), new Vector3(0.21f, 0.15f, 0.10f), cream);
-                bool bunny = theme == 1 || theme == 6;
-                bool cat = theme == 2 || theme == 7;
-                if (theme != 5)
-                {
-                    var ep = new Vector3(sign * (bunny ? 0.23f : 0.31f), bunny ? 1.09f : 0.94f, 0f);
-                    var es = bunny ? new Vector3(0.23f, 0.79f, 0.24f) : cat ? new Vector3(0.27f, 0.40f, 0.24f) : new Vector3(0.35f, 0.35f, 0.24f);
-                    AddSphere(vertices, normals, colors, triangles, ep, es, body);
-                    AddSphere(vertices, normals, colors, triangles, ep + Vector3.forward * 0.08f, Vector3.Scale(es, new Vector3(0.55f, 0.65f, 0.5f)), blush);
-                }
-                AddSphere(vertices, normals, colors, triangles, new Vector3(sign * 0.17f, 0.63f, 0.365f), new Vector3(0.082f, 0.112f, 0.055f), dark);
-                AddSphere(vertices, normals, colors, triangles, new Vector3(sign * 0.17f - 0.012f, 0.65f, 0.392f), Vector3.one * 0.025f, Color.white);
-                AddSphere(vertices, normals, colors, triangles, new Vector3(sign * 0.27f, 0.51f, 0.345f), new Vector3(0.14f, 0.075f, 0.03f), blush);
-            }
-            AddSphere(vertices, normals, colors, triangles, new Vector3(0, 0.47f, 0.385f), new Vector3(0.28f, 0.18f, 0.16f), cream);
-            AddSphere(vertices, normals, colors, triangles, new Vector3(0, 0.51f, 0.47f), new Vector3(0.085f, 0.055f, 0.045f), dark);
-            for (int i = 0; i < 5; i++)
-            {
-                float x = (i - 2) * 0.025f;
-                AddSphere(vertices, normals, colors, triangles, new Vector3(x, 0.44f + Mathf.Abs(x) * 0.3f, 0.46f), Vector3.one * 0.019f, dark);
-            }
+
+            Color body = tier == 2 ? Hex(CrimsonHex) : tier == 1 ? Hex(GoldHex) : Hex(ThemeColors[theme]);
+            var builder = new Builder(theme, tier, body);
+            builder.BuildDoll();
+
+            var vertices = builder.Vertices; var normals = builder.Normals; var colors = builder.Colors;
             // 只把渲染网格绕Y转180度：躺放90度后五官朝上，既有刚体与碰撞布局保持不变。
             for (int i = 0; i < vertices.Count; i++)
             {
@@ -54,29 +39,295 @@ namespace CatchDoll.World
                 var n = normals[i]; normals[i] = new Vector3(-n.x, n.y, -n.z);
             }
             var mesh = new Mesh { name = "毛绒共用网格_" + key };
-            mesh.SetVertices(vertices); mesh.SetNormals(normals); mesh.SetColors(colors); mesh.SetTriangles(triangles, 0); mesh.RecalculateBounds();
+            mesh.SetVertices(vertices); mesh.SetNormals(normals); mesh.SetColors(colors); mesh.SetTriangles(builder.Triangles, 0); mesh.RecalculateBounds();
             Cache[key] = mesh;
             return mesh;
         }
 
-        private static void AddSphere(List<Vector3> v, List<Vector3> n, List<Color> c, List<int> t, Vector3 position, Vector3 size, Color color)
+        private static Color Hex(string hex) { ColorUtility.TryParseHtmlString(hex, out var c); return c; }
+
+        /// <summary>按主题搭几何；所有部件都塞进同一组顶点/索引缓冲，最终只产出一个 Mesh。</summary>
+        private sealed class Builder
         {
-            const int rings = 7, segments = 12;
-            int start = v.Count;
-            for (int y = 0; y <= rings; y++)
+            private readonly int _theme, _tier;
+            private readonly Color _body, _cream, _eye, _blush, _innerEar, _orange, _orangeDark, _leaf, _honey, _gold, _lightGold, _crimson, _sky, _snout, _white = Color.white;
+            public readonly List<Vector3> Vertices = new List<Vector3>(2200);
+            public readonly List<Vector3> Normals = new List<Vector3>(2200);
+            public readonly List<Color> Colors = new List<Color>(2200);
+            public readonly List<int> Triangles = new List<int>(9000);
+
+            public Builder(int theme, int tier, Color body)
             {
-                float phi = Mathf.PI * y / rings;
-                for (int x = 0; x <= segments; x++)
+                _theme = theme; _tier = tier; _body = body;
+                _cream = Hex(CreamHex); _eye = Hex(EyeHex); _blush = Hex(BlushHex); _innerEar = Hex(InnerEarHex);
+                _orange = Hex(OrangeHex); _orangeDark = Hex(OrangeDarkHex); _leaf = Hex(LeafHex); _honey = Hex(HoneyHex);
+                _gold = Hex(GoldHex); _lightGold = Hex(LightGoldHex); _crimson = Hex(CrimsonHex); _sky = Hex(SkyHex); _snout = Hex(SnoutHex);
+            }
+
+            public void BuildDoll()
+            {
+                bool penguin = _theme == 5;
+                // 胖乎乎比例：头大、身短、手脚短，仍落在既有胶囊 + 头部球碰撞体的范围内（碰撞体本身不在这里改）。
+                Blob(new Vector3(0f, -0.12f, 0f), new Vector3(0.98f, 1.08f, 0.84f), _body, 7, 12);
+                Blob(new Vector3(0f, -0.15f, 0.315f), new Vector3(0.66f, 0.74f, 0.28f), _cream, 6, 10);
+                Blob(new Vector3(0f, 0.58f, 0.02f), new Vector3(0.88f, 0.82f, 0.80f), _body, 7, 12);
+
+                for (int sign = -1; sign <= 1; sign += 2)
                 {
-                    float theta = Mathf.PI * 2 * x / segments;
-                    var direction = new Vector3(Mathf.Sin(phi) * Mathf.Cos(theta), Mathf.Cos(phi), Mathf.Sin(phi) * Mathf.Sin(theta));
-                    v.Add(position + Vector3.Scale(direction, size) * 0.5f);
-                    n.Add(new Vector3(direction.x / size.x, direction.y / size.y, direction.z / size.z).normalized);
-                    c.Add(color);
-                    if (y < rings && x < segments)
+                    if (penguin)
                     {
-                        int a = start + y * (segments + 1) + x, b = a + segments + 1;
-                        t.Add(a); t.Add(a + 1); t.Add(b); t.Add(a + 1); t.Add(b + 1); t.Add(b);
+                        // 企鹅：扁一些的鳍状短手向外张开，橙色扁脚。
+                        Blob(new Vector3(sign * 0.47f, -0.02f, 0.02f), new Vector3(0.20f, 0.52f, 0.40f), _body, 5, 8, Quaternion.Euler(0f, 0f, sign * 22f));
+                        Blob(new Vector3(sign * 0.24f, -0.665f, 0.20f), new Vector3(0.36f, 0.17f, 0.48f), _orange, 4, 8, Quaternion.Euler(0f, sign * 10f, 0f));
+                    }
+                    else
+                    {
+                        Blob(new Vector3(sign * 0.47f, -0.06f, 0.05f), new Vector3(0.30f, 0.48f, 0.34f), _body, 5, 8, Quaternion.Euler(0f, 0f, sign * 12f));
+                        Blob(new Vector3(sign * 0.27f, -0.59f, 0.13f), new Vector3(0.37f, 0.31f, 0.46f), _body, 5, 9);
+                        Blob(new Vector3(sign * 0.27f, -0.60f, 0.31f), new Vector3(0.21f, 0.15f, 0.10f), _cream, 4, 7);
+                    }
+                    // 大眼 + 双点高光 + 糖果粉腮红（所有主题/品质一致，保证娃娃在堆里一眼可读）。
+                    Blob(new Vector3(sign * 0.175f, 0.655f, 0.378f), new Vector3(0.118f, 0.158f, 0.075f), _eye, 5, 9);
+                    Blob(new Vector3(sign * 0.175f - 0.030f, 0.698f, 0.416f), new Vector3(0.048f, 0.050f, 0.022f), _white, 3, 6);
+                    Blob(new Vector3(sign * 0.175f + 0.032f, 0.617f, 0.411f), new Vector3(0.024f, 0.026f, 0.016f), _white, 2, 5);
+                    Blob(new Vector3(sign * 0.285f, 0.515f, 0.326f), new Vector3(0.155f, 0.085f, 0.04f), _blush, 3, 7, Quaternion.Euler(0f, sign * 28f, 0f));
+                }
+
+                switch (_theme)
+                {
+                    case 4: BuildBear(true); break;   // 蜂蜜熊
+                    case 6: BuildBunny(true); break;  // 蜜桃兔（单耳外翻）
+                    case 7: BuildCat(true); break;    // 星夜猫（额头金星）
+                    case 3: BuildPig(); break;
+                    case 5: BuildPenguin(); break;
+                    default: if (_theme == 1) BuildBunny(false); else if (_theme == 2) BuildCat(false); else BuildBear(false); break;
+                }
+
+                // 高罕度：金色小皇冠放在头顶中央，耳朵/呆毛在外侧，不靠换色单独表达稀有度。
+                if (_tier > 0) Crown(1.015f, _tier == 2);
+            }
+
+            private void BuildBear(bool honeyBear)
+            {
+                // 蜂蜜熊比莓果熊耳朵更大更外张（几何差异），头顶再顶一滴蜂蜜；莓果熊则是草莓+两片叶。
+                float earSize = honeyBear ? 0.40f : 0.36f;
+                float earX = honeyBear ? 0.34f : 0.31f, earY = honeyBear ? 0.96f : 0.93f;
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    Blob(new Vector3(sign * earX, earY, 0f), new Vector3(earSize, earSize, 0.24f), _body, 5, 9);
+                    Blob(new Vector3(sign * earX, earY, 0.085f), new Vector3(earSize * 0.56f, earSize * 0.56f, 0.10f), _innerEar, 4, 8);
+                }
+                // 圆吻部 + 深色鼻头 + 微笑嘴
+                Blob(new Vector3(0f, 0.455f, 0.39f), new Vector3(honeyBear ? 0.36f : 0.34f, 0.235f, 0.20f), _cream, 5, 9);
+                Blob(new Vector3(0f, 0.505f, 0.482f), new Vector3(0.105f, 0.068f, 0.06f), _eye, 4, 7);
+                Blob(new Vector3(0f, 0.435f, 0.487f), new Vector3(0.03f, 0.04f, 0.022f), _eye, 2, 5);
+                Blob(new Vector3(-0.05f, 0.418f, 0.482f), new Vector3(0.034f, 0.03f, 0.02f), _eye, 2, 5);
+                Blob(new Vector3(0.05f, 0.418f, 0.482f), new Vector3(0.034f, 0.03f, 0.02f), _eye, 2, 5);
+                Blob(new Vector3(0f, -0.24f, -0.43f), new Vector3(0.28f, 0.28f, 0.23f), _cream, 5, 9); // 奶油圆尾巴
+                if (honeyBear)
+                {
+                    // 蜂蜜熊：左耳上一滴蜂蜜，和莓果熊的草莓区分。
+                    Blob(new Vector3(-0.35f, 1.16f, 0.03f), new Vector3(0.16f, 0.19f, 0.15f), _honey, 4, 7);
+                    Blob(new Vector3(-0.35f, 1.26f, 0.03f), new Vector3(0.075f, 0.095f, 0.075f), _honey, 3, 6);
+                }
+                else
+                {
+                    // 莓果熊：左耳上停着一颗草莓和两片薄荷叶。
+                    Blob(new Vector3(-0.34f, 1.105f, 0.03f), new Vector3(0.16f, 0.17f, 0.15f), _crimson, 4, 7);
+                    Blob(new Vector3(-0.385f, 1.20f, 0.03f), new Vector3(0.11f, 0.05f, 0.07f), _leaf, 2, 5, Quaternion.Euler(0f, 0f, 28f));
+                    Blob(new Vector3(-0.295f, 1.205f, 0.03f), new Vector3(0.11f, 0.05f, 0.07f), _leaf, 2, 5, Quaternion.Euler(0f, 0f, -28f));
+                }
+            }
+
+            private void BuildBunny(bool floppy)
+            {
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    if (floppy && sign == 1)
+                    {
+                        // 蜜桃兔：右侧长耳外翻下垂（约 -115°），与晴空兔直立双耳形成轮廓差异。
+                        var rot = Quaternion.Euler(0f, 0f, -115f);
+                        var basePoint = new Vector3(0.26f, 0.98f, 0.02f);
+                        var center = basePoint + rot * new Vector3(0f, 0.28f, 0f);
+                        Blob(center, new Vector3(0.21f, 0.58f, 0.20f), _body, 6, 10, rot);
+                        Blob(center + rot * new Vector3(0f, 0.01f, 0.075f), new Vector3(0.105f, 0.38f, 0.10f), _innerEar, 5, 8, rot);
+                    }
+                    else
+                    {
+                        var rot = Quaternion.Euler(0f, 0f, -sign * 8f);
+                        var center = new Vector3(sign * 0.26f, 1.21f, 0f);
+                        Blob(center, new Vector3(0.22f, 0.68f, 0.20f), _body, 6, 10, rot);
+                        Blob(center + rot * new Vector3(0f, -0.03f, 0.075f), new Vector3(0.11f, 0.46f, 0.10f), _innerEar, 5, 8, rot);
+                    }
+                }
+                Blob(new Vector3(0f, 0.452f, 0.39f), new Vector3(0.28f, 0.20f, 0.18f), _cream, 5, 9);
+                Blob(new Vector3(0f, 0.50f, 0.47f), new Vector3(0.09f, 0.06f, 0.055f), _eye, 4, 7);
+                Blob(new Vector3(0f, 0.43f, 0.475f), new Vector3(0.026f, 0.034f, 0.02f), _eye, 2, 5);
+                Blob(new Vector3(-0.042f, 0.416f, 0.47f), new Vector3(0.03f, 0.028f, 0.02f), _eye, 2, 5);
+                Blob(new Vector3(0.042f, 0.416f, 0.47f), new Vector3(0.03f, 0.028f, 0.02f), _eye, 2, 5);
+                Blob(new Vector3(-0.036f, 0.396f, 0.462f), new Vector3(0.058f, 0.075f, 0.035f), _white, 2, 5); // 兔牙
+                Blob(new Vector3(0.036f, 0.396f, 0.462f), new Vector3(0.058f, 0.075f, 0.035f), _white, 2, 5);
+                Blob(new Vector3(0f, -0.24f, -0.43f), new Vector3(0.30f, 0.30f, 0.24f), _cream, 5, 9); // 大绒球尾巴
+                if (floppy)
+                {
+                    // 左耳根的糖果粉蝴蝶结
+                    Blob(new Vector3(-0.35f, 0.975f, 0.15f), new Vector3(0.15f, 0.10f, 0.07f), _blush, 3, 6, Quaternion.Euler(0f, 0f, -28f));
+                    Blob(new Vector3(-0.21f, 0.99f, 0.15f), new Vector3(0.15f, 0.10f, 0.07f), _blush, 3, 6, Quaternion.Euler(0f, 0f, 28f));
+                    Blob(new Vector3(-0.28f, 0.982f, 0.17f), new Vector3(0.075f, 0.075f, 0.06f), _cream, 2, 5);
+                }
+            }
+
+            private void BuildCat(bool starry)
+            {
+                float tipY = starry ? 1.42f : 1.36f;
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    // 尖耳：低面数圆锥，耳尖明显外倾；内耳是嵌在前侧的粉色小锥。
+                    Cone(new Vector3(sign * 0.26f, 0.88f, 0.02f), new Vector3(sign * 0.40f, tipY, 0.02f), 0.17f, _body, 8, 3);
+                    Cone(new Vector3(sign * 0.275f, 0.925f, 0.085f), new Vector3(sign * 0.375f, tipY - 0.10f, 0.075f), 0.095f, _innerEar, 6, 2);
+                }
+                Blob(new Vector3(0f, 0.45f, 0.385f), new Vector3(0.30f, 0.20f, 0.19f), _cream, 5, 9);
+                Blob(new Vector3(0f, 0.495f, 0.468f), new Vector3(0.085f, 0.058f, 0.05f), _blush, 4, 7); // 粉色小鼻
+                Blob(new Vector3(-0.045f, 0.405f, 0.462f), new Vector3(0.034f, 0.03f, 0.02f), _eye, 2, 5);
+                Blob(new Vector3(0.045f, 0.405f, 0.462f), new Vector3(0.034f, 0.03f, 0.02f), _eye, 2, 5);
+                // 胡须每侧两根，细长伸出脸侧，是猫的第二个识别点。
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    Blob(new Vector3(sign * 0.47f, 0.545f, 0.36f), new Vector3(0.38f, 0.035f, 0.035f), _cream, 2, 5, Quaternion.Euler(0f, 0f, sign * 9f));
+                    Blob(new Vector3(sign * 0.47f, 0.465f, 0.36f), new Vector3(0.38f, 0.035f, 0.035f), _cream, 2, 5, Quaternion.Euler(0f, 0f, -sign * 7f));
+                }
+                // 长尾巴从右后方绕起，尾尖奶油色。
+                var tail = new[]
+                {
+                    new Vector3(0.32f, -0.34f, -0.34f), new Vector3(0.46f, -0.24f, -0.42f), new Vector3(0.57f, -0.10f, -0.44f),
+                    new Vector3(0.64f, 0.04f, -0.42f), new Vector3(0.67f, 0.18f, -0.38f), new Vector3(0.68f, 0.31f, -0.32f)
+                };
+                float[] sizes = { 0.20f, 0.21f, 0.20f, 0.19f, 0.18f, 0.17f };
+                for (int i = 0; i < tail.Length; i++)
+                    Blob(tail[i], Vector3.one * sizes[i], i == tail.Length - 1 ? _cream : _body, 4, 7);
+                if (starry)
+                {
+                    // 星夜猫：额头一枚金色四角星（两片薄椭球交叉）。
+                    var star = new Vector3(0f, 0.86f, 0.322f);
+                    Blob(star, new Vector3(0.16f, 0.045f, 0.05f), _gold, 2, 5, Quaternion.Euler(0f, 0f, 45f));
+                    Blob(star, new Vector3(0.16f, 0.045f, 0.05f), _gold, 2, 5, Quaternion.Euler(0f, 0f, -45f));
+                }
+            }
+
+            private void BuildPig()
+            {
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    // 垂耳：从头顶两侧向外下方耷拉，耳朵旋转约 42°。
+                    var rot = Quaternion.Euler(0f, 0f, sign * 42f);
+                    var basePoint = new Vector3(sign * 0.31f, 0.84f, 0.03f);
+                    var center = basePoint + rot * new Vector3(0f, -0.10f, 0f);
+                    Blob(center, new Vector3(0.21f, 0.38f, 0.14f), _body, 5, 8, rot);
+                    Blob(center + new Vector3(0f, -0.02f, 0.062f), new Vector3(0.12f, 0.23f, 0.07f), _innerEar, 4, 6, rot);
+                }
+                // 圆圆的粉色猪鼻 + 两个深色鼻孔，是最醒目的正面识别点。
+                Blob(new Vector3(0f, 0.475f, 0.44f), new Vector3(0.34f, 0.25f, 0.19f), _snout, 6, 10);
+                Blob(new Vector3(-0.07f, 0.49f, 0.535f), new Vector3(0.06f, 0.085f, 0.035f), _eye, 3, 6);
+                Blob(new Vector3(0.07f, 0.49f, 0.535f), new Vector3(0.06f, 0.085f, 0.035f), _eye, 3, 6);
+                // 卷卷尾巴：右后侧一圈小绒球。
+                Blob(new Vector3(0.38f, -0.12f, -0.32f), new Vector3(0.17f, 0.16f, 0.15f), _body, 3, 6);
+                for (int i = 0; i < 7; i++)
+                {
+                    float a = i * Mathf.PI * 2f / 7f + 0.5f;
+                    var p = new Vector3(0.50f + Mathf.Cos(a) * 0.015f, -0.10f + Mathf.Cos(a) * 0.10f, -0.34f + Mathf.Sin(a) * 0.10f);
+                    Blob(p, new Vector3(0.14f, 0.14f, 0.14f), _body, 3, 6);
+                }
+            }
+
+            private void BuildPenguin()
+            {
+                // 无耳；橙色上喙更大、下喙略暗，头顶两撮呆毛。
+                Cone(new Vector3(0f, 0.50f, 0.36f), new Vector3(0f, 0.455f, 0.62f), 0.135f, _orange, 8, 3);
+                Cone(new Vector3(0f, 0.44f, 0.37f), new Vector3(0f, 0.42f, 0.565f), 0.085f, _orangeDark, 6, 2);
+                Blob(new Vector3(-0.10f, 0.985f, 0.03f), new Vector3(0.13f, 0.15f, 0.12f), _body, 3, 6, Quaternion.Euler(0f, 0f, 18f));
+                Blob(new Vector3(0.10f, 0.985f, 0.03f), new Vector3(0.13f, 0.15f, 0.12f), _body, 3, 6, Quaternion.Euler(0f, 0f, -18f));
+                Blob(new Vector3(0f, -0.36f, -0.40f), new Vector3(0.18f, 0.16f, 0.14f), _body, 3, 6); // 小尾羽
+            }
+
+            /// <summary>金色小皇冠：软圆冠带 + 5 个圆锥尖 + 冠尖圆珠 + 正面宝石，全部用顶点色嵌在同一网格里。</summary>
+            private void Crown(float bandCenterY, bool royal)
+            {
+                float r = royal ? 0.205f : 0.185f;
+                Blob(new Vector3(0f, bandCenterY, 0f), new Vector3(r * 2.1f, 0.15f, r * 2.1f), _gold, 4, 10);
+                for (int i = 0; i < 5; i++)
+                {
+                    float a = Mathf.PI * 0.5f + i * Mathf.PI * 2f / 5f; // 第一个尖朝正前（+Z），与五官同侧
+                    float cx = Mathf.Cos(a), cz = Mathf.Sin(a);
+                    float rr = r * 0.72f;
+                    bool front = i == 0;
+                    float tipY = bandCenterY + (front ? (royal ? 0.30f : 0.26f) : (royal ? 0.22f : 0.19f));
+                    var basePoint = new Vector3(cx * rr, bandCenterY + 0.04f, cz * rr);
+                    var tip = new Vector3(cx * rr * 1.1f, tipY, cz * rr * 1.1f);
+                    Cone(basePoint, tip, 0.052f, front ? _lightGold : _gold, 5, 2);
+                    Blob(tip, new Vector3(0.065f, 0.065f, 0.065f), _lightGold, 2, 5);
+                }
+                Blob(new Vector3(0f, bandCenterY + 0.015f, r * 1.02f + 0.035f), new Vector3(0.085f, 0.10f, 0.06f), royal ? _crimson : _sky, 3, 6);
+            }
+
+            /// <summary>椭球绒球：position 为球心，rotation 默认无；size 为直径。</summary>
+            private void Blob(Vector3 position, Vector3 size, Color color, int rings, int segments, Quaternion rotation)
+            {
+                int start = Vertices.Count;
+                for (int y = 0; y <= rings; y++)
+                {
+                    float phi = Mathf.PI * y / rings;
+                    float sinPhi = Mathf.Sin(phi), cosPhi = Mathf.Cos(phi);
+                    for (int x = 0; x <= segments; x++)
+                    {
+                        float theta = Mathf.PI * 2f * x / segments;
+                        var direction = new Vector3(sinPhi * Mathf.Cos(theta), cosPhi, sinPhi * Mathf.Sin(theta));
+                        Vertices.Add(position + rotation * (Vector3.Scale(direction, size) * 0.5f));
+                        Normals.Add(rotation * new Vector3(direction.x / size.x, direction.y / size.y, direction.z / size.z).normalized);
+                        Colors.Add(color);
+                        if (y < rings && x < segments)
+                        {
+                            int a = start + y * (segments + 1) + x, b = a + segments + 1;
+                            // 极点处省掉面积为 0 的三角形（顶点仍保留，绕序不变）。
+                            if (y > 0) { Triangles.Add(a); Triangles.Add(a + 1); Triangles.Add(b); }
+                            if (y < rings - 1) { Triangles.Add(a + 1); Triangles.Add(b + 1); Triangles.Add(b); }
+                        }
+                    }
+                }
+            }
+
+            private void Blob(Vector3 position, Vector3 size, Color color, int rings, int segments)
+            {
+                Blob(position, size, color, rings, segments, Quaternion.identity);
+            }
+
+            /// <summary>尖锥（猫耳/喙/皇冠尖）：从 baseCenter 到 tip，底面嵌进主体，不封底。绕序与椭球一致，朝外可见。</summary>
+            private void Cone(Vector3 baseCenter, Vector3 tip, float baseRadius, Color color, int segments, int rings)
+            {
+                Vector3 axis = tip - baseCenter;
+                float height = axis.magnitude;
+                if (height < 0.0001f) return;
+                Vector3 up = axis / height;
+                Vector3 reference = Mathf.Abs(up.y) > 0.95f ? Vector3.forward : Vector3.up;
+                Vector3 forward = Vector3.Cross(up, reference).normalized;
+                Vector3 right = Vector3.Cross(forward, up);
+                int start = Vertices.Count;
+                for (int y = 0; y <= rings; y++)
+                {
+                    float t = (float)y / rings;
+                    float radius = baseRadius * (1f - t);
+                    for (int x = 0; x <= segments; x++)
+                    {
+                        float theta = Mathf.PI * 2f * x / segments;
+                        Vector3 radial = right * Mathf.Cos(theta) + forward * Mathf.Sin(theta);
+                        Vertices.Add(baseCenter + axis * t + radial * radius);
+                        Normals.Add(t >= 0.999f ? up : (radial * height + up * baseRadius).normalized);
+                        Colors.Add(color);
+                        if (y < rings && x < segments)
+                        {
+                            int a = start + y * (segments + 1) + x, b = a + segments + 1;
+                            Triangles.Add(a); Triangles.Add(a + 1); Triangles.Add(b);
+                            if (y < rings - 1) { Triangles.Add(a + 1); Triangles.Add(b + 1); Triangles.Add(b); }
+                        }
                     }
                 }
             }
