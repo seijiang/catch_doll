@@ -1,17 +1,17 @@
 // HUD/抽卡 UI 逻辑检查（隔离 HUD，不改正式存档）。前置：setup-100.csx。
-// 运行方式：本文件为可读源；execute_code 运行同目录 check-run.csx（make-check-run.py 生成的紧凑版，task-19 约 42.1K 字符 / 46.1KB）。
+// 运行方式：本文件为可读源；execute_code 运行同目录 check-run.csx（make-check-run.py 生成的紧凑版，task-21 约 46.1K 字符 / 50.2KB）。
 // 只做去注释/空白 + 局部变量短名化 + 高频前缀换短调用（FC/TS/MN/MX/AB/RI/AP/IN/IX），字符串与断言逻辑逐字不变。
 // 拆分（task-19 起 3 份 run，各 ≤47K 字符，建议同一 Play 内按顺序跑）：
-//   1) check-run.csx（本文件，基数断言：开盒/抽卡/商店/暂停菜单+嵌套音效设置/操作说明/图鉴/圆角/进度条）——预计 95 PASS；
-//   2) check-menu.csx → check-menu-run.csx（开始页/设置菜单/操作说明/嵌套音效设置/ESC 链/共用引擎/开始游戏）——预计 16 PASS；
-//   3) check-roam.csx → check-roam-run.csx（自由区 HUD/入口/1亿钥匙/大门序列）——预计 16 PASS；合计预计 127 PASS。
+//   1) check-run.csx（本文件，基数断言：开盒/抽卡/商店/暂停菜单+嵌套音效设置/操作说明/图鉴/入口标签深底浅字/圆角/进度条）——预计 96 PASS；
+//   2) check-menu.csx → check-menu-run.csx（开始页/设置菜单/操作说明/嵌套音效设置/ESC 链/共用引擎/开始游戏 + 开盒按钮 单抽/十连/全开 状态与全开 9/2/10/140 张）——预计 22 PASS；
+//   3) check-roam.csx → check-roam-run.csx（自由区 HUD/入口/自由区全开/1亿钥匙/大门序列）——预计 17 PASS；合计预计 135 PASS。
 // 其它脚本（single-detail.csx 等）不需要一起跑；生成器：python .tools/ui-boutique/make-check-run.py（一次生成三份 run）。
 // 覆盖：奶油草莓改版 —— 100连开卡顺序/描述隐藏但数据完整/无形态品相/无统计条/无NEW/文字溢出/滚到底；
 // 操作说明=键帽+鼠标/拖拽/滚轮图标+短描述键位表（2列×4行，无开盒/商店项）；圆角九宫格自适应（Sliced+fillCenter、有效border≤min边/2、Track/Fill/按钮/面板改尺寸自动更新）；
 // 目标进度条=Sliced胶囊+锚点（非Filled，0/1/50/100%圆角自然）；
-// 单开居中+完整描述；详情浮层只留右上角关闭（无空白关闭/无提示）；顶栏精简（无副题/旧按钮）；
-// 右下角双入口 BoxEntry/ShopEntry 标签/徽标/互不重叠且不挡摇杆下爪；两入口各开共享双Tab并定位对应Tab；
-// 商店精简（名称/等级/效果/价格；道具无Tag无长描述）；开盒Tab十连进全屏舞台；入仓 token/徽标/脉冲；
+// 单抽居中+完整描述；详情浮层只留右上角关闭（无空白关闭/无提示）；顶栏精简（无副题/旧按钮）；
+// 右下角双入口 BoxEntry/ShopEntry 标签/徽标/互不重叠且不挡摇杆下爪；入口标签深可可圆角底+奶油白字（BoxEntryLabelBg/ShopEntryLabelBg，96×30，位于图标下方、不挡点击、对比>4.5）；
+// 两入口各开共享双Tab并定位对应Tab；开盒按钮=单抽/十连/全开（新文案；全开/十连状态在 check-menu / check-roam 验证）；开盒Tab十连进全屏舞台；入仓 token/徽标/脉冲；
 // 暂停菜单：音效设置按钮 PauseAudio（无内联滑条）+ 嵌套 AudioSettingsModal（标题/音效标签/0–100滑条/返回；默认80/0静音/重开读值）
 //           + 图鉴/操作说明一行；操作说明开/关/ESC 回暂停；暂停→音效设置保持 timeScale=0、关闭/ESC 回暂停；
 // 暂停菜单图鉴（无重新开始按钮）、图鉴详情只留关闭、关闭回暂停（timeScale 保持 0）、重开确认框最上层、继续恢复；
@@ -113,7 +113,7 @@ foreach (var tx in g.cardsPanel.GetComponentsInChildren<TMPro.TMP_Text>(true))
 }
 lines.Add((descOk ? "PASS" : "FAIL") + " 100张卡片描述数据与 item.desc 一致（隐藏但可进详情）");
 lines.Add((noFormOk && gachaTextNoForm ? "PASS" : "FAIL") + " 100张卡片无形态/品相：无 FormPill/FormLabel/FormAura、无形态/品相/成色/全新品文案，类别=item.category" + formBad);
-lines.Add((compactOk ? "PASS" : "FAIL") + " 十连/百连卡面只留 星级/名称/价格（类别与描述隐藏、无NEW标签、星级药丸加宽占满顶部）" + compactBad);
+lines.Add((compactOk ? "PASS" : "FAIL") + " 十连/全开卡面只留 星级/名称/价格（类别与描述隐藏、无NEW标签、星级药丸加宽占满顶部）" + compactBad);
 float minPillR = 999f, minCardName = 999f;
 foreach (var c in g.Cards) { minPillR = UnityEngine.Mathf.Min(minPillR, c.rarityText.fontSizeMax); minCardName = UnityEngine.Mathf.Min(minCardName, c.nameText.fontSizeMax); }
 lines.Add((minPillR >= 16f && minCardName >= 25f ? "PASS" : "FAIL") + " 100连药丸/名称字号：星级≥16 名称≥25（实测 " + minPillR.ToString("F1") + "/" + minCardName.ToString("F1") + "）");
@@ -165,13 +165,13 @@ if (g.cardsScrollRect != null && g.Cards.Count > 0)
     float lastTop = g.cardsScrollRect.viewport.InverseTransformPoint(corners[2]).y;
     var view = g.cardsScrollRect.viewport.rect;
     bool visible = lastBottom >= view.yMin - 2 && lastTop <= view.yMax + 2;
-    lines.Add((visible ? "PASS" : "FAIL") + " 百连滚到底最后一张完整可见 bottom=" + lastBottom.ToString("F1") + " top=" + lastTop.ToString("F1") + " view=" + view);
+    lines.Add((visible ? "PASS" : "FAIL") + " 全开/100连滚到底最后一张完整可见 bottom=" + lastBottom.ToString("F1") + " top=" + lastTop.ToString("F1") + " view=" + view);
     g.cardsScrollRect.StopMovement(); g.cardsScrollRect.verticalNormalizedPosition = 1;
 }
 
 lines.Add(scanRounded(go.transform, "抽卡/100连"));
 
-// 2) 单开：一次结算、重复打开被拒、关闭两次不重付；同时只读校验保底计数仍在推进（10抽5★/45抽6★，界面不显示）
+// 2) 单抽：一次结算、重复打开被拒、关闭两次不重付；同时只读校验保底计数仍在推进（10抽5★/45抽6★，界面不显示）
 g.Close();
 int beforeOpened = store.State.totalOpened;
 int pity5Before = store.State.pity5Counter, pity6Before = store.State.pity6Counter;
@@ -188,25 +188,25 @@ bool pityAdvanceOk = o1 && pityResult != null
     && pity5After >= 0 && pity5After <= 9 && pity6After >= 0 && pity6After <= 44;
 g.Close(); g.Close();
 bool once = o1 && !doubleOpen && store.State.money == moneyAfterOpen && store.State.totalOpened == beforeOpened + 1;
-lines.Add((once ? "PASS" : "FAIL") + " 单开一次结算/重复OpenBatch被拒/关闭两次不重付 spentOpened=" + (store.State.totalOpened - beforeOpened));
+lines.Add((once ? "PASS" : "FAIL") + " 单抽一次结算/重复OpenBatch被拒/关闭两次不重付 spentOpened=" + (store.State.totalOpened - beforeOpened));
 lines.Add((pityAdvanceOk ? "PASS" : "FAIL") + " 保底计数仍推进（不显示，仅数值）：5★/6★ 计数 " + pity5Before + "/" + pity6Before + "→" + pity5After + "/" + pity6After + "（本次★" + (pityResult != null ? ((int)pityResult.rarity).ToString() : "?") + "，10抽5★/45抽6★规则保留）");
 lines.Add((g.Cards.Count == 0 ? "PASS" : "FAIL") + " 关闭后旧卡片已清理");
 
-// 3) 单开居中 + 完整描述 + 详情只留右上角关闭（无空白关闭/无提示）
+// 3) 单抽居中 + 完整描述 + 详情只留右上角关闭（无空白关闭/无提示）
 g.OpenBatch(1); g.TriggerDollBurst(); g.SkipPresentation(); UnityEngine.Canvas.ForceUpdateCanvases();
 var single = g.Cards[0];
 var srt = single.transform as UnityEngine.RectTransform;
 var center = g.cardsScrollRect.viewport.InverseTransformPoint(srt.TransformPoint(srt.rect.center));
-lines.Add((UnityEngine.Mathf.Abs(center.y) < 1f ? "PASS" : "FAIL") + " 单开卡在视口垂直居中 偏移=" + center.y.ToString("F2"));
+lines.Add((UnityEngine.Mathf.Abs(center.y) < 1f ? "PASS" : "FAIL") + " 单抽卡在视口垂直居中 偏移=" + center.y.ToString("F2"));
 bool singleNoForm = single.transform.Find("CardVisual/FrontEdge/FormPill") == null && single.transform.Find("CardVisual/FrontEdge/FormLabel") == null && single.transform.Find("CardVisual/FormAura") == null;
 bool singleFull = single.descText != null && single.descText.gameObject.activeSelf && single.descText.text == single.Result.item.desc
     && single.conditionText != null && single.conditionText.gameObject.activeSelf && single.conditionText.text == single.Result.item.category && singleNoForm;
-lines.Add((singleFull ? "PASS" : "FAIL") + " 单开卡保留完整描述与类别（=item.category，无形态/品相）=" + single.descText.text.Length + "字/" + (single.conditionText != null ? single.conditionText.text : "?"));
+lines.Add((singleFull ? "PASS" : "FAIL") + " 单抽卡保留完整描述与类别（=item.category，无形态/品相）=" + single.descText.text.Length + "字/" + (single.conditionText != null ? single.conditionText.text : "?"));
 var lateMethod = typeof(CatchDoll.UI.HoloCardItem).GetMethod("LateUpdate", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 if (lateMethod != null) lateMethod.Invoke(single, null);
 float sR = single.rarityText.fontSizeMax, sN = single.nameText.fontSizeMax, sP = single.priceText.fontSizeMax;
 bool singleFontOk = sR >= 20f && sN >= 36f && sP >= 42f && single.descText.fontSizeMax >= 18f && single.descText.fontSizeMin >= 14f && single.conditionText.fontSizeMax >= 16f;
-lines.Add((singleFontOk ? "PASS" : "FAIL") + " 单开字号：星级/名/价/描述/类别 " + sR.ToString("F1") + "/" + sN.ToString("F1") + "/" + sP.ToString("F1") + "/" + single.descText.fontSizeMax.ToString("F1") + "（min " + single.descText.fontSizeMin.ToString("F1") + "）/" + single.conditionText.fontSizeMax.ToString("F1"));
+lines.Add((singleFontOk ? "PASS" : "FAIL") + " 单抽字号：星级/名/价/描述/类别 " + sR.ToString("F1") + "/" + sN.ToString("F1") + "/" + sP.ToString("F1") + "/" + single.descText.fontSizeMax.ToString("F1") + "（min " + single.descText.fontSizeMin.ToString("F1") + "）/" + single.conditionText.fontSizeMax.ToString("F1"));
 if (single.onDetailsRequested != null) single.onDetailsRequested(single);
 var detail = UnityEngine.GameObject.Find("CardDetailOverlay");
 lines.Add((detail != null ? "PASS" : "FAIL") + " 点击已翻开卡片打开详情浮层");
@@ -302,6 +302,67 @@ var badgeText = badgeTf != null ? badgeTf.GetComponent<TMPro.TMP_Text>() : null;
 int pendingNow = store.State.dollStash.Count;
 bool entryOk = boxEntry != null && shopEntry != null && boxLabelText != null && shopLabelText != null && boxLabelText.text == "开盒" && shopLabelText.text == "商店" && badgeText != null && badgeText.text == pendingNow.ToString();
 lines.Add((entryOk ? "PASS" : "FAIL") + " 双入口 BoxEntry(开盒)/ShopEntry(商店) 徽标==待开启数(" + pendingNow + ") 徽标=" + (badgeText != null ? badgeText.text : "<null>") + " 标签=" + (boxLabelText != null ? boxLabelText.text : "?") + "/" + (shopLabelText != null ? shopLabelText.text : "?"));
+// 入口标签深色胶囊底：BoxEntryLabelBg/ShopEntryLabelBg = 深可可 Pill(α0.90)+奶油白字(KuaiLe 20)，位于图标正下方 96×30；
+// 底/字不接射线、不挡图标/入口命中区/摇杆/下爪/KeyBadge；底先画、字在上，底/字对比度明显（>4.5）。
+var boxBgTf = safe != null ? safe.Find("EntryDock/BoxEntryLabelBg") : null;
+var shopBgTf = safe != null ? safe.Find("EntryDock/ShopEntryLabelBg") : null;
+var boxBgImg = boxBgTf != null ? boxBgTf.GetComponent<UnityEngine.UI.Image>() : null;
+var shopBgImg = shopBgTf != null ? shopBgTf.GetComponent<UnityEngine.UI.Image>() : null;
+System.Func<float, float> lin = v => v <= 0.03928f ? v / 12.92f : UnityEngine.Mathf.Pow((v + 0.055f) / 1.055f, 2.4f);
+System.Func<UnityEngine.Color, float> lum = c => 0.2126f * lin(c.r) + 0.7152f * lin(c.g) + 0.0722f * lin(c.b);
+float boxContrast = boxBgImg != null && boxLabelText != null ? (UnityEngine.Mathf.Max(lum(boxBgImg.color), lum(boxLabelText.color)) + 0.05f) / (UnityEngine.Mathf.Min(lum(boxBgImg.color), lum(boxLabelText.color)) + 0.05f) : 0f;
+float shopContrast = shopBgImg != null && shopLabelText != null ? (UnityEngine.Mathf.Max(lum(shopBgImg.color), lum(shopLabelText.color)) + 0.05f) / (UnityEngine.Mathf.Min(lum(shopBgImg.color), lum(shopLabelText.color)) + 0.05f) : 0f;
+bool labelBgOk = boxBgTf != null && shopBgTf != null && boxBgImg != null && shopBgImg != null && boxLabelText != null && shopLabelText != null && boxLabel != null && shopLabel != null && canvasRt != null && boxRt != null && shopRt != null;
+bool labelStyleOk = false, labelPosOk = false, labelClickOk = false; string labelBgDetail = "";
+if (labelBgOk)
+{
+    labelStyleOk = true;
+    foreach (var bg in new[] { boxBgImg, shopBgImg })
+    {
+        var bgTf = bg.rectTransform;
+        labelStyleOk &= bg.sprite == CatchDoll.UI.GachaVisualStyle.Pill && bg.type == UnityEngine.UI.Image.Type.Sliced && bg.GetComponent<CatchDoll.UI.RoundedSliceFitter>() != null && !bg.raycastTarget
+            && bg.color.r < 0.35f && bg.color.g < 0.30f && bg.color.b < 0.30f && bg.color.a >= 0.85f && bg.color.a <= 0.95f
+            && bgTf.rect.width >= 92f && bgTf.rect.width <= 100f && bgTf.rect.height >= 30f && bgTf.rect.height <= 32f;
+    }
+    foreach (var lt in new[] { boxLabelText, shopLabelText }) labelStyleOk &= isKuaiLe(lt) && lt.fontSizeMax >= 20f && lt.color.r > 0.9f && lt.color.g > 0.9f && lt.color.b > 0.85f && !lt.raycastTarget;
+    var bb2 = UnityEngine.RectTransformUtility.CalculateRelativeRectTransformBounds(canvasRt, boxBgTf);
+    var sb2 = UnityEngine.RectTransformUtility.CalculateRelativeRectTransformBounds(canvasRt, shopBgTf);
+    var lb2 = UnityEngine.RectTransformUtility.CalculateRelativeRectTransformBounds(canvasRt, boxLabel);
+    var rb2 = UnityEngine.RectTransformUtility.CalculateRelativeRectTransformBounds(canvasRt, shopLabel);
+    // 入口/操控区按自身 Rect 判定命中区；不能把子物体（图标柔光/徽标/键帽）算进去，否则会把视觉光环误当点击区。
+    System.Func<UnityEngine.RectTransform, UnityEngine.Bounds> hitBounds = rt =>
+    {
+        var cs = new UnityEngine.Vector3[4]; rt.GetWorldCorners(cs);
+        for (int i = 0; i < 4; i++) cs[i] = canvasRt.InverseTransformPoint(cs[i]);
+        var bnd = new UnityEngine.Bounds(cs[0], UnityEngine.Vector3.zero);
+        for (int i = 1; i < 4; i++) bnd.Encapsulate(cs[i]);
+        return bnd;
+    };
+    var entryB = hitBounds(boxRt);
+    var shopB = hitBounds(shopRt);
+    var dropB = hitBounds(dropRt);
+    var joyB = hitBounds(joyRt);
+    var entryDockTf0 = safe != null ? safe.Find("EntryDock") : null;
+    var edB = entryDockTf0 != null ? UnityEngine.RectTransformUtility.CalculateRelativeRectTransformBounds(canvasRt, entryDockTf0) : new UnityEngine.Bounds();
+    var kbTf0 = findDeep(safe, "KeyBadge");
+    var kbB = kbTf0 is UnityEngine.RectTransform kbRt0 ? hitBounds(kbRt0) : new UnityEngine.Bounds();
+    var cb0 = canvasRt.rect;
+    bool inCanvas = cb0.xMin <= bb2.min.x + 0.5f && cb0.xMax >= bb2.max.x - 0.5f && cb0.yMin <= bb2.min.y + 0.5f && cb0.yMax >= bb2.max.y - 0.5f
+        && cb0.xMin <= sb2.min.x + 0.5f && cb0.xMax >= sb2.max.x - 0.5f && cb0.yMin <= sb2.min.y + 0.5f && cb0.yMax >= sb2.max.y - 0.5f;
+    bool inDock = edB.min.x <= bb2.min.x + 1f && edB.max.x >= bb2.max.x - 1f && edB.min.y <= bb2.min.y + 1f && edB.max.y >= bb2.max.y - 1f
+        && edB.min.x <= sb2.min.x + 1f && edB.max.x >= sb2.max.x - 1f && edB.min.y <= sb2.min.y + 1f && edB.max.y >= sb2.max.y - 1f;
+    bool belowIcon = bb2.max.y <= entryB.min.y + 0.5f && sb2.max.y <= shopB.min.y + 0.5f;
+    bool labelOnBg = lb2.min.x >= bb2.min.x - 1f && lb2.max.x <= bb2.max.x + 1f && lb2.min.y >= bb2.min.y - 1f && lb2.max.y <= bb2.max.y + 1f
+        && rb2.min.x >= sb2.min.x - 1f && rb2.max.x <= sb2.max.x + 1f && rb2.min.y >= sb2.min.y - 1f && rb2.max.y <= sb2.max.y + 1f;
+    bool order = boxBgTf.parent != null && boxBgTf.parent == boxLabel.parent && boxBgTf.parent.name == "EntryDock" && boxBgTf.GetSiblingIndex() < boxLabel.GetSiblingIndex()
+        && shopBgTf.parent != null && shopBgTf.parent == shopLabel.parent && shopBgTf.parent.name == "EntryDock" && shopBgTf.GetSiblingIndex() < shopLabel.GetSiblingIndex();
+    labelPosOk = inCanvas && inDock && belowIcon && labelOnBg && order;
+    labelClickOk = !bb2.Intersects(entryB) && !sb2.Intersects(shopB) && !bb2.Intersects(dropB) && !sb2.Intersects(dropB) && !bb2.Intersects(joyB) && !sb2.Intersects(joyB)
+        && !bb2.Intersects(kbB) && !sb2.Intersects(kbB) && !boxBgImg.raycastTarget && !shopBgImg.raycastTarget && !boxLabelText.raycastTarget && !shopLabelText.raycastTarget;
+    labelBgDetail = "bg=" + ((UnityEngine.RectTransform)boxBgTf).rect.width.ToString("F0") + "×" + ((UnityEngine.RectTransform)boxBgTf).rect.height.ToString("F0") + " α=" + boxBgImg.color.a.ToString("F2") + " 对比=盒" + boxContrast.ToString("F1") + "/店" + shopContrast.ToString("F1")
+        + " 图标下方=" + belowIcon + " 字在底上=" + labelOnBg + " 层序=" + order + " 画布内=" + inCanvas + " 不挡点击=" + labelClickOk;
+}
+lines.Add((labelBgOk && labelStyleOk && labelPosOk && labelClickOk && boxContrast >= 4.5f && shopContrast >= 4.5f ? "PASS" : "FAIL") + " 入口标签深底浅字：BoxEntryLabelBg/ShopEntryLabelBg 深可可 Pill+奶油字 KuaiLe20、96×30 在图标正下方、不挡图标/入口/摇杆/下爪/KeyBadge（" + labelBgDetail + "）");
 var openTabTf0 = safe != null ? safe.Find("BoxShopModal/Sheet/SheetBody/OpenTabContent") : null;
 var stashCountTf = openTabTf0 != null ? findDeep(openTabTf0, "StashCount") : null;
 var stashEmptyTf = openTabTf0 != null ? findDeep(openTabTf0, "StashEmpty") : null;

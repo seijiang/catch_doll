@@ -14,3 +14,9 @@ PASS 音效设置「返回」/ESC/重开读值：返回→设置面板、引擎=
 PASS 开始页 ESC 顺序：AudioSettings → 设置 → 开始页（逐层关闭、开始按钮恢复可点、非暂停/timeScale=0；audio=True 关audio=True 关设置=True）
 PASS 开始游戏：StartGame 点击进入游戏、菜单收起、非暂停、timeScale 恢复=1
 PASS 两入口共用引擎：开始页设 35 → 暂停→音效设置读 35（实测 35、回暂停 timeScale=0）→ 恢复原值并继续游戏（paused=False timeScale=1）
+PASS 开盒空仓：OpenOne/OpenTen/OpenHundred=单抽/十连/全开，全禁用+变暗(α≈0.45)，触发十连/全开不开卡（文本=单抽/十连/全开 α=0.45/0.45/0.45 打开=False）
+PASS 待开启=1：单抽/全开亮可用、十连禁用变暗(α=0.45)；直接触发十连不开；单抽开 1 张（卡片=1 批次模式=1 诊断=True）
+PASS 待开启=9：全开一次开完 9 张（卡片=9 模式=9 诊断=True 再拆隐藏=True 收钱加宽=True）、十连保持禁用变暗
+PASS 待开启=10：十连恢复亮可点；暂停/大门序列全禁用变暗→恢复可用；十连开 10 张（卡片=10 模式=10 诊断=True 再拆隐藏=True pause暗=True gate暗=True）
+PASS 待开启=12：十连开 10 → 再拆「2 件」可用、收钱在右；全开开完余下 2 张（卡片=2 模式=2 再拆隐藏=True 收钱加宽=True）
+PASS 待开启=140：全开一次开完 140 张（卡片=140 模式=140 诊断=True 再拆隐藏=True）、滚到底末张完整可见=True（>100 滚动正常）

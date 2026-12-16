@@ -58,6 +58,8 @@ namespace CatchDoll.UI
         public bool IsKeyBadgeVisible => _keyBadge != null && _keyBadge.activeInHierarchy;
         private Image _escapeFill;
         private Button _open1, _open10, _open100, _pauseCollectionButton, _pauseHelpButton;
+        private CanvasGroup _open1Group, _open10Group, _open100Group;
+        private Image _boxLabelBg, _shopLabelBg;
         private GameObject _boxShopModal, _collectionModal, _helpModal, _victoryModal, _confirmModal, _feverBadge;
         // 抓取专用控件（仅抓取区显示；自由区隐藏，但顶栏/入口/钥匙槽保留）
         private GameObject _movementDock, _dropDock;
@@ -257,25 +259,39 @@ namespace CatchDoll.UI
             // 保底提示已按用户要求从界面移除（5★/6★ 保底机制与计数仍由 GameStore 在抽卡时维护，不在任何界面显示）。
             if (_feverText != null) _feverText.text = $"幸运加成剩余 {state.feverCharges} 抽";
             if (_feverBadge != null) _feverBadge.SetActive(state.feverCharges > 0);
-            // 音量标签/滑条由暂停菜单的 0–100 滑条负责（见 SyncVolumeFromEngine / OnVolumeChanged），这里不再更新旧开关文案。
+            // 音量标签/滑条由嵌套 AudioSettingsModal 负责（见 SyncAudioFromEngine / OnAudioVolumeChanged），这里不再更新旧开关文案。
             // 暂停菜单「图鉴」按钮：中文标签用快乐体、数量（N/48）用 Noto 粗体（两节点并排）。
             if (_collectionCount != null) _collectionCount.text = $"{_store.UnlockedCollectionCount}/{CollectibleDatabase.AllItems.Count}";
             if (_boxBadgeText != null) _boxBadgeText.text = pending.ToString();
             if (_boxBadgeBg != null) _boxBadgeBg.gameObject.SetActive(hasDolls);
-            // 开盒/十连/百开在自由区与抓取区都可用（不再要求 _clawMode）；空仓或暂停/大门序列时禁用。
+            // 单抽/十连/全开：自由区与抓取区都可用（不再要求 _clawMode）；空仓、暂停、大门序列时全部禁用并明显变暗。
+            // 十连需要仓库至少有 10 只：pending<10 时禁用+变暗，pending>=10 恢复亮/可点；单抽/全开在 pending>=1 时可用。
             bool available = pending > 0 && _started && !_paused && !_gateSequence;
-            if (_open1 != null) _open1.interactable = available;
-            if (_open10 != null) _open10.interactable = available;
-            if (_open100 != null) _open100.interactable = available;
+            bool canTen = available && pending >= 10;
+            ApplyOpenButtonState(_open1, _open1Group, available);
+            ApplyOpenButtonState(_open10, _open10Group, canTen);
+            ApplyOpenButtonState(_open100, _open100Group, available);
             if (Active(_boxShopModal) && _boxShopTab == 1) RebuildShopContent();
             if (Active(_collectionModal)) RebuildCollectionContent();
             RefreshEntryVisual();
+        }
+        /// <summary>开盒按钮可用/禁用态：interactable + CanvasGroup alpha（禁用 0.45 明显变暗，可用 1 恢复）；返回可用态。</summary>
+        private static bool ApplyOpenButtonState(Button button, CanvasGroup group, bool enabled)
+        {
+            if (button != null) button.interactable = enabled;
+            if (group != null) { group.alpha = enabled ? 1f : 0.45f; group.interactable = enabled; }
+            return enabled;
         }
         public void OpenGacha(int count)
         {
             // 自由区也能开盒/抽卡（去掉 _clawMode 限制）；大门开启序列/暂停/其他弹层时拒绝。
             if (!_started || _paused || _gateSequence || _gachaStage == null || Active(_confirmModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal)) return;
-            if (_store != null && _store.State.dollStash.Count <= 0)
+            int pendingNow = _store != null ? _store.State.dollStash.Count : 0;
+            if (count <= 0) return;
+            // 十连门槛：不足 10 只时十连按钮禁用+变暗，真实点击不会触发；即使直接调用 OpenGacha(10) 也不放行（含空仓，直接忽略不弹错）。
+            // （全开传的是当前 pending：pending 恰为 10 时与十连同样满足 ≥10；pending<10 时传的是实际数量，不走十连门槛。）
+            if (count == 10 && pendingNow < 10) return;
+            if (pendingNow <= 0)
             {
                 ShowToast("还没有娃娃，先去抓一只", GalleryUI.Mint);
                 return;
@@ -312,6 +328,7 @@ namespace CatchDoll.UI
             _menuRoot.gameObject.SetActive(true);
             _startMenu.SetActive(true);
             if (_pauseMenu != null) _pauseMenu.SetActive(false);
+            RefreshHUD(); // started=false → 开盒按钮全部禁用+变暗（available 含 started）
             SetStartButtonsInteractable(true);
             LockInputs();
         }
@@ -612,6 +629,7 @@ namespace CatchDoll.UI
             if (_roamPrompt != null) _roamPrompt.SetActive(false);
             CancelKeyFlight();
             RefreshHudChrome();
+            RefreshHUD();
             LockInputs();
         }
         /// <summary>HUD 常驻部件的显示规则（自由区/抓取区共用）：摇杆/下爪仅抓取区；入口/钥匙槽由大门序列隐藏；KeyBadge 仅达标并已展示。</summary>
@@ -853,10 +871,11 @@ namespace CatchDoll.UI
             if (_boxMedallion != null) _boxMedallion.color = hot ? Color.Lerp(GalleryUI.CreamWhite, GalleryUI.Butter, 0.52f + 0.28f * breath) : GalleryUI.CreamWhite;
             if (_boxBadgeBg != null) _boxBadgeBg.color = hot ? GalleryUI.Strawberry : GalleryUI.PinkMid;
             if (_boxBadgeText != null) _boxBadgeText.color = hot ? GalleryUI.CreamWhite : GalleryUI.CocoaSoft;
-            if (_boxLabel != null) _boxLabel.color = hot ? GalleryUI.StrawberryDeep : GalleryUI.CocoaSoft;
+            // 入口标签统一奶油白字（深可可胶囊底上的浅色字；待开启高亮只改徽标/图标底/光晕，不改字色，保证对比度恒定）。
+            if (_boxLabel != null) _boxLabel.color = GalleryUI.Cream;
             if (_shopGlow != null) _shopGlow.color = new Color(GalleryUI.Butter.r, GalleryUI.Butter.g, GalleryUI.Butter.b, 0.40f);
             if (_shopMedallion != null) _shopMedallion.color = GalleryUI.CreamWhite;
-            if (_shopLabel != null) _shopLabel.color = GalleryUI.CocoaSoft;
+            if (_shopLabel != null) _shopLabel.color = GalleryUI.Cream;
         }
         private void UpdateEntryAnimation()
         {
@@ -1578,9 +1597,14 @@ namespace CatchDoll.UI
             bb.anchoredPosition = new Vector2(-6f, -4f); bb.sizeDelta = new Vector2(58f, 32f);
             _boxBadgeText = GalleryUI.Number(_boxBadgeBg.transform, "BoxBadgeText", "0", 18, GalleryUI.CreamWhite, TextAlignmentOptions.Center, false);
             GalleryUI.Stretch(_boxBadgeText.rectTransform, 4, 0, 4, 0);
-            _boxLabel = GalleryUI.Text(_entryDock, "BoxEntryLabel", "开盒", 20, GalleryUI.CocoaSoft, TextAlignmentOptions.Center, true, false);
+            // 入口标签：深可可圆角胶囊底（Cocoa #4B3630, α0.90）+ 奶油白字（Cream #FFF7EE, KuaiLe 20），保证奶油/木/暗背景下都清晰；
+            // 底/字都不接收射线（不挡入口点击），位于图标正下方（中心 y=-137，避开图标命中区 y≈-4..-116），1920/1024 不溢出。
+            _boxLabelBg = GalleryUI.Panel(_entryDock, "BoxEntryLabelBg", GalleryUI.A(GalleryUI.Cocoa, 0.90f), false, true);
+            var blb = _boxLabelBg.rectTransform; blb.anchorMin = blb.anchorMax = new Vector2(1f, 1f); blb.pivot = new Vector2(0.5f, 0.5f);
+            blb.anchoredPosition = new Vector2(-72f, -137f); blb.sizeDelta = new Vector2(96f, 30f);
+            _boxLabel = GalleryUI.Text(_entryDock, "BoxEntryLabel", "开盒", 20, GalleryUI.Cream, TextAlignmentOptions.Center, true, false);
             var bl = _boxLabel.rectTransform; bl.anchorMin = bl.anchorMax = new Vector2(1f, 1f); bl.pivot = new Vector2(0.5f, 0.5f);
-            bl.anchoredPosition = new Vector2(-72f, -137f); bl.sizeDelta = new Vector2(112f, 30f);
+            bl.anchoredPosition = new Vector2(-72f, -137f); bl.sizeDelta = new Vector2(96f, 30f);
 
             // ---------- ShopEntry（左）：可爱购物袋，低调常亮 ----------
             _shopEntryRt = GalleryUI.Node(_entryDock, "ShopEntry");
@@ -1597,9 +1621,12 @@ namespace CatchDoll.UI
             var smr = _shopMedallion.rectTransform; smr.anchorMin = smr.anchorMax = new Vector2(0.5f, 0.5f); smr.pivot = new Vector2(0.5f, 0.5f); smr.sizeDelta = new Vector2(104f, 104f); smr.anchoredPosition = Vector2.zero;
             _shopMedallion.raycastTarget = false;
             _shopIcon = FlyImage(_shopMedallion.transform, "ShopIcon", GachaVisualStyle.ShopIcon, Color.white, 82f); _shopIcon.preserveAspect = true;
-            _shopLabel = GalleryUI.Text(_entryDock, "ShopEntryLabel", "商店", 20, GalleryUI.CocoaSoft, TextAlignmentOptions.Center, true, false);
+            _shopLabelBg = GalleryUI.Panel(_entryDock, "ShopEntryLabelBg", GalleryUI.A(GalleryUI.Cocoa, 0.90f), false, true);
+            var slb = _shopLabelBg.rectTransform; slb.anchorMin = slb.anchorMax = new Vector2(0f, 1f); slb.pivot = new Vector2(0.5f, 0.5f);
+            slb.anchoredPosition = new Vector2(72f, -137f); slb.sizeDelta = new Vector2(96f, 30f);
+            _shopLabel = GalleryUI.Text(_entryDock, "ShopEntryLabel", "商店", 20, GalleryUI.Cream, TextAlignmentOptions.Center, true, false);
             var sl = _shopLabel.rectTransform; sl.anchorMin = sl.anchorMax = new Vector2(0f, 1f); sl.pivot = new Vector2(0.5f, 0.5f);
-            sl.anchoredPosition = new Vector2(72f, -137f); sl.sizeDelta = new Vector2(112f, 30f);
+            sl.anchoredPosition = new Vector2(72f, -137f); sl.sizeDelta = new Vector2(96f, 30f);
         }
         /// <summary>
         /// 1 亿钥匙槽 KeyBadge：左下「手里」位置（摇杆右侧、下爪左侧、入口左侧；1920/1024 不重叠），
@@ -1700,10 +1727,16 @@ namespace CatchDoll.UI
             AddDecor(ticket.transform, "EmblemHeartA", GachaVisualStyle.Heart, GalleryUI.A(GalleryUI.StrawberryLight, 0.9f), 0.708f, 0.80f, 0.752f, 0.87f);
             AddDecor(ticket.transform, "EmblemHeartB", GachaVisualStyle.Heart, GalleryUI.A(GalleryUI.Peach, 0.9f), 0.905f, 0.17f, 0.94f, 0.235f);
 
-            _open1 = GalleryUI.Button(_openTabContent, "OpenOne", "单开", false, 32, true); GalleryUI.Place((RectTransform)_open1.transform, 0.035f, 0.185f, 0.30f, 0.325f); _open1.onClick.AddListener(() => OpenGacha(1));
+            // 开盒 Tab 三按钮：单抽（1）/ 十连（10，仓库不足 10 时禁用+变暗）/ 全开（一次开完当前仓库全部，按点击时 pending 数量）。
+            // 节点名保持 OpenOne/OpenTen/OpenHundred 兼容脚本；每个按钮挂 CanvasGroup 由 RefreshHUD 控制可用态与变暗。
+            _open1 = GalleryUI.Button(_openTabContent, "OpenOne", "单抽", false, 32, true); GalleryUI.Place((RectTransform)_open1.transform, 0.035f, 0.185f, 0.30f, 0.325f); _open1.onClick.AddListener(() => OpenGacha(1));
             _open10 = GalleryUI.Button(_openTabContent, "OpenTen", "十连", true, 34, true); GalleryUI.Place((RectTransform)_open10.transform, 0.36f, 0.165f, 0.64f, 0.345f); _open10.onClick.AddListener(() => OpenGacha(10));
-            _open100 = GalleryUI.Button(_openTabContent, "OpenHundred", "百开", false, 32, true); GalleryUI.Place((RectTransform)_open100.transform, 0.70f, 0.185f, 0.965f, 0.325f); _open100.onClick.AddListener(() => OpenGacha(100));
+            _open100 = GalleryUI.Button(_openTabContent, "OpenHundred", "全开", false, 32, true); GalleryUI.Place((RectTransform)_open100.transform, 0.70f, 0.185f, 0.965f, 0.325f);
+            _open100.onClick.AddListener(() => OpenGacha(_store != null ? _store.State.dollStash.Count : 0));
             StyleButton(_open100, GalleryUI.Mint, GalleryUI.Cocoa);
+            _open1Group = _open1.gameObject.AddComponent<CanvasGroup>();
+            _open10Group = _open10.gameObject.AddComponent<CanvasGroup>();
+            _open100Group = _open100.gameObject.AddComponent<CanvasGroup>();
 
             // ---------- 商店 Tab（精简：名称/等级/效果/价格；复用原有强化与道具数据） ----------
             _shopTabContent = GalleryUI.Node(sheet.transform, "ShopTabContent");
@@ -1877,12 +1910,22 @@ namespace CatchDoll.UI
             }
             bool noTagline = top != null && top.Find("TopTagline") == null;
             lines.Add(top != null && topButtons == 0 && topExtra.Length == 0 && noTagline ? "PASS 顶栏仅品牌/资金/目标（无按钮/无副题/无旧入口）" : "FAIL 顶栏异常:" + topExtra + (noTagline ? "" : " 副题残留"));
-            lines.Add(_boxEntryButton != null && _shopEntryButton != null && _boxBadgeText != null && _entryDock != null
-                ? $"PASS 右下角双入口 BoxEntry/ShopEntry 徽标={_boxBadgeText.text} 待开启={_pendingDolls} 高亮={(_pendingDolls > 0)} Box={(_boxEntryButton.interactable ? "可点" : "禁用")} Shop={(_shopEntryButton.interactable ? "可点" : "禁用")}"
-                : "FAIL 缺少右下角双入口 BoxEntry/ShopEntry");
+            lines.Add(_boxEntryButton != null && _shopEntryButton != null && _boxBadgeText != null && _entryDock != null && _boxLabelBg != null && _shopLabelBg != null && _boxLabel != null && _shopLabel != null
+                ? $"PASS 右下角双入口 BoxEntry/ShopEntry 徽标={_boxBadgeText.text} 待开启={_pendingDolls} 高亮={(_pendingDolls > 0)} Box={(_boxEntryButton.interactable ? "可点" : "禁用")} Shop={(_shopEntryButton.interactable ? "可点" : "禁用")} 标签底=深可可圆角/奶油字"
+                : "FAIL 缺少右下角双入口 BoxEntry/ShopEntry 或标签底");
             bool noBrand = _boxShopModal == null || !HasDescendant(_boxShopModal.transform, "BoxShopBrand");
-            lines.Add(_boxShopModal != null && _tabOpenButton != null && _tabShopButton != null && _openTabContent != null && _shopTabContent != null
-                ? $"PASS 双Tab面板 打开={Active(_boxShopModal)} 当前Tab={(_boxShopTab == 0 ? "开盒" : "商店")} 开盒按钮={(_open1 != null && _open10 != null && _open100 != null)} 品牌小字={(noBrand ? "无" : "残留")}"
+            string openStateText = "";
+            if (_open1 != null && _open10 != null && _open100 != null)
+            {
+                var l1 = _open1.GetComponentInChildren<TMP_Text>(true); var l10 = _open10.GetComponentInChildren<TMP_Text>(true); var l100 = _open100.GetComponentInChildren<TMP_Text>(true);
+                openStateText = (l1 != null ? l1.text : "?") + "/" + (l10 != null ? l10.text : "?") + "/" + (l100 != null ? l100.text : "?")
+                    + " 可用=" + (_open1.interactable ? "1" : "0") + (_open10.interactable ? "1" : "0") + (_open100.interactable ? "1" : "0")
+                    + " 十连=" + (_open10.interactable ? "亮" : "暗") + " α=" + (_open1Group != null ? _open1Group.alpha.ToString("F2") : "?") + "/" + (_open10Group != null ? _open10Group.alpha.ToString("F2") : "?") + "/" + (_open100Group != null ? _open100Group.alpha.ToString("F2") : "?");
+            }
+            bool openUiOk = _boxShopModal != null && _tabOpenButton != null && _tabShopButton != null && _openTabContent != null && _shopTabContent != null
+                && _open1 != null && _open10 != null && _open100 != null && _open1Group != null && _open10Group != null && _open100Group != null;
+            lines.Add(openUiOk
+                ? $"PASS 双Tab面板 打开={Active(_boxShopModal)} 当前Tab={(_boxShopTab == 0 ? "开盒" : "商店")} 开盒按钮={openStateText}（全开=一次开完仓库全部，当前待开启={_pendingDolls}） 品牌小字={(noBrand ? "无" : "残留")}"
                 : "FAIL 双Tab面板结构缺失");
             int pauseVol = _audioVolumeSlider != null ? Mathf.RoundToInt(_audioVolumeSlider.value) : -1;
             bool noPauseSound = _pauseMenu != null && !HasDescendant(_pauseMenu.transform, "PauseSound") && !HasDescendant(_pauseMenu.transform, "PauseVolume") && !HasDescendant(_pauseMenu.transform, "PauseVolumeLabel");

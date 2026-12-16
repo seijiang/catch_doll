@@ -157,7 +157,7 @@ namespace CatchDoll.UI
                 if (_burstRing != null) { _burstRing.rectTransform.localScale = Vector3.one; _burstRing.color = new Color(accent.r, accent.g, accent.b, 0.5f); }
                 if (burstBadgeText != null)
                 {
-                    burstBadgeText.text = _batch.Count == 1 ? "单开拆封" : $"整批拆封 ×{_batch.Count}";
+                    burstBadgeText.text = _batch.Count == 1 ? "单抽拆封" : $"整批拆封 ×{_batch.Count}";
                     burstBadgeText.color = GachaVisualStyle.AccentText(_max);
                 }
                 if (burstHintText != null)
@@ -620,13 +620,13 @@ namespace CatchDoll.UI
                     }
                     if (_batch.Count == 1)
                     {
-                        if (card.descText == null || !card.descText.gameObject.activeSelf) errors.Add("单开卡未显示完整描述 @" + i);
-                        if (card.conditionText == null || !card.conditionText.gameObject.activeSelf) errors.Add("单开卡未显示类别 @" + i);
+                        if (card.descText == null || !card.descText.gameObject.activeSelf) errors.Add("单抽卡未显示完整描述 @" + i);
+                        if (card.conditionText == null || !card.conditionText.gameObject.activeSelf) errors.Add("单抽卡未显示类别 @" + i);
                     }
                     else
                     {
-                        if (card.descText != null && card.descText.gameObject.activeSelf) errors.Add("十连/百连卡仍显示描述 @" + i);
-                        if (card.conditionText != null && card.conditionText.gameObject.activeSelf) errors.Add("十连/百连卡仍显示类别 @" + i);
+                        if (card.descText != null && card.descText.gameObject.activeSelf) errors.Add("十连/全开卡仍显示描述 @" + i);
+                        if (card.conditionText != null && card.conditionText.gameObject.activeSelf) errors.Add("十连/全开卡仍显示类别 @" + i);
                     }
                 }
             }
@@ -634,10 +634,10 @@ namespace CatchDoll.UI
             {
                 float required = cardsGrid.padding.horizontal + cardsGrid.constraintCount * cardsGrid.cellSize.x + (cardsGrid.constraintCount - 1) * cardsGrid.spacing.x;
                 if (required > cardsScrollRect.viewport.rect.width + 2) errors.Add("卡阵超出视口宽度");
-                if (_batch.Count >= 100 && cardsScrollRect.verticalScrollbar == null && verticalScrollSlider == null) errors.Add("百连缺显式拖条");
+                if (_batch.Count >= 100 && cardsScrollRect.verticalScrollbar == null && verticalScrollSlider == null) errors.Add("全开/大批缺显式拖条");
                 if (cardsContent.childCount != _cards.Count) errors.Add("延迟销毁对象残留布局");
             }
-            return $"{(errors.Count == 0 ? "PASS" : "FAIL")} 展列 phase={_phase} 批次={_batch.Count} 卡片={_cards.Count} 揭晓={RevealedCardCount} receipt={_notified} 整批加价={_critBonus} 顶部位置={(cardsScrollRect != null ? cardsScrollRect.verticalNormalizedPosition : 1):F3} 统计条={(summaryCountsText != null ? "有" : "无")} 精简卡={(summaryCountsText != null && _batch.Count > 1 ? "未验证" : (_batch.Count > 1 ? "星级/名称/价格" : "单开完整"))}\n" + string.Join("\n", errors);
+            return $"{(errors.Count == 0 ? "PASS" : "FAIL")} 展列 phase={_phase} 批次={_batch.Count} 卡片={_cards.Count} 揭晓={RevealedCardCount} receipt={_notified} 整批加价={_critBonus} 顶部位置={(cardsScrollRect != null ? cardsScrollRect.verticalNormalizedPosition : 1):F3} 统计条={(summaryCountsText != null ? "有" : "无")} 精简卡={(summaryCountsText != null && _batch.Count > 1 ? "未验证" : (_batch.Count > 1 ? "星级/名称/价格" : "单抽完整"))}\n" + string.Join("\n", errors);
         }
         public void DiagnosticScrollToEnd()
         {

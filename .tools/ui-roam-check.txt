@@ -2,7 +2,8 @@ PASS 自由区HUD：SafeArea/TopHUD/EntryDock/FlyTokens/RoamRoot准星显示；M
 PASS 自由区提示 SetRoamPrompt：默认/「F  用钥匙打开大门」/null回默认/隐藏（默认=True gate=True 回默认=True 隐藏=True）
 PASS 自由区点开盒：BoxEntry 打开面板开盒 Tab、关闭后回自由区且顶栏/入口仍在、摇杆/下爪仍隐藏（打开=True 关闭回自由=True）
 PASS 自由区点商店：ShopEntry 打开商店 Tab、关闭后回自由区且顶栏/入口仍在（打开=True 关闭回自由=True）
-PASS 自由区开盒抽卡：开盒Tab 十连在自由区可打开（卡片=2/2）并关闭回自由区、顶栏/入口/准星仍在
+PASS 自由区开盒按钮：待开启=2 → 十连禁用变暗(α=0.45)、单抽/全开可用（抓取区/自由区一致）
+PASS 自由区开盒抽卡：开盒Tab「全开」一次开完仓库全部（卡片=2/2）并关闭回自由区、顶栏/入口/准星仍在
 PASS 商店图标：ShopIcon 节点/精灵「商店图标」可用、82px 保比例（旧购物袋挂锁轮廓已重画为薄荷购物车）
 PASS 钥匙槽结构：KeyBadge/KeyIcon(钥匙图标)/「大门钥匙」/KeyFlightLayer 存在；顶栏无按钮（Escape已删）；未达标默认隐藏
 PASS 1亿钥匙飞入：money=goal 后 Update 启动 KeyFlightToken(含 KeyFlightKey=KeyIcon)、飞行中 KeyBadge 隐藏 → SkipKeyFlightImmediate 显示 KeyBadge；未达标隐藏（前=True 飞入=True 显示=True）

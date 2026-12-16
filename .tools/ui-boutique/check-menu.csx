@@ -1,13 +1,16 @@
-// 开始页 / 设置菜单 / 操作说明（从设置打开）/ 嵌套音效设置 / 共用引擎 / 开始游戏 检查（隔离 HUD，不改正式存档）。
-// 前置：setup-100.csx（建议在 check-run.csx 之后运行）；本脚本自带起始复位，结束时点击 StartGame 回到抓取区（供 check-roam-run 继续）。
-// 运行方式：可读源；execute_code 运行同目录 check-menu-run.csx（由 make-check-run.py 生成，紧凑版）。
+// 开始页 / 设置菜单 / 操作说明（从设置打开）/ 嵌套音效设置 / 共用引擎 / 开始游戏 / 开盒按钮（单抽·十连·全开）检查（隔离 HUD，不改正式存档）。
+// 前置：setup-100.csx（建议在 check-run.csx 之后运行）；本脚本自带起始复位，结束时停在抓取区（开盒测试会清空隔离仓库；供 check-roam-run 继续，其开头会补足 2 只）。
+// 运行方式：可读源；execute_code 运行同目录 check-menu-run.csx（由 make-check-run.py 生成，紧凑版，task-21 约 21.8K 字符）。
 // 覆盖：开始页无操作提示/品牌+tagline/三按钮；设置菜单=操作说明/音效设置/关闭（无内联滑条）；设置→操作说明→关闭/ESC 回设置；
 //       ESC 链 Audio→Help→Settings→开始；设置→音效设置（标题/仅3文本/滑条样式/35/0/恢复/重开读值/关闭返回/ESC 回设置）；
-//       与暂停入口共用引擎；开始游戏进入并恢复 timeScale。
+//       与暂停入口共用引擎；开始游戏进入并恢复 timeScale；
+//       开盒按钮：OpenOne/OpenTen/OpenHundred=单抽/十连/全开；空仓全禁用+变暗(CanvasGroup α≈0.45)；pending=1/9 十连暗、单抽/全开亮；pending=10 十连恢复；
+//       暂停/大门序列全禁用+变暗→恢复；单抽开 1；全开一次开完 9/2/140 张（_mode=实际全部数、再拆/收钱正确、140>100 滚动/诊断/末张可见）。
 var go = UnityEngine.GameObject.Find("UI最终验收");
 if (go == null) return "先运行 ui-boutique/setup-100.csx";
 var hud = go.GetComponent<CatchDoll.UI.GameHUDController>();
 var g = hud.GachaStage;
+var store = (CatchDoll.Data.GameStore)typeof(CatchDoll.UI.GameHUDController).GetField("_store", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(hud);
 var engine = CatchDoll.Audio.ProceduralAudioEngine.Instance;
 int origVol = engine != null ? UnityEngine.Mathf.Clamp(engine.MasterVolume, 0, 100) : 80;
 System.Func<UnityEngine.Transform, string, UnityEngine.Transform> findDeep = null;
@@ -271,4 +274,169 @@ hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
 bool sharedPauseBack = audioTf != null && !audioTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy;
 hud.ResumeGame(); UnityEngine.Canvas.ForceUpdateCanvases();
 lines.Add((sharedOk && sharedPauseBack && !hud.IsPaused && UnityEngine.Time.timeScale > 0f ? "PASS" : "FAIL") + " 两入口共用引擎：开始页设 35 → 暂停→音效设置读 35（实测 " + sharedVal + "、回暂停 timeScale=0）→ 恢复原值并继续游戏（paused=" + hud.IsPaused + " timeScale=" + UnityEngine.Time.timeScale + "）");
+
+// G) 开盒按钮：单抽/十连/全开（节点名 OpenOne/OpenTen/OpenHundred）；十连 pending<10 禁用+变暗(CanvasGroup α≈0.45)；
+//    单抽/全开 pending≥1 可用；空仓全禁用+变暗；暂停/大门序列同样禁用+变暗、恢复后按 pending 恢复；全开一次开完当前仓库全部（含 140>100 滚动/诊断/结束）。
+UnityEngine.Canvas.ForceUpdateCanvases();
+var boxEntryBtn = findDeep(go.transform, "BoxEntry")?.GetComponent<UnityEngine.UI.Button>();
+var boxCloseBtn = findDeep(go.transform, "BoxShopClose")?.GetComponent<UnityEngine.UI.Button>();
+var openTabRoot = go.transform.Find("GalleryHUDCanvas/SafeArea/BoxShopModal/Sheet/SheetBody/OpenTabContent");
+var oneTf = findDeep(openTabRoot, "OpenOne"); var tenTf = findDeep(openTabRoot, "OpenTen"); var allTf = findDeep(openTabRoot, "OpenHundred");
+var oneBtn = oneTf != null ? oneTf.GetComponent<UnityEngine.UI.Button>() : null;
+var tenBtn = tenTf != null ? tenTf.GetComponent<UnityEngine.UI.Button>() : null;
+var allBtn = allTf != null ? allTf.GetComponent<UnityEngine.UI.Button>() : null;
+var oneCg = oneTf != null ? oneTf.GetComponent<UnityEngine.CanvasGroup>() : null;
+var tenCg = tenTf != null ? tenTf.GetComponent<UnityEngine.CanvasGroup>() : null;
+var allCg = allTf != null ? allTf.GetComponent<UnityEngine.CanvasGroup>() : null;
+System.Func<UnityEngine.Transform, string> btnTxt = n => { var t = n != null ? n.GetComponentInChildren<TMPro.TMP_Text>(true) : null; return t != null ? t.text : ""; };
+string oneText = btnTxt(oneTf), tenText = btnTxt(tenTf), allText = btnTxt(allTf);
+var modeField = typeof(CatchDoll.UI.GachaStageUI).GetField("_mode", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+System.Func<UnityEngine.UI.Button, UnityEngine.CanvasGroup, bool> dimOk = (b, cg) => b != null && cg != null && !b.interactable && cg.alpha >= 0.42f && cg.alpha <= 0.5f;
+System.Func<UnityEngine.UI.Button, UnityEngine.CanvasGroup, bool> litOk = (b, cg) => b != null && cg != null && b.interactable && cg.alpha > 0.98f;
+System.Action<int, string> addDolls = (n, tag) => { var list = new System.Collections.Generic.List<CatchDoll.Data.StashedDoll>(); for (int i = 0; i < n; i++) list.Add(new CatchDoll.Data.StashedDoll { tier = i % 3, name = tag + i }); store.AddCaughtDolls(list); hud.RefreshHUD(); UnityEngine.Canvas.ForceUpdateCanvases(); };
+System.Action openBoxPanel = () => { if (boxEntryBtn != null) boxEntryBtn.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases(); };
+System.Action closeBoxPanel = () => { if (boxCloseBtn != null) boxCloseBtn.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases(); };
+bool labelsOk = oneText == "单抽" && tenText == "十连" && allText == "全开" && oneBtn != null && tenBtn != null && allBtn != null && oneCg != null && tenCg != null && allCg != null;
+
+// G1) 空仓：三按钮全禁用+变暗(α≈0.45)；直接触发十连/全开都不开卡
+store.State.dollStash.Clear(); hud.RefreshHUD(); UnityEngine.Canvas.ForceUpdateCanvases();
+openBoxPanel();
+bool emptyPanel = hud.IsBoxShopOpen && hud.BoxShopTab == 0;
+bool emptyDim = labelsOk && dimOk(oneBtn, oneCg) && dimOk(tenBtn, tenCg) && dimOk(allBtn, allCg);
+if (tenBtn != null) tenBtn.onClick.Invoke();
+if (allBtn != null) allBtn.onClick.Invoke();
+UnityEngine.Canvas.ForceUpdateCanvases();
+bool emptyNoOpen = !g.IsOpen && store.State.dollStash.Count == 0;
+lines.Add((emptyPanel && emptyDim && emptyNoOpen ? "PASS" : "FAIL") + " 开盒空仓：OpenOne/OpenTen/OpenHundred=单抽/十连/全开，全禁用+变暗(α≈0.45)，触发十连/全开不开卡（文本=" + oneText + "/" + tenText + "/" + allText + " α=" + (oneCg != null ? oneCg.alpha.ToString("F2") : "?") + "/" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + "/" + (allCg != null ? allCg.alpha.ToString("F2") : "?") + " 打开=" + g.IsOpen + "）");
+closeBoxPanel();
+
+// G2) 待开启=1：单抽/全开亮可用、十连暗禁用；直接触发十连不放行；单抽开 1 张（完整描述）
+addDolls(1, "单抽验收");
+openBoxPanel();
+bool oneState = litOk(oneBtn, oneCg) && litOk(allBtn, allCg) && dimOk(tenBtn, tenCg);
+if (tenBtn != null) tenBtn.onClick.Invoke();
+bool tenBlocked1 = !g.IsOpen && store.State.dollStash.Count == 1;
+if (oneBtn != null) oneBtn.onClick.Invoke();
+UnityEngine.Canvas.ForceUpdateCanvases();
+bool oneOpened = g.IsOpen;
+int oneCards = 0; int oneMode = -1; bool oneDiag = false;
+if (oneOpened) { g.TriggerDollBurst(); oneCards = g.Cards.Count; g.SkipPresentation(); UnityEngine.Canvas.ForceUpdateCanvases(); oneMode = modeField != null ? (int)modeField.GetValue(g) : -1; oneDiag = g.Diagnostic().StartsWith("PASS"); g.Close(); }
+UnityEngine.Canvas.ForceUpdateCanvases();
+lines.Add((oneState && tenBlocked1 && oneOpened && oneCards == 1 && oneMode == 1 && oneDiag && store.State.dollStash.Count == 0 ? "PASS" : "FAIL") + " 待开启=1：单抽/全开亮可用、十连禁用变暗(α=" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + ")；直接触发十连不开；单抽开 1 张（卡片=" + oneCards + " 批次模式=" + oneMode + " 诊断=" + oneDiag + "）");
+
+// G3) 待开启=9：十连仍暗禁用；全开一次开完 9 张（剩余 0 → 再拆隐藏、收钱离场加宽）
+addDolls(9, "全开九验收");
+openBoxPanel();
+bool nineState = litOk(oneBtn, oneCg) && litOk(allBtn, allCg) && dimOk(tenBtn, tenCg);
+if (tenBtn != null) tenBtn.onClick.Invoke();
+bool tenBlocked9 = !g.IsOpen && store.State.dollStash.Count == 9;
+if (allBtn != null) allBtn.onClick.Invoke();
+UnityEngine.Canvas.ForceUpdateCanvases();
+bool nineOpened = g.IsOpen;
+int nineCards = 0, nineMode = -1; bool nineDiag = false, nineAgainHidden = false, nineClaimWide = false, nineClaimUsable = false;
+if (nineOpened)
+{
+    g.TriggerDollBurst(); nineCards = g.Cards.Count; g.SkipPresentation(); UnityEngine.Canvas.ForceUpdateCanvases();
+    nineMode = modeField != null ? (int)modeField.GetValue(g) : -1;
+    nineDiag = g.Diagnostic().StartsWith("PASS");
+    nineAgainHidden = g.btnOpenAgain != null && !g.btnOpenAgain.gameObject.activeSelf;
+    var c9 = g.btnClaimClose != null ? (UnityEngine.RectTransform)g.btnClaimClose.transform : null;
+    nineClaimUsable = g.btnClaimClose != null && g.btnClaimClose.gameObject.activeSelf && g.btnClaimClose.interactable;
+    nineClaimWide = c9 != null && UnityEngine.Mathf.Abs(c9.anchorMin.x - 0.57f) < 0.01f && UnityEngine.Mathf.Abs(c9.anchorMax.x - 0.975f) < 0.01f;
+    g.Close();
+}
+UnityEngine.Canvas.ForceUpdateCanvases();
+lines.Add((nineState && tenBlocked9 && nineOpened && nineCards == 9 && nineMode == 9 && nineDiag && nineAgainHidden && nineClaimWide && nineClaimUsable && store.State.dollStash.Count == 0 ? "PASS" : "FAIL") + " 待开启=9：全开一次开完 9 张（卡片=" + nineCards + " 模式=" + nineMode + " 诊断=" + nineDiag + " 再拆隐藏=" + nineAgainHidden + " 收钱加宽=" + nineClaimWide + "）、十连保持禁用变暗");
+
+// G4) 待开启=10：十连恢复亮/可点；暂停/大门序列时三按钮禁用变暗，恢复后回到可用；十连开 10 张（剩余 0 → 再拆隐藏）
+addDolls(10, "十连验收");
+openBoxPanel();
+bool tenRestored = labelsOk && litOk(oneBtn, oneCg) && litOk(tenBtn, tenCg) && litOk(allBtn, allCg);
+closeBoxPanel();
+hud.PauseGame(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool pauseDim = dimOk(oneBtn, oneCg) && dimOk(tenBtn, tenCg) && dimOk(allBtn, allCg);
+hud.ResumeGame(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool resumeLit = litOk(oneBtn, oneCg) && litOk(tenBtn, tenCg) && litOk(allBtn, allCg);
+hud.BeginGateOpenSequence(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool gateDim = dimOk(oneBtn, oneCg) && dimOk(tenBtn, tenCg) && dimOk(allBtn, allCg);
+hud.EnterClawMode(); UnityEngine.Canvas.ForceUpdateCanvases(); // EnterClawMode 复位 gate 序列并刷新（不涉及钱/结算）
+bool afterState = labelsOk && litOk(oneBtn, oneCg) && litOk(tenBtn, tenCg) && litOk(allBtn, allCg) && !hud.IsBlockingOverlayOpen && !hud.IsPaused;
+openBoxPanel();
+bool tenClickable = hud.IsBoxShopOpen && tenBtn != null && tenBtn.interactable;
+if (tenBtn != null) tenBtn.onClick.Invoke();
+UnityEngine.Canvas.ForceUpdateCanvases();
+bool tenOpened = g.IsOpen; int tenCards = 0, tenMode = -1; bool tenDiag = false, tenAgainHidden = false;
+if (tenOpened)
+{
+    g.TriggerDollBurst(); tenCards = g.Cards.Count; g.SkipPresentation(); UnityEngine.Canvas.ForceUpdateCanvases();
+    tenMode = modeField != null ? (int)modeField.GetValue(g) : -1;
+    tenDiag = g.Diagnostic().StartsWith("PASS");
+    tenAgainHidden = g.btnOpenAgain != null && !g.btnOpenAgain.gameObject.activeSelf;
+    g.Close();
+}
+UnityEngine.Canvas.ForceUpdateCanvases();
+lines.Add((tenRestored && pauseDim && resumeLit && gateDim && afterState && tenClickable && tenOpened && tenCards == 10 && tenMode == 10 && tenDiag && tenAgainHidden ? "PASS" : "FAIL") + " 待开启=10：十连恢复亮可点；暂停/大门序列全禁用变暗→恢复可用；十连开 10 张（卡片=" + tenCards + " 模式=" + tenMode + " 诊断=" + tenDiag + " 再拆隐藏=" + tenAgainHidden + " pause暗=" + pauseDim + " gate暗=" + gateDim + "）");
+
+// G5) 待开启=12：十连开 10 → 再拆显示「2 件」且可用、收钱离场在右(.78–.975)；再全开 2 张（实际全部数，模式=2、再拆隐藏/收钱加宽）
+addDolls(12, "余二验收");
+openBoxPanel();
+if (tenBtn != null) tenBtn.onClick.Invoke();
+UnityEngine.Canvas.ForceUpdateCanvases();
+bool twelveOpened = g.IsOpen; int twelveCards = 0; bool twelveAgain = false, twelveClaimRight = false;
+if (twelveOpened)
+{
+    g.TriggerDollBurst(); twelveCards = g.Cards.Count; g.SkipPresentation(); UnityEngine.Canvas.ForceUpdateCanvases();
+    int remain12 = store.State.dollStash.Count;
+    twelveAgain = g.btnOpenAgain != null && g.btnOpenAgain.gameObject.activeSelf && g.btnOpenAgain.interactable && g.btnOpenAgainCount != null && g.btnOpenAgainCount.gameObject.activeSelf
+        && g.btnOpenAgainCount.text == UnityEngine.Mathf.Min(10, remain12) + " 件" && remain12 == 2;
+    var c12 = g.btnClaimClose != null ? (UnityEngine.RectTransform)g.btnClaimClose.transform : null;
+    twelveClaimRight = c12 != null && UnityEngine.Mathf.Abs(c12.anchorMin.x - 0.78f) < 0.01f && UnityEngine.Mathf.Abs(c12.anchorMax.x - 0.975f) < 0.01f;
+    g.Close();
+}
+UnityEngine.Canvas.ForceUpdateCanvases();
+openBoxPanel();
+if (allBtn != null) allBtn.onClick.Invoke();
+UnityEngine.Canvas.ForceUpdateCanvases();
+bool twoOpened = g.IsOpen; int twoCards = 0, twoMode = -1; bool twoDiag = false, twoAgainHidden = false, twoClaimWide = false;
+if (twoOpened)
+{
+    g.TriggerDollBurst(); twoCards = g.Cards.Count; g.SkipPresentation(); UnityEngine.Canvas.ForceUpdateCanvases();
+    twoMode = modeField != null ? (int)modeField.GetValue(g) : -1;
+    twoDiag = g.Diagnostic().StartsWith("PASS");
+    twoAgainHidden = g.btnOpenAgain != null && !g.btnOpenAgain.gameObject.activeSelf;
+    var c2 = g.btnClaimClose != null ? (UnityEngine.RectTransform)g.btnClaimClose.transform : null;
+    twoClaimWide = c2 != null && UnityEngine.Mathf.Abs(c2.anchorMin.x - 0.57f) < 0.01f && UnityEngine.Mathf.Abs(c2.anchorMax.x - 0.975f) < 0.01f;
+    g.Close();
+}
+UnityEngine.Canvas.ForceUpdateCanvases();
+lines.Add((twelveOpened && twelveCards == 10 && twelveAgain && twelveClaimRight && twoOpened && twoCards == 2 && twoMode == 2 && twoDiag && twoAgainHidden && twoClaimWide && store.State.dollStash.Count == 0 ? "PASS" : "FAIL") + " 待开启=12：十连开 10 → 再拆「2 件」可用、收钱在右；全开开完余下 2 张（卡片=" + twoCards + " 模式=" + twoMode + " 再拆隐藏=" + twoAgainHidden + " 收钱加宽=" + twoClaimWide + "）");
+
+// G6) 待开启=140：全开一次开完 140 张（>100：卡片滚动/进度诊断正常、再拆隐藏），滚到底最后一张完整可见
+addDolls(140, "全开百四验收");
+openBoxPanel();
+bool before140 = litOk(oneBtn, oneCg) && litOk(tenBtn, tenCg) && litOk(allBtn, allCg);
+if (allBtn != null) allBtn.onClick.Invoke();
+UnityEngine.Canvas.ForceUpdateCanvases();
+bool hundred40Opened = g.IsOpen; int cards140 = 0, mode140 = -1; bool diag140 = false, againHidden140 = false, lastVisible = false;
+if (hundred40Opened)
+{
+    g.TriggerDollBurst(); cards140 = g.Cards.Count; g.SkipPresentation(); UnityEngine.Canvas.ForceUpdateCanvases();
+    mode140 = modeField != null ? (int)modeField.GetValue(g) : -1;
+    diag140 = g.Diagnostic().StartsWith("PASS");
+    againHidden140 = g.btnOpenAgain != null && !g.btnOpenAgain.gameObject.activeSelf;
+    if (g.cardsScrollRect != null && g.Cards.Count > 0)
+    {
+        g.DiagnosticScrollToEnd(); UnityEngine.Canvas.ForceUpdateCanvases();
+        var last = g.Cards[g.Cards.Count - 1].transform as UnityEngine.RectTransform;
+        var corners = new UnityEngine.Vector3[4]; last.GetWorldCorners(corners);
+        float lastBottom = g.cardsScrollRect.viewport.InverseTransformPoint(corners[0]).y;
+        float lastTop = g.cardsScrollRect.viewport.InverseTransformPoint(corners[2]).y;
+        var view = g.cardsScrollRect.viewport.rect;
+        lastVisible = lastBottom >= view.yMin - 2 && lastTop <= view.yMax + 2;
+        g.cardsScrollRect.StopMovement(); g.cardsScrollRect.verticalNormalizedPosition = 1;
+    }
+    g.Close();
+}
+UnityEngine.Canvas.ForceUpdateCanvases();
+lines.Add((before140 && hundred40Opened && cards140 == 140 && mode140 == 140 && diag140 && againHidden140 && lastVisible && store.State.dollStash.Count == 0 ? "PASS" : "FAIL") + " 待开启=140：全开一次开完 140 张（卡片=" + cards140 + " 模式=" + mode140 + " 诊断=" + diag140 + " 再拆隐藏=" + againHidden140 + "）、滚到底末张完整可见=" + lastVisible + "（>100 滚动正常）");
 return string.Join("\n", lines);

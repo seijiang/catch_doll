@@ -35,15 +35,22 @@ foreach (var b in go.GetComponentsInChildren<UnityEngine.UI.Button>(true))
     if (b.name == "OpenTen") openTen = b;
     if (b.name == "OpenHundred") openHundred = b;
 }
+System.Func<UnityEngine.UI.Button, UnityEngine.CanvasGroup, bool> dimOk = (b, cg) => b != null && cg != null && !b.interactable && cg.alpha >= 0.42f && cg.alpha <= 0.5f;
+System.Func<UnityEngine.UI.Button, UnityEngine.CanvasGroup, bool> litOk = (b, cg) => b != null && cg != null && b.interactable && cg.alpha > 0.98f;
+var oneCg = openOne != null ? openOne.GetComponent<UnityEngine.CanvasGroup>() : null;
+var tenCg = openTen != null ? openTen.GetComponent<UnityEngine.CanvasGroup>() : null;
+var allCg = openHundred != null ? openHundred.GetComponent<UnityEngine.CanvasGroup>() : null;
+System.Func<UnityEngine.UI.Button, string> btnTxt = b => { var t = b != null ? b.GetComponentInChildren<TMPro.TMP_Text>(true) : null; return t != null ? t.text : ""; };
+bool textsOk = openOne != null && btnTxt(openOne) == "单抽" && openTen != null && btnTxt(openTen) == "十连" && openHundred != null && btnTxt(openHundred) == "全开";
 bool emptyOk = badge != null && !badge.gameObject.activeSelf
     && stashCount != null && !stashCount.gameObject.activeSelf
     && stashEmpty != null && stashEmpty.gameObject.activeSelf
     && emptyText != null && emptyText.GetComponent<TMPro.TMP_Text>().text == "还没有待开启的娃娃"
     && emptyText.GetComponent<TMPro.TMP_Text>().fontSizeMax >= 18f
     && findDeep(safe, "OpenHint") == null
-    && openOne != null && !openOne.interactable && openTen != null && !openTen.interactable && openHundred != null && !openHundred.interactable;
-lines.Add((emptyOk ? "PASS" : "FAIL") + " 0只空仓：无大号0/空态草莓显示「还没有待开启的娃娃」/徽标隐藏/开盒按钮禁用/无重复提示（徽标active=" + (badge != null && badge.gameObject.activeSelf) + " 数量active=" + (stashCount != null && stashCount.gameObject.activeSelf) + " 空态active=" + (stashEmpty != null && stashEmpty.gameObject.activeSelf) + " 空态字号=" + (emptyText != null ? emptyText.GetComponent<TMPro.TMP_Text>().fontSizeMax.ToString("F0") : "?") + "）");
-// 补 1 只娃娃 → 应切回数字/徽标/按钮可用，空态隐藏
+    && textsOk && dimOk(openOne, oneCg) && dimOk(openTen, tenCg) && dimOk(openHundred, allCg);
+lines.Add((emptyOk ? "PASS" : "FAIL") + " 0只空仓：无大号0/空态草莓显示「还没有待开启的娃娃」/徽标隐藏/单抽+十连+全开全禁用并变暗/无重复提示（徽标active=" + (badge != null && badge.gameObject.activeSelf) + " 数量active=" + (stashCount != null && stashCount.gameObject.activeSelf) + " 空态active=" + (stashEmpty != null && stashEmpty.gameObject.activeSelf) + " 空态字号=" + (emptyText != null ? emptyText.GetComponent<TMPro.TMP_Text>().fontSizeMax.ToString("F0") : "?") + " α=" + (oneCg != null ? oneCg.alpha.ToString("F2") : "?") + "/" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + "/" + (allCg != null ? allCg.alpha.ToString("F2") : "?") + "）");
+// 补 1 只娃娃 → 应切回数字/徽标；单抽/全开可用、十连不足 10 仍禁用变暗；空态隐藏
 var dolls = new System.Collections.Generic.List<CatchDoll.Data.StashedDoll>();
 dolls.Add(new CatchDoll.Data.StashedDoll { tier = 0, name = "空态切换验收" });
 store.AddCaughtDolls(dolls);
@@ -51,7 +58,8 @@ UnityEngine.Canvas.ForceUpdateCanvases();
 bool hotOk = badge != null && badge.gameObject.activeSelf && badgeText != null && badgeText.GetComponent<TMPro.TMP_Text>().text == "1"
     && stashCount != null && stashCount.gameObject.activeSelf && stashCount.GetComponent<TMPro.TMP_Text>().text.Contains("1")
     && stashEmpty != null && !stashEmpty.gameObject.activeSelf
-    && openOne != null && openOne.interactable && openTen != null && openTen.interactable && openHundred != null && openHundred.interactable;
-lines.Add((hotOk ? "PASS" : "FAIL") + " 1只时：徽标=1显示/大号数量显示/空态隐藏/开盒按钮可用（徽标active=" + (badge != null && badge.gameObject.activeSelf) + " 数量active=" + (stashCount != null && stashCount.gameObject.activeSelf) + " 空态active=" + (stashEmpty != null && stashEmpty.gameObject.activeSelf) + "）");
+    && textsOk && litOk(openOne, oneCg) && dimOk(openTen, tenCg) && litOk(openHundred, allCg)
+    && store.State.dollStash.Count == 1;
+lines.Add((hotOk ? "PASS" : "FAIL") + " 1只时：徽标=1显示/大号数量显示/空态隐藏/单抽+全开可用、十连（<10）禁用变暗（徽标active=" + (badge != null && badge.gameObject.activeSelf) + " 数量active=" + (stashCount != null && stashCount.gameObject.activeSelf) + " 空态active=" + (stashEmpty != null && stashEmpty.gameObject.activeSelf) + " 十连α=" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + "）");
 UnityEngine.Object.Destroy(go);
 return string.Join("\n", lines);

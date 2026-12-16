@@ -1,7 +1,7 @@
 // 自由区 HUD / 开盒商店入口 / 1亿钥匙槽与大门序列检查（隔离 HUD，不改正式存档）。
 // 前置：setup-100.csx（在 check-run.csx 之后运行亦可）；本脚本独立可重复运行，自带状态复位与节点查找。
-// 运行方式：可读源；execute_code 运行同目录 check-roam-run.csx（由 make-check-run.py 生成，紧凑版，约 13.8K 字符）。
-// 覆盖：自由区保留顶栏/入口/钥匙槽（隐藏摇杆/下爪）、SetRoamPrompt 文本切换、自由区开盒/商店/抽卡、ShopIcon 购物车、
+// 运行方式：可读源；execute_code 运行同目录 check-roam-run.csx（由 make-check-run.py 生成，紧凑版，task-21 约 14.5K 字符）。
+// 覆盖：自由区保留顶栏/入口/钥匙槽（隐藏摇杆/下爪）、SetRoamPrompt 文本切换、自由区开盒/商店/抽卡（十连不足禁用变暗、全开一次开完仓库全部）、ShopIcon 购物车、
 //       KeyBadge 默认隐藏/达标飞入/KeyIcon/布局、money<goal 隐藏与再达标、自由区暂停/恢复、抓取区切换、开始页隐藏、
 //       BeginGateOpenSequence 阻塞/忽略 ESC/不暂停不改 timeScale、ShowEscapeVictory 结算/escaped/继续收集。
 var go = UnityEngine.GameObject.Find("UI最终验收");
@@ -19,15 +19,20 @@ findDeep = (root, name) =>
     return null;
 };
 System.Func<UnityEngine.Transform, string, TMPro.TMP_Text> findText = (root, name) => { var t = findDeep(root, name); return t != null ? t.GetComponent<TMPro.TMP_Text>() : null; };
-// 复位：若上一轮已通关/达标，先清空隔离存档；保证有 ≥2 只娃娃可测自由区开盒/抽卡。
+// 复位：若上一轮已通关/达标，先清空隔离存档；把待开启娃娃固定为 2 只（<2 补 2，>2 截到 2），保证自由区「十连不足禁用变暗 / 全开一次开完 2 只」可重复验证。
 if (store.State.escaped || store.State.money >= CatchDoll.Data.CollectibleDatabase.GoalMoney) store.ResetSave();
+if (store.State.dollStash.Count > 2) store.State.dollStash.RemoveRange(2, store.State.dollStash.Count - 2);
 if (store.State.dollStash.Count < 2)
 {
     var dolls = new System.Collections.Generic.List<CatchDoll.Data.StashedDoll>();
-    dolls.Add(new CatchDoll.Data.StashedDoll { tier = 0, name = "自由区验收一" });
-    dolls.Add(new CatchDoll.Data.StashedDoll { tier = 1, name = "自由区验收二" });
+    while (store.State.dollStash.Count + dolls.Count < 2)
+    {
+        int idx = store.State.dollStash.Count + dolls.Count;
+        dolls.Add(new CatchDoll.Data.StashedDoll { tier = idx % 2, name = idx == 0 ? "自由区验收一" : "自由区验收二" });
+    }
     store.AddCaughtDolls(dolls);
 }
+hud.RefreshHUD();
 if (hud.IsPaused) hud.ResumeGame();
 if (g != null && g.IsOpen) { g.SkipPresentation(); g.Close(); }
 foreach (var b in go.GetComponentsInChildren<UnityEngine.UI.Button>(true)) if (b.name == "BoxShopClose" && b.gameObject.activeInHierarchy) { b.onClick.Invoke(); break; }
@@ -43,6 +48,8 @@ var pauseMenuTf = go.transform.Find("GalleryHUDCanvas/MenuRoot/PauseMenu");
 var boxEntry = findDeep(go.transform, "BoxEntry")?.GetComponent<UnityEngine.UI.Button>();
 var shopEntry = findDeep(go.transform, "ShopEntry")?.GetComponent<UnityEngine.UI.Button>();
 var openTen = findDeep(go.transform, "OpenTen")?.GetComponent<UnityEngine.UI.Button>();
+var openOne = findDeep(go.transform, "OpenOne")?.GetComponent<UnityEngine.UI.Button>();
+var openHundred = findDeep(go.transform, "OpenHundred")?.GetComponent<UnityEngine.UI.Button>();
 var boxClose = findDeep(go.transform, "BoxShopClose")?.GetComponent<UnityEngine.UI.Button>();
 
 // 10) 自由区 HUD（顶栏/入口/钥匙槽保留，隐藏摇杆/下爪）+ 自由区入口/开盒/商店/抽卡 + 1 亿钥匙飞入/KeyBadge + 大门序列/结算
@@ -87,18 +94,24 @@ if (boxClose != null) boxClose.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
 bool roamShopClosed = !hud.IsBoxShopOpen && !hud.IsBlockingOverlayOpen && safe != null && safe.gameObject.activeInHierarchy && top != null && top.gameObject.activeInHierarchy && entryDockTf != null && entryDockTf.gameObject.activeInHierarchy && !hud.IsClawMode;
 lines.Add((roamShopOpen && roamShopClosed ? "PASS" : "FAIL") + " 自由区点商店：ShopEntry 打开商店 Tab、关闭后回自由区且顶栏/入口仍在（打开=" + roamShopOpen + " 关闭回自由=" + roamShopClosed + "）");
-// 自由区开盒抽卡（开盒 Tab 十连 → GachaStage 打开/关闭；关闭后回自由区）
-int stashBeforeRoamTen = store.State.dollStash.Count;
-int roamExpect = stashBeforeRoamTen < 10 ? stashBeforeRoamTen : 10;
+// 自由区开盒抽卡：仓库固定 2 只 → 十连禁用变暗、单抽/全开可用；「全开」在自由区一次开完仓库全部 2 只 → GachaStage 打开/关闭；关闭后回自由区
+int stashBeforeRoamAll = store.State.dollStash.Count;
 if (boxEntry != null) boxEntry.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
-if (openTen != null && openTen.interactable) openTen.onClick.Invoke();
+var roamOneCg = openOne != null ? openOne.GetComponent<UnityEngine.CanvasGroup>() : null;
+var roamTenCg = openTen != null ? openTen.GetComponent<UnityEngine.CanvasGroup>() : null;
+var roamAllCg = openHundred != null ? openHundred.GetComponent<UnityEngine.CanvasGroup>() : null;
+bool roamStateOk = openOne != null && openTen != null && openHundred != null && openOne.interactable && openHundred.interactable && !openTen.interactable
+    && roamOneCg != null && roamOneCg.alpha > 0.98f && roamAllCg != null && roamAllCg.alpha > 0.98f && roamTenCg != null && roamTenCg.alpha >= 0.42f && roamTenCg.alpha <= 0.5f
+    && stashBeforeRoamAll < 10;
+lines.Add((roamStateOk ? "PASS" : "FAIL") + " 自由区开盒按钮：待开启=" + stashBeforeRoamAll + " → 十连禁用变暗(α=" + (roamTenCg != null ? roamTenCg.alpha.ToString("F2") : "?") + ")、单抽/全开可用（抓取区/自由区一致）");
+if (openHundred != null && openHundred.interactable) openHundred.onClick.Invoke();
 bool roamGachaOpened = g.IsOpen;
 int roamCards = 0;
 if (roamGachaOpened) { g.TriggerDollBurst(); roamCards = g.Cards.Count; g.SkipPresentation(); g.Close(); }
 UnityEngine.Canvas.ForceUpdateCanvases();
 bool roamGachaClosed = roamGachaOpened && !g.IsOpen && !hud.IsBlockingOverlayOpen && safe != null && safe.gameObject.activeInHierarchy && top != null && top.gameObject.activeInHierarchy && entryDockTf != null && entryDockTf.gameObject.activeInHierarchy
     && roamRootTf != null && roamRootTf.gameObject.activeInHierarchy && joyRt != null && !joyRt.gameObject.activeInHierarchy && dropRt != null && !dropRt.gameObject.activeInHierarchy && !hud.IsClawMode && !hud.IsPaused;
-lines.Add((roamGachaOpened && roamCards == roamExpect && roamGachaClosed ? "PASS" : "FAIL") + " 自由区开盒抽卡：开盒Tab 十连在自由区可打开（卡片=" + roamCards + "/" + stashBeforeRoamTen + "）并关闭回自由区、顶栏/入口/准星仍在");
+lines.Add((roamGachaOpened && roamCards == stashBeforeRoamAll && stashBeforeRoamAll == 2 && roamGachaClosed ? "PASS" : "FAIL") + " 自由区开盒抽卡：开盒Tab「全开」一次开完仓库全部（卡片=" + roamCards + "/" + stashBeforeRoamAll + "）并关闭回自由区、顶栏/入口/准星仍在");
 // 商店图标：ShopIcon 节点/精灵可用（购物车重画，非旧锁形）
 var shopIconTf = safe != null ? findDeep(safe, "ShopIcon") : null;
 var shopIconImg = shopIconTf != null ? shopIconTf.GetComponent<UnityEngine.UI.Image>() : null;

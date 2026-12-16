@@ -103,6 +103,38 @@ namespace CatchDoll.UI
                     && FindDeep(hud.transform, "EntryDock") != null && FindDeep(hud.transform, "MovementDock") != null && FindDeep(hud.transform, "DropDock") != null
                     && shopIconImg != null && shopIconImg.sprite == GachaVisualStyle.ShopIcon && GachaVisualStyle.ShopIcon != null && GachaVisualStyle.ShopIcon.name == "商店图标";
                 lines.Add(keyUiOk ? "PASS 自由区HUD/钥匙槽/图标：顶栏无按钮(Escape已删)、TopHUD/EntryDock/KeyBadge(KeyIcon+「大门钥匙」)/KeyFlightLayer 齐备、ShopIcon=购物车" : "FAIL 自由区HUD/钥匙槽/图标结构异常");
+                // 开盒按钮/入口标签：单抽/十连/全开（保留节点名 OpenOne/OpenTen/OpenHundred）；不可用时 Button 禁用 + CanvasGroup 变暗(α≈0.45)；
+                // 入口标签深可可圆角胶囊底 + 奶油白字（KuaiLe 20）、在图标正下方 96×30、底/字不接射线（不挡入口点击）。
+                var oneNode = openTabRoot != null ? FindDeep(openTabRoot, "OpenOne") : null;
+                var tenNode = openTabRoot != null ? FindDeep(openTabRoot, "OpenTen") : null;
+                var allNode = openTabRoot != null ? FindDeep(openTabRoot, "OpenHundred") : null;
+                var oneBtn = oneNode != null ? oneNode.GetComponent<UnityEngine.UI.Button>() : null;
+                var tenBtn = tenNode != null ? tenNode.GetComponent<UnityEngine.UI.Button>() : null;
+                var allBtn = allNode != null ? allNode.GetComponent<UnityEngine.UI.Button>() : null;
+                var oneCg = oneNode != null ? oneNode.GetComponent<UnityEngine.CanvasGroup>() : null;
+                var tenCg = tenNode != null ? tenNode.GetComponent<UnityEngine.CanvasGroup>() : null;
+                var allCg = allNode != null ? allNode.GetComponent<UnityEngine.CanvasGroup>() : null;
+                string oneText = oneNode != null && oneNode.GetComponentInChildren<TMP_Text>(true) != null ? oneNode.GetComponentInChildren<TMP_Text>(true).text : "";
+                string tenText = tenNode != null && tenNode.GetComponentInChildren<TMP_Text>(true) != null ? tenNode.GetComponentInChildren<TMP_Text>(true).text : "";
+                string allText = allNode != null && allNode.GetComponentInChildren<TMP_Text>(true) != null ? allNode.GetComponentInChildren<TMP_Text>(true).text : "";
+                System.Func<UnityEngine.UI.Button, UnityEngine.CanvasGroup, bool> openAlphaOk = (b, cg) => b != null && cg != null && (b.interactable ? cg.alpha > 0.98f : (cg.alpha >= 0.42f && cg.alpha <= 0.5f));
+                bool openBtnOk = oneBtn != null && tenBtn != null && allBtn != null && oneText == "单抽" && tenText == "十连" && allText == "全开"
+                    && openAlphaOk(oneBtn, oneCg) && openAlphaOk(tenBtn, tenCg) && openAlphaOk(allBtn, allCg) && allBtn.interactable == oneBtn.interactable && (!tenBtn.interactable || oneBtn.interactable);
+                var boxBgNode = FindDeep(hud.transform, "BoxEntryLabelBg");
+                var shopBgNode = FindDeep(hud.transform, "ShopEntryLabelBg");
+                var boxBgImg = boxBgNode != null ? boxBgNode.GetComponent<UnityEngine.UI.Image>() : null;
+                var shopBgImg = shopBgNode != null ? shopBgNode.GetComponent<UnityEngine.UI.Image>() : null;
+                System.Func<UnityEngine.UI.Image, bool> darkPill = img => img != null && img.sprite == GachaVisualStyle.Pill && img.type == UnityEngine.UI.Image.Type.Sliced && img.GetComponent<RoundedSliceFitter>() != null
+                    && img.color.r < 0.35f && img.color.g < 0.30f && img.color.b < 0.30f && img.color.a >= 0.85f && img.color.a <= 0.95f && !img.raycastTarget
+                    && img.rectTransform.rect.width >= 92f && img.rectTransform.rect.width <= 100f && img.rectTransform.rect.height >= 30f && img.rectTransform.rect.height <= 32f;
+                System.Func<Transform, bool> lightKuai = n => { var t = n != null ? n.GetComponent<TMP_Text>() : null; return t != null && t.font == ArcadeFonts.Display && t.fontSizeMax >= 20f && t.color.r > 0.9f && t.color.g > 0.9f && t.color.b > 0.85f && !t.raycastTarget; };
+                bool boxLabelOk2 = darkPill(boxBgImg) && lightKuai(FindDeep(hud.transform, "BoxEntryLabel")) && boxBgNode != null && FindDeep(hud.transform, "BoxEntryLabel") != null
+                    && boxBgNode.GetSiblingIndex() < FindDeep(hud.transform, "BoxEntryLabel").GetSiblingIndex() && boxBgNode.parent == FindDeep(hud.transform, "EntryDock");
+                bool shopLabelOk2 = darkPill(shopBgImg) && lightKuai(FindDeep(hud.transform, "ShopEntryLabel")) && shopBgNode != null && FindDeep(hud.transform, "ShopEntryLabel") != null
+                    && shopBgNode.GetSiblingIndex() < FindDeep(hud.transform, "ShopEntryLabel").GetSiblingIndex() && shopBgNode.parent == FindDeep(hud.transform, "EntryDock");
+                lines.Add(openBtnOk && boxLabelOk2 && shopLabelOk2
+                    ? "PASS 开盒按钮/入口标签：单抽/十连/全开（不可用禁用+变暗 α≈0.45、可用恢复）；BoxEntryLabelBg/ShopEntryLabelBg 深可可圆角底+奶油字 KuaiLe20、96×30、在图标下方且不挡点击"
+                    : "FAIL 开盒按钮/入口标签：文本=" + oneText + "/" + tenText + "/" + allText + " 状态OK=" + openBtnOk + " 盒标签底=" + boxLabelOk2 + " 店标签底=" + shopLabelOk2);
                 lines.Add(!hasEscHint ? "PASS UI无ESC文案提示（操作说明面板内的 ESC 说明除外）" : "FAIL UI仍含ESC提示文案");
                 lines.Add(hud.IsStartScreenVisible ? "INFO 当前在开始页" : "INFO 当前不在开始页");
             }
