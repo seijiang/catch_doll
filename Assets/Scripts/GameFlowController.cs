@@ -67,7 +67,7 @@ namespace CatchDoll
             {
                 if (_crane != null && _crane.CurrentState != CraneState.Idle)
                 {
-                    _hud.ShowToast("等这一爪结算完再离开操控台", CollectibleDatabase.Hex("#C9A35B"));
+                    _hud.ShowToast("等这一爪结算完再离开操控台", CollectibleDatabase.Hex("#F25D6E"));
                     return;
                 }
                 ExitClawMode();
@@ -85,7 +85,7 @@ namespace CatchDoll
             if (_hud.IsStartScreenVisible || _hud.IsPaused || _hud.IsBlockingOverlayOpen) return;
             if (_crane != null && _crane.CurrentState != CraneState.Idle) return;
             room.RestockWave(GiantDollRoom.RestockWaveDollCount);
-            _hud.ShowToast("展厅补货：新一批娃娃已送达", CollectibleDatabase.Hex("#C9A35B"));
+            _hud.ShowToast("展厅补货：新一批娃娃已送达", CollectibleDatabase.Hex("#F25D6E"));
         }
 
         public bool EnterClawMode()

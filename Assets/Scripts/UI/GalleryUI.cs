@@ -6,39 +6,53 @@ using CatchDoll.Data;
 namespace CatchDoll.UI
 {
     /// <summary>
-    /// 「午夜玻璃珍品店」的构建语言：墨绿底、奶油字、黄铜细线、小印章与纸张/玻璃质感。
-    /// 标题与按钮用站酷小薇（缺资源时安全回退默认字体），正文继续用 Noto Sans SC。
+    /// 「可爱简约 · 奶油草莓」的构建语言：奶油白/浅粉底、草莓红/蜜桃按钮、薄荷/天蓝/奶黄点缀、
+    /// 大圆角与柔和投影、少装饰。标题/按钮/卡片名称与价格用站酷快乐体，正文用 Noto Sans SC 且整体放大。
     /// </summary>
     public static class GalleryUI
     {
-        // 色板唯一来源见 GachaVisualStyle（对应设计文档第一节 7 审美与字体）。
-        public static readonly Color EmeraldBlack = GachaVisualStyle.EmeraldBlack;
-        public static readonly Color Pine = GachaVisualStyle.Pine;
-        public static readonly Color Backdrop = GachaVisualStyle.EmeraldBlack;
-        public static readonly Color PanelColor = GachaVisualStyle.Pine;
-        public static readonly Color Raised = GachaVisualStyle.Raised;
-        public static readonly Color Paper = GachaVisualStyle.Cream;
-        public static readonly Color Muted = GachaVisualStyle.WarmGray;
-        public static readonly Color Gold = GachaVisualStyle.Brass;
-        public static readonly Color Ink = CollectibleDatabase.Hex("#1A150D");
-        public static readonly Color Line = GachaVisualStyle.Hairline;
-        public static readonly Color Wine = GachaVisualStyle.Wine;
-        public static readonly Color Brass = GachaVisualStyle.Brass;
-        public static readonly Color BrassBright = GachaVisualStyle.BrassBright;
+        // ===== 新色板（与 GachaVisualStyle 对齐）=====
         public static readonly Color Cream = GachaVisualStyle.Cream;
-        public static readonly Color WarmGray = GachaVisualStyle.WarmGray;
-        public static readonly Color Verdigris = GachaVisualStyle.Verdigris;
-        public static readonly Color BloodRed = GachaVisualStyle.BloodRed;
-        public static readonly Color WineDeep = CollectibleDatabase.Hex("#34161C");
+        public static readonly Color CreamWarm = GachaVisualStyle.CreamWarm;
+        public static readonly Color CreamWhite = GachaVisualStyle.CreamWhite;
+        public static readonly Color PinkSoft = GachaVisualStyle.PinkSoft;
+        public static readonly Color PinkMid = GachaVisualStyle.PinkMid;
+        public static readonly Color Line = GachaVisualStyle.Line;
+        public static readonly Color Strawberry = GachaVisualStyle.Strawberry;
+        public static readonly Color StrawberryDeep = GachaVisualStyle.StrawberryDeep;
+        public static readonly Color StrawberryLight = GachaVisualStyle.StrawberryLight;
+        public static readonly Color Peach = GachaVisualStyle.Peach;
+        public static readonly Color PeachLight = GachaVisualStyle.PeachLight;
+        public static readonly Color PeachDeep = GachaVisualStyle.PeachDeep;
+        public static readonly Color Butter = GachaVisualStyle.Butter;
+        public static readonly Color Mint = GachaVisualStyle.Mint;
+        public static readonly Color Sky = GachaVisualStyle.Sky;
+        public static readonly Color Cocoa = GachaVisualStyle.Cocoa;
+        public static readonly Color CocoaSoft = GachaVisualStyle.CocoaSoft;
 
-        // 旧名称保留给既有调用方，含义统一映射到新色板：Pink 用于警示/停止（血红），Cyan/Mint 用于成功（铜绿）。
-        public static readonly Color Pink = GachaVisualStyle.BloodRed;
-        public static readonly Color Cyan = GachaVisualStyle.Verdigris;
-        public static readonly Color Mint = GachaVisualStyle.Verdigris;
-        public static readonly Color Purple = CollectibleDatabase.Hex("#9A82B8");
-        public static readonly Color Navy = PanelColor;
-        public static readonly Color Deep = Backdrop;
-        public static readonly Color Surface = Raised;
+        // ===== 旧名称保留给既有调用方，含义映射到新色板 =====
+        public static readonly Color EmeraldBlack = GachaVisualStyle.Cocoa;
+        public static readonly Color Pine = GachaVisualStyle.Cream;
+        public static readonly Color Backdrop = GachaVisualStyle.PinkSoft;
+        public static readonly Color PanelColor = GachaVisualStyle.Cream;
+        public static readonly Color Raised = GachaVisualStyle.CreamWarm;
+        public static readonly Color Paper = GachaVisualStyle.CreamWhite;
+        public static readonly Color Muted = GachaVisualStyle.CocoaSoft;
+        public static readonly Color Gold = GachaVisualStyle.Strawberry;
+        public static readonly Color Ink = GachaVisualStyle.Cocoa;
+        public static readonly Color Wine = GachaVisualStyle.StrawberryDeep;
+        public static readonly Color Brass = GachaVisualStyle.Peach;
+        public static readonly Color BrassBright = GachaVisualStyle.PeachLight;
+        public static readonly Color WarmGray = GachaVisualStyle.CocoaSoft;
+        public static readonly Color Verdigris = GachaVisualStyle.Mint;
+        public static readonly Color BloodRed = GachaVisualStyle.Strawberry;
+        public static readonly Color WineDeep = GachaVisualStyle.StrawberryDeep;
+        public static readonly Color Pink = GachaVisualStyle.Strawberry;
+        public static readonly Color Cyan = GachaVisualStyle.Sky;
+        public static readonly Color Purple = CollectibleDatabase.Hex("#9B8CE0");
+        public static readonly Color Navy = GachaVisualStyle.PinkSoft;
+        public static readonly Color Deep = GachaVisualStyle.PinkSoft;
+        public static readonly Color Surface = GachaVisualStyle.CreamWarm;
 
         public static Color A(Color color, float alpha) { color.a = alpha; return color; }
 
@@ -60,7 +74,33 @@ namespace CatchDoll.UI
             return image;
         }
 
-        /// <summary>黄铜细线框：覆盖在面板/按钮上，只画 2px 描边，不挡点击。</summary>
+        /// <summary>柔和投影（不挡点击）；调用方自行 Place/Stretch 并外扩。</summary>
+        public static Image Shadow(Transform parent, string name, Color color)
+        {
+            var image = Panel(parent, name, color);
+            image.sprite = GachaVisualStyle.Shadow;
+            image.type = Image.Type.Sliced;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        /// <summary>在指定比例矩形外扩后放一块柔和投影（用于面板/入口/卡片的贴纸感）。</summary>
+        public static Image PlaceShadow(Transform parent, string name, float x0, float y0, float x1, float y1, float spread = 10f, float down = 6f)
+        {
+            var image = Shadow(parent, name, A(Cocoa, 0.22f));
+            Place(image.rectTransform, x0, y0, x1, y1);
+            Expand(image.rectTransform, spread, down);
+            return image;
+        }
+
+        /// <summary>把已布局的矩形外扩（投影用）。</summary>
+        public static void Expand(RectTransform rt, float spread, float down = 0f)
+        {
+            rt.offsetMin = new Vector2(rt.offsetMin.x - spread, rt.offsetMin.y - spread - down);
+            rt.offsetMax = new Vector2(rt.offsetMax.x + spread, rt.offsetMax.y + spread - down);
+        }
+
+        /// <summary>浅粉细描边（保留旧名兼容；新主题少用，多数面板直接靠浅色底/投影分层）。</summary>
         public static Image Frame(Transform parent, string name, Color color, float inset = 0f, bool raycast = false)
         {
             var image = Panel(parent, name, color);
@@ -72,7 +112,7 @@ namespace CatchDoll.UI
             return image;
         }
 
-        /// <summary>正文用 Noto；display=true 时仅标题、品牌、金额、按钮等展示文字改用站酷小薇（缺资源时安全回退）。</summary>
+        /// <summary>正文用 Noto；display=true 时标题、品牌、金额、按钮、卡片名称/价格改用站酷快乐体（缺资源时安全回退）。</summary>
         public static TMP_Text Text(Transform parent, string name, string value, float size, Color color,
             TextAlignmentOptions align = TextAlignmentOptions.MidlineLeft, bool display = false, bool wrap = true)
         {
@@ -81,7 +121,8 @@ namespace CatchDoll.UI
             text.text = value;
             text.fontSize = size;
             text.enableAutoSizing = true;
-            text.fontSizeMin = display ? Mathf.Max(9f, size * 0.52f) : Mathf.Max(9f, size * 0.72f);
+            // 关键信息不允许缩到 10–12px：展示字体最低 12，正文最低 12.5（且调用方的初始字号整体已放大）。
+            text.fontSizeMin = display ? Mathf.Max(12f, size * 0.62f) : Mathf.Max(12.5f, size * 0.82f);
             text.fontSizeMax = size;
             text.color = color;
             text.alignment = align;
@@ -92,26 +133,54 @@ namespace CatchDoll.UI
             return text;
         }
 
+        /// <summary>
+        /// 金额 / 纯数字 / 计数：Noto Sans SC 粗体（display=false + Bold）。
+        /// 站酷快乐体的数字 0 是斜方框，大号金额/计数会像豆腐块，因此所有数字类文本统一走这里；
+        /// 中文标签、名称、按钮标题继续用快乐体。
+        /// </summary>
+        public static TMP_Text Number(Transform parent, string name, string value, float size, Color color,
+            TextAlignmentOptions align = TextAlignmentOptions.MidlineLeft, bool wrap = false)
+        {
+            var rt = Node(parent, name);
+            var text = rt.gameObject.AddComponent<TextMeshProUGUI>();
+            text.text = value;
+            text.fontSize = size;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = Mathf.Max(12.5f, size * 0.82f);
+            text.fontSizeMax = size;
+            text.color = color;
+            text.alignment = align;
+            text.raycastTarget = false;
+            text.overflowMode = TextOverflowModes.Ellipsis;
+            text.enableWordWrapping = wrap;
+            text.fontStyle = FontStyles.Bold;
+            return text;
+        }
+
+        /// <summary>把已创建的正文/混合文本加粗（用于带数字的混合文案）。</summary>
+        public static TMP_Text Bold(TMP_Text text)
+        {
+            if (text != null) text.fontStyle = FontStyles.Bold;
+            return text;
+        }
+
         public static Button Button(Transform parent, string name, string label, bool primary = false, float size = 18f, bool pill = false, bool display = true)
         {
-            var image = Panel(parent, name, primary ? Gold : Surface, true, pill);
+            var image = Panel(parent, name, primary ? Strawberry : PeachLight, true, pill);
             var button = image.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             var colors = button.colors;
             colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.07f, 1.07f, 1.07f, 1f);
-            colors.pressedColor = new Color(0.86f, 0.86f, 0.86f, 1f);
+            colors.highlightedColor = new Color(1.05f, 1.05f, 1.05f, 1f);
+            colors.pressedColor = new Color(0.88f, 0.88f, 0.88f, 1f);
             colors.selectedColor = Color.white;
-            colors.disabledColor = new Color(0.55f, 0.58f, 0.57f, 0.55f);
+            colors.disabledColor = new Color(0.84f, 0.82f, 0.82f, 0.62f);
             colors.fadeDuration = 0.08f;
             button.colors = colors;
-            // 黄铜细线：主按钮压暗铜线，次按钮用半透明黄铜线，减少发光感。
-            Frame(image.transform, "BrassEdge", primary ? A(Ink, 0.32f) : A(Gold, 0.55f));
             if (!string.IsNullOrEmpty(label))
             {
-                // 小号按钮保留 Noto；15 以上用展示字体。
-                var text = Text(image.transform, "Label", label, size, primary ? Ink : Paper, TextAlignmentOptions.Center, display && size >= 15f, false);
-                Stretch(text.rectTransform, 10, 5, 10, 5);
+                var text = Text(image.transform, "Label", label, size, primary ? CreamWhite : Cocoa, TextAlignmentOptions.Center, display && size >= 15f, false);
+                Stretch(text.rectTransform, 12, 5, 12, 5);
             }
             image.gameObject.AddComponent<CandyButtonFx>();
             return button;
@@ -142,7 +211,7 @@ namespace CatchDoll.UI
             line.rectTransform.sizeDelta = new Vector2(0, 1.5f);
         }
 
-        /// <summary>水平黄铜细线（相对父级比例范围），用于标题下划线/分隔。</summary>
+        /// <summary>水平细线（相对父级比例范围），用于标题下划线/分隔。</summary>
         public static Image RuleBetween(Transform parent, string name, float x0, float y, float x1, Color color, float thickness = 1.5f)
         {
             var line = Panel(parent, name, color);
@@ -167,10 +236,10 @@ namespace CatchDoll.UI
             }
         }
 
-        /// <summary>墨绿滚动区 + 顶锚网格 + 右侧黄铜可拖动滑条（默认 26 逻辑像素，抽卡可传 30）。</summary>
+        /// <summary>浅粉/奶油滚动区 + 顶锚网格 + 右侧草莓可拖动滑条（默认 26 逻辑像素，抽卡可传 30）。</summary>
         public static ScrollRect ScrollGrid(Transform parent, string name, out RectTransform content, out GridLayoutGroup grid, float barWidth = 26f)
         {
-            var background = Panel(parent, name, A(Deep, 0.5f), true);
+            var background = Panel(parent, name, A(PinkSoft, 0.55f), true);
             var scroll = background.gameObject.AddComponent<ScrollRect>();
             scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
@@ -199,7 +268,7 @@ namespace CatchDoll.UI
             scroll.viewport = viewport.rectTransform;
             scroll.content = content;
 
-            var track = Panel(background.transform, "ScrollTrack", A(Raised, 0.92f), true);
+            var track = Panel(background.transform, "ScrollTrack", A(PinkMid, 0.95f), true);
             track.sprite = GachaVisualStyle.Pill;
             track.type = Image.Type.Sliced;
             var trackRect = track.rectTransform;
@@ -211,19 +280,18 @@ namespace CatchDoll.UI
             var scrollbar = track.gameObject.AddComponent<Scrollbar>();
             var slideArea = Node(track.transform, "SlidingArea");
             Stretch(slideArea, 2, 4, 2, 4);
-            var handle = Panel(slideArea, "Handle", Brass, true);
+            var handle = Panel(slideArea, "Handle", Strawberry, true);
             handle.sprite = GachaVisualStyle.Pill;
             handle.type = Image.Type.Sliced;
             handle.rectTransform.SetAsLastSibling();
-            Frame(handle.transform, "HandleEdge", A(Ink, 0.28f));
             Stretch(handle.rectTransform);
             scrollbar.handleRect = handle.rectTransform;
             scrollbar.targetGraphic = handle;
             scrollbar.direction = Scrollbar.Direction.BottomToTop;
             var barColors = scrollbar.colors;
             barColors.normalColor = Color.white;
-            barColors.highlightedColor = new Color(1.12f, 1.10f, 1.04f, 1f);
-            barColors.pressedColor = new Color(0.86f, 0.82f, 0.74f, 1f);
+            barColors.highlightedColor = new Color(1.08f, 1.04f, 1.04f, 1f);
+            barColors.pressedColor = new Color(0.88f, 0.82f, 0.82f, 1f);
             barColors.selectedColor = Color.white;
             barColors.fadeDuration = 0.08f;
             scrollbar.colors = barColors;

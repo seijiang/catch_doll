@@ -1,0 +1,2 @@
+PASS 0只空仓：无大号0/空态草莓显示「还没有待开启的娃娃」/徽标隐藏/开盒按钮禁用/无重复提示（徽标active=False 数量active=False 空态active=True 空态字号=24）
+PASS 1只时：徽标=1显示/大号数量显示/空态隐藏/开盒按钮可用（徽标active=True 数量active=True 空态active=False）

@@ -6,15 +6,15 @@ using CatchDoll.Data;
 namespace CatchDoll.UI
 {
     /// <summary>
-    /// 藏品详情浮层：抽卡卡片落定后点击查看完整描述/形态/加价明细；图鉴里点击藏品也复用它。
-    /// 只读展示，不参与结算；点击空白或「关闭」收起。
+    /// 藏品详情浮层（抽卡卡片与图鉴共用）：只读展示完整描述/形态/加价明细。
+    /// 右上角「关闭」按钮收起；点击空白不关闭（ESC 由 GachaStageUI / GameHUDController 处理）。
     /// </summary>
     public class CardDetailOverlay : MonoBehaviour
     {
         public bool IsOpen => gameObject.activeSelf;
 
-        private TMP_Text _title, _rarityText, _formText, _metaText, _descText, _priceText, _newTagText;
-        private Image _rarityPill, _formPill, _icon, _artWindow, _artGlow, _newTagBg;
+        private TMP_Text _title, _rarityText, _formText, _metaText, _descText, _priceText;
+        private Image _rarityPill, _formPill, _icon, _artWindow, _artGlow;
 
         public static CardDetailOverlay Create(Transform parent)
         {
@@ -28,66 +28,54 @@ namespace CatchDoll.UI
 
         private void Build(RectTransform root)
         {
-            var dimmer = GalleryUI.Panel(root, "Dimmer", GalleryUI.A(GalleryUI.EmeraldBlack, 0.84f), true);
+            // 只挡点击、不响应点击：点空白处不会关闭详情。
+            var dimmer = GalleryUI.Panel(root, "Dimmer", GalleryUI.A(GalleryUI.Cocoa, 0.36f), true);
             dimmer.sprite = null; dimmer.type = Image.Type.Simple;
             GalleryUI.Stretch(dimmer.rectTransform);
-            var dimButton = dimmer.gameObject.AddComponent<Button>();
-            dimButton.transition = Selectable.Transition.None;
-            dimButton.targetGraphic = dimmer;
-            dimButton.onClick.AddListener(Hide);
 
-            var sheet = GalleryUI.Panel(dimmer.transform, "Sheet", GalleryUI.Pine, true);
-            GalleryUI.Place(sheet.rectTransform, 0.30f, 0.13f, 0.70f, 0.87f);
-            // 吞掉落在面板上的点击，只有点空白或「关闭」才收起。
-            var sheetButton = sheet.gameObject.AddComponent<Button>();
-            sheetButton.transition = Selectable.Transition.None;
-            sheetButton.targetGraphic = sheet;
-            sheetButton.onClick.AddListener(() => { });
-            GalleryUI.Frame(sheet.transform, "SheetEdge", GalleryUI.A(GalleryUI.Brass, 0.75f));
+            GalleryUI.PlaceShadow(dimmer.transform, "SheetShadow", 0.283f, 0.118f, 0.717f, 0.878f, 14f, 8f);
+            var frame = GalleryUI.Panel(dimmer.transform, "SheetFrame", GalleryUI.PinkMid, true);
+            GalleryUI.Place(frame.rectTransform, 0.28f, 0.14f, 0.72f, 0.87f);
+            var sheet = GalleryUI.Panel(frame.transform, "Sheet", GalleryUI.CreamWhite, true);
+            GalleryUI.Stretch(sheet.rectTransform, 3, 3, 3, 3);
 
-            _title = GalleryUI.Text(sheet.transform, "Title", "", 32, GalleryUI.Cream, TextAlignmentOptions.MidlineLeft, true, false);
-            GalleryUI.Place(_title.rectTransform, 0.07f, 0.885f, 0.93f, 0.952f);
-            GalleryUI.RuleBetween(sheet.transform, "TitleRule", 0.07f, 0.878f, 0.93f, GalleryUI.A(GalleryUI.Brass, 0.6f), 1.5f);
+            _title = GalleryUI.Text(sheet.transform, "Title", "", 38, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, true, false);
+            GalleryUI.Place(_title.rectTransform, 0.055f, 0.892f, 0.75f, 0.976f);
 
-            _rarityPill = GalleryUI.Panel(sheet.transform, "RarityPill", GachaVisualStyle.DeepAccent(RarityTier.Rare3));
-            GalleryUI.Place(_rarityPill.rectTransform, 0.07f, 0.795f, 0.46f, 0.86f);
-            _rarityText = GalleryUI.Text(_rarityPill.transform, "Rarity", "", 14, GalleryUI.Cream, TextAlignmentOptions.Center, true, false);
-            GalleryUI.Stretch(_rarityText.rectTransform, 4, 0, 4, 0);
+            var close = GalleryUI.Button(sheet.transform, "Close", "关闭", false, 20, true, true);
+            GalleryUI.Place((RectTransform)close.transform, 0.79f, 0.896f, 0.955f, 0.976f);
+            close.onClick.AddListener(Hide);
 
-            _formPill = GalleryUI.Panel(sheet.transform, "FormPill", CollectibleDatabase.Hex("#D6C9B2"));
-            GalleryUI.Place(_formPill.rectTransform, 0.49f, 0.795f, 0.77f, 0.86f);
-            _formText = GalleryUI.Text(_formPill.transform, "FormLabel", "", 12.5f, GalleryUI.Ink, TextAlignmentOptions.Center, false, false);
-            GalleryUI.Stretch(_formText.rectTransform, 4, 0, 4, 0);
+            GalleryUI.RuleBetween(sheet.transform, "TitleRule", 0.055f, 0.876f, 0.945f, GalleryUI.Line, 2f);
 
-            _newTagBg = GalleryUI.Panel(sheet.transform, "NewTag", GalleryUI.Wine);
-            GalleryUI.Place(_newTagBg.rectTransform, 0.80f, 0.795f, 0.93f, 0.86f);
-            _newTagText = GalleryUI.Text(_newTagBg.transform, "NewLabel", "新藏", 11.5f, GalleryUI.Cream, TextAlignmentOptions.Center, false, false);
-            GalleryUI.Stretch(_newTagText.rectTransform, 3, 0, 3, 0);
+            _rarityPill = GalleryUI.Panel(sheet.transform, "RarityPill", GachaVisualStyle.AccentSoft(RarityTier.Rare3), false, true);
+            GalleryUI.Place(_rarityPill.rectTransform, 0.055f, 0.788f, 0.48f, 0.86f);
+            _rarityText = GalleryUI.Text(_rarityPill.transform, "Rarity", "", 20, GachaVisualStyle.AccentText(RarityTier.Rare3), TextAlignmentOptions.Center, true, false);
+            GalleryUI.Stretch(_rarityText.rectTransform, 8, 0, 8, 0);
 
-            _artWindow = GalleryUI.Panel(sheet.transform, "ArtworkWindow", CollectibleDatabase.Hex("#0E1B17"));
-            GalleryUI.Place(_artWindow.rectTransform, 0.07f, 0.515f, 0.93f, 0.785f);
+            _formPill = GalleryUI.Panel(sheet.transform, "FormPill", GachaVisualStyle.FormSoft(0), false, true);
+            GalleryUI.Place(_formPill.rectTransform, 0.51f, 0.788f, 0.82f, 0.86f);
+            _formText = GalleryUI.Text(_formPill.transform, "FormLabel", "", 19, GachaVisualStyle.FormText(0), TextAlignmentOptions.Center, true, false);
+            GalleryUI.Stretch(_formText.rectTransform, 8, 0, 8, 0);
+
+            _artWindow = GalleryUI.Panel(sheet.transform, "ArtworkWindow", GachaVisualStyle.CocoaWindow);
+            GalleryUI.Place(_artWindow.rectTransform, 0.055f, 0.49f, 0.945f, 0.775f);
             _artGlow = GalleryUI.Panel(_artWindow.transform, "ArtGlow", Color.white);
             _artGlow.sprite = GachaVisualStyle.Disc; _artGlow.type = Image.Type.Simple; _artGlow.preserveAspect = true; _artGlow.raycastTarget = false;
-            GalleryUI.Place(_artGlow.rectTransform, 0.12f, 0.02f, 0.88f, 0.98f);
+            GalleryUI.Place(_artGlow.rectTransform, 0.10f, 0.00f, 0.90f, 1.00f);
             _icon = GalleryUI.Panel(_artWindow.transform, "ItemArtwork", Color.white);
             _icon.type = Image.Type.Simple; _icon.preserveAspect = true; _icon.raycastTarget = false;
-            GalleryUI.Stretch(_icon.rectTransform, 12, 8, 12, 8);
-            GalleryUI.Frame(_artWindow.transform, "ArtFrame", GalleryUI.A(GalleryUI.Brass, 0.5f));
+            GalleryUI.Stretch(_icon.rectTransform, 14, 10, 14, 10);
 
-            _metaText = GalleryUI.Text(sheet.transform, "Meta", "", 15, GalleryUI.Muted, TextAlignmentOptions.MidlineLeft, false, false);
-            GalleryUI.Place(_metaText.rectTransform, 0.07f, 0.452f, 0.93f, 0.505f);
-            _descText = GalleryUI.Text(sheet.transform, "Description", "", 18, GalleryUI.Cream, TextAlignmentOptions.TopLeft, false, true);
-            GalleryUI.Place(_descText.rectTransform, 0.07f, 0.245f, 0.93f, 0.44f);
-            _descText.enableAutoSizing = true; _descText.fontSizeMin = 11f; _descText.fontSizeMax = 18f; _descText.overflowMode = TextOverflowModes.Ellipsis;
-            _priceText = GalleryUI.Text(sheet.transform, "Price", "", 26, GalleryUI.BrassBright, TextAlignmentOptions.TopLeft, true, true);
-            GalleryUI.Place(_priceText.rectTransform, 0.07f, 0.135f, 0.93f, 0.235f);
-            _priceText.fontSizeMin = 12f; _priceText.fontSizeMax = 26f;
-
-            var hint = GalleryUI.Text(sheet.transform, "Hint", "点击空白处关闭", 13, GalleryUI.Muted, TextAlignmentOptions.MidlineLeft, false, false);
-            GalleryUI.Place(hint.rectTransform, 0.07f, 0.045f, 0.62f, 0.11f);
-            var close = GalleryUI.Button(sheet.transform, "Close", "关闭", false, 17, false, true);
-            GalleryUI.Place((RectTransform)close.transform, 0.72f, 0.04f, 0.93f, 0.115f);
-            close.onClick.AddListener(Hide);
+            _metaText = GalleryUI.Text(sheet.transform, "Meta", "", 19, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false, false);
+            GalleryUI.Place(_metaText.rectTransform, 0.055f, 0.432f, 0.945f, 0.486f);
+            _descText = GalleryUI.Text(sheet.transform, "Description", "", 22, GalleryUI.Cocoa, TextAlignmentOptions.TopLeft, false, true);
+            GalleryUI.Place(_descText.rectTransform, 0.055f, 0.222f, 0.945f, 0.424f);
+            _descText.enableAutoSizing = true; _descText.fontSizeMin = 15f; _descText.fontSizeMax = 22f; _descText.overflowMode = TextOverflowModes.Ellipsis;
+            // 成交价/加价（金额）用 Noto 粗体，避免快乐体的 0 呈现斜方框。
+            _priceText = GalleryUI.Number(sheet.transform, "Price", "", 33, GalleryUI.StrawberryDeep, TextAlignmentOptions.TopLeft, true);
+            GalleryUI.Place(_priceText.rectTransform, 0.055f, 0.082f, 0.945f, 0.208f);
+            _priceText.fontSizeMin = 17f; _priceText.fontSizeMax = 33f;
         }
 
         private static string StarLabel(RarityVisualConfig cfg)
@@ -98,20 +86,20 @@ namespace CatchDoll.UI
             return new string('★', (int)cfg.tier) + " " + name;
         }
 
-        private void ApplyHeader(Color accent, RarityTier rarity, int tier, bool showForm, bool isNew)
+        private void ApplyHeader(RarityTier rarity, int tier, bool showForm)
         {
-            _rarityPill.color = GachaVisualStyle.DeepAccent(rarity);
+            _rarityPill.color = GachaVisualStyle.AccentSoft(rarity);
             _rarityText.text = StarLabel(CollectibleDatabase.Rarities[rarity]);
             _rarityText.color = GachaVisualStyle.AccentText(rarity);
             _formPill.gameObject.SetActive(showForm);
             if (showForm)
             {
-                _formPill.color = tier == 0 ? CollectibleDatabase.Hex("#D6C9B2") : GachaVisualStyle.FormAccent(tier);
+                _formPill.color = GachaVisualStyle.FormSoft(tier);
                 _formText.text = GachaVisualStyle.FormLabel(tier);
-                _formText.color = tier == 2 ? GalleryUI.Cream : GalleryUI.Ink;
+                _formText.color = GachaVisualStyle.FormText(tier);
             }
-            _newTagBg.gameObject.SetActive(isNew);
-            _artGlow.color = new Color(GachaVisualStyle.FormGlow(tier).r, GachaVisualStyle.FormGlow(tier).g, GachaVisualStyle.FormGlow(tier).b, 0.32f);
+            Color glow = GachaVisualStyle.FormGlow(tier);
+            _artGlow.color = new Color(glow.r, glow.g, glow.b, 0.30f);
         }
 
         /// <summary>抽卡卡片详情：展示面价、形态、完整描述与整批加价归属。</summary>
@@ -119,9 +107,9 @@ namespace CatchDoll.UI
         {
             if (result == null || result.item == null) return;
             int tier = Mathf.Clamp(result.dollTier, 0, 2);
-            ApplyHeader(GachaVisualStyle.Accent(result.rarity), result.rarity, tier, true, result.isNew);
+            ApplyHeader(result.rarity, tier, true);
             _title.text = result.item.name;
-            _title.color = GalleryUI.Cream;
+            _title.color = GalleryUI.Cocoa;
             _icon.sprite = CollectibleIconFactory.GetIcon(result.item);
             _icon.color = Color.white;
             string condition = result.condition != null ? result.condition.label : string.Empty;
@@ -129,7 +117,7 @@ namespace CatchDoll.UI
             _descText.text = string.IsNullOrEmpty(result.item.desc) ? "暂无描述" : result.item.desc;
             string priceLine = "成交价 " + CollectibleDatabase.FormatMoney(result.finalPrice, true);
             if (result.isCrit && result.critBonus > 0)
-                priceLine += $"\n<size=62%><color=#E4C47E>触发富豪竞价 · 整批加价 +{CollectibleDatabase.FormatMoney(result.critBonus)}（不计入面价）</color></size>";
+                priceLine += $"\n<size=60%><color=#C43A50>触发富豪竞价 · 整批加价 +{CollectibleDatabase.FormatMoney(result.critBonus)}（不计入面价）</color></size>";
             _priceText.text = priceLine;
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
@@ -139,9 +127,9 @@ namespace CatchDoll.UI
         public void ShowCollectible(CollectibleDef item, bool unlocked, CollectionRecord record)
         {
             if (item == null) return;
-            ApplyHeader(GachaVisualStyle.Accent(item.rarity), item.rarity, 0, false, false);
+            ApplyHeader(item.rarity, 0, false);
             _title.text = unlocked ? item.name : "未发现 · " + item.category;
-            _title.color = unlocked ? GalleryUI.Cream : GalleryUI.Muted;
+            _title.color = unlocked ? GalleryUI.Cocoa : GalleryUI.CocoaSoft;
             _icon.sprite = CollectibleIconFactory.GetIcon(item);
             _icon.color = unlocked ? Color.white : new Color(1f, 1f, 1f, 0.38f);
             _metaText.text = item.category + (unlocked ? " · 已入藏" : " · 尚未入藏，抽到后解锁记录");

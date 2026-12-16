@@ -6,8 +6,8 @@ namespace CatchDoll.World
     /// <summary>
     /// 共用低面数、顶点着色的毛绒模型，每只娃娃一个渲染器，避免数万个独立部件。
     /// 八个主题靠几何轮廓区分（0/4 熊圆耳、1/6 兔长耳、2/7 猫尖耳、3 猪垂耳+圆鼻、5 企鹅无耳+橙喙），
-    /// 色板收敛为午夜珍品店的莓红/雾蓝/松绿/梅子/芥末/铜绿/奶油蜜桃/烟紫；高形态 tier1/2 换鎏金/酒红主色并在同一网格内加金色小皇冠；
-    /// 优质/稀有的金/红光环由独立叠加网格（GetAuraMesh）提供，不改变娃娃本体网格与物理。
+    /// 色板为可爱简约·奶油草莓：低饱和奶油/草莓/薄荷/天蓝/奶黄/蜜桃/淡紫/可可；高形态 tier1/2 换柔和奶金/草莓粉主色并在同一网格内加奶油金黄小皇冠；
+    /// 优质/稀有的粉金/星星光环由独立叠加网格（GetAuraMesh）提供，不改变娃娃本体网格与物理。
     /// 顶点色按 sRGB 十六进制写入，PlushFabric 着色器内用 SRGBToLinear 转线性，避免线性管线下发灰。
     /// </summary>
     public static class PlushMeshFactory
@@ -16,11 +16,11 @@ namespace CatchDoll.World
         private static readonly Dictionary<int, Mesh> AuraCache = new Dictionary<int, Mesh>();
 
         // 索引含义与 GiantDollRoom.Names 一致：0莓果小熊 1晴空长耳兔 2抹茶猫 3芋泥小猪 4蜂蜜小熊 5薄荷企鹅 6蜜桃长耳兔 7星夜猫。
-        // 午夜珍品店色板：莓红/雾蓝/松绿/藕梅/芥末/铜绿/奶油蜜桃/烟紫，全部压低饱和度，在暖射灯与墨绿背景前仍可区分。
-        private static readonly string[] ThemeColors = { "#B5485A", "#7FA3B8", "#5E8A6C", "#B58A9E", "#D4A13F", "#4C8C80", "#E3A98B", "#6C6A8F" };
-        private const string CreamHex = "#F2E7D3", EyeHex = "#1A1310", BlushHex = "#C4686C", GoldHex = "#D8B25C", CrimsonHex = "#8E3A44";
-        private const string InnerEarHex = "#D8A6A0", OrangeHex = "#C98A45", OrangeDarkHex = "#B5742F", LeafHex = "#5E8A6C", HoneyHex = "#C99A3E";
-        private const string SnoutHex = "#CF9A98", LightGoldHex = "#F2DDA0", SkyHex = "#5E9C92";
+        // 奶油草莓色板：草莓粉/天蓝/薄荷/淡紫/奶黄/奶油/蜜桃/可可，低饱和柔和。
+        private static readonly string[] ThemeColors = { "#F59BA9", "#A6D3F0", "#9EDCC2", "#CBB5EA", "#FFDE9F", "#F6E8D2", "#FFC3A3", "#B99274" };
+        private const string CreamHex = "#FFF7EC", EyeHex = "#4B3630", BlushHex = "#FF9FB2", GoldHex = "#FFD98F", CrimsonHex = "#F59DB0";
+        private const string InnerEarHex = "#FFC9D2", OrangeHex = "#FFB25C", OrangeDarkHex = "#F29B45", LeafHex = "#8FD6A8", HoneyHex = "#FFD36E";
+        private const string SnoutHex = "#FFC0CB", LightGoldHex = "#FFF1C6", SkyHex = "#9AD8F5";
 
         public static Mesh Get(int theme, int tier)
         {
@@ -51,8 +51,8 @@ namespace CatchDoll.World
 
         /// <summary>
         /// 高形态叠加光环网格（供 PlushDoll 用 BoutiqueGlow 叠加材质渲染，不影响本体网格/碰撞/物理）。
-        /// 审美收敛：小而克制的微光细环 + 少量星芒，悬浮在面部上方不遮娃娃、不形成漂浮大圆环。
-        /// 优质 tier1 = 一道细金环 + 柔光 + 4 颗小星芒；稀有 tier2 = 细金环 + 小酒红内环 + 外细环 + 7 颗星芒。
+        /// 可爱简约·奶油草莓：柔和的粉金细环 + 小星星，悬浮在面部上方不遮娃娃、不形成大圆环；不使用暗红/重金属色。
+        /// 优质 tier1 = 一道粉金细环 + 柔光 + 4 颗小星星；稀有 tier2 = 粉金外环 + 小草莓粉内环 + 外细环 + 7 颗星星。
         /// 坐标与娃娃本体网格同空间：圆环位于局部 -Z 方向（躺放时朝上）。
         /// </summary>
         public static Mesh GetAuraMesh(int tier)
@@ -62,14 +62,14 @@ namespace CatchDoll.World
             var vertices = new List<Vector3>(900);
             var colors = new List<Color>(900);
             var triangles = new List<int>(3600);
-            Color gold = Hex("#E9C77F"), paleGold = Hex("#F3DCA8"), wine = Hex("#B84852");
+            Color gold = Hex("#FFBF5E"), paleGold = Hex("#FFD79A"), rose = Hex("#FF7FAA"), starA = Hex("#FFC45E"), starB = Hex("#FF9BC0");
 
-            AddAuraRing(vertices, colors, triangles, -0.52f, 0.44f, 0.20f, paleGold, tier == 2 ? 0.10f : 0.055f, 36);
-            AddAuraRing(vertices, colors, triangles, -0.52f, 0.44f, 0.026f, gold, tier == 2 ? 0.62f : 0.34f, 36);
+            AddAuraRing(vertices, colors, triangles, -0.52f, 0.44f, 0.21f, paleGold, tier == 2 ? 0.20f : 0.14f, 36);
+            AddAuraRing(vertices, colors, triangles, -0.52f, 0.44f, 0.034f, gold, tier == 2 ? 0.86f : 0.66f, 36);
             if (tier == 2)
             {
-                AddAuraRing(vertices, colors, triangles, -0.40f, 0.32f, 0.028f, wine, 0.55f, 28);
-                AddAuraRing(vertices, colors, triangles, -0.66f, 0.60f, 0.022f, gold, 0.36f, 40);
+                AddAuraRing(vertices, colors, triangles, -0.40f, 0.32f, 0.034f, rose, 0.92f, 28);
+                AddAuraRing(vertices, colors, triangles, -0.66f, 0.60f, 0.028f, gold, 0.68f, 40);
             }
             int sparkles = tier == 2 ? 7 : 4;
             for (int i = 0; i < sparkles; i++)
@@ -77,8 +77,8 @@ namespace CatchDoll.World
                 float a = i * Mathf.PI * 2f / sparkles + 0.5f;
                 float r = 0.55f + (i % 3) * 0.10f;
                 float z = -0.58f - (i % 2) * 0.07f;
-                Color c = tier == 2 && i % 3 == 0 ? wine : gold;
-                AddAuraSparkle(vertices, colors, triangles, new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, z), tier == 2 ? 0.085f : 0.055f, c, tier == 2 ? 0.55f : 0.30f);
+                Color c = tier == 2 && i % 3 == 0 ? rose : (i % 2 == 0 ? starA : starB);
+                AddAuraSparkle(vertices, colors, triangles, new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, z), tier == 2 ? 0.105f : 0.075f, c, tier == 2 ? 1.0f : 0.90f);
             }
             var mesh = new Mesh { name = "高形态光环_" + tier };
             mesh.SetVertices(vertices); mesh.SetColors(colors); mesh.SetTriangles(triangles, 0); mesh.RecalculateBounds();
@@ -170,7 +170,7 @@ namespace CatchDoll.World
                     Blob(new Vector3(sign * 0.175f, 0.655f, 0.378f), new Vector3(0.118f, 0.158f, 0.075f), _eye, 5, 9);
                     Blob(new Vector3(sign * 0.175f - 0.030f, 0.698f, 0.416f), new Vector3(0.048f, 0.050f, 0.022f), _white, 3, 6);
                     Blob(new Vector3(sign * 0.175f + 0.032f, 0.617f, 0.411f), new Vector3(0.024f, 0.026f, 0.016f), _white, 2, 5);
-                    Blob(new Vector3(sign * 0.285f, 0.515f, 0.326f), new Vector3(0.155f, 0.085f, 0.04f), _blush, 3, 7, Quaternion.Euler(0f, sign * 28f, 0f));
+                    Blob(new Vector3(sign * 0.295f, 0.512f, 0.324f), new Vector3(0.18f, 0.10f, 0.045f), _blush, 3, 7, Quaternion.Euler(0f, sign * 28f, 0f));
                 }
 
                 switch (_theme)

@@ -20,18 +20,19 @@ namespace CatchDoll.World
         public Transform[] motes;
 
         [Header("脉冲")]
-        public float baseLightIntensity = 10f;
-        public float pulseLightBoost = 16f;
+        public float baseLightIntensity = 4.5f;
+        public float pulseLightBoost = 6.5f;
         public float pulseDecay = 1.9f;
         public float waveDuration = 0.85f;
         public float waveRadiusMin = 1.1f;
         public float waveRadiusMax = 4.7f;
         public float waveLocalY = 2.95f;
         public int waveCount = 3;
-        public Color lightBaseColor = new Color(0.58f, 0.89f, 0.82f, 1f);
-        public Color lightPulseColor = new Color(1f, 0.90f, 0.68f, 1f);
-        public Color waveCoolColor = new Color(0.48f, 0.95f, 0.84f, 1f);
-        public Color waveWarmColor = new Color(1f, 0.86f, 0.62f, 1f);
+        // 奶油草莓：柔粉常态、脉冲时转奶黄。
+        public Color lightBaseColor = new Color(1f, 0.82f, 0.90f, 1f);
+        public Color lightPulseColor = new Color(1f, 0.95f, 0.76f, 1f);
+        public Color waveCoolColor = new Color(1f, 0.72f, 0.84f, 1f);
+        public Color waveWarmColor = new Color(1f, 0.92f, 0.66f, 1f);
 
         [Header("刻度/光尘")]
         public float tickSpeed = 9f;

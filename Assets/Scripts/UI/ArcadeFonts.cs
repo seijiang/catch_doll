@@ -3,10 +3,10 @@ using UnityEngine;
 
 namespace CatchDoll.UI
 {
-    /// <summary>展示字体资源入口：站酷小薇（OFL）只用于标题、品牌、金额与按钮；正文继续使用 Noto Sans SC。</summary>
+    /// <summary>展示字体资源入口：站酷快乐体（OFL）用于标题、品牌、金额、按钮、卡片名称与价格；正文继续使用 Noto Sans SC。</summary>
     public static class ArcadeFonts
     {
-        public const string DisplayResourcePath = "Fonts/ZCOOLXiaoWei_SDF";
+        public const string DisplayResourcePath = "Fonts/ZCOOLKuaiLe_SDF";
 
         private static TMP_FontAsset _display;
 

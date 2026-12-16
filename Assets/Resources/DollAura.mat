@@ -26,8 +26,8 @@ Material:
     m_Ints: []
     m_Floats:
     - _BottomFade: 0
-    - _Flicker: 0.12
-    - _Intensity: 1.05
+    - _Flicker: 0.1
+    - _Intensity: 1.2
     - _UseVertexColor: 1
     - _UvFade: 0
     - _UvFadePower: 1

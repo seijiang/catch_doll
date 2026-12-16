@@ -23,11 +23,11 @@ namespace CatchDoll.UI
             var glyphs = new HashSet<string>();
             foreach (var item in CollectibleDatabase.AllItems) glyphs.Add(item.glyph);
             lines.Add(glyphs.Count == 48 ? "PASS 48个独立图稿键" : "FAIL 图稿键数量=" + glyphs.Count);
-            // 展示字体：站酷小薇 SDF 是否已由 Lead 生成（缺失时界面回退默认 Noto）。
+            // 展示字体：站酷快乐体 SDF 是否已由 Lead 生成（缺失时界面回退默认 Noto）。
             var display = ArcadeFonts.Display;
             lines.Add(display != null
-                ? $"PASS 展示字体ZCOOLXiaoWei已加载（{display.characterTable.Count} 字形）"
-                : "FAIL 展示字体ZCOOLXiaoWei_SDF缺失（运行 CatchDoll/配置展示字体）");
+                ? $"PASS 展示字体ZCOOLKuaiLe已加载（{display.characterTable.Count} 字形）"
+                : "FAIL 展示字体ZCOOLKuaiLe_SDF缺失（运行 CatchDoll/配置展示字体）");
             if (hud != null)
             {
                 var missing = new HashSet<char>();
