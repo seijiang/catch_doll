@@ -7,8 +7,8 @@ using CatchDoll.Data;
 namespace CatchDoll.UI
 {
     /// <summary>
-    /// 由Lead在execute_code调用的只读入口。不抽卡、不购买、不生成测试存档。
-    /// 覆盖：EventSystem、HUD 结构、开卡顺序/整批加价诊断、展示字体与缺字、开始页三按钮/无操作提示、设置面板结构。
+    /// 由Lead在execute_code调用的只读入口。不抽卡、不购买、不生成测试存档（提示卡用隐藏预览校验，不显示）。
+    /// 覆盖：EventSystem、HUD 结构、开卡顺序/整批加价诊断、展示字体与缺字、开始页三按钮/无操作提示、设置面板结构、开盒按钮/入口标签、商店行缓存、提示卡结构。
     /// </summary>
     public static class UIAcceptanceDiagnostics
     {
@@ -135,6 +135,38 @@ namespace CatchDoll.UI
                 lines.Add(openBtnOk && boxLabelOk2 && shopLabelOk2
                     ? "PASS 开盒按钮/入口标签：单抽/十连/全开（不可用禁用+变暗 α≈0.45、可用恢复）；BoxEntryLabelBg/ShopEntryLabelBg 深可可圆角底+奶油字 KuaiLe20、96×30、在图标下方且不挡点击"
                     : "FAIL 开盒按钮/入口标签：文本=" + oneText + "/" + tenText + "/" + allText + " 状态OK=" + openBtnOk + " 盒标签底=" + boxLabelOk2 + " 店标签底=" + shopLabelOk2);
+                // 提示卡（Toast）：隐藏预览校验结构/配色/不接射线；Notice(高58)→Shadow/Frame→Body→Accent+Message；深可可边框+奶油实底+柔和投影。
+                var noticePreview = hud.CreateNoticePreview("已强化 · 巨型钛金爪", GachaVisualStyle.Strawberry);
+                bool noticeOk2 = false; string noticeWhy = "";
+                if (noticePreview != null)
+                {
+                    noticePreview.SetActive(false);
+                    Transform np = noticePreview.transform;
+                    var nShadow = np.Find("NoticeShadow"); var nFrame = np.Find("NoticeFrame");
+                    var nBody = nFrame != null ? nFrame.Find("NoticeBody") : null;
+                    var nAccent = nBody != null ? nBody.Find("Accent") : null; var nMsg = nBody != null ? nBody.Find("Message") : null;
+                    var nLayout = noticePreview.GetComponent<UnityEngine.UI.LayoutElement>();
+                    var nShadowImg = nShadow != null ? nShadow.GetComponent<UnityEngine.UI.Image>() : null;
+                    var nFrameImg = nFrame != null ? nFrame.GetComponent<UnityEngine.UI.Image>() : null;
+                    var nBodyImg = nBody != null ? nBody.GetComponent<UnityEngine.UI.Image>() : null;
+                    var nAccentImg = nAccent != null ? nAccent.GetComponent<UnityEngine.UI.Image>() : null;
+                    var nMsgT = nMsg != null ? nMsg.GetComponent<TMP_Text>() : null;
+                    bool nNoRay = true;
+                    foreach (var g in noticePreview.GetComponentsInChildren<UnityEngine.UI.Graphic>(true)) if (g.raycastTarget) nNoRay = false;
+                    bool nFrameOk = nFrameImg != null && nFrameImg.sprite == GachaVisualStyle.Pill && nFrameImg.type == UnityEngine.UI.Image.Type.Sliced && nFrameImg.GetComponent<RoundedSliceFitter>() != null
+                        && nFrameImg.color.r < 0.35f && nFrameImg.color.g < 0.32f && nFrameImg.color.b < 0.32f && nFrameImg.color.a > 0.9f;
+                    bool nBodyOk = nBodyImg != null && nBodyImg.sprite == GachaVisualStyle.Pill && nBodyImg.type == UnityEngine.UI.Image.Type.Sliced && nBodyImg.GetComponent<RoundedSliceFitter>() != null
+                        && nBodyImg.color.r > 0.9f && nBodyImg.color.g > 0.9f && nBodyImg.color.b > 0.85f && nBodyImg.color.a > 0.9f;
+                    bool nShadowOk = nShadowImg != null && nShadowImg.color.r < 0.35f && nShadowImg.color.g < 0.32f && nShadowImg.color.b < 0.32f && nShadowImg.color.a >= 0.24f && nShadowImg.color.a <= 0.32f && !nShadowImg.raycastTarget;
+                    bool nAccentOk = nAccentImg != null && nAccentImg.sprite == GachaVisualStyle.Pill && nAccentImg.type == UnityEngine.UI.Image.Type.Sliced && nAccentImg.color.r > 0.85f;
+                    bool nMsgOk = nMsgT != null && nMsgT.text == "已强化 · 巨型钛金爪" && (nMsgT.fontStyle & FontStyles.Bold) != 0 && nMsgT.font != ArcadeFonts.Display
+                        && nMsgT.color.r < 0.4f && nMsgT.color.g < 0.35f && nMsgT.color.b < 0.35f;
+                    noticeOk2 = nLayout != null && nLayout.preferredHeight >= 56f && nLayout.preferredHeight <= 60f && nShadow != null && nFrame != null && nBody != null && nAccent != null && nMsg != null
+                        && nNoRay && nFrameOk && nBodyOk && nShadowOk && nAccentOk && nMsgOk;
+                    noticeWhy = "高=" + (nLayout != null ? nLayout.preferredHeight.ToString("F0") : "?") + " 边框=" + nFrameOk + " 奶油底=" + nBodyOk + " 投影=" + nShadowOk + " 色条=" + nAccentOk + " 字=" + nMsgOk + " 不接射线=" + nNoRay;
+                    Object.Destroy(noticePreview);
+                }
+                lines.Add(noticeOk2 ? "PASS 提示卡结构：Notice(高58)→Shadow/Frame→Body→Accent+Message；深可可边框+奶油实底+柔和投影 Cocoa α0.28；全部不接射线；已强化消息保留" : "FAIL 提示卡结构：" + noticeWhy);
                 lines.Add(!hasEscHint ? "PASS UI无ESC文案提示（操作说明面板内的 ESC 说明除外）" : "FAIL UI仍含ESC提示文案");
                 lines.Add(hud.IsStartScreenVisible ? "INFO 当前在开始页" : "INFO 当前不在开始页");
             }

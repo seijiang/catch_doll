@@ -14,15 +14,15 @@ PASS 100连可见文字溢出=0
 PASS 全开/100连滚到底最后一张完整可见 bottom=-314.7 top=82.2 view=(x:-901.44, y:-332.73, width:1802.88, height:665.46)
 PASS 圆角9-slice[抽卡/100连]：圆角Image=620 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
 PASS 单抽一次结算/重复OpenBatch被拒/关闭两次不重付 spentOpened=1
-PASS 保底计数仍推进（不显示，仅数值）：5★/6★ 计数 4/14→0/15（本次★5，10抽5★/45抽6★规则保留）
+PASS 保底计数仍推进（不显示，仅数值）：5★/6★ 计数 0/19→0/20（本次★5，10抽5★/45抽6★规则保留）
 PASS 关闭后旧卡片已清理
 PASS 单抽卡在视口垂直居中 偏移=-0.05
-PASS 单抽卡保留完整描述与类别（=item.category，无形态/品相）=50字/复古玩具
+PASS 单抽卡保留完整描述与类别（=item.category，无形态/品相）=51字/纪念徽章
 PASS 单抽字号：星级/名/价/描述/类别 24.1/41.6/50.3/20.8（min 14.6）/19.7
 PASS 点击已翻开卡片打开详情浮层
 PASS 详情只保留关闭按钮（buttons=Close, 空白无按钮=True 无提示=True）
 PASS 详情关闭按钮位于面板右上角
-PASS 详情无形态/品相、Meta=item.category、星级药丸加宽；字号/字体：关闭快乐体、成交价 Noto 粗体；关闭/描述/价格/星级/Meta ≥18/20/30/18/17（实测 20/22(min15)/33/20/19 无形态=True Meta=复古玩具 药丸加宽=True）
+PASS 详情无形态/品相、Meta=item.category、星级药丸加宽；字号/字体：关闭快乐体、成交价 Noto 粗体；关闭/描述/价格/星级/Meta ≥18/20/30/18/17（实测 20/22(min15)/33/20/19 无形态=True Meta=纪念徽章 药丸加宽=True）
 PASS 详情关闭后收起
 PASS 顶栏仅品牌/资金/目标（无按钮、Escape 已删/无副题与全景/商店/图鉴/音效按钮）
 PASS 全 HUD 无「午夜玻璃珍品店」小字/副题
@@ -50,6 +50,8 @@ PASS 藏品详情浮层
 PASS 顶栏仅品牌/资金/目标（无按钮/无副题/无旧入口）
 PASS 右下角双入口 BoxEntry/ShopEntry 徽标=38 待开启=38 高亮=True Box=可点 Shop=可点 标签底=深可可圆角/奶油字
 PASS 双Tab面板 打开=True 当前Tab=商店 开盒按钮=单抽/十连/全开 可用=111 十连=亮 α=1.00/1.00/1.00（全开=一次开完仓库全部，当前待开启=38） 品牌小字=无
+PASS 商店行缓存/原地刷新：已构建 8/8 行（每行 Purchase/Tag/Effect/Price/Label 引用齐全，内容子物体=8）；升级/购买/Notify 不再销毁重建
+PASS 提示卡结构：Notice→Shadow/Frame→Body→Accent+Message（深可可边框+奶油实底+柔和投影，全部不接射线；高=58 底亮=True 深边=True 投影α=0.28 不接射线=True 圆角适配=True）
 PASS 暂停菜单：音效设置按钮 PauseAudio（无内联滑条）+ 嵌套 AudioSettingsModal 0–100（值=80 标签=音效 80）+ 图鉴/操作说明（无 PauseSound）
 PASS 操作说明/音效设置层级：MenuRoot 下，设置<操作说明<音效设置；按来源返回暂停或设置
 PASS 金额/计数使用 Noto 粗体（资金/目标/开盒数量/徽标/余额/图鉴数量/音效数值），中文标签仍快乐体
@@ -92,7 +94,7 @@ PASS 暂停中打开图鉴：图鉴盖在暂停菜单上且 timeScale 仍为 0
 PASS 圆角9-slice[图鉴]：圆角Image=214 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
 PASS 图鉴内无「重新开始…」按钮
 PASS 图鉴字号：已收集/记录/星级药丸/名称/序号 ≥16/16/15/20/14（实测 20/17/16/22/15）
-PASS 图鉴数字：已收集/序号/记录 Noto 粗体，名称/星级药丸仍快乐体（记录示例=最高 ¥4,660 · ×8）
+PASS 图鉴数字：已收集/序号/记录 Noto 粗体，名称/星级药丸仍快乐体（记录示例=最高 ¥4,660 · ×7）
 PASS 图鉴详情只保留关闭按钮且无形态/品相（buttons=Close, 无形态=True），关闭后回图鉴、暂停保持
 PASS 关闭图鉴后回到暂停菜单（timeScale 仍为 0）
 PASS 暂停菜单重开确认框显示在最上层、取消后恢复游戏（paused=False timeScale=1）

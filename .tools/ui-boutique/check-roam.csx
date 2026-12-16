@@ -1,5 +1,5 @@
 // 自由区 HUD / 开盒商店入口 / 1亿钥匙槽与大门序列检查（隔离 HUD，不改正式存档）。
-// 前置：setup-100.csx（在 check-run.csx 之后运行亦可）；本脚本独立可重复运行，自带状态复位与节点查找。
+// 前置：setup-100.csx；建议顺序 check-run → check-menu → check-shop → check-roam（check-shop 会把 money 留在 500 万、清空升级前的仓库；本脚本开头固定补足 2 只）；本脚本独立可重复运行，自带状态复位与节点查找。
 // 运行方式：可读源；execute_code 运行同目录 check-roam-run.csx（由 make-check-run.py 生成，紧凑版，task-21 约 14.5K 字符）。
 // 覆盖：自由区保留顶栏/入口/钥匙槽（隐藏摇杆/下爪）、SetRoamPrompt 文本切换、自由区开盒/商店/抽卡（十连不足禁用变暗、全开一次开完仓库全部）、ShopIcon 购物车、
 //       KeyBadge 默认隐藏/达标飞入/KeyIcon/布局、money<goal 隐藏与再达标、自由区暂停/恢复、抓取区切换、开始页隐藏、

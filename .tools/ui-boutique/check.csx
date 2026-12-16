@@ -1,11 +1,12 @@
 // HUD/抽卡 UI 逻辑检查（隔离 HUD，不改正式存档）。前置：setup-100.csx。
-// 运行方式：本文件为可读源；execute_code 运行同目录 check-run.csx（make-check-run.py 生成的紧凑版，task-21 约 46.1K 字符 / 50.2KB）。
+// 运行方式：本文件为可读源；execute_code 运行同目录 check-run.csx（make-check-run.py 生成的紧凑版，task-22 约 46.1K 字符 / 50.1KB）。
 // 只做去注释/空白 + 局部变量短名化 + 高频前缀换短调用（FC/TS/MN/MX/AB/RI/AP/IN/IX），字符串与断言逻辑逐字不变。
-// 拆分（task-19 起 3 份 run，各 ≤47K 字符，建议同一 Play 内按顺序跑）：
-//   1) check-run.csx（本文件，基数断言：开盒/抽卡/商店/暂停菜单+嵌套音效设置/操作说明/图鉴/入口标签深底浅字/圆角/进度条）——预计 96 PASS；
+// 拆分（task-19 起多份 run，各 ≤47K 字符，建议同一 Play 内按顺序跑）：
+//   1) check-run.csx（本文件，基数断言：开盒/抽卡/商店精简/暂停菜单+嵌套音效设置/操作说明/图鉴/入口标签深底浅字/圆角/进度条）——预计 98 PASS（含 HUD.Diagnostic 新增商店行缓存/提示卡结构 2 行）；
 //   2) check-menu.csx → check-menu-run.csx（开始页/设置菜单/操作说明/嵌套音效设置/ESC 链/共用引擎/开始游戏 + 开盒按钮 单抽/十连/全开 状态与全开 9/2/10/140 张）——预计 22 PASS；
-//   3) check-roam.csx → check-roam-run.csx（自由区 HUD/入口/自由区全开/1亿钥匙/大门序列）——预计 17 PASS；合计预计 135 PASS。
-// 其它脚本（single-detail.csx 等）不需要一起跑；生成器：python .tools/ui-boutique/make-check-run.py（一次生成三份 run）。
+//   3) check-shop.csx → check-shop-run.csx（商店原地刷新不重建/其他按钮不闪/连续升级/升满/买道具/滚动保持 + 提示卡深边实底投影/不接射线/在商店之上可见/最多2条）——预计 12 PASS；
+//   4) check-roam.csx → check-roam-run.csx（自由区 HUD/入口/自由区全开/1亿钥匙/大门序列）——预计 17 PASS；合计预计 149 PASS。
+// 其它脚本（single-detail.csx 等）不需要一起跑；生成器：python .tools/ui-boutique/make-check-run.py（一次生成四份 run）。
 // 覆盖：奶油草莓改版 —— 100连开卡顺序/描述隐藏但数据完整/无形态品相/无统计条/无NEW/文字溢出/滚到底；
 // 操作说明=键帽+鼠标/拖拽/滚轮图标+短描述键位表（2列×4行，无开盒/商店项）；圆角九宫格自适应（Sliced+fillCenter、有效border≤min边/2、Track/Fill/按钮/面板改尺寸自动更新）；
 // 目标进度条=Sliced胶囊+锚点（非Filled，0/1/50/100%圆角自然）；

@@ -75,6 +75,17 @@ namespace CatchDoll.UI
         private RectTransform _shopContent, _collectionContent, _toastRoot;
         private ScrollRect _shopScroll, _collectionScroll;
         private readonly List<Button> _filterButtons = new List<Button>();
+        // 商店行缓存（只构建一次；升级/购买/Notify 后只原地刷新，不销毁/不重建；消除其他按钮闪烁）。
+        private sealed class ShopRow
+        {
+            public bool Consumable;
+            public UpgradeDef Upgrade;
+            public ConsumableDef Item;
+            public TMP_Text Tag, Effect, BuyLabel, Price;
+            public GameObject PriceGo;
+            public Button Buy;
+        }
+        private readonly List<ShopRow> _shopRows = new List<ShopRow>();
         private int _filter;
         private float _saveTimer;
         private Action _confirmAction;
@@ -271,7 +282,7 @@ namespace CatchDoll.UI
             ApplyOpenButtonState(_open1, _open1Group, available);
             ApplyOpenButtonState(_open10, _open10Group, canTen);
             ApplyOpenButtonState(_open100, _open100Group, available);
-            if (Active(_boxShopModal) && _boxShopTab == 1) RebuildShopContent();
+            if (Active(_boxShopModal) && _boxShopTab == 1) RefreshShopContentInPlace();
             if (Active(_collectionModal)) RebuildCollectionContent();
             RefreshEntryVisual();
         }
@@ -555,8 +566,10 @@ namespace CatchDoll.UI
             StyleTab(_tabShopButton, _tabShopText, _boxShopTab == 1);
             if (_boxShopTab == 1)
             {
-                RebuildShopContent();
-                if (_shopScroll != null) _shopScroll.verticalNormalizedPosition = 1;
+                // 商店行只构建一次：首次打开（或内容缺失）才 Rebuild；之后切回商店 Tab 也仅原地刷新并保留滚动位置。
+                bool builtNow = EnsureShopContent();
+                RefreshShopContentInPlace();
+                if (builtNow && _shopScroll != null) _shopScroll.verticalNormalizedPosition = 1f;
             }
             else RefreshHUD();
         }
@@ -814,16 +827,54 @@ namespace CatchDoll.UI
             {
                 var child = _toastRoot.GetChild(0); child.gameObject.SetActive(false); child.SetParent(null, false); Destroy(child.gameObject);
             }
-            var panel = GalleryUI.Panel(_toastRoot, "Notice", GalleryUI.CreamWhite);
-            var layout = panel.gameObject.AddComponent<LayoutElement>(); layout.preferredHeight = 52;
-            var mark = GalleryUI.Panel(panel.transform, "Accent", accent); mark.sprite = GachaVisualStyle.Pill; mark.type = Image.Type.Sliced;
+            var notice = BuildNotice(message, accent);
+            yield return new WaitForSecondsRealtime(2.6f);
+            if (notice != null) { notice.SetActive(false); notice.transform.SetParent(null, false); Destroy(notice); }
+        }
+        /// <summary>
+        /// 高对比实体提示卡：Notice(高58, 不接射线) → NoticeShadow(柔和投影 Cocoa α0.28, 外扩8/下移5, 最底层)
+        /// → NoticeFrame(深可可 Pill 边框, Sliced+适配) → NoticeBody(奶油白实底, 四边 inset 2.5 → 露出 2.5px 深边)
+        /// → Accent(左侧色条 Pill) + Message(Noto 19 可可字, 原消息不变；Noto 缺字时回退快乐体避免缺字框)。
+        /// 在奶油/粉/白/木/暗背景上都有深边+实底+投影，不再与浅色背景糊在一起；全部不接射线。
+        /// </summary>
+        private GameObject BuildNotice(string message, Color accent)
+        {
+            var root = GalleryUI.Node(_toastRoot, "Notice");
+            var layout = root.gameObject.AddComponent<LayoutElement>(); layout.preferredHeight = 58f;
+            var shadow = GalleryUI.Shadow(root, "NoticeShadow", GalleryUI.A(GalleryUI.Cocoa, 0.28f));
+            GalleryUI.Stretch(shadow.rectTransform);
+            GalleryUI.Expand(shadow.rectTransform, 8f, 5f);
+            var frame = GalleryUI.Panel(root, "NoticeFrame", GalleryUI.Cocoa, false, true);
+            GalleryUI.Stretch(frame.rectTransform);
+            var body = GalleryUI.Panel(frame.transform, "NoticeBody", GalleryUI.CreamWhite, false, true);
+            GalleryUI.Stretch(body.rectTransform, 2.5f, 2.5f, 2.5f, 2.5f);
+            var mark = GalleryUI.Panel(body.transform, "Accent", accent, false, true);
             GalleryUI.Place(mark.rectTransform, 0.016f, 0.22f, 0.030f, 0.78f);
             // 提示可能含数量/金额（如「入仓 +2 只」）→ Noto 粗体，避免快乐体数字。
-            var text = GalleryUI.Number(panel.transform, "Message", message, 19, GalleryUI.Cocoa, TextAlignmentOptions.Center, false); GalleryUI.Stretch(text.rectTransform, 24, 4, 24, 4);
-            yield return new WaitForSecondsRealtime(2.6f);
-            if (panel != null) { panel.gameObject.SetActive(false); panel.transform.SetParent(null, false); Destroy(panel.gameObject); }
+            var text = GalleryUI.Number(body.transform, "Message", message, 19, GalleryUI.Cocoa, TextAlignmentOptions.Center, false);
+            GalleryUI.Stretch(text.rectTransform, 32, 4, 24, 4);
+            // 字体兜底：Noto 静态子集缺个别汉字（如旧提示里的「去/还/了/战/挑」）时改用快乐体，避免新提示卡上出现缺字框（不改文案）。
+            if (text.font != null)
+            {
+                string parsed = text.GetParsedText();
+                bool missing = false;
+                for (int i = 0; i < parsed.Length; i++)
+                {
+                    char c = parsed[i];
+                    if (!char.IsWhiteSpace(c) && c != '\u200B' && !text.font.HasCharacter(c, true, false)) { missing = true; break; }
+                }
+                if (missing && ArcadeFonts.Display != null) { text.font = ArcadeFonts.Display; text.fontStyle = FontStyles.Normal; }
+            }
+            return root.gameObject;
         }
-
+        /// <summary>诊断/截图预览用：在当前提示层构建一张隐藏的提示卡（不显示、不入 2 条队列），返回 Notice 节点；调用方用完自行 Destroy。</summary>
+        public GameObject CreateNoticePreview(string message, Color accent)
+        {
+            if (_toastRoot == null) return null;
+            var notice = BuildNotice(message, accent);
+            notice.SetActive(false);
+            return notice;
+        }
         private static void StyleButton(Button button, Color background, Color labelColor)
         {
             if (button == null) return;
@@ -982,46 +1033,56 @@ namespace CatchDoll.UI
 
         // ============================ 商店 / 图鉴内容 ============================
 
+        /// <summary>商店行只构建一次（首次打开/内容缺失时）；之后升级、买道具、Notify 一律走 RefreshShopContentInPlace 原地刷新。</summary>
+        private bool EnsureShopContent()
+        {
+            if (_shopContent == null || _store == null) return false;
+            if (_shopRows.Count > 0 && _shopContent.childCount == _shopRows.Count) return false;
+            RebuildShopContent();
+            return true;
+        }
+        /// <summary>
+        /// 首次构建商店行并缓存每行引用（只在这里 Clear/建节点一次；之后不再销毁/重建、不改子物体数量/层级）。
+        /// 每行固定结构：卡片(名称/等级 Tag/Effect) + Purchase 按钮(Label + Price)；满级/禁用只改文本/显隐/interactable。
+        /// </summary>
         private void RebuildShopContent()
         {
             if (_shopContent == null || _store == null) return;
             GalleryUI.Clear(_shopContent);
-            _shopMoney.text = CollectibleDatabase.FormatMoney(_store.State.money);
+            _shopRows.Clear();
             foreach (var definition in GameStore.UpgradeDefs)
             {
                 var def = definition;
-                int level = _store.GetUpgradeLevel(def.id); bool maxed = level >= def.maxLevel;
-                long cost = maxed ? 0 : def.GetCost(level);
                 // 每项只留 名称 / 等级 / 当前→下一级效果 / 价格；长描述删除。
-                // 按钮：中文动作「升级/使用」快乐体 + 价格（金额）Noto 粗体。
-                var card = ShopCell("Upgrade_" + def.id, def.name, $"等级 {level:D2} / {def.maxLevel:D2}", def.effectText(level) + (maxed ? "" : " → " + def.nextEffectText(level)));
-                var buy = GalleryUI.Button(card, "Purchase", maxed ? "已满级" : "升级", true, 22, true);
+                var card = ShopCell("Upgrade_" + def.id, def.name, $"等级 {0:D2} / {def.maxLevel:D2}", def.effectText(0) + " → " + def.nextEffectText(0));
+                var buy = GalleryUI.Button(card, "Purchase", "升级", true, 22, true);
                 GalleryUI.Place((RectTransform)buy.transform, 0.72f, 0.12f, 0.975f, 0.88f);
-                if (!maxed)
+                var buyLabel = buy.GetComponentInChildren<TMP_Text>();
+                var buyPrice = GalleryUI.Number(buy.transform, "Price", CollectibleDatabase.FormatMoney(def.GetCost(0), true), 21, GalleryUI.CreamWhite, TextAlignmentOptions.Center, false);
+                GalleryUI.Place(buyPrice.rectTransform, 0.06f, 0.10f, 0.94f, 0.50f);
+                var row = new ShopRow
                 {
-                    var buyLabel = buy.GetComponentInChildren<TMP_Text>();
-                    if (buyLabel != null) GalleryUI.Place(buyLabel.rectTransform, 0.08f, 0.52f, 0.92f, 0.90f);
-                    var buyPrice = GalleryUI.Number(buy.transform, "Price", CollectibleDatabase.FormatMoney(cost, true), 21, GalleryUI.CreamWhite, TextAlignmentOptions.Center, false);
-                    GalleryUI.Place(buyPrice.rectTransform, 0.06f, 0.10f, 0.94f, 0.50f);
-                }
-                buy.interactable = !maxed && _store.State.money >= cost;
+                    Consumable = false, Upgrade = def, Buy = buy, BuyLabel = buyLabel, Price = buyPrice, PriceGo = buyPrice.gameObject,
+                    Tag = card.Find("Tag")?.GetComponent<TMP_Text>(), Effect = card.Find("Effect")?.GetComponent<TMP_Text>()
+                };
                 buy.onClick.AddListener(() => { if (_store.TryBuyUpgrade(def.id)) { ProceduralAudioEngine.Instance?.PlayUpgrade(); ShowToast($"已强化 · {def.name}", GalleryUI.Strawberry); } });
+                _shopRows.Add(row);
             }
             foreach (var definition in GameStore.ConsumableDefs)
             {
-                var def = definition; long cost = def.GetCost(_store.State.totalEarned);
+                var def = definition;
                 // 道具只留 名称 / 效果 / 价格（不显示“一次性道具”标签与长描述；desc 即效果文本）。
                 var card = ShopCell("Consumable_" + def.id, def.name, string.Empty, def.desc);
                 var buy = GalleryUI.Button(card, "Purchase", "使用", true, 22, true);
                 GalleryUI.Place((RectTransform)buy.transform, 0.72f, 0.12f, 0.975f, 0.88f);
+                var buyLabel = buy.GetComponentInChildren<TMP_Text>();
+                var buyPrice = GalleryUI.Number(buy.transform, "Price", CollectibleDatabase.FormatMoney(def.GetCost(_store.State.totalEarned), true), 21, GalleryUI.CreamWhite, TextAlignmentOptions.Center, false);
+                GalleryUI.Place(buyPrice.rectTransform, 0.06f, 0.10f, 0.94f, 0.50f);
+                var row = new ShopRow
                 {
-                    var buyLabel = buy.GetComponentInChildren<TMP_Text>();
-                    if (buyLabel != null) GalleryUI.Place(buyLabel.rectTransform, 0.08f, 0.52f, 0.92f, 0.90f);
-                    var buyPrice = GalleryUI.Number(buy.transform, "Price", CollectibleDatabase.FormatMoney(cost, true), 21, GalleryUI.CreamWhite, TextAlignmentOptions.Center, false);
-                    GalleryUI.Place(buyPrice.rectTransform, 0.06f, 0.10f, 0.94f, 0.50f);
-                }
-                bool hasBlessTarget = _room != null && !_room.IsSettling && _room.ActiveDolls.Exists(d => d != null && d.tier == 0);
-                buy.interactable = _store.State.money >= cost && (def.id != "gold_bless" || hasBlessTarget);
+                    Consumable = true, Item = def, Buy = buy, BuyLabel = buyLabel, Price = buyPrice, PriceGo = buyPrice.gameObject,
+                    Tag = null, Effect = card.Find("Effect")?.GetComponent<TMP_Text>()
+                };
                 buy.onClick.AddListener(() =>
                 {
                     if (!_store.TryBuyConsumable(def.id)) return;
@@ -1029,8 +1090,56 @@ namespace CatchDoll.UI
                     else ShowToast("幸运加成已激活！", GalleryUI.Strawberry);
                     ProceduralAudioEngine.Instance?.PlayUpgrade();
                 });
+                _shopRows.Add(row);
             }
+            RefreshShopContentInPlace();
             Reflow(_shopContent);
+        }
+        /// <summary>
+        /// 原地刷新商店（不销毁/不重建/不改子物体数量与层级/不 Reflow/不动滚动位置）：
+        /// 余额；升级行=等级 Tag、当前→下一级效果、按钮「升级/已满级」与布局、Price 文本/显隐、interactable（!maxed && 钱够）；
+        /// 道具行=效果、Price 文本、按钮「使用」、interactable（钱够 && 非 gold_bless 或无点金目标限制）。
+        /// </summary>
+        private void RefreshShopContentInPlace()
+        {
+            if (_shopContent == null || _store == null || _shopRows.Count == 0) return;
+            if (_shopMoney != null) _shopMoney.text = CollectibleDatabase.FormatMoney(_store.State.money);
+            foreach (var row in _shopRows)
+            {
+                if (row.Consumable)
+                {
+                    var def = row.Item;
+                    if (def == null) continue;
+                    long cost = def.GetCost(_store.State.totalEarned);
+                    bool hasBlessTarget = _room != null && !_room.IsSettling && _room.ActiveDolls.Exists(d => d != null && d.tier == 0);
+                    if (row.Effect != null) row.Effect.text = def.desc;
+                    if (row.PriceGo != null && !row.PriceGo.activeSelf) row.PriceGo.SetActive(true);
+                    if (row.Price != null) row.Price.text = CollectibleDatabase.FormatMoney(cost, true);
+                    SetBuyLabel(row, "使用", false);
+                    if (row.Buy != null) row.Buy.interactable = _store.State.money >= cost && (def.id != "gold_bless" || hasBlessTarget);
+                }
+                else
+                {
+                    var def = row.Upgrade;
+                    if (def == null) continue;
+                    int level = _store.GetUpgradeLevel(def.id); bool maxed = level >= def.maxLevel;
+                    long cost = maxed ? 0 : def.GetCost(level);
+                    if (row.Tag != null) row.Tag.text = $"等级 {level:D2} / {def.maxLevel:D2}";
+                    if (row.Effect != null) row.Effect.text = def.effectText(level) + (maxed ? string.Empty : " → " + def.nextEffectText(level));
+                    SetBuyLabel(row, maxed ? "已满级" : "升级", maxed);
+                    if (row.PriceGo != null && row.PriceGo.activeSelf == maxed) row.PriceGo.SetActive(!maxed);
+                    if (row.Price != null && !maxed) row.Price.text = CollectibleDatabase.FormatMoney(cost, true);
+                    if (row.Buy != null) row.Buy.interactable = !maxed && _store.State.money >= cost;
+                }
+            }
+        }
+        /// <summary>Purchase 按钮文字与布局（满级：居中「已满级」+ 隐藏 Price；其余：上方动作 + 下方价格）。只改文本/锚点，不换实例。</summary>
+        private static void SetBuyLabel(ShopRow row, string text, bool centered)
+        {
+            if (row == null || row.BuyLabel == null) return;
+            row.BuyLabel.text = text;
+            if (centered) GalleryUI.Place(row.BuyLabel.rectTransform, 0.06f, 0.18f, 0.94f, 0.82f);
+            else GalleryUI.Place(row.BuyLabel.rectTransform, 0.08f, 0.52f, 0.92f, 0.90f);
         }
         /// <summary>商店格子：名称 / 等级（可选）/ 当前→下一级效果 / 价格按钮（价格在按钮上）；无长描述。</summary>
         private Transform ShopCell(string name, string title, string tag, string effect)
@@ -1927,6 +2036,48 @@ namespace CatchDoll.UI
             lines.Add(openUiOk
                 ? $"PASS 双Tab面板 打开={Active(_boxShopModal)} 当前Tab={(_boxShopTab == 0 ? "开盒" : "商店")} 开盒按钮={openStateText}（全开=一次开完仓库全部，当前待开启={_pendingDolls}） 品牌小字={(noBrand ? "无" : "残留")}"
                 : "FAIL 双Tab面板结构缺失");
+            // 商店原地刷新缓存：行只建一次（升级 6 + 道具 2）；每行 Purchase/Tag(升级)/Effect/Price/BuyLabel 引用齐全；内容子物体数==行数；未建时报告尚未构建。
+            int expectedShopRows = GameStore.UpgradeDefs.Length + GameStore.ConsumableDefs.Length;
+            bool shopRowsBuilt = _shopRows.Count > 0;
+            bool shopRowsOk = !shopRowsBuilt || (_shopRows.Count == expectedShopRows && _shopContent != null && _shopContent.childCount == _shopRows.Count);
+            int shopRowsRefMissing = 0;
+            if (shopRowsBuilt)
+                foreach (var row in _shopRows)
+                {
+                    if (row == null || row.Buy == null || row.BuyLabel == null || row.Price == null || row.PriceGo == null || row.Effect == null) shopRowsRefMissing++;
+                    if (row != null && !row.Consumable && row.Tag == null) shopRowsRefMissing++;
+                }
+            lines.Add(shopRowsOk && shopRowsRefMissing == 0
+                ? $"PASS 商店行缓存/原地刷新：{(shopRowsBuilt ? $"已构建 {_shopRows.Count}/{expectedShopRows} 行（每行 Purchase/Tag/Effect/Price/Label 引用齐全，内容子物体={(_shopContent != null ? _shopContent.childCount : -1)}）" : "尚未构建（首次打开商店时一次构建）")}；升级/购买/Notify 不再销毁重建"
+                : $"FAIL 商店行缓存异常：行数={_shopRows.Count}/{expectedShopRows} 缺引用={shopRowsRefMissing} 内容子物体={(_shopContent != null ? _shopContent.childCount : -1)}");
+            // 提示卡结构（隐藏预览，不显示、不入队列、用完即毁）：Notice(高58, 不接射线)→Shadow/Frame→Body→Accent+Message；深可可边框+奶油实底+柔和投影。
+            bool noticeOk = false; string noticeDetail = "";
+            if (_toastRoot != null)
+            {
+                GameObject noticePreview = BuildNotice("已强化 · 巨型钛金爪", GalleryUI.Strawberry);
+                noticePreview.SetActive(false);
+                Transform np = noticePreview.transform;
+                var shadowTf = np.Find("NoticeShadow"); var frameTf = np.Find("NoticeFrame");
+                var bodyTf = frameTf != null ? frameTf.Find("NoticeBody") : null;
+                var accentTf = bodyTf != null ? bodyTf.Find("Accent") : null; var msgTf = bodyTf != null ? bodyTf.Find("Message") : null;
+                var frameImg = frameTf != null ? frameTf.GetComponent<Image>() : null; var bodyImg = bodyTf != null ? bodyTf.GetComponent<Image>() : null;
+                var shadowImg = shadowTf != null ? shadowTf.GetComponent<Image>() : null; var accentImg = accentTf != null ? accentTf.GetComponent<Image>() : null;
+                var msgText = msgTf != null ? msgTf.GetComponent<TMP_Text>() : null;
+                var layout = noticePreview.GetComponent<LayoutElement>();
+                bool noRay = true;
+                foreach (var g in noticePreview.GetComponentsInChildren<UnityEngine.UI.Graphic>(true)) if (g.raycastTarget) noRay = false;
+                bool light = bodyImg != null && bodyImg.color.r > 0.9f && bodyImg.color.g > 0.9f && bodyImg.color.b > 0.85f && bodyImg.color.a > 0.9f;
+                bool dark = frameImg != null && frameImg.color.r < 0.35f && frameImg.color.g < 0.32f && frameImg.color.b < 0.32f && frameImg.color.a > 0.9f;
+                bool sh = shadowImg != null && shadowImg.color.r < 0.35f && shadowImg.color.g < 0.32f && shadowImg.color.b < 0.32f && shadowImg.color.a >= 0.24f && shadowImg.color.a <= 0.32f;
+                bool shp = frameImg != null && frameImg.sprite == GachaVisualStyle.Pill && frameImg.type == Image.Type.Sliced && frameImg.GetComponent<RoundedSliceFitter>() != null
+                    && bodyImg != null && bodyImg.sprite == GachaVisualStyle.Pill && bodyImg.type == Image.Type.Sliced && bodyImg.GetComponent<RoundedSliceFitter>() != null
+                    && shadowImg != null && !shadowImg.raycastTarget && accentImg != null && accentImg.sprite == GachaVisualStyle.Pill;
+                noticeOk = shadowTf != null && frameTf != null && bodyTf != null && accentTf != null && msgTf != null && shadowImg != null && frameImg != null && bodyImg != null && accentImg != null && msgText != null
+                    && layout != null && layout.preferredHeight >= 56f && layout.preferredHeight <= 60f && noRay && light && dark && sh && shp && msgText.text == "已强化 · 巨型钛金爪";
+                noticeDetail = "高=" + (layout != null ? layout.preferredHeight.ToString("F0") : "?") + " 底亮=" + light + " 深边=" + dark + " 投影α=" + (shadowImg != null ? shadowImg.color.a.ToString("F2") : "?") + " 不接射线=" + noRay + " 圆角适配=" + shp;
+                noticePreview.SetActive(false); noticePreview.transform.SetParent(null, false); Destroy(noticePreview);
+            }
+            lines.Add(noticeOk ? $"PASS 提示卡结构：Notice→Shadow/Frame→Body→Accent+Message（深可可边框+奶油实底+柔和投影，全部不接射线；{noticeDetail}）" : $"FAIL 提示卡结构异常（{noticeDetail}）");
             int pauseVol = _audioVolumeSlider != null ? Mathf.RoundToInt(_audioVolumeSlider.value) : -1;
             bool noPauseSound = _pauseMenu != null && !HasDescendant(_pauseMenu.transform, "PauseSound") && !HasDescendant(_pauseMenu.transform, "PauseVolume") && !HasDescendant(_pauseMenu.transform, "PauseVolumeLabel");
             bool pauseUiOk = _pauseCollectionButton != null && _pauseHelpButton != null && _pauseAudioButton != null && _audioModal != null && _audioVolumeSlider != null && _audioVolumeLabel != null && _helpModal != null && _menuRoot != null && _pauseMenu != null

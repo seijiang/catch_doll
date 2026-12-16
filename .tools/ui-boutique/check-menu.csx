@@ -1,5 +1,5 @@
 // 开始页 / 设置菜单 / 操作说明（从设置打开）/ 嵌套音效设置 / 共用引擎 / 开始游戏 / 开盒按钮（单抽·十连·全开）检查（隔离 HUD，不改正式存档）。
-// 前置：setup-100.csx（建议在 check-run.csx 之后运行）；本脚本自带起始复位，结束时停在抓取区（开盒测试会清空隔离仓库；供 check-roam-run 继续，其开头会补足 2 只）。
+// 前置：setup-100.csx（建议在 check-run.csx 之后运行）；本脚本自带起始复位，结束时停在抓取区（开盒测试会清空隔离仓库；下一步 check-shop-run 会 ResetSave；check-roam-run 开头会补足 2 只）。
 // 运行方式：可读源；execute_code 运行同目录 check-menu-run.csx（由 make-check-run.py 生成，紧凑版，task-21 约 21.8K 字符）。
 // 覆盖：开始页无操作提示/品牌+tagline/三按钮；设置菜单=操作说明/音效设置/关闭（无内联滑条）；设置→操作说明→关闭/ESC 回设置；
 //       ESC 链 Audio→Help→Settings→开始；设置→音效设置（标题/仅3文本/滑条样式/35/0/恢复/重开读值/关闭返回/ESC 回设置）；
