@@ -46,6 +46,7 @@ namespace CatchDoll.Editor
                 {
                     Directory.CreateDirectory("Builds/Windows/ThirdPartyNotices");
                     File.Copy("Assets/Fonts/Licensed/OFL.txt","Builds/Windows/ThirdPartyNotices/Noto-Sans-OFL.txt",true);
+                    if(File.Exists("Assets/Fonts/Licensed/OFL-ZCOOLKuaiLe.txt")) File.Copy("Assets/Fonts/Licensed/OFL-ZCOOLKuaiLe.txt","Builds/Windows/ThirdPartyNotices/ZCOOLKuaiLe-OFL.txt",true);
                     if(File.Exists("docs/交付说明.md")) File.Copy("docs/交付说明.md","Builds/Windows/使用说明.md",true);
                 }
                 File.WriteAllText(ReportPath,text);Debug.Log(text);
