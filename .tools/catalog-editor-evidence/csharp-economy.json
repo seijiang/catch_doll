@@ -1,0 +1,114 @@
+﻿{
+  "expectedFullClearBase": 166153232,
+  "expectedFullClearExact": 166153231.66816083,
+  "goal": 100000000,
+  "initialDollCount": 1800,
+  "totalUpgradeCost": 39504887,
+  "requiredBase": 139504887,
+  "required115": 160430620.04999998,
+  "ratio": 1.1910208684528796,
+  "validateCatalog": "",
+  "validateEconomy": "",
+  "conditionNorm": 0.22557692307692306,
+  "forms": [
+    {
+      "tier": 0,
+      "name": "普通",
+      "minRarity": 3,
+      "tag": "STANDARD",
+      "accent": "#A99E8A",
+      "glow": "#4F9C88",
+      "expectedBasePrice": 67107.47545384616
+    },
+    {
+      "tier": 1,
+      "name": "优质",
+      "minRarity": 4,
+      "tag": "PREMIUM",
+      "accent": "#C9A35B",
+      "glow": "#E4C47E",
+      "expectedBasePrice": 173516.90965099714
+    },
+    {
+      "tier": 2,
+      "name": "稀有",
+      "minRarity": 5,
+      "tag": "RARE",
+      "accent": "#C24C58",
+      "glow": "#E4C47E",
+      "expectedBasePrice": 481465.58776223776
+    }
+  ],
+  "bands": [
+    {
+      "rarity": 3,
+      "min": 3360,
+      "max": 13440
+    },
+    {
+      "rarity": 4,
+      "min": 19040,
+      "max": 67200
+    },
+    {
+      "rarity": 5,
+      "min": 106400,
+      "max": 378000
+    },
+    {
+      "rarity": 6,
+      "min": 728000,
+      "max": 3220000
+    }
+  ],
+  "upgradeDefs": [
+    {
+      "id": "clawSize",
+      "name": "巨型钛金爪",
+      "baseCost": 4000,
+      "costScale": 1.8,
+      "maxLevel": 12,
+      "totalCost": 5779156
+    },
+    {
+      "id": "valueMult",
+      "name": "顶级拍卖行渠道",
+      "baseCost": 3500,
+      "costScale": 1.72,
+      "maxLevel": 15,
+      "totalCost": 16578106
+    },
+    {
+      "id": "clawGrip",
+      "name": "超导液压锁扣",
+      "baseCost": 4500,
+      "costScale": 1.8,
+      "maxLevel": 12,
+      "totalCost": 6501551
+    },
+    {
+      "id": "luck",
+      "name": "欧皇透视雷达",
+      "baseCost": 5000,
+      "costScale": 1.8,
+      "maxLevel": 12,
+      "totalCost": 7223946
+    },
+    {
+      "id": "clawSpeed",
+      "name": "涡轮龙门电机",
+      "baseCost": 4000,
+      "costScale": 1.78,
+      "maxLevel": 8,
+      "totalCost": 511675
+    },
+    {
+      "id": "critSell",
+      "name": "富豪竞价加价",
+      "baseCost": 6000,
+      "costScale": 1.82,
+      "maxLevel": 10,
+      "totalCost": 2910453
+    }
+  ]
+}

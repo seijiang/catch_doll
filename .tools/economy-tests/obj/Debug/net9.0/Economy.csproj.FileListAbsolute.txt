@@ -12,3 +12,4 @@ D:\Own\unity_project\catch_doll\.tools\economy-tests\obj\Debug\net9.0\refint\Eco
 D:\Own\unity_project\catch_doll\.tools\economy-tests\obj\Debug\net9.0\Economy.pdb
 D:\Own\unity_project\catch_doll\.tools\economy-tests\obj\Debug\net9.0\Economy.genruntimeconfig.cache
 D:\Own\unity_project\catch_doll\.tools\economy-tests\obj\Debug\net9.0\ref\Economy.dll
+D:\Own\unity_project\catch_doll\.tools\economy-tests\obj\Debug\net9.0\Economy.sourcelink.json

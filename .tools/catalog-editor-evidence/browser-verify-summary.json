@@ -1,0 +1,277 @@
+{
+  "when": "2026-12-16T07:10:00.099Z",
+  "passes": 54,
+  "failures": 0,
+  "checks": [
+    {
+      "ok": true,
+      "name": "本地服务器（临时副本）启动成功：http://127.0.0.1:56447/",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "徽标显示离线文件模式",
+      "detail": "离线文件模式 · 下载/导入可用"
+    },
+    {
+      "ok": true,
+      "name": "离线模式「保存回工程」禁用",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "初始校验状态=通过",
+      "detail": "通过"
+    },
+    {
+      "ok": true,
+      "name": "ExpectedFullClearBase 显示 ¥166,153,232",
+      "detail": "¥166,153,232"
+    },
+    {
+      "ok": true,
+      "name": "1亿+全升级成本 显示 ¥139,504,887",
+      "detail": "¥139,504,887"
+    },
+    {
+      "ok": true,
+      "name": "1.15× 需求显示 160,430,620.05",
+      "detail": "1.15× = 160,430,620.05（含全升级成本 ¥39,504,887）"
+    },
+    {
+      "ok": true,
+      "name": "余量显示 +¥5,722,612",
+      "detail": "+¥5,722,612"
+    },
+    {
+      "ok": true,
+      "name": "比值 1.1910 且提示满足",
+      "detail": "比值 1.1910 · 满足 ExpectedFullClearBase ≥ 1.15 × (1 亿 + 全升级成本)"
+    },
+    {
+      "ok": true,
+      "name": "表格渲染 48 行",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "价格带表 4 行",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "升级成本表 6 行",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "三形态（普通/优质/稀有）期望与占比展示",
+      "detail": "普通 3★+ 85% · 期望单件 ¥67,107优质 4★+ 12% · 期望单件 ¥173,517稀有 5★+ 3% · 期望单件 ¥481,466"
+    },
+    {
+      "ok": true,
+      "name": "编辑表格展示 i301 完整描述",
+      "detail": "八位机时代的绝版金卡，外壳磨得发亮，仍能读出像素小人的呼吸。据说这是某间午夜游戏厅最后一盘未开封的存货。"
+    },
+    {
+      "ok": true,
+      "name": "搜索「黄金」过滤并更新计数",
+      "detail": "rows=4 / 显示 4 / 48 件"
+    },
+    {
+      "ok": true,
+      "name": "清空搜索恢复 48 行",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "6★ 筛选显示 12 件",
+      "detail": "rows=12"
+    },
+    {
+      "ok": true,
+      "name": "清空描述后校验状态报错",
+      "detail": "1 个问题"
+    },
+    {
+      "ok": true,
+      "name": "错误面板显示",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "错误列表包含「缺少描述 desc」",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "问题字段标红（invalid）",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "恢复描述后校验重新通过",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "i301 涨价到 20000 触发价格带重叠",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "价格带表标出重叠",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "把 3★ 最低价改为档顶后校验通过且档内位置=100.0%",
+      "detail": "100.0%"
+    },
+    {
+      "ok": true,
+      "name": "恢复 i301 基础价后档内位置=0.0%",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "页面恢复后的目录与工程 catalog.json 逐字一致",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "导出 JSON 下载内容与工程 catalog.json 逐字一致",
+      "detail": "下载 18943 字节 vs 工程 18943"
+    },
+    {
+      "ok": true,
+      "name": "导出 JSON 有 toast 反馈",
+      "detail": "已导出 catalog.json（与工程 catalog.json 格式逐字一致）"
+    },
+    {
+      "ok": true,
+      "name": "导出 CSV：UTF-8 BOM、表头正确、49 行（表头+48 件）",
+      "detail": "rows=49"
+    },
+    {
+      "ok": true,
+      "name": "导出 CSV 首行包含 i301 与完整描述",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "修改名称后导出 JSON 反映当前编辑内容",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "编辑后显示「有未保存修改」",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "导入后表格名称输入框更新",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "导入后描述（含逗号/引号）完整还原",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "导入后校验通过并提示",
+      "detail": "已导入 48 件藏品（校验通过）"
+    },
+    {
+      "ok": true,
+      "name": "导入原始 catalog.json 后恢复且不再脏标记",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "徽标显示本地服务器模式",
+      "detail": "本地服务器模式 · 可写回工程"
+    },
+    {
+      "ok": true,
+      "name": "服务器模式且校验通过时「保存回工程」可用",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "服务器模式载入的目录经济值一致",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "修改后出现未保存标记",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "写回成功后未保存标记消失",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "写回的工程 catalog.json（临时副本）内容与格式正确（逐字）",
+      "detail": "写入 18963 字节"
+    },
+    {
+      "ok": true,
+      "name": "写回同时同步 tools/catalog-editor/catalog.json 镜像",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "写回同时同步离线内嵌 catalog-data.js",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "刷新页面后服务器返回的 catalog.json 保留写回内容",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "写回并刷新后校验仍通过",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "服务端拒绝非法目录（400 + 错误列表）",
+      "detail": "{\"status\":400,\"body\":{\"ok\":false,\"errors\":[\"目录应为 48 件藏品，当前 0 件\",\"3★ 没有任何物品\",\"4★ 没有任何物品\",\"5★ 没有任何物品\",\"6★ 没有任何物品\"]}}"
+    },
+    {
+      "ok": true,
+      "name": "非法保存请求没有改动临时工程 catalog.json",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "校验失败时「保存回工程」按钮禁用",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "页面无未捕获 JS 异常",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "页面控制台无 error（除故意触发的 400 校验请求）",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "验证过程未改动真实工程 Assets/Resources/Catalog/catalog.json",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "验证过程未改动 tools/catalog-editor/catalog.json 镜像",
+      "detail": null
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+﻿通过 本地服务器（临时副本）启动成功：http://127.0.0.1:56447/
+
+== file:// 离线文件模式 ==
+通过 徽标显示离线文件模式
+通过 离线模式「保存回工程」禁用
+通过 初始校验状态=通过
+通过 ExpectedFullClearBase 显示 ¥166,153,232
+通过 1亿+全升级成本 显示 ¥139,504,887
+通过 1.15× 需求显示 160,430,620.05
+通过 余量显示 +¥5,722,612
+通过 比值 1.1910 且提示满足
+通过 表格渲染 48 行
+通过 价格带表 4 行
+通过 升级成本表 6 行
+通过 三形态（普通/优质/稀有）期望与占比展示
+通过 编辑表格展示 i301 完整描述
+
+== 搜索与星级筛选 ==
+通过 搜索「黄金」过滤并更新计数
+通过 清空搜索恢复 48 行
+通过 6★ 筛选显示 12 件
+
+== 实时校验：空描述与价格带重叠 ==
+通过 清空描述后校验状态报错
+通过 错误面板显示
+通过 错误列表包含「缺少描述 desc」
+通过 问题字段标红（invalid）
+通过 恢复描述后校验重新通过
+通过 i301 涨价到 20000 触发价格带重叠
+通过 价格带表标出重叠
+通过 把 3★ 最低价改为档顶后校验通过且档内位置=100.0%
+通过 恢复 i301 基础价后档内位置=0.0%
+
+== 导出 JSON / CSV 下载 ==
+通过 页面恢复后的目录与工程 catalog.json 逐字一致
+通过 导出 JSON 下载内容与工程 catalog.json 逐字一致
+通过 导出 JSON 有 toast 反馈
+通过 导出 CSV：UTF-8 BOM、表头正确、49 行（表头+48 件）
+通过 导出 CSV 首行包含 i301 与完整描述
+通过 修改名称后导出 JSON 反映当前编辑内容
+通过 编辑后显示「有未保存修改」
+
+== 导入 JSON 还原 ==
+通过 导入后表格名称输入框更新
+通过 导入后描述（含逗号/引号）完整还原
+通过 导入后校验通过并提示
+通过 导入原始 catalog.json 后恢复且不再脏标记
+
+== 本地服务器模式：保存回工程（临时副本）==
+通过 徽标显示本地服务器模式
+通过 服务器模式且校验通过时「保存回工程」可用
+通过 服务器模式载入的目录经济值一致
+通过 修改后出现未保存标记
+通过 写回成功后未保存标记消失
+通过 写回的工程 catalog.json（临时副本）内容与格式正确（逐字）
+通过 写回同时同步 tools/catalog-editor/catalog.json 镜像
+通过 写回同时同步离线内嵌 catalog-data.js
+服务器日志（片段）：已从 C:\Users\xuchaijun\AppData\Local\Temp\catalog-editor-verify-v49bjO\project-catalog.json 同步 catalog.json / catalog-data.js | 午夜玻璃珍品店 · 藏品配表工坊：http://127.0.0.1:56447/ | 写回目标：C:\Users\xuchaijun\AppData\Local\Temp\catalog-editor-verify-v49bjO\project-catalog.json 
+通过 刷新页面后服务器返回的 catalog.json 保留写回内容
+通过 写回并刷新后校验仍通过
+通过 服务端拒绝非法目录（400 + 错误列表）
+通过 非法保存请求没有改动临时工程 catalog.json
+通过 校验失败时「保存回工程」按钮禁用
+通过 页面无未捕获 JS 异常
+通过 页面控制台无 error（除故意触发的 400 校验请求）
+通过 验证过程未改动真实工程 Assets/Resources/Catalog/catalog.json
+通过 验证过程未改动 tools/catalog-editor/catalog.json 镜像
+
+汇总：通过 54，失败 0；截图目录：D:\Own\unity_project\catch_doll\.tools\catalog-editor-evidence\screenshots

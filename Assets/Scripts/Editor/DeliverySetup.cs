@@ -24,7 +24,7 @@ namespace CatchDoll.Editor
                 var chars = new HashSet<char>();
                 for (char c=' ';c<='~';c++) chars.Add(c);
                 foreach(var file in Directory.GetFiles("Assets/Scripts","*.cs",SearchOption.AllDirectories))
-                    foreach(char c in File.ReadAllText(file)) if(c >= '\u3000' || c == '★' || c == '×' || c == '¥' || c == '→' || c == '·') chars.Add(c);
+                    foreach(char c in File.ReadAllText(file)) if(c >= '\u3000' || c == '★' || c == '×' || c == '¥' || c == '→' || c == '·' || c == '…') chars.Add(c);
                 main.TryAddCharacters(new string(new List<char>(chars).ToArray()),out string missing);
                 foreach(var atlas in main.atlasTextures) if(atlas!=null && !AssetDatabase.Contains(atlas)) AssetDatabase.AddObjectToAsset(atlas,main);
                 if(!AssetDatabase.Contains(main.material)) AssetDatabase.AddObjectToAsset(main.material,main);
@@ -50,12 +50,12 @@ namespace CatchDoll.Editor
             return "开放字体已配置："+main.characterTable.Count+"字形，"+main.atlasTextures.Length+"图集；SIL OFL许可随字体保留。";
         }
 
-        /// <summary>生成资源目录中的展示字体 SDF；缺字回退到已配置的 Noto Sans SC。</summary>
+        /// <summary>生成资源目录中的展示字体 SDF（站酷小薇）；缺字回退到已配置的 Noto Sans SC。</summary>
         [MenuItem("CatchDoll/配置展示字体")]
         public static string ConfigureDisplayFont()
         {
-            const string sourcePath = "Assets/Fonts/Licensed/ZCOOLKuaiLe-Regular.ttf";
-            const string assetPath = "Assets/Resources/Fonts/ZCOOLKuaiLe_SDF.asset";
+            const string sourcePath = "Assets/Fonts/Licensed/ZCOOLXiaoWei-Regular.ttf";
+            const string assetPath = "Assets/Resources/Fonts/ZCOOLXiaoWei_SDF.asset";
             var font = AssetDatabase.LoadAssetAtPath<Font>(sourcePath);
             if (font == null) return "展示字体尚未导入，先让 Unity 导入 TTF";
             Directory.CreateDirectory("Assets/Resources/Fonts");
@@ -63,13 +63,18 @@ namespace CatchDoll.Editor
             if (display == null)
             {
                 display = TMP_FontAsset.CreateFontAsset(font, 48, 5, GlyphRenderMode.SDFAA, 2048, 2048, AtlasPopulationMode.Dynamic, true);
-                display.name = "ZCOOLKuaiLe_项目展示字形";
+                display.name = "ZCOOLXiaoWei_项目展示字形";
                 AssetDatabase.CreateAsset(display, assetPath);
+                // TMP 3.0.7：字形超过首图集容量而新建第二图集时，SetupNewAtlasTexture 会读取单数缓存 m_AtlasTexture；
+                // 访问 atlasTexture 属性可让它指向首图集，避免生成多图集时 NullReferenceException。
+                var firstAtlas = display.atlasTexture;
+                if (firstAtlas == null && display.atlasTextures.Length > 0) firstAtlas = display.atlasTextures[0];
+                if (firstAtlas == null) return "展示字体首图集尚未生成，请稍后重试";
                 var chars = new HashSet<char>();
                 for (char c = ' '; c <= '~'; c++) chars.Add(c);
                 foreach (var file in Directory.GetFiles("Assets/Scripts", "*.cs", SearchOption.AllDirectories))
                     foreach (char c in File.ReadAllText(file))
-                        if (c >= '\u3000' || c == '★' || c == '×' || c == '¥' || c == '→' || c == '·') chars.Add(c);
+                        if (c >= '\u3000' || c == '★' || c == '×' || c == '¥' || c == '→' || c == '·' || c == '…') chars.Add(c);
                 display.TryAddCharacters(new string(new List<char>(chars).ToArray()), out string missing);
                 foreach (var atlas in display.atlasTextures) if (atlas != null && !AssetDatabase.Contains(atlas)) AssetDatabase.AddObjectToAsset(atlas, display);
                 if (!AssetDatabase.Contains(display.material)) AssetDatabase.AddObjectToAsset(display.material, display);

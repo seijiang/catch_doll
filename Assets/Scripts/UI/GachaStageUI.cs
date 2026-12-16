@@ -9,7 +9,11 @@ using CatchDoll.Data;
 
 namespace CatchDoll.UI
 {
-    /// <summary>爆娃、翻牌、完整藏品展列。经济只由 ExecuteGachaPull 结算，展示回调不发钱。</summary>
+    /// <summary>
+    /// 拆封、翻牌、完整藏品展列。经济只由 ExecuteGachaPull 结算，展示回调不发钱。
+    /// 卡片严格保持 ExecuteGachaPull 的开卡顺序（不按价值排序）；翻牌时长/特效按星级 + 形态；
+    /// 暴击的整批加价单独展示（Result.critBonus），单件只显示面价。
+    /// </summary>
     public class GachaStageUI : MonoBehaviour
     {
         // 保留旧场景及外部代码使用的字段与公开API。
@@ -33,23 +37,31 @@ namespace CatchDoll.UI
         public int BatchCount => _batch.Count;
         public int RevealedCardCount { get { int count = 0; foreach (var card in _cards) if (card != null && card.IsRevealed) count++; return count; } }
         public IReadOnlyList<HoloCardItem> Cards => _cards;
+        /// <summary>本批开卡顺序（与 ExecuteGachaPull 返回一致，只读）。</summary>
+        public IReadOnlyList<PullResult> Batch => _batch;
+        /// <summary>本批整批加价合计（Result.critBonus 之和）。</summary>
+        public long CritBonusTotal => _critBonus;
+        public bool CritApplied => _crit;
 
         private GameStore _store;
         private Shader _shader;
         private Action _onClosed;
         private Action<long, bool> _onMoneyAwarded;
         private List<PullResult> _batch = new List<PullResult>();
+        private readonly List<string> _savedOrder = new List<string>();
         private readonly List<HoloCardItem> _cards = new List<HoloCardItem>();
-        private long _earned;
+        private long _earned, _critBonus;
         private bool _crit, _opening, _presented, _notified, _syncing, _revealingAll;
         private int _mode;
         private RarityTier _max;
+        private int _maxRank, _maxTier;
         private Coroutine _presentation, _moneyRoll, _flashRoutine;
         private bool _moneyStarted, _rareCelebrated;
         private GalleryResponsiveGrid _responsive;
         private Image _burstRing;
         private Color _burstAccent = Color.white, _burstAuraBase = Color.white;
         private float _moneyPop;
+        private CardDetailOverlay _detail;
         private enum Phase { Closed, Sealed, Revealing, Results }
         private Phase _phase;
 
@@ -71,6 +83,12 @@ namespace CatchDoll.UI
             }
             if (cardsScrollRect != null) cardsScrollRect.onValueChanged.AddListener(OnScrollChanged);
             _burstRing = ChildImage(burstPanel, "PlushRing");
+            if (overlayRoot != null)
+            {
+                if (_detail == null) _detail = CardDetailOverlay.Create(overlayRoot.transform);
+                _detail.transform.SetAsLastSibling();
+                _detail.Hide();
+            }
             ClearCards(); _phase = Phase.Closed;
             if (flashOverlay != null) { flashOverlay.gameObject.SetActive(false); }
             if (overlayRoot != null) overlayRoot.SetActive(false);
@@ -101,49 +119,84 @@ namespace CatchDoll.UI
                 StopPresentation(); ClearCards();
                 var receipt = _store.ExecuteGachaPull(Mathf.Min(requestedCount, _store.State.dollStash.Count));
                 if (receipt.results == null || receipt.results.Count == 0) return false;
+                // 保留 ExecuteGachaPull 的开卡顺序，不按价值/星级重排。
                 _batch = new List<PullResult>(receipt.results);
-                _batch.Sort(CompareResults);
+                _savedOrder.Clear();
+                foreach (var result in _batch) _savedOrder.Add(OrderKey(result));
                 _mode = requestedCount; _earned = receipt.totalEarned; _crit = receipt.critApplied;
-                _max = RarityTier.Rare3;
-                foreach (var result in _batch) if (result.rarity > _max) _max = result.rarity;
+                _max = RarityTier.Rare3; _maxRank = int.MinValue; _maxTier = 0;
+                int bestRank = int.MinValue;
+                _critBonus = 0;
+                long faceSum = 0;
+                foreach (var result in _batch)
+                {
+                    if (result.rarity > _max) _max = result.rarity;
+                    int rank = RankOf(result);
+                    if (rank > bestRank) { bestRank = rank; _maxTier = Mathf.Clamp(result.dollTier, 0, 2); }
+                    // 出货横幅只给可庆祝的最高档（5★/6★ 或稀有形态）；先翻出的低档不占横幅。
+                    if (IsCelebratable(result) && rank > _maxRank) _maxRank = rank;
+                    if (result.critBonus > 0) _critBonus += result.critBonus;
+                    faceSum += result.finalPrice;
+                }
+                // 兼容回执口径：totalEarned = Σ面价 + 整批加价。
+                if (_critBonus <= 0 && _crit && _earned > faceSum) _critBonus = _earned - faceSum;
                 _presented = _notified = _moneyStarted = _rareCelebrated = false;
                 _phase = Phase.Sealed;
                 overlayRoot.SetActive(true);
+                _detail?.Hide();
                 if (burstPanel != null) burstPanel.SetActive(true);
                 if (cardsPanel != null) cardsPanel.SetActive(false);
                 if (btnSkip != null) { btnSkip.gameObject.SetActive(true); btnSkip.interactable = true; }
                 Color accent = GachaVisualStyle.Accent(_max);
+                Color formGlow = GachaVisualStyle.FormGlow(_maxTier);
                 _burstAccent = accent;
-                _burstAuraBase = new Color(accent.r, accent.g, accent.b, 0.55f);
+                Color aura = _maxTier >= 1 ? Color.Lerp(accent, formGlow, 0.6f) : accent;
+                _burstAuraBase = new Color(aura.r, aura.g, aura.b, 0.52f);
                 if (burstDollImage != null) { burstDollImage.sprite = CollectibleIconFactory.GetPlushBurstSprite(); burstDollImage.color = Color.white; burstDollImage.rectTransform.localRotation = Quaternion.identity; }
                 if (burstAuraImage != null) burstAuraImage.color = _burstAuraBase;
                 if (_burstRing != null) { _burstRing.rectTransform.localScale = Vector3.one; _burstRing.color = new Color(accent.r, accent.g, accent.b, 0.5f); }
                 if (burstBadgeText != null)
                 {
-                    burstBadgeText.text = _batch.Count == 1 ? "单开拆娃" : $"超级连拆 ×{_batch.Count}";
-                    burstBadgeText.color = Color.Lerp(accent, Color.white, 0.18f);
+                    burstBadgeText.text = _batch.Count == 1 ? "单开拆封" : $"整批拆封 ×{_batch.Count}";
+                    burstBadgeText.color = Color.Lerp(accent, GachaVisualStyle.Cream, 0.35f);
                 }
                 if (burstHintText != null)
                 {
-                    string mood = _max == RarityTier.Mythic6 ? "<color=#FF7C96>绯红神话的气息正在溢出！</color>"
-                        : _max == RarityTier.Legend5 ? "<color=#FFD166>耀眼金光从娃娃缝隙里透出来了！</color>"
-                        : _max == RarityTier.Epic4 ? "<color=#D6B8FF>紫色惊喜在娃娃里蠢蠢欲动！</color>"
-                        : "<color=#7FE7FF>这只娃娃里，会藏着什么宝藏？</color>";
-                    burstHintText.text = mood + "\n<color=#FFF6E6>点击娃娃，砰地拆开！</color>";
+                    string mood = _max == RarityTier.Mythic6 ? "<color=#E8A6AC>绛红丝绒下，似有珍宝呼吸。</color>"
+                        : _max == RarityTier.Legend5 ? "<color=#E4C47E>黄铜灯下，透出一线暖金。</color>"
+                        : _max == RarityTier.Epic4 ? "<color=#C3B0DC>暮紫缎带轻轻动了一下。</color>"
+                        : "<color=#93C6BD>玻璃罩里，藏着什么？</color>";
+                    string formHint = _maxTier == 2 ? "\n<color=#E8A6AC>稀有形态</color>的藏品正等着被开启。"
+                        : _maxTier == 1 ? "\n<color=#E4C47E>优质形态</color>的藏品正等着被开启。" : string.Empty;
+                    burstHintText.text = mood + formHint + "\n<color=#F2E7D3>点击娃娃，拆开这一批</color>";
                     burstHintText.color = Color.white;
                 }
-                if (flashOverlay != null) flashOverlay.gameObject.SetActive(false);
+                if (flashOverlay != null) { flashOverlay.color = new Color(0, 0, 0, 0); flashOverlay.gameObject.SetActive(false); }
                 ProceduralAudioEngine.Instance?.PlayCharge(0.28f);
                 return true;
             }
             finally { _opening = false; }
         }
+        /// <summary>旧接口保留：按价值比较。展示与诊断已不再用它排序。</summary>
         public static int CompareResults(PullResult a, PullResult b)
         {
             int value = b.finalPrice.CompareTo(a.finalPrice);
             if (value != 0) return value;
             int rarity = b.rarity.CompareTo(a.rarity);
             return rarity != 0 ? rarity : string.CompareOrdinal(a.item.id, b.item.id);
+        }
+        private static int RankOf(PullResult result)
+        {
+            return (int)result.rarity * 10 + Mathf.Clamp(result.dollTier, 0, 2);
+        }
+        private static string OrderKey(PullResult result)
+        {
+            string id = result.item != null ? result.item.id : "?";
+            return id + ":" + (int)result.rarity + ":" + result.finalPrice + ":" + result.dollTier;
+        }
+        private static bool IsCelebratable(PullResult result)
+        {
+            return result != null && (result.rarity >= RarityTier.Legend5 || result.dollTier >= 2);
         }
         public void TriggerDollBurst()
         {
@@ -153,7 +206,7 @@ namespace CatchDoll.UI
             if (cardsPanel != null) cardsPanel.SetActive(true);
             Populate(); NotifyReceiptOnce();
             ProceduralAudioEngine.Instance?.PlayBurst((int)_max);
-            presentationFX?.Burst(_max);
+            presentationFX?.Burst(_max, _maxTier);
             _presentation = StartCoroutine(PresentCards());
         }
         private void Populate()
@@ -161,35 +214,43 @@ namespace CatchDoll.UI
             ClearCards();
             if (bannerTitleText != null)
             {
-                bannerTitleText.text = $"<color=#FFF6E6>本批战利品</color> <color=#FFD166>×{_batch.Count}</color>";
+                bannerTitleText.text = $"<color=#F2E7D3>本批藏品</color> <color=#E4C47E>×{_batch.Count}</color>";
                 bannerTitleText.color = Color.white;
             }
             int[] counts = new int[4]; foreach (var result in _batch) counts[(int)result.rarity - 3]++;
             if (summaryCountsText != null)
-                summaryCountsText.text = $"<color=#FF7C96>6★ 神话 ×{counts[3]}</color>   <color=#FBBF24>5★ 传说 ×{counts[2]}</color>   <color=#C084FC>4★ 史诗 ×{counts[1]}</color>   <color=#38BDF8>3★ 精良 ×{counts[0]}</color>";
+            {
+                summaryCountsText.text =
+                    $"<color=#{Hex(GachaVisualStyle.AccentText(RarityTier.Mythic6))}>6★ 神话 ×{counts[3]}</color>   " +
+                    $"<color=#{Hex(GachaVisualStyle.AccentText(RarityTier.Legend5))}>5★ 传说 ×{counts[2]}</color>   " +
+                    $"<color=#{Hex(GachaVisualStyle.AccentText(RarityTier.Epic4))}>4★ 史诗 ×{counts[1]}</color>   " +
+                    $"<color=#{Hex(GachaVisualStyle.AccentText(RarityTier.Rare3))}>3★ 精良 ×{counts[0]}</color>";
+            }
             // 金额在全部揭晓后由 RollMoney 滚动展示；未揭晓期间不显示占位文案。
             if (totalMoneyText != null) { totalMoneyText.text = string.Empty; totalMoneyText.rectTransform.localScale = Vector3.one; }
             _moneyPop = 0f;
-            if (critBadgeText != null) { critBadgeText.gameObject.SetActive(false); critBadgeText.text = "富豪竞价 ×2 已计入对应单件售价"; }
+            if (critBadgeText != null) { critBadgeText.gameObject.SetActive(false); critBadgeText.text = _critBonus > 0 ? $"整批加价 +{CollectibleDatabase.FormatMoney(_critBonus)}" : string.Empty; }
             if (cardsContent == null) return;
             _responsive = cardsContent.GetComponent<GalleryResponsiveGrid>();
             if (_responsive != null)
             {
-                // 单开大卡约 360 宽；十连 5 列 2 行且两行必须同时可见（卡宽上限 240、居中，允许两侧留白）；
+                // 单开大卡约 400 宽；十连 5 列 2 行且两行必须同时可见（卡宽上限 246、居中，允许两侧留白）；
                 // 百连 6 列铺满视口宽度、可滚动看全量 100 张。
-                _responsive.preferredWidth = 230f;
+                _responsive.preferredWidth = 228f;
                 _responsive.maxColumns = 5;
-                _responsive.aspect = 0.70f;
+                _responsive.aspect = 0.72f;
                 _responsive.singleFeature = true;
-                if (_batch.Count == 1) { _responsive.maxCellWidth = 360f; _responsive.fitTwoRows = false; }
-                else if (_batch.Count <= 4) { _responsive.maxCellWidth = 330f; _responsive.fitTwoRows = false; }
-                else if (_batch.Count <= 10) { _responsive.maxCellWidth = 240f; _responsive.fitTwoRows = true; }
+                if (_batch.Count == 1) { _responsive.maxCellWidth = 400f; _responsive.fitTwoRows = false; }
+                else if (_batch.Count <= 4) { _responsive.maxCellWidth = 320f; _responsive.fitTwoRows = false; }
+                else if (_batch.Count <= 10) { _responsive.maxCellWidth = 246f; _responsive.fitTwoRows = true; }
                 else { _responsive.maxColumns = 6; _responsive.maxCellWidth = 0f; _responsive.fitTwoRows = false; }
             }
             for (int i = 0; i < _batch.Count; i++)
             {
                 var card = HoloCardItem.Create(cardsContent);
-                // 全量生成完整卡面；百连仅前两排错峰翻转，其余立即展示，不用Top6代替全量。
+                // 全量生成完整卡面；百连仅前 12 张错峰按顺序翻转，其余立即展示，不用 Top 代替全量。
+                card.featureCard = _batch.Count == 1;
+                card.onDetailsRequested = ShowCardDetail;
                 card.Bind(_batch[i], _shader, _batch.Count > 10 && i >= 12, OnRevealed);
                 _cards.Add(card);
             }
@@ -200,6 +261,7 @@ namespace CatchDoll.UI
             if (verticalScrollSlider != null) verticalScrollSlider.SetValueWithoutNotify(0);
             UpdateScrollLabel(); UpdateScrollChrome(); RefreshFooter();
         }
+        private static string Hex(Color color) { return ColorUtility.ToHtmlStringRGB(color); }
         private IEnumerator PresentCards()
         {
             yield return new WaitForSecondsRealtime(.12f);
@@ -211,8 +273,18 @@ namespace CatchDoll.UI
                     if (_cards[i] != null && !_cards[i].IsRevealed) _cards[i].TriggerFlip(i < 3);
                     yield return new WaitForSecondsRealtime(.045f);
                 }
-                // 等前 12 张翻牌全部落定，再为"直接展示"的高品质卡补一次出货横幅（若尚未庆祝）。
-                yield return new WaitForSecondsRealtime(.32f);
+                // 等前 12 张翻牌全部落定（6★/稀有形态最长），再为"直接展示"的高品质卡补一次出货横幅（若尚未庆祝）。
+                float waited = 0f;
+                while (waited < 1.5f)
+                {
+                    bool anyFlipping = false;
+                    for (int i = 0; i < Mathf.Min(_cards.Count, 12); i++)
+                        if (_cards[i] != null && _cards[i].IsFlipping) { anyFlipping = true; break; }
+                    if (!anyFlipping) break;
+                    waited += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                yield return new WaitForSecondsRealtime(.2f);
                 if (!_rareCelebrated && _phase != Phase.Sealed) CelebrateRare(BestRareCard());
             }
             // 十连保留网页点击单翻/一键全翻；百连整批不需要一百次等待。
@@ -223,38 +295,43 @@ namespace CatchDoll.UI
             HoloCardItem best = null;
             foreach (var card in _cards)
             {
-                if (card == null || card.Result == null || card.Result.rarity < RarityTier.Legend5) continue;
-                if (best == null || card.Result.rarity > best.Result.rarity) best = card;
+                if (card == null || card.Result == null || !IsCelebratable(card.Result)) continue;
+                if (best == null || RankOf(card.Result) > RankOf(best.Result)) best = card;
             }
             return best;
         }
-        /// <summary>5★/6★ 出货：横幅写"品质 + 出货！ + 物品名"，配短促柔光与轻震。每批只庆祝一次。</summary>
+        /// <summary>5★/6★ 或稀有形态出货：横幅写"品质 + 形态 + 出货！ + 物品名"，配短促柔光与轻震。每批只庆祝一次。</summary>
         private void CelebrateRare(HoloCardItem card)
         {
-            if (_rareCelebrated || card == null || card.Result == null || card.Result.rarity < RarityTier.Legend5) return;
+            if (_rareCelebrated || card == null || card.Result == null || !IsCelebratable(card.Result)) return;
             _rareCelebrated = true;
-            var cfg = CollectibleDatabase.Rarities[card.Result.rarity];
-            Color accent = GachaVisualStyle.Accent(card.Result.rarity);
-            presentationFX?.Celebrate(card.Result.rarity);
+            var result = card.Result;
+            var cfg = CollectibleDatabase.Rarities[result.rarity];
+            Color accent = GachaVisualStyle.Accent(result.rarity);
+            Color headColor = Color.Lerp(accent, GachaVisualStyle.Cream, 0.35f);
+            presentationFX?.Celebrate(result.rarity, result.dollTier);
             if (bannerTitleText != null)
             {
-                bannerTitleText.text = $"<color=#{ColorUtility.ToHtmlStringRGB(accent)}>{cfg.displayName}出货！</color>\n<size=68%><color=#FFF6E6>{card.Result.item.name}</color></size>";
+                string head = result.dollTier >= 1 ? $"{cfg.displayName} · {GachaVisualStyle.FormLabel(result.dollTier)}出货！" : $"{cfg.displayName}出货！";
+                bannerTitleText.text = $"<color=#{Hex(headColor)}>{head}</color>\n<size=68%><color=#F2E7D3>{result.item.name}</color></size>";
                 bannerTitleText.color = Color.white;
             }
-            PlayRareFlash(card.Result.rarity);
+            PlayRareFlash(result.rarity, result.dollTier);
         }
-        private void PlayRareFlash(RarityTier rarity)
+        private void PlayRareFlash(RarityTier rarity, int dollTier)
         {
             if (flashOverlay == null || !isActiveAndEnabled) return;
             if (_flashRoutine != null) StopCoroutine(_flashRoutine);
-            _flashRoutine = StartCoroutine(RareFlash(rarity));
+            _flashRoutine = StartCoroutine(RareFlash(rarity, dollTier));
         }
-        private IEnumerator RareFlash(RarityTier rarity)
+        private IEnumerator RareFlash(RarityTier rarity, int dollTier)
         {
-            Color accent = GachaVisualStyle.Accent(rarity);
-            float peak = rarity == RarityTier.Mythic6 ? 0.20f : 0.14f;
+            // 只做暖光/星色短闪，不做全屏白闪；6★/稀有形态略强。
+            Color baseColor = GachaVisualStyle.Accent(rarity);
+            Color accent = dollTier >= 1 ? Color.Lerp(baseColor, GachaVisualStyle.FormGlow(dollTier), 0.45f) : baseColor;
+            float peak = 0.14f + (rarity == RarityTier.Mythic6 ? 0.06f : 0f) + (dollTier == 2 ? 0.04f : dollTier == 1 ? 0.02f : 0f);
+            float duration = 0.22f + dollTier * 0.03f;
             flashOverlay.gameObject.SetActive(true);
-            const float duration = 0.20f;
             for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
             {
                 float k = 1f - Mathf.Clamp01(t / duration);
@@ -268,8 +345,13 @@ namespace CatchDoll.UI
         private void OnRevealed(HoloCardItem card)
         {
             if (_revealingAll) return;
-            // 只有本批最高品质的稀有卡才占用唯一出货横幅；先翻出的5★不能挡住后续6★。
-            if (!_rareCelebrated && card != null && card.Result != null && card.Result.rarity >= RarityTier.Legend5 && card.Result.rarity >= _max)
+            if (card == null || card.Result == null) return;
+            var result = card.Result;
+            // 单开/十连逐张给翻牌反馈；百连只在翻出的牌是高品质/高形态时给，避免 12 连爆。
+            if (_batch.Count <= 10 || result.rarity >= RarityTier.Legend5 || result.dollTier >= 1)
+                presentationFX?.Reveal(result.rarity, result.dollTier);
+            // 只有本批最高档（星级优先、形态叠加）的稀有卡才占用唯一出货横幅；先翻出的5★不能挡住后续6★。
+            if (!_rareCelebrated && IsCelebratable(result) && RankOf(result) >= _maxRank)
                 CelebrateRare(card);
             RefreshFooter();
         }
@@ -317,8 +399,13 @@ namespace CatchDoll.UI
         }
         private IEnumerator RollMoney()
         {
-            if (critBadgeText != null) critBadgeText.gameObject.SetActive(_crit);
-            if (_crit) ProceduralAudioEngine.Instance?.PlayCrit();
+            bool hasCritBonus = _critBonus > 0;
+            if (critBadgeText != null)
+            {
+                critBadgeText.gameObject.SetActive(hasCritBonus);
+                if (hasCritBonus) critBadgeText.text = $"整批加价 +{CollectibleDatabase.FormatMoney(_critBonus)}";
+            }
+            if (hasCritBonus || _crit) ProceduralAudioEngine.Instance?.PlayCrit();
             else ProceduralAudioEngine.Instance?.PlayUpgrade();
             float elapsed = 0;
             while (elapsed < .58f)
@@ -331,6 +418,11 @@ namespace CatchDoll.UI
             if (totalMoneyText != null) totalMoneyText.text = "+ " + CollectibleDatabase.FormatMoney(_earned);
             _moneyPop = 1f;
             _moneyRoll = null;
+        }
+        private void ShowCardDetail(HoloCardItem card)
+        {
+            if (card == null || card.Result == null || _detail == null) return;
+            _detail.ShowPull(card.Result);
         }
         private void OpenAgain()
         {
@@ -358,6 +450,7 @@ namespace CatchDoll.UI
             _moneyPop = 0f;
             if (totalMoneyText != null) totalMoneyText.rectTransform.localScale = Vector3.one;
             presentationFX?.Clear();
+            if (_detail != null) _detail.Hide();
             if (rareFocusRoot != null) rareFocusRoot.SetActive(false);
             if (rareFocusCardHost != null) GalleryUI.Clear(rareFocusCardHost);
             if (flashOverlay != null) flashOverlay.gameObject.SetActive(false);
@@ -401,7 +494,12 @@ namespace CatchDoll.UI
         private void Update()
         {
             if (!IsOpen) return;
-            if (Input.GetKeyDown(KeyCode.Escape)) { if (_phase != Phase.Results || RevealedCardCount < _cards.Count) SkipPresentation(); else Close(); }
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (_detail != null && _detail.IsOpen) { _detail.Hide(); return; }
+                if (_phase != Phase.Results || RevealedCardCount < _cards.Count) SkipPresentation(); else Close();
+            }
+            if (_detail != null && _detail.IsOpen) return;
             if (Input.GetKeyDown(KeyCode.Return) && _phase == Phase.Sealed) TriggerDollBurst();
             if (_phase == Phase.Sealed && burstPanel != null && burstPanel.activeSelf)
             {
@@ -417,7 +515,7 @@ namespace CatchDoll.UI
             if (_moneyPop > 0f && totalMoneyText != null)
             {
                 _moneyPop = Mathf.Max(0f, _moneyPop - Time.unscaledDeltaTime / 0.16f);
-                totalMoneyText.rectTransform.localScale = Vector3.one * (1f + 0.07f * Mathf.Sin(_moneyPop * Mathf.PI));
+                totalMoneyText.rectTransform.localScale = Vector3.one * (1f + 0.06f * Mathf.Sin(_moneyPop * Mathf.PI));
                 if (_moneyPop <= 0f) totalMoneyText.rectTransform.localScale = Vector3.one;
             }
         }
@@ -425,17 +523,31 @@ namespace CatchDoll.UI
         private void OnDisable() { StopPresentation(); }
         private void OnDestroy() { Unwire(); }
 
-        /// <summary>只检查当前展示，不抽卡、不改钱、不写存档。</summary>
+        /// <summary>只检查当前展示，不抽卡、不改钱、不写存档。开卡顺序与 ExecuteGachaPull 回执一致；不再检查价值排序。</summary>
         public string Diagnostic()
         {
             if (!IsOpen) return "SKIP 抽卡舞台未打开";
             var errors = new List<string>();
             if (_presented && _cards.Count != _batch.Count) errors.Add("卡片数不等于批次数");
-            for (int i = 1; i < _batch.Count; i++) if (CompareResults(_batch[i - 1], _batch[i]) > 0) errors.Add("价值排序错误");
-            foreach (var card in _cards)
+            long faceSum = 0; foreach (var result in _batch) faceSum += result.finalPrice;
+            if (faceSum + _critBonus != _earned) errors.Add($"总金额与面价+整批加价不一致（面价{faceSum}+加价{_critBonus}≠{_earned}）");
+            if (_presented)
             {
-                if (card == null) { errors.Add("卡片缺失"); continue; }
-                if (card.newTagRoot != null && card.newTagRoot.activeSelf != card.Result.isNew) errors.Add("NEW背景生命周期错误");
+                if (_cards.Count != _savedOrder.Count) errors.Add("卡片数与开卡顺序记录不一致");
+                for (int i = 0; i < _cards.Count && i < _savedOrder.Count; i++)
+                {
+                    var card = _cards[i];
+                    if (card == null || card.Result == null) { errors.Add("卡片缺失"); continue; }
+                    if (OrderKey(card.Result) != _savedOrder[i]) errors.Add("开卡顺序与抽卡回执不一致 @" + i);
+                    if (card.Result.item == null || string.IsNullOrEmpty(card.Result.item.desc)) errors.Add("卡片缺少描述 @" + i);
+                    if (card.formText == null || string.IsNullOrEmpty(card.formText.text)) errors.Add("卡片缺少形态标签 @" + i);
+                    if (card.descText == null || string.IsNullOrEmpty(card.descText.text)) errors.Add("卡片描述节点为空 @" + i);
+                }
+                foreach (var card in _cards)
+                {
+                    if (card == null) { errors.Add("卡片缺失"); continue; }
+                    if (card.newTagRoot != null && card.newTagRoot.activeSelf != card.Result.isNew) errors.Add("NEW背景生命周期错误");
+                }
             }
             if (_presented && cardsContent != null && cardsGrid != null && cardsScrollRect != null)
             {
@@ -444,7 +556,7 @@ namespace CatchDoll.UI
                 if (_batch.Count >= 100 && cardsScrollRect.verticalScrollbar == null && verticalScrollSlider == null) errors.Add("百连缺显式拖条");
                 if (cardsContent.childCount != _cards.Count) errors.Add("延迟销毁对象残留布局");
             }
-            return $"{(errors.Count == 0 ? "PASS" : "FAIL")} 展列 phase={_phase} 批次={_batch.Count} 卡片={_cards.Count} 揭晓={RevealedCardCount} receipt={_notified} 顶部位置={(cardsScrollRect != null ? cardsScrollRect.verticalNormalizedPosition : 1):F3}\n" + string.Join("\n", errors);
+            return $"{(errors.Count == 0 ? "PASS" : "FAIL")} 展列 phase={_phase} 批次={_batch.Count} 卡片={_cards.Count} 揭晓={RevealedCardCount} receipt={_notified} 整批加价={_critBonus} 顶部位置={(cardsScrollRect != null ? cardsScrollRect.verticalNormalizedPosition : 1):F3}\n" + string.Join("\n", errors);
         }
         public void DiagnosticScrollToEnd()
         {

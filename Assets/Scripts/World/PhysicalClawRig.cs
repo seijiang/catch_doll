@@ -30,10 +30,13 @@ namespace CatchDoll.World
         private Material _metal, _dark, _gold, _rubber;
         private float _grip = 1f;
 
-        public void Build(Vector3 position, float scale, Material metal, Material dark, Material gold, Material rubber)
+        /// <summary>按升级构建机械爪；fingerCount 由 clawSize 阶段决定（3/6/9瓣），grip 决定承托垫面积与弹簧扭矩。</summary>
+        public void Build(Vector3 position, float scale, Material metal, Material dark, Material gold, Material rubber, int fingerCount = 3, float grip = 1f)
         {
             _metal = metal; _dark = dark; _gold = gold; _rubber = rubber;
             RigScale = Mathf.Clamp(scale, 0.9f, 1.85f);
+            int fingerTotal = Mathf.Clamp(fingerCount, 3, 9);
+            float buildGrip = Mathf.Clamp(grip, 1f, 3f);
             var anchor = new GameObject("钢缆运动锚点");
             anchor.transform.SetParent(transform, false);
             anchor.transform.position = position;
@@ -84,16 +87,16 @@ namespace CatchDoll.World
 
             var gripMaterial = new PhysicMaterial("爪尖橡胶")
             {
-                staticFriction = 0.85f, dynamicFriction = 0.72f, bounciness = 0f,
+                staticFriction = 0.85f + 0.07f * (buildGrip - 1f), dynamicFriction = 0.72f + 0.07f * (buildGrip - 1f), bounciness = 0f,
                 frictionCombine = PhysicMaterialCombine.Average,
                 bounceCombine = PhysicMaterialCombine.Minimum
             };
-            fingers = new HingeJoint[3];
+            fingers = new HingeJoint[fingerTotal];
             var supportPads = new System.Collections.Generic.List<Collider>();
             var points = new[] { Vector3.zero, new Vector3(0.56f, -0.9f, 0), new Vector3(0.76f, -1.7f, 0), new Vector3(0.50f, -2.23f, 0), new Vector3(0.04f, -2.40f, 0) };
             for (int i = 0; i < fingers.Length; i++)
             {
-                Quaternion yaw = Quaternion.Euler(0f, i * 120f + 30f, 0f);
+                Quaternion yaw = Quaternion.Euler(0f, i * 360f / fingerTotal + 30f, 0f);
                 var go = new GameObject("受力爪瓣_" + i);
                 go.layer = ClawLayer;
                 go.transform.SetParent(transform, false);
@@ -130,6 +133,7 @@ namespace CatchDoll.World
                 pad.transform.localPosition = new Vector3(0.16f, -2.38f, 0) * RigScale;
                 pad.transform.localRotation = Quaternion.Euler(0, 0, 20);
                 float padWidth = Mathf.Lerp(0.32f, 0.7f, Mathf.InverseLerp(1f, 1.84f, RigScale));
+                padWidth *= Mathf.Lerp(1f, 1.32f, Mathf.InverseLerp(1f, 3f, buildGrip));
                 pad.transform.localScale = new Vector3(0.65f, 0.14f, padWidth) * RigScale;
                 pad.GetComponent<Renderer>().sharedMaterial = _rubber;
                 pad.GetComponent<Collider>().sharedMaterial = gripMaterial;
@@ -152,9 +156,12 @@ namespace CatchDoll.World
             for (int a = 0; a < ownColliders.Length; a++)
                 for (int b = a + 1; b < ownColliders.Length; b++)
                     Physics.IgnoreCollision(ownColliders[a], ownColliders[b]);
-            // 三块承托垫会真实相碰，空爪不能把垫子互相穿过去来封死孔径。
-            for (int a = 0; a < supportPads.Count; a++)
-                for (int b = a + 1; b < supportPads.Count; b++) Physics.IgnoreCollision(supportPads[a], supportPads[b], false);
+            // 3/6 瓣中小尺寸保留承托垫相碰，空爪不能把垫子互相穿过去来封死孔径。
+            // 但 9 瓣或满级大爪（RigScale>1.62）时垫片在闭爪路径上会互相顶死（实测 9 瓣/满级 6 瓣出现整轮 0 抓），
+            // 此时仅让垫片彼此不碰撞；垫片与娃娃、外界的碰撞仍完全保留，抓取只数仍由接触/承托/滑落决定。
+            if (fingerTotal <= 6 && RigScale <= 1.62f)
+                for (int a = 0; a < supportPads.Count; a++)
+                    for (int b = a + 1; b < supportPads.Count; b++) Physics.IgnoreCollision(supportPads[a], supportPads[b], false);
             SetClosed(false, 1f);
         }
 
@@ -175,7 +182,7 @@ namespace CatchDoll.World
         public void SetClosed(bool close, float grip)
         {
             IsClosed = close;
-            _grip = Mathf.Clamp(grip, 1f, 2.5f);
+            _grip = Mathf.Clamp(grip, 1f, 3f);
             if (fingers == null) return;
             foreach (var finger in fingers)
             {

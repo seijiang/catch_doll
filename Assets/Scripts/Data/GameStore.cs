@@ -7,7 +7,7 @@ namespace CatchDoll.Data
     [Serializable]
     public class StashedDoll
     {
-        public int tier; // 0普通 / 1鎏金 / 2绯红
+        public int tier; // 形态：0 普通 / 1 优质 / 2 稀有（只决定出货星数下限 3/4/5）
         public int themeIndex;
         public string name;
         // 可选稳定出口凭据（例如固定房间种子+娃娃索引）；跨存档重复上报时防止重复入库。
@@ -100,6 +100,7 @@ namespace CatchDoll.Data
     {
         public float clawScale;
         public int maxCatchCount; // 仅兼容旧 UI 的容量参考，不是实际抓取数上限或保成功参数。
+        public int fingerCount;   // 爪瓣数：3 / 6 / 9，由 clawSize 等级决定（Lv≥4 / Lv≥8 增加爪瓣）。
         public float valueMult;
         public float luckBonus;
         public float speedMult;
@@ -114,6 +115,13 @@ namespace CatchDoll.Data
     {
         private const string PrefKey = "BigCatchDoll_UnitySave_v1";
 
+        /// <summary>爪瓣数：clawSize Lv0–3 = 3 瓣，Lv4 起升级为 6 瓣（实测 9 瓣在闭合时不稳定，不再采用）。</summary>
+        public static int GetFingerCount(int clawSizeLevel)
+        {
+            if (clawSizeLevel >= 4) return 6;
+            return 3;
+        }
+
         public static readonly UpgradeDef[] UpgradeDefs =
         {
             new UpgradeDef
@@ -121,12 +129,12 @@ namespace CatchDoll.Data
                 id = "clawSize",
                 name = "巨型钛金爪",
                 tag = "CLAW",
-                desc = "扩大三瓣机械爪张开跨度；能否抓住仍由接触、夹持与滑落决定",
+                desc = "扩大机械爪张开跨度与承托面；Lv4 起升级为 6 瓣爪（3→6 瓣），能否抓住仍由接触、夹持与滑落决定",
                 maxLevel = 12,
-                baseCost = 8000,
-                costScale = 1.92,
-                effectText = lv => $"爪径 ×{1f + lv * 0.07f:F2}",
-                nextEffectText = lv => $"爪径 ×{1f + (lv + 1) * 0.07f:F2}"
+                baseCost = 4000,
+                costScale = 1.80,
+                effectText = lv => $"爪径 ×{1f + lv * 0.05f:F2} · {GetFingerCount(lv)} 瓣",
+                nextEffectText = lv => $"爪径 ×{1f + (lv + 1) * 0.05f:F2} · {GetFingerCount(lv + 1)} 瓣"
             },
             new UpgradeDef
             {
@@ -135,8 +143,8 @@ namespace CatchDoll.Data
                 tag = "VALUE",
                 desc = "提升所有藏品拍卖成交价百分比，直冲 1 亿元大关的核心引擎",
                 maxLevel = 15,
-                baseCost = 6500,
-                costScale = 1.85,
+                baseCost = 3500,
+                costScale = 1.72,
                 effectText = lv => $"售价 +{lv * 26}%",
                 nextEffectText = lv => $"售价 +{(lv + 1) * 26}%"
             },
@@ -145,22 +153,22 @@ namespace CatchDoll.Data
                 id = "clawGrip",
                 name = "超导液压锁扣",
                 tag = "GRIP",
-                desc = "增强爪瓣闭合扭矩与夹持稳定性；实际抓取只数由接触与滑落决定", 
+                desc = "增强爪瓣闭合扭矩与承托垫面积/摩擦；实际抓取只数仍由接触与滑落决定",
                 maxLevel = 12,
-                baseCost = 9500,
-                costScale = 1.95,
-                effectText = lv => $"夹持力 ×{1f + lv * 0.12f:F2}",
-                nextEffectText = lv => $"夹持力 ×{1f + (lv + 1) * 0.12f:F2}"
+                baseCost = 4500,
+                costScale = 1.80,
+                effectText = lv => $"夹持力 ×{1f + lv * 0.08f:F2}",
+                nextEffectText = lv => $"夹持力 ×{1f + (lv + 1) * 0.08f:F2}"
             },
             new UpgradeDef
             {
                 id = "luck",
                 name = "欧皇透视雷达",
                 tag = "LUCK",
-                desc = "显著提升 5★ 耀金传说与 6★ 绯红神话出货率",
+                desc = "提升高星藏品出货权重：5★ 传说与 6★ 神话出现率更高",
                 maxLevel = 12,
-                baseCost = 14000,
-                costScale = 2.02,
+                baseCost = 5000,
+                costScale = 1.80,
                 effectText = lv => $"幸运权重 +{lv * 0.65f:F2}",
                 nextEffectText = lv => $"幸运权重 +{(lv + 1) * 0.65f:F2}"
             },
@@ -171,22 +179,22 @@ namespace CatchDoll.Data
                 tag = "SPEED",
                 desc = "全面提升天车平移、下探、拉升与运送速度，节奏丝滑飞快",
                 maxLevel = 8,
-                baseCost = 7000,
-                costScale = 1.88,
+                baseCost = 4000,
+                costScale = 1.78,
                 effectText = lv => $"速度 ×{1f + lv * 0.09f:F2}",
                 nextEffectText = lv => $"速度 ×{1f + (lv + 1) * 0.09f:F2}"
             },
             new UpgradeDef
             {
                 id = "critSell",
-                name = "富豪竞价暴击",
+                name = "富豪竞价加价",
                 tag = "CRIT",
-                desc = "每件藏品独立判定豪客抬价，触发时该件成交价翻倍 2×",
+                desc = "每件藏品独立判定富豪举牌；触发时不改卡片面价，而是在本批总额外再加价等同于该件面价的一笔金额（整批加价）",
                 maxLevel = 10,
-                baseCost = 18000,
-                costScale = 2.05,
-                effectText = lv => $"{lv * 3.5f:F1}% 概率 2× 暴击",
-                nextEffectText = lv => $"{(lv + 1) * 3.5f:F1}% 概率 2× 暴击"
+                baseCost = 6000,
+                costScale = 1.82,
+                effectText = lv => $"{lv * 3.5f:F1}% 概率整批加价（+该件面价）",
+                nextEffectText = lv => $"{(lv + 1) * 3.5f:F1}% 概率整批加价（+该件面价）"
             }
         };
 
@@ -205,7 +213,7 @@ namespace CatchDoll.Data
                 id = "gold_bless",
                 name = "神娃点金脉冲",
                 tag = "GOLD",
-                desc = "将最多24只表层普通娃娃点化为鎏金或绯红娃；不足24只时提升全部剩余普通娃", 
+                desc = "将最多24只表层普通娃娃点化为优质或稀有娃；不足24只时提升全部剩余普通娃", 
                 baseCost = 28000
             }
         };
@@ -379,14 +387,50 @@ namespace CatchDoll.Data
 
             return new ComputedPlayerStats
             {
-                clawScale = 1f + uSize * 0.07f,
+                clawScale = 1f + uSize * 0.05f,
                 maxCatchCount = 2 + uGrip * 2, // 兼容旧 UI 的参考值；不得用于选择娃娃或强制成功。
+                fingerCount = GetFingerCount(uSize),
                 valueMult = 1f + uVal * 0.26f,
                 luckBonus = uLuck * 0.65f + (State.feverCharges > 0 ? 6f : 0f),
                 speedMult = 1f + uSpd * 0.09f,
                 critChance = uCrit * 0.035f,
-                gripStrength = 1f + uGrip * 0.12f
+                // 物理爪增长控制在实测稳定区间（满级 1.60 / 1.96）：旧 1.84 / 2.44 会让大垫片在闭爪时互相顶死，整轮 0 抓。
+                gripStrength = 1f + uGrip * 0.08f
             };
+        }
+
+        /// <summary>全部升级从 0 级买满的总成本（基于当前 UpgradeDefs 的 GetCost 逐级累加）。</summary>
+        public static long TotalUpgradeCost()
+        {
+            long total = 0;
+            foreach (var def in UpgradeDefs)
+            {
+                for (int lv = 0; lv < def.maxLevel; lv++)
+                    total = AddMoney(total, def.GetCost(lv));
+            }
+            return total;
+        }
+
+        /// <summary>期望全抓完基础总值相对「1 亿目标 + 全部升级成本」的覆盖比值（要求 ≥ 1.15）。</summary>
+        public static double FullClearCoverageRatio()
+        {
+            long required = CollectibleDatabase.GoalMoney + TotalUpgradeCost();
+            if (required <= 0) return 0;
+            return CollectibleDatabase.ExpectedFullClearValue() / required;
+        }
+
+        /// <summary>
+        /// 校验经济余量：ExpectedFullClearBase ≥ 1.15 × (1 亿 + 全部升级成本)。
+        /// 返回空字符串表示通过，否则给出缺口说明。
+        /// </summary>
+        public static string ValidateEconomy()
+        {
+            long upgradeCost = TotalUpgradeCost();
+            long requiredBase = CollectibleDatabase.GoalMoney + upgradeCost;
+            double required = requiredBase * CollectibleDatabase.FullClearMarginFactor;
+            double actual = CollectibleDatabase.ExpectedFullClearValue();
+            if (actual + 0.5 >= required) return "";
+            return $"经济余量不足：期望全抓完 {actual:N2} < 1.15×(1亿+升级成本) {required:N2}，缺口 {required - actual:N2}（当前升级总成本 {upgradeCost:N0}）";
         }
 
         public void AddCaughtDolls(List<StashedDoll> dolls)
@@ -470,8 +514,11 @@ namespace CatchDoll.Data
             foreach (var r in results)
             {
                 critApplied |= r.isCrit;
-                r.finalPrice = r.isCrit ? r.baseRolledPrice * 2L : r.baseRolledPrice;
+                // 暴击改为「整批加价」：卡片面价保持严格价格带值，触发时只在本批总额外再加一份等同面价的金额。
+                r.finalPrice = r.baseRolledPrice;
+                r.critBonus = r.isCrit ? r.finalPrice : 0L;
                 earned = AddMoney(earned, r.finalPrice);
+                earned = AddMoney(earned, r.critBonus);
                 if (State.totalOpened < int.MaxValue) State.totalOpened++;
 
                 if (State.feverCharges > 0) State.feverCharges--;

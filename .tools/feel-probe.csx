@@ -1,5 +1,5 @@
 var b=CatchDoll.GameBootstrap.Instance;
-if(b!=null&&b.HUD!=null&&b.HUD.IsStartScreenVisible)b.HUD.BeginGame();
+if(b!=null&&b.Flow!=null)b.Flow.ForceStartClawForTests();else if(b!=null&&b.HUD!=null&&b.HUD.IsStartScreenVisible)b.HUD.BeginGame();
 if(b==null)return "等待Bootstrap";
 var c=b.craneController;var cam=b.cameraController;var room=b.dollRoom;
 if(room==null||c==null||cam==null)return "缺少相机或天车";

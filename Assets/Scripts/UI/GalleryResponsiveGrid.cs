@@ -21,6 +21,12 @@ namespace CatchDoll.UI
         public void Reflow()
         {
             if (viewport == null || grid == null || viewport.rect.width <= 1) return;
+            // 单开会在顶部加居中留白；每次重排先把顶部留白归到基线 12，避免上一批的留白影响这一批的高度预算。
+            if (singleFeature)
+            {
+                var basePadding = grid.padding;
+                if (basePadding.top != 12) { basePadding.top = 12; grid.padding = basePadding; }
+            }
             float width = Mathf.Max(1, viewport.rect.width - grid.padding.horizontal);
             int count = transform.childCount;
             int columns = Mathf.Clamp(Mathf.FloorToInt((width + grid.spacing.x) / (preferredWidth + grid.spacing.x)), 1, maxColumns);

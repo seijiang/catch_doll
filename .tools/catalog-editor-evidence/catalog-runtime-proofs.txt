@@ -1,0 +1,11 @@
+﻿=== check-defaults (exit=0) ===
+通过：D:\Own\unity_project\catch_doll\Assets\Resources\Catalog\catalog.json 与代码默认目录逐字一致
+=== proof-load (exit=0) ===
+通过：运行时优先采用 Resources/Catalog/catalog.json（i301 名称随 JSON 变化）
+=== proof-fallback (exit=0) ===
+[Warning] [CollectibleDatabase] catalog.json 校验失败，回退内置目录：
+重复 id：i301
+通过：重复 id 的 catalog.json 被拒绝并回退内置默认目录
+=== proof-malformed (exit=0) ===
+[Warning] [CollectibleDatabase] catalog.json 加载失败，回退内置目录：目录 JSON 解析失败：'n' is an invalid start of a property name. Expected a '"'. Path: $ | LineNumber: 0 | BytePositionInLine: 2.
+通过：坏 JSON 的 catalog.json 被拒绝并回退内置默认目录

@@ -1,0 +1,7 @@
+提前收爪下落检查（真实物理爪；下探约0.35秒后停止；不改正式存档）
+startY=16.600, dropStart=81.08
+stopY=16.319, stateBeforeStop=1, stopAccepted=True, stopAt=81.44
+ascendingAt=83.11, y=16.319
+minYAfterStop=16.319, maxFurtherDrop=0.000m, stateEnd=ReturningToChute
+PASS 提前收爪后没有继续下探（阈值0.08m）；最终y=16.570
+DONE 已恢复正式存档。

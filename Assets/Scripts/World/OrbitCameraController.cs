@@ -19,14 +19,19 @@ namespace CatchDoll.World
         public CraneController crane;
         public CameraViewMode CurrentMode { get; private set; } = CameraViewMode.Overview;
 
-        private float _yaw = -14f;
-        private float _pitch = 43f;
-        private float _distance = 43f;
+        // 默认全景（俯瞰抓取）机位：略微下俯并后拉，让玻璃前的操控台/操作员和摇杆按钮也能进入画面底部；
+        // 娃娃堆与金库招牌仍保持在画面主体。焦点向右偏一点，使操控台落在画面左下（避开抓取 HUD 底部中央的下爪按钮）。
+        public static readonly Vector3 OverviewFocus = new Vector3(4.5f, 4.8f, -0.5f);
+        public const float OverviewYaw = -14f, OverviewPitch = 35f, OverviewDistance = 47f;
 
-        private float _targetYaw = -14f;
-        private float _targetPitch = 43f;
-        private float _targetDistance = 43f;
-        private Vector3 _lookTarget = new Vector3(0f, 4.5f, 0f);
+        private float _yaw = OverviewYaw;
+        private float _pitch = OverviewPitch;
+        private float _distance = OverviewDistance;
+
+        private float _targetYaw = OverviewYaw;
+        private float _targetPitch = OverviewPitch;
+        private float _targetDistance = OverviewDistance;
+        private Vector3 _lookTarget = OverviewFocus;
         private bool _dragging;
         private Vector3 _lastMousePos;
         private bool _locked;
@@ -87,9 +92,9 @@ namespace CatchDoll.World
             switch (CurrentMode)
             {
                 case CameraViewMode.Overview:
-                    _targetYaw = -14f;
-                    _targetPitch = 43f;
-                    _targetDistance = 43f;
+                    _targetYaw = OverviewYaw;
+                    _targetPitch = OverviewPitch;
+                    _targetDistance = OverviewDistance;
                     break;
                 case CameraViewMode.ClawFollow:
                     _targetPitch = 48f;
@@ -153,7 +158,7 @@ namespace CatchDoll.World
             }
             else
             {
-                desiredFocus = new Vector3(0.5f, 4.8f, -0.5f);
+                desiredFocus = OverviewFocus;
             }
 
             // 指数阻尼与帧率无关；固定比例 Lerp 在30/144Hz会变成两种手感。

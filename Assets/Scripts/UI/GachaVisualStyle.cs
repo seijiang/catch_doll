@@ -3,27 +3,44 @@ using CatchDoll.Data;
 
 namespace CatchDoll.UI
 {
-    /// <summary>糖果霓虹视觉：色板、圆角/胶囊/圆形图形与品质渐变，一次生成、全工程共享复用。</summary>
+    /// <summary>
+    /// 「午夜玻璃珍品店」视觉底层：墨绿/酒红/黄铜/奶油色板、档案卡纸与墨绿漆面渐变、黄铜线框，
+    /// 一次生成、全工程共享复用。去霓虹渐变与糖果圆角。
+    /// </summary>
     public static class GachaVisualStyle
     {
-        public static readonly Color Backdrop = CollectibleDatabase.Hex("#090D1C");
-        public static readonly Color Panel = CollectibleDatabase.Hex("#161B36");
-        public static readonly Color Text = CollectibleDatabase.Hex("#FFF6E6");
-        public static readonly Color Muted = CollectibleDatabase.Hex("#B8C1E0");
-        public static readonly Color Gold = CollectibleDatabase.Hex("#FFD166");
+        // 色板唯一来源：docs/superpowers/specs/2026-12-16-midnight-glass-boutique-design.md 第一节 7 审美与字体。
+        public static readonly Color EmeraldBlack = H("#0B1412"); // 墨绿黑
+        public static readonly Color Pine = H("#12211D");          // 松绿
+        public static readonly Color Raised = H("#1B302A");        // 抬升
+        public static readonly Color Wine = H("#4C2028");          // 酒红
+        public static readonly Color Brass = H("#C9A35B");         // 黄铜
+        public static readonly Color BrassBright = H("#E4C47E");   // 亮铜
+        public static readonly Color Cream = H("#F2E7D3");         // 奶油
+        public static readonly Color WarmGray = H("#A99E8A");      // 暖灰
+        public static readonly Color Verdigris = H("#4F9C88");     // 铜绿
+        public static readonly Color BloodRed = H("#8E3A44");      // 血红
+        public static readonly Color Hairline = H("#3A4A42");      // 线
+        // 奶油档案卡上的墨色（保证小字/售价在纸面上的对比度）。
+        public static readonly Color CardInk = H("#15231E");
+        public static readonly Color CardInkSoft = H("#5F5644");
+        public static readonly Color CardPrice = H("#5A2229");
 
-        private static Sprite _roundedPanel, _pill, _capsule, _circle, _disc, _ring, _innerGlow;
+        // 旧字段保留给既有调用方（GameBootstrap 等），含义映射到新色板。
+        public static readonly Color Backdrop = EmeraldBlack;
+        public static readonly Color Panel = Pine;
+        public static readonly Color Text = Cream;
+        public static readonly Color Muted = WarmGray;
+        public static readonly Color Gold = Brass;
+
+        private static Sprite _roundedPanel, _pill, _capsule, _circle, _disc, _ring, _innerGlow, _frame;
         private static readonly Sprite[] _cardGradients = new Sprite[4];
         private static readonly Sprite[] _sealedGradients = new Sprite[4];
-        private static readonly float[] StopPositions = { 0f, 0.26f, 0.52f, 0.78f, 1f };
 
-        // 品质色是唯一来源：3★ 天蓝 / 4★ 紫 / 5★ 金 / 6★ 绯红。渐变在品质色上向深处压暗，保证名称与售价可读。
-        private static readonly Color[][] FrontStops =
+        // 星级色：3★ 玉青 / 4★ 暮紫 / 5★ 黄铜 / 6★ 绛红。
+        private static readonly Color[] StarColors =
         {
-            new[] { H("#7FE3FF"), H("#38BDF8"), H("#1C7BE0"), H("#13408F"), H("#0B1F49") },
-            new[] { H("#E2B8FF"), H("#C084FC"), H("#8B46E8"), H("#4A2596"), H("#1D0F3D") },
-            new[] { H("#FFE28F"), H("#FBBF24"), H("#E08A0A"), H("#7E4307"), H("#2C1806") },
-            new[] { H("#FF9DB1"), H("#FF3B5C"), H("#D8143F"), H("#7A0E29"), H("#2E0814") }
+            H("#6FA8A0"), H("#9A82B8"), H("#D8B25C"), H("#C24C58")
         };
 
         public static Sprite RoundedPanel { get { if (_roundedPanel == null) _roundedPanel = CreateShape(0); return _roundedPanel; } }
@@ -33,19 +50,50 @@ namespace CatchDoll.UI
         public static Sprite Disc { get { if (_disc == null) _disc = CreateShape(1); return _disc; } }
         public static Sprite Ring { get { if (_ring == null) _ring = CreateShape(2); return _ring; } }
         public static Sprite InnerGlow { get { if (_innerGlow == null) _innerGlow = CreateShape(5); return _innerGlow; } }
+        /// <summary>黄铜细线框（9 宫格，透明中心 + 2px 圆角描边），用于面板/按钮/卡片描边。</summary>
+        public static Sprite Frame { get { if (_frame == null) _frame = CreateShape(7); return _frame; } }
 
+        /// <summary>星级主色：3★ 玉青、4★ 暮紫、5★ 黄铜、6★ 绛红。</summary>
         public static Color Accent(RarityTier rarity)
         {
-            switch (rarity)
-            {
-                case RarityTier.Epic4: return new Color32(0xC0, 0x84, 0xFC, 0xFF);
-                case RarityTier.Legend5: return new Color32(0xFB, 0xBF, 0x24, 0xFF);
-                case RarityTier.Mythic6: return new Color32(0xFF, 0x3B, 0x5C, 0xFF);
-                default: return new Color32(0x38, 0xBD, 0xF8, 0xFF);
-            }
+            return StarColors[Mathf.Clamp((int)rarity - 3, 0, 3)];
         }
 
-        /// <summary>卡面竖向品质渐变（9 宫格，圆角 16）：上部饱和品质色、下部压暗给文字留对比。</summary>
+        /// <summary>压在深色底/药丸上的星级文字色：主色向奶油提亮，保证可读。</summary>
+        public static Color AccentText(RarityTier rarity)
+        {
+            return Color.Lerp(Accent(rarity), Cream, 0.42f);
+        }
+
+        /// <summary>药丸/标签底：墨绿黑与星级色混合，奶油字在上面可读。</summary>
+        public static Color DeepAccent(RarityTier rarity)
+        {
+            return Color.Lerp(EmeraldBlack, Accent(rarity), 0.42f);
+        }
+
+        /// <summary>形态主色（数据契约：普通暖灰 / 优质黄铜 / 稀有绛红）。</summary>
+        public static Color FormAccent(int dollTier)
+        {
+            int tier = Mathf.Clamp(dollTier, 0, 2);
+            return CollectibleDatabase.GetFormAccent(tier);
+        }
+
+        /// <summary>形态光晕色（数据契约：普通铜绿 / 优质亮铜 / 稀有亮铜）。</summary>
+        public static Color FormGlow(int dollTier)
+        {
+            int tier = Mathf.Clamp(dollTier, 0, 2);
+            return CollectibleDatabase.GetFormGlow(tier);
+        }
+
+        /// <summary>形态标签文案：如「普通形态」「优质形态」「稀有形态」。</summary>
+        public static string FormLabel(int dollTier)
+        {
+            string name = CollectibleDatabase.GetFormName(dollTier);
+            if (string.IsNullOrEmpty(name)) name = dollTier >= 2 ? "稀有" : dollTier == 1 ? "优质" : "普通";
+            return name.EndsWith("形态", System.StringComparison.Ordinal) ? name : name + "形态";
+        }
+
+        /// <summary>卡面（奶油档案卡纸 + 星色微染 + 纸纤维）竖向渐变，9 宫格圆角 12。</summary>
         public static Sprite CardGradient(RarityTier rarity)
         {
             int index = RarityIndex(rarity);
@@ -53,7 +101,7 @@ namespace CatchDoll.UI
             return _cardGradients[index];
         }
 
-        /// <summary>未翻开卡背的深色品质渐变（9 宫格，圆角 16）。</summary>
+        /// <summary>未翻开卡背（墨绿漆面 + 星色/形态光晕 + 黄铜菱格暗纹），9 宫格圆角 12。</summary>
         public static Sprite SealedGradient(RarityTier rarity)
         {
             int index = RarityIndex(rarity);
@@ -63,23 +111,25 @@ namespace CatchDoll.UI
 
         private static int RarityIndex(RarityTier rarity) { return Mathf.Clamp((int)rarity - 3, 0, 3); }
         private static Color H(string hex) { return CollectibleDatabase.Hex(hex); }
+        public static Color A(Color color, float alpha) { color.a = alpha; return color; }
 
         private static Sprite CreateShape(int kind)
         {
             int w = 64, h = 64;
             if (kind == 6) h = 20;
             string label;
-            float radius = 18f, glow = 0f;
+            float radius = 12f, glow = 0f, thickness = 2.2f;
             Vector4 border = Vector4.zero;
             switch (kind)
             {
-                case 1: label = "糖果柔光圆"; break;
-                case 2: label = "糖果圆环"; break;
-                case 3: label = "糖果胶囊按钮"; radius = 28f; border = new Vector4(30, 30, 30, 30); break;
-                case 4: label = "糖果实心圆"; radius = 30f; break;
-                case 5: label = "糖果内发光"; radius = 18f; glow = 10f; border = new Vector4(20, 20, 20, 20); break;
-                case 6: label = "糖果圆角条"; radius = 10f; border = new Vector4(10, 0, 10, 0); break;
-                default: label = "糖果圆角面板"; radius = 18f; border = new Vector4(20, 20, 20, 20); break;
+                case 1: label = "暖光柔光圆"; break;
+                case 2: label = "黄铜圆环"; break;
+                case 3: label = "黄铜圆角按钮"; border = new Vector4(16, 16, 16, 16); break;
+                case 4: label = "实心圆"; radius = 30f; break;
+                case 5: label = "内发光"; glow = 10f; border = new Vector4(18, 18, 18, 18); break;
+                case 6: label = "圆角细条"; radius = 10f; border = new Vector4(10, 0, 10, 0); break;
+                case 7: label = "黄铜线框"; border = new Vector4(16, 16, 16, 16); break;
+                default: label = "墨绿圆角面板"; border = new Vector4(16, 16, 16, 16); break;
             }
             var pixels = new Color32[w * h];
             float hw = w * 0.5f, hh = h * 0.5f;
@@ -106,8 +156,16 @@ namespace CatchDoll.UI
                     float qy = Mathf.Abs(py - hh) - (hh - radius);
                     float outside = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f));
                     float sd = outside + Mathf.Min(Mathf.Max(qx, qy), 0f) - radius;
-                    alpha = Mathf.Clamp01(0.5f - sd);
-                    if (glow > 0f) alpha *= Mathf.Clamp01(1f + sd / glow);
+                    if (kind == 7)
+                    {
+                        // 只在边缘内侧 thickness 像素处保留描边。
+                        alpha = Mathf.Clamp01(thickness * 0.5f + 0.5f - Mathf.Abs(sd + thickness * 0.5f));
+                    }
+                    else
+                    {
+                        alpha = Mathf.Clamp01(0.5f - sd);
+                        if (glow > 0f) alpha *= Mathf.Clamp01(1f + sd / glow);
+                    }
                 }
                 pixels[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255f));
             }
@@ -117,10 +175,9 @@ namespace CatchDoll.UI
         private static Sprite CreateGradient(int index, bool sealedBack)
         {
             const int w = 96, h = 160;
-            const float radius = 16f;
+            const float radius = 12f;
             Color accent = Accent((RarityTier)(index + 3));
             var pixels = new Color32[w * h];
-            Color[] stops = FrontStops[index];
             for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
@@ -129,28 +186,35 @@ namespace CatchDoll.UI
                 Color c;
                 if (sealedBack)
                 {
-                    Color top = Color.Lerp(new Color(0.16f, 0.18f, 0.40f), accent, 0.38f);
-                    Color mid = new Color(0.085f, 0.105f, 0.24f);
-                    Color bottom = new Color(0.035f, 0.045f, 0.10f);
+                    // 墨绿漆面卡背：上深松绿、下墨绿黑，顶部偏中一束星色暖光。
+                    Color top = H("#1A322B"), mid = H("#0F1F1B"), bottom = H("#081210");
                     c = t < 0.45f ? Color.Lerp(top, mid, Mathf.SmoothStep(0f, 1f, t / 0.45f))
                                   : Color.Lerp(mid, bottom, Mathf.SmoothStep(0f, 1f, (t - 0.45f) / 0.55f));
-                    float glow = Mathf.Exp(-((u - 0.5f) * (u - 0.5f) * 10f + (t - 0.40f) * (t - 0.40f) * 10f));
-                    c = Color.Lerp(c, accent, glow * 0.35f);
-                    c = Color.Lerp(c, Color.white, glow * glow * 0.08f);
+                    float halo = Mathf.Exp(-((u - 0.5f) * (u - 0.5f) * 7f + (t - 0.36f) * (t - 0.36f) * 9f));
+                    c = Color.Lerp(c, accent, halo * 0.24f);
+                    c = Color.Lerp(c, BrassBright, halo * halo * 0.08f);
+                    // 黄铜菱格暗纹：斜向细线交织，弱到不影响文字。
+                    float l1 = Mathf.Abs(Mathf.Repeat((u + t * 0.62f) * 5f, 1f) - 0.5f);
+                    float l2 = Mathf.Abs(Mathf.Repeat((u - t * 0.62f) * 5f, 1f) - 0.5f);
+                    float lattice = 1f - Mathf.SmoothStep(0f, 0.055f, Mathf.Min(l1, l2));
+                    float fade = Mathf.SmoothStep(0f, 0.22f, t) * (1f - Mathf.SmoothStep(0.72f, 0.98f, t));
+                    c = Color.Lerp(c, Brass, lattice * fade * 0.16f);
+                    // 底边压暗，给星星/文字留对比。
+                    c = Color.Lerp(c, H("#050B09"), Mathf.SmoothStep(0.72f, 1f, t) * 0.35f);
                 }
                 else
                 {
-                    c = SampleStops(stops, t);
-                    // 顶部暖白高光：模拟灯牌打在糖果包装上的反光。
-                    float hi = Mathf.Pow(Mathf.Clamp01(1f - t * 1.35f), 2f);
-                    hi *= 0.55f + 0.45f * (1f - Mathf.Abs(u - 0.5f) * 2f);
-                    c = Color.Lerp(c, new Color(1f, 0.97f, 0.90f), hi * 0.30f);
-                    // 图稿窗后的中心柔光。
-                    float halo = Mathf.Exp(-((u - 0.5f) * (u - 0.5f) * 7f + (t - 0.40f) * (t - 0.40f) * 14f));
-                    c = Color.Lerp(c, Color.white, halo * 0.14f);
-                    // 下部压暗，名称/品相/售价直接压在深色品质底上，不靠描边硬撑。
-                    float dark = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.58f, 0.98f, t));
-                    c = Color.Lerp(c, new Color(0.035f, 0.045f, 0.095f), dark * 0.62f);
+                    // 奶油档案卡纸：微暖纸色、顶部星色轻染、纸纤维与旧边。
+                    Color top = H("#F8F0E1"), mid = H("#F1E6D1"), bottom = H("#E5D6BA");
+                    c = t < 0.45f ? Color.Lerp(top, mid, Mathf.SmoothStep(0f, 1f, t / 0.45f))
+                                  : Color.Lerp(mid, bottom, Mathf.SmoothStep(0f, 1f, (t - 0.45f) / 0.55f));
+                    c = Color.Lerp(c, accent, (1f - Mathf.Clamp01(t * 2.2f)) * 0.10f);
+                    float grain = ValueNoise(u * 22f, t * 34f) - 0.5f;
+                    float fiber = Mathf.Sin((u * 30f + t * 5f) * 6.2831f) - 0.5f;
+                    float shade = 1f + grain * 0.045f + fiber * 0.012f;
+                    c = new Color(c.r * shade, c.g * shade, c.b * shade * 0.992f, 1f);
+                    float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(t, 1f - t));
+                    c = Color.Lerp(c, H("#D6C3A0"), Mathf.SmoothStep(0.09f, 0f, edge) * 0.42f);
                 }
                 float dx = x + 0.5f - w * 0.5f, dy = y + 0.5f - h * 0.5f;
                 float qx = Mathf.Abs(dx) - (w * 0.5f - radius);
@@ -160,17 +224,22 @@ namespace CatchDoll.UI
                 c.a = Mathf.Clamp01(0.5f - sd);
                 pixels[y * w + x] = c;
             }
-            return Finish(pixels, w, h, sealedBack ? "卡背品质渐变" : "卡面品质渐变", new Vector4(20, 24, 20, 24));
+            return Finish(pixels, w, h, sealedBack ? "墨绿卡背" : "奶油卡面", new Vector4(20, 24, 20, 24));
         }
 
-        private static Color SampleStops(Color[] stops, float t)
+        private static float Hash(float x, float y)
         {
-            for (int i = 1; i < StopPositions.Length; i++)
-            {
-                if (t <= StopPositions[i])
-                    return Color.Lerp(stops[i - 1], stops[i], Mathf.InverseLerp(StopPositions[i - 1], StopPositions[i], t));
-            }
-            return stops[stops.Length - 1];
+            float v = Mathf.Sin(x * 127.1f + y * 311.7f) * 43758.5453f;
+            return v - Mathf.Floor(v);
+        }
+
+        private static float ValueNoise(float x, float y)
+        {
+            float xi = Mathf.Floor(x), yi = Mathf.Floor(y);
+            float xf = x - xi, yf = y - yi;
+            float u = xf * xf * (3f - 2f * xf), v = yf * yf * (3f - 2f * yf);
+            float a = Hash(xi, yi), b = Hash(xi + 1f, yi), c = Hash(xi, yi + 1f), d = Hash(xi + 1f, yi + 1f);
+            return Mathf.Lerp(Mathf.Lerp(a, b, u), Mathf.Lerp(c, d, u), v);
         }
 
         private static Sprite Finish(Color32[] pixels, int w, int h, string label, Vector4 border)

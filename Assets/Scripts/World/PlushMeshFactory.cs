@@ -5,19 +5,22 @@ namespace CatchDoll.World
 {
     /// <summary>
     /// 共用低面数、顶点着色的毛绒模型，每只娃娃一个渲染器，避免数万个独立部件。
-    /// 八个糖果主题靠几何轮廓区分（0/4 熊圆耳、1/6 兔长耳、2/7 猫尖耳、3 猪垂耳+圆鼻、5 企鹅无耳+橙喙），
-    /// 高罕度 tier1/2 只换金/绯红主色并在同一网格内加金色小皇冠；肚皮、眼睛、腮红全主题统一。
+    /// 八个主题靠几何轮廓区分（0/4 熊圆耳、1/6 兔长耳、2/7 猫尖耳、3 猪垂耳+圆鼻、5 企鹅无耳+橙喙），
+    /// 色板收敛为午夜珍品店的莓红/雾蓝/松绿/梅子/芥末/铜绿/奶油蜜桃/烟紫；高形态 tier1/2 换鎏金/酒红主色并在同一网格内加金色小皇冠；
+    /// 优质/稀有的金/红光环由独立叠加网格（GetAuraMesh）提供，不改变娃娃本体网格与物理。
     /// 顶点色按 sRGB 十六进制写入，PlushFabric 着色器内用 SRGBToLinear 转线性，避免线性管线下发灰。
     /// </summary>
     public static class PlushMeshFactory
     {
         private static readonly Dictionary<int, Mesh> Cache = new Dictionary<int, Mesh>();
+        private static readonly Dictionary<int, Mesh> AuraCache = new Dictionary<int, Mesh>();
 
         // 索引含义与 GiantDollRoom.Names 一致：0莓果小熊 1晴空长耳兔 2抹茶猫 3芋泥小猪 4蜂蜜小熊 5薄荷企鹅 6蜜桃长耳兔 7星夜猫。
-        private static readonly string[] ThemeColors = { "#FF6F91", "#38BDF8", "#41D69B", "#B78CFF", "#FFC74A", "#2DD4BF", "#FF9E8A", "#7C8CFF" };
-        private const string CreamHex = "#FFF1DC", EyeHex = "#131628", BlushHex = "#FF4D8D", GoldHex = "#FFD166", CrimsonHex = "#FF3B5C";
-        private const string InnerEarHex = "#FFB3C7", OrangeHex = "#FF8A1F", OrangeDarkHex = "#F2701A", LeafHex = "#41D69B", HoneyHex = "#FFB020";
-        private const string SnoutHex = "#FF8FB0", LightGoldHex = "#FFE3A1", SkyHex = "#45D7FF";
+        // 午夜珍品店色板：莓红/雾蓝/松绿/藕梅/芥末/铜绿/奶油蜜桃/烟紫，全部压低饱和度，在暖射灯与墨绿背景前仍可区分。
+        private static readonly string[] ThemeColors = { "#B5485A", "#7FA3B8", "#5E8A6C", "#B58A9E", "#D4A13F", "#4C8C80", "#E3A98B", "#6C6A8F" };
+        private const string CreamHex = "#F2E7D3", EyeHex = "#1A1310", BlushHex = "#C4686C", GoldHex = "#D8B25C", CrimsonHex = "#8E3A44";
+        private const string InnerEarHex = "#D8A6A0", OrangeHex = "#C98A45", OrangeDarkHex = "#B5742F", LeafHex = "#5E8A6C", HoneyHex = "#C99A3E";
+        private const string SnoutHex = "#CF9A98", LightGoldHex = "#F2DDA0", SkyHex = "#5E9C92";
 
         public static Mesh Get(int theme, int tier)
         {
@@ -45,6 +48,83 @@ namespace CatchDoll.World
         }
 
         private static Color Hex(string hex) { ColorUtility.TryParseHtmlString(hex, out var c); return c; }
+
+        /// <summary>
+        /// 高形态叠加光环网格（供 PlushDoll 用 BoutiqueGlow 叠加材质渲染，不影响本体网格/碰撞/物理）。
+        /// 审美收敛：小而克制的微光细环 + 少量星芒，悬浮在面部上方不遮娃娃、不形成漂浮大圆环。
+        /// 优质 tier1 = 一道细金环 + 柔光 + 4 颗小星芒；稀有 tier2 = 细金环 + 小酒红内环 + 外细环 + 7 颗星芒。
+        /// 坐标与娃娃本体网格同空间：圆环位于局部 -Z 方向（躺放时朝上）。
+        /// </summary>
+        public static Mesh GetAuraMesh(int tier)
+        {
+            tier = Mathf.Clamp(tier, 1, 2);
+            if (AuraCache.TryGetValue(tier, out var cached) && cached != null) return cached;
+            var vertices = new List<Vector3>(900);
+            var colors = new List<Color>(900);
+            var triangles = new List<int>(3600);
+            Color gold = Hex("#E9C77F"), paleGold = Hex("#F3DCA8"), wine = Hex("#B84852");
+
+            AddAuraRing(vertices, colors, triangles, -0.52f, 0.44f, 0.20f, paleGold, tier == 2 ? 0.10f : 0.055f, 36);
+            AddAuraRing(vertices, colors, triangles, -0.52f, 0.44f, 0.026f, gold, tier == 2 ? 0.62f : 0.34f, 36);
+            if (tier == 2)
+            {
+                AddAuraRing(vertices, colors, triangles, -0.40f, 0.32f, 0.028f, wine, 0.55f, 28);
+                AddAuraRing(vertices, colors, triangles, -0.66f, 0.60f, 0.022f, gold, 0.36f, 40);
+            }
+            int sparkles = tier == 2 ? 7 : 4;
+            for (int i = 0; i < sparkles; i++)
+            {
+                float a = i * Mathf.PI * 2f / sparkles + 0.5f;
+                float r = 0.55f + (i % 3) * 0.10f;
+                float z = -0.58f - (i % 2) * 0.07f;
+                Color c = tier == 2 && i % 3 == 0 ? wine : gold;
+                AddAuraSparkle(vertices, colors, triangles, new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, z), tier == 2 ? 0.085f : 0.055f, c, tier == 2 ? 0.55f : 0.30f);
+            }
+            var mesh = new Mesh { name = "高形态光环_" + tier };
+            mesh.SetVertices(vertices); mesh.SetColors(colors); mesh.SetTriangles(triangles, 0); mesh.RecalculateBounds();
+            AuraCache[tier] = mesh;
+            return mesh;
+        }
+
+        /// <summary>柔边圆环带：内/外缘 alpha=0、中脊 alpha=alpha，叠加混合下边缘自然消散。</summary>
+        private static void AddAuraRing(List<Vector3> v, List<Color> c, List<int> t, float z, float radius, float halfWidth, Color color, float alpha, int segments)
+        {
+            int start = v.Count;
+            Color edge = new Color(color.r, color.g, color.b, 0f);
+            Color mid = new Color(color.r, color.g, color.b, alpha);
+            for (int i = 0; i <= segments; i++)
+            {
+                float a = i * Mathf.PI * 2f / segments;
+                float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                v.Add(new Vector3(ca * (radius - halfWidth), sa * (radius - halfWidth), z)); c.Add(edge);
+                v.Add(new Vector3(ca * radius, sa * radius, z)); c.Add(mid);
+                v.Add(new Vector3(ca * (radius + halfWidth), sa * (radius + halfWidth), z)); c.Add(edge);
+            }
+            for (int i = 0; i < segments; i++)
+            {
+                int a0 = start + i * 3, a1 = a0 + 1, a2 = a0 + 2;
+                int b0 = a0 + 3, b1 = b0 + 1, b2 = b0 + 2;
+                t.Add(a0); t.Add(a1); t.Add(b1); t.Add(a0); t.Add(b1); t.Add(b0);
+                t.Add(a1); t.Add(a2); t.Add(b2); t.Add(a1); t.Add(b2); t.Add(b1);
+            }
+        }
+
+        /// <summary>四角星芒：中心亮、四尖透明。</summary>
+        private static void AddAuraSparkle(List<Vector3> v, List<Color> c, List<int> t, Vector3 center, float size, Color color, float alpha)
+        {
+            int start = v.Count;
+            Color bright = new Color(color.r, color.g, color.b, alpha);
+            Color clear = new Color(color.r, color.g, color.b, 0f);
+            v.Add(center); c.Add(bright);
+            v.Add(center + new Vector3(size, 0f, 0f)); c.Add(clear);
+            v.Add(center + new Vector3(0f, size * 0.6f, 0f)); c.Add(clear);
+            v.Add(center + new Vector3(-size, 0f, 0f)); c.Add(clear);
+            v.Add(center + new Vector3(0f, -size * 0.6f, 0f)); c.Add(clear);
+            for (int i = 0; i < 4; i++)
+            {
+                t.Add(start); t.Add(start + 1 + i); t.Add(start + 1 + (i + 1) % 4);
+            }
+        }
 
         /// <summary>按主题搭几何；所有部件都塞进同一组顶点/索引缓冲，最终只产出一个 Mesh。</summary>
         private sealed class Builder

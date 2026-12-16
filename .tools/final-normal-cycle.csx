@@ -1,5 +1,5 @@
 var b=CatchDoll.GameBootstrap.Instance;
-if(b!=null&&b.HUD!=null&&b.HUD.IsStartScreenVisible)b.HUD.BeginGame();var c=b.craneController;
+if(b!=null&&b.Flow!=null)b.Flow.ForceStartClawForTests();else if(b!=null&&b.HUD!=null&&b.HUD.IsStartScreenVisible)b.HUD.BeginGame();var c=b.craneController;
 if(b.dollRoom.IsSettling||c.CurrentState!=CatchDoll.World.CraneState.Idle)return "等待房间就绪。";
 string sk="BigCatchDoll_UnitySave_v1",wk="BigCatchDoll_PhysicalWorld_v2";
 string sr=UnityEngine.PlayerPrefs.GetString(sk,""),wr=UnityEngine.PlayerPrefs.GetString(wk,"");

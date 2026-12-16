@@ -1,0 +1,7 @@
+9瓣升级抓取专项（4倍时间；真实移动/下爪；不绑定/不配额；结束恢复正式存档）
+== 高阶 9瓣(Lv8) scale=1.56 fingers=9 grip=1.96 ==
+RESULT 高阶 9瓣(Lv8) total=6/6 maxSingle=2 perTrial=[0,2,2,0,2,0]
+== 满级 9瓣(Lv12) scale=1.84 fingers=9 grip=2.44 ==
+RESULT 满级 9瓣(Lv12) total=4/6 maxSingle=2 perTrial=[0,2,2,0,0,0]
+ALL DONE total=10
+DONE 已恢复正式存档。

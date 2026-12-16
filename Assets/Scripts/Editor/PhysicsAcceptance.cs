@@ -81,7 +81,9 @@ namespace CatchDoll.Editor
         public static string RunWorldAccounting()
         {
             const string key = "BigCatchDoll_PhysicalWorld_v2";
+            const string genKey = GiantDollRoom.GeneratedCountSaveKey;
             bool existed = PlayerPrefs.HasKey(key); string original = PlayerPrefs.GetString(key, "");
+            bool genExisted = PlayerPrefs.HasKey(genKey); string genOriginal = PlayerPrefs.GetString(genKey, "");
             var root = new GameObject("世界存量隔离验收"); root.SetActive(false);
             var second = new GameObject("点金重读隔离验收"); second.SetActive(false);
             var lines = new List<string>(); int failures = 0;
@@ -121,6 +123,7 @@ namespace CatchDoll.Editor
             {
                 Object.DestroyImmediate(root); Object.DestroyImmediate(second);
                 if(existed)PlayerPrefs.SetString(key,original);else PlayerPrefs.DeleteKey(key);
+                if(genExisted)PlayerPrefs.SetString(genKey,genOriginal);else PlayerPrefs.DeleteKey(genKey);
             }
             return "世界账本："+(7-failures)+"/7通过\n"+string.Join("\n",lines);
         }

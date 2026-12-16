@@ -1,0 +1,11 @@
+升级抓取对比（4倍时间；真实移动/下爪；不绑定/不配额；结束恢复正式存档）
+== 基础 3瓣 scale=1.00 fingers=3 grip=1.00 ==
+RESULT 基础 3瓣 total=2/6 maxSingle=1 perTrial=[1,0,0,1,0,0]
+== 中阶 6瓣(Lv4) scale=1.20 fingers=6 grip=1.32 ==
+RESULT 中阶 6瓣(Lv4) total=9/6 maxSingle=2 perTrial=[2,1,2,2,2,0]
+== 高阶 6瓣(Lv8) scale=1.40 fingers=6 grip=1.64 ==
+RESULT 高阶 6瓣(Lv8) total=9/6 maxSingle=3 perTrial=[1,1,2,0,3,2]
+== 满级 6瓣(Lv12) scale=1.60 fingers=6 grip=1.96 ==
+RESULT 满级 6瓣(Lv12) total=7/6 maxSingle=3 perTrial=[0,3,2,2,0,0]
+ALL DONE total=27
+DONE 已恢复正式存档。

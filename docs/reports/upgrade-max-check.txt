@@ -1,0 +1,5 @@
+满级6瓣爪抓取专项（4倍时间；真实移动/下爪；不绑定/不配额；结束恢复正式存档）
+== 满级 6瓣(Lv12) scale=1.60 fingers=6 grip=1.96 ==
+RESULT 满级 6瓣(Lv12) total=4/6 maxSingle=2 perTrial=[2,0,0,1,1,0]
+ALL DONE total=4
+DONE 已恢复正式存档。

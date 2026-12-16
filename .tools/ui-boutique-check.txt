@@ -1,0 +1,16 @@
+PASS 100连卡片顺序==ExecuteGachaPull开卡顺序（非价值排序）
+PASS 100张卡片描述与 item.desc 一致
+PASS 100张卡片均有形态标签
+PASS 展列 phase=Results 批次=100 卡片=100 揭晓=100 receipt=True 整批加价=0 顶部位置=1.000
+
+PASS 100连可见文字溢出=0
+PASS 百连滚到底最后一张完整可见 bottom=-314.7 top=82.7 view=(x:-902.44, y:-332.73, width:1804.88, height:665.46)
+PASS 单开一次结算/重复OpenBatch被拒/关闭两次不重付 spentOpened=1
+PASS 关闭后旧卡片已清理
+PASS 单开卡在视口垂直居中 偏移=-0.05
+PASS 单开卡描述完整=43字
+PASS 点击已翻开卡片打开详情浮层
+PASS 详情有关闭按钮
+PASS 详情关闭后收起
+PASS 展列 phase=Results 批次=1 卡片=1 揭晓=1 receipt=True 整批加价=0 顶部位置=0.000
+

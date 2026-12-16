@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>午夜玻璃珍品店 · 藏品配表工坊</title>
+<meta name="description" content="《午夜玻璃珍品店》48 件藏品离线配表：编辑、校验、导出 JSON / CSV、保存回工程 catalog.json。">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">珍</div>
+    <div class="brand-text">
+      <h1>午夜玻璃珍品店 · 藏品配表工坊</h1>
+      <p class="brand-sub">Assets/Resources/Catalog/catalog.json · 48 件藏品 · 三形态 / 严格星级价格带 / 期望全抓完校验</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span id="modeBadge" class="badge" title="离线文件模式：编辑与下载可用，直接写回工程需通过本地服务器打开">离线文件模式</span>
+    <button id="btnImport" type="button" class="btn">导入 JSON</button>
+    <input id="fileImport" type="file" accept=".json,application/json" hidden>
+    <button id="btnExportJson" type="button" class="btn">导出 JSON</button>
+    <button id="btnExportCsv" type="button" class="btn">导出 CSV</button>
+    <button id="btnReload" type="button" class="btn">重新载入</button>
+    <button id="btnSave" type="button" class="btn primary" disabled title="需要通过本地服务器打开（python tools/catalog-editor/serve.py）并可一键写回工程 catalog.json">保存回工程</button>
+  </div>
+</header>
+
+<main>
+  <section class="summary-grid" aria-label="校验与经济概览">
+    <article class="metric-card">
+      <h2>校验状态</h2>
+      <div id="validationStatus" class="metric neutral" data-state="neutral">—</div>
+      <p id="validationHint" class="hint">—</p>
+    </article>
+    <article class="metric-card">
+      <h2>ExpectedFullClearBase <span class="term">期望全抓完基础总值</span></h2>
+      <div id="efcValue" class="metric brass">—</div>
+      <p id="efcExact" class="hint">无售价升级 / 无幸运升级 / 无暴击</p>
+    </article>
+    <article class="metric-card">
+      <h2>1 亿 + 全部升级成本</h2>
+      <div id="requiredBaseValue" class="metric">—</div>
+      <p id="required115Value" class="hint">—</p>
+    </article>
+    <article class="metric-card">
+      <h2>1.15× 余量</h2>
+      <div id="marginValue" class="metric" data-state="neutral">—</div>
+      <p id="ratioValue" class="hint">—</p>
+    </article>
+  </section>
+
+  <section class="panel-grid">
+    <article class="panel">
+      <header class="panel-head">
+        <h2>价格带与形态期望</h2>
+        <span class="panel-note">带内位置 = 0.55×物品档内位置 + 0.35×成色归一 + 0.10×行情抖动归一；valueMult 在带外整体相乘</span>
+      </header>
+      <div class="table-scroll">
+        <table class="mini-table" id="bandTable">
+          <thead>
+            <tr><th scope="col">星级</th><th scope="col">物品数</th><th scope="col">价格带（basePrice 最小–最大）</th><th scope="col">期望单件面价</th><th scope="col">缝隙校验</th></tr>
+          </thead>
+          <tbody id="bandBody"><tr><td colspan="5">—</td></tr></tbody>
+        </table>
+      </div>
+      <p id="bandSummary" class="hint"></p>
+      <p id="formSummary" class="form-summary"></p>
+    </article>
+    <article class="panel">
+      <header class="panel-head">
+        <h2>全部升级成本</h2>
+        <span class="panel-note">与 GameStore.UpgradeDefs 同步；经济口径不含售价升级</span>
+      </header>
+      <div class="table-scroll">
+        <table class="mini-table" id="upgradeTable">
+          <thead>
+            <tr><th scope="col">升级项</th><th scope="col">初始成本</th><th scope="col">每级倍率</th><th scope="col">等级</th><th scope="col">该项总成本</th></tr>
+          </thead>
+          <tbody id="upgradeBody"><tr><td colspan="5">—</td></tr></tbody>
+        </table>
+      </div>
+      <p id="upgradeTotal" class="hint"></p>
+    </article>
+  </section>
+
+  <section id="errorPanel" class="panel error-panel" hidden>
+    <header class="panel-head">
+      <h2>校验问题 <span id="errorCount" class="error-count"></span></h2>
+      <span class="panel-note">红色边框标出问题字段；全部修复后即可写回工程</span>
+    </header>
+    <ul id="errorList" class="error-list"></ul>
+  </section>
+
+  <section class="panel editor-panel" aria-label="藏品编辑表格">
+    <div class="toolbar">
+      <div class="search-box">
+        <label for="searchInput" class="sr-only">搜索藏品</label>
+        <input id="searchInput" type="search" placeholder="搜索 ID / 名称 / 类别 / 描述 / glyph …" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="filters" id="rarityFilters" role="group" aria-label="按星级筛选">
+        <button type="button" class="chip active" data-rarity="all">全部</button>
+        <button type="button" class="chip" data-rarity="3">3★</button>
+        <button type="button" class="chip" data-rarity="4">4★</button>
+        <button type="button" class="chip" data-rarity="5">5★</button>
+        <button type="button" class="chip" data-rarity="6">6★</button>
+      </div>
+      <span id="visibleCount" class="hint count-hint"></span>
+      <span id="dirtyFlag" class="dirty-flag" hidden>有未保存修改</span>
+    </div>
+    <div class="table-wrap" id="tableWrap">
+      <table class="data-table" id="itemTable">
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">ID</th>
+            <th scope="col">星级</th>
+            <th scope="col">名称</th>
+            <th scope="col">类别</th>
+            <th scope="col">基础价</th>
+            <th scope="col">描述（desc）</th>
+            <th scope="col">Glyph</th>
+            <th scope="col">主色 accent</th>
+            <th scope="col">副色 sub</th>
+            <th scope="col">档内位置</th>
+          </tr>
+        </thead>
+        <tbody id="itemRows"></tbody>
+      </table>
+    </div>
+    <p class="hint footer-hint">导出 JSON 与 Assets/Resources/Catalog/catalog.json 格式逐字一致（可直接替换）；CSV 带 UTF-8 BOM 与 CRLF，便于 Excel 打开；所有修改仅在本页内存中，点击「保存回工程」或导出后才落盘。</p>
+  </section>
+</main>
+
+<footer class="page-footer">
+  <span>游戏运行时由 <code>CollectibleDatabase</code> 优先加载 <code>Resources/Catalog/catalog.json</code>，缺失或校验失败时回退内置默认目录。</span>
+  <span>最终经济目标：ExpectedFullClearBase ≥ 1.15 × (1 亿 + 全部升级成本)。</span>
+</footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="catalog-data.js"></script>
+<script src="catalog-core.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

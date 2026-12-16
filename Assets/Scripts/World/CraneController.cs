@@ -32,11 +32,12 @@ namespace CatchDoll.World
         private Func<ComputedPlayerStats> _statsProvider;
         private Vector2 _externalMoveInput, _keyboardInput;
         private bool _inputLocked;
-        private float _posX = 2.5f, _posZ = 1.5f;
+        // 静止位放在招牌与右侧「一亿」圆牌之间，避免俯瞰时吊爪挡住金库招牌与目标金额。
+        private float _posX = 9.0f, _posZ = 0.0f;
         private float _clawY = 16.4f, _restY = 16.4f, _targetY;
         private Vector2 _moveVelocity;
-        private float _verticalVelocity, _stateTimer, _appliedScale = -1;
-        private int _cycleStartCount;
+        private float _verticalVelocity, _stateTimer, _appliedScale = -1, _appliedGrip = -1f;
+        private int _cycleStartCount, _appliedFingers;
         private LineRenderer _aimRingLine, _aimDotLine, _releaseBeam, _releaseRing;
         private Material _aimRingMaterial;
         private Light _clawLight;
@@ -57,15 +58,19 @@ namespace CatchDoll.World
         public void SetExternalMoveInput(Vector2 move) { _externalMoveInput = Vector2.ClampMagnitude(move, 1f); }
         public void SetInputLocked(bool locked) { _inputLocked = locked; if (locked) _externalMoveInput = _keyboardInput = Vector2.zero; }
 
+        public bool IsOverChute => room != null && room.IsInsideChuteExclusion(_posX, _posZ, 1.0f);
         public bool TryStartDrop()
         {
             if (_inputLocked || room == null || room.IsSettling) return false;
             if (CurrentState == CraneState.Descending)
             {
+                ZeroVerticalVelocity();
                 EnterState(CraneState.Closing, "提前收爪 · 等待爪指夹紧");
                 return true;
             }
             if (CurrentState != CraneState.Idle) return false;
+            // 出口平台及其边缘禁止下夹，避免爪指插进收集口结构后卡住。
+            if (IsOverChute) return false;
             _cycleStartCount = room.CollectedCount;
             LastCycleCollected = 0;
             var stats = GetStats();
@@ -83,7 +88,7 @@ namespace CatchDoll.World
 
         private ComputedPlayerStats GetStats()
         {
-            return _statsProvider != null ? _statsProvider() : new ComputedPlayerStats { clawScale = 1, gripStrength = 1, speedMult = 1, maxCatchCount = 2, valueMult = 1 };
+            return _statsProvider != null ? _statsProvider() : new ComputedPlayerStats { clawScale = 1, gripStrength = 1, speedMult = 1, maxCatchCount = 2, valueMult = 1, fingerCount = 3 };
         }
 
         private void Update()
@@ -91,7 +96,7 @@ namespace CatchDoll.World
             _keyboardInput = _inputLocked ? Vector2.zero : new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             if (!_inputLocked && Input.GetKeyDown(KeyCode.Space))
             {
-                // 下探中再按空格会提前收爪；其余忙碌阶段给出明确的拒绝音，而不是静默吞键。
+                // 下探中再按空格会提前收爪；出口上方禁夹与其余忙碌阶段给出明确拒绝音，而不是静默吞键。
                 if (!TryStartDrop() && CurrentState != CraneState.Descending) ProceduralAudioEngine.Instance?.PlayDeny();
             }
             UpdateAim();
@@ -197,8 +202,12 @@ namespace CatchDoll.World
             else _clawY += step;
         }
 
+        private void ZeroVerticalVelocity() { _verticalVelocity = 0f; }
+
         private void EnterState(CraneState state, string hint)
         {
+            // 夹紧/松开/回到Idle时清掉竖向速度；否则提前收爪后进入上升阶段会带着下探残留速度继续往下探一段。
+            if (state == CraneState.Closing || state == CraneState.Releasing || state == CraneState.Idle) ZeroVerticalVelocity();
             CurrentState = state; _stateTimer = 0f;
             StatusHint = hint;
             OnStatusChanged?.Invoke(hint);
@@ -210,20 +219,22 @@ namespace CatchDoll.World
         private void EnsureRig(ComputedPlayerStats stats)
         {
             float scale = Mathf.Clamp(stats.clawScale, 1f, 1.85f);
-            if (PhysicalRig != null && Mathf.Abs(_appliedScale - scale) < 0.015f) return;
+            int fingers = Mathf.Clamp(stats.fingerCount <= 0 ? 3 : stats.fingerCount, 3, 9);
+            float grip = Mathf.Clamp(stats.gripStrength, 1f, 3f);
+            if (PhysicalRig != null && Mathf.Abs(_appliedScale - scale) < 0.015f && _appliedFingers == fingers && Mathf.Abs(_appliedGrip - grip) < 0.02f) return;
             if (PhysicalRig != null) PhysicalRig.DisposeRig();
             else
             {
-                var root = new GameObject("物理三瓣抓手"); root.transform.SetParent(transform, false);
+                var root = new GameObject("物理多瓣抓手"); root.transform.SetParent(transform, false);
                 PhysicalRig = root.AddComponent<PhysicalClawRig>();
             }
             if (metalMaterial == null) metalMaterial = MakeMaterial(new Color(0.72f, 0.78f, 0.82f), 0.8f);
             if (darkMaterial == null) darkMaterial = MakeMaterial(new Color(0.055f, 0.09f, 0.13f), 0.4f);
             if (accentMaterial == null) accentMaterial = MakeMaterial(new Color(0.73f, 0.53f, 0.26f), 0.7f);
             if (tipMaterial == null) tipMaterial = MakeMaterial(new Color(0.12f, 0.20f, 0.23f), 0.1f);
-            PhysicalRig.Build(new Vector3(_posX, _clawY, _posZ), scale, metalMaterial, darkMaterial, accentMaterial, tipMaterial);
+            PhysicalRig.Build(new Vector3(_posX, _clawY, _posZ), scale, metalMaterial, darkMaterial, accentMaterial, tipMaterial, fingers, grip);
             clawRoot = PhysicalRig.hubBody.transform;
-            _appliedScale = scale;
+            _appliedScale = scale; _appliedFingers = fingers; _appliedGrip = grip;
             // 视觉工作灯只照亮附近娃娃与爪体，不改变任何刚体或碰撞体。
             var lightGo = new GameObject("爪体工作灯"); lightGo.transform.SetParent(clawRoot, false);
             lightGo.transform.localPosition = new Vector3(0f, -1.05f * scale, 0f);
@@ -373,12 +384,14 @@ namespace CatchDoll.World
             if (_aimRingLine == null) return;
             bool show = CurrentState == CraneState.Idle && !_inputLocked;
             _aimRingLine.enabled = show;
-            if (_aimDotLine != null) _aimDotLine.enabled = show;
+            bool blocked = show && IsOverChute;
+            if (_aimDotLine != null) _aimDotLine.enabled = show && !blocked;
             if (!show) return;
             float y = ProbeSurface() + 0.06f;
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.2f);
             float radius = (1.30f + 0.045f * pulse) * _appliedScale;
             Color ringColor = Color.Lerp(new Color(0.22f, 0.82f, 1f, 0.78f), new Color(0.78f, 0.97f, 1f, 1f), pulse * 0.55f);
+            if (blocked) ringColor = Color.Lerp(new Color(0.62f, 0.24f, 0.22f, 0.55f), new Color(0.92f, 0.42f, 0.34f, 0.95f), pulse * 0.65f);
             _aimRingLine.startColor = _aimRingLine.endColor = ringColor;
             _aimRingLine.widthMultiplier = Mathf.Lerp(0.055f, 0.085f, pulse);
             for (int i = 0; i < 64; i++)

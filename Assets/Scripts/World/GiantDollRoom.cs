@@ -5,12 +5,16 @@ using CatchDoll.Data;
 
 namespace CatchDoll.World
 {
-    /// <summary>有限存量娃娃堆。初始按间距排布后经物理沉降；不在游玩过程中补货。</summary>
+    /// <summary>
+    /// 有限存量娃娃堆：初始生成 targetDollCount 只并经物理沉降；全部抓完仍未达标时，
+    /// 由流程层调用 RestockWave 补一批新 ID 连续的娃娃（累计总数持久化到 GeneratedCountSaveKey）。
+    /// </summary>
     public class GiantDollRoom : MonoBehaviour
     {
         public const float RoomWidth = 42f, RoomDepth = 34f, RoomHeight = 22f, RailY = 19.6f;
         public static readonly Vector3 ChuteCenter = new Vector3(-15.5f, 0f, -11.5f);
         public const float ChuteWidth = 7.4f, ChuteDepth = 7.4f, ChuteRimHeight = 2.6f;
+        public const int RestockWaveDollCount = 360; // 每批补货建议数量（由流程层传给 RestockWave）
         public int targetDollCount = 1800;
         public float dollBaseRadius = 0.62f;
         public Transform dollContainer, vaultDoorLeft, vaultDoorRight;
@@ -19,7 +23,11 @@ namespace CatchDoll.World
         public bool IsSettling { get; private set; }
         public float SettlingProgress { get; private set; }
         public int CollectedCount { get; private set; }
+        /// <summary>累计生成过的娃娃总数（初始 targetDollCount；每次 RestockWave 递增；读档从 GeneratedCountSaveKey 恢复）。</summary>
+        public int TotalGenerated { get; private set; }
         private const string WorldSaveKey = "BigCatchDoll_PhysicalWorld_v2";
+        /// <summary>补货后的累计生成总数持久化键；SpawnInitialSandpile 会删除它。</summary>
+        public const string GeneratedCountSaveKey = "BigCatchDoll_PhysicalWorld_v3_generated";
         private readonly HashSet<int> _removedIds = new HashSet<int>();
         private int _loadedCaught;
         private bool _started, _vaultOpened;
@@ -36,16 +44,21 @@ namespace CatchDoll.World
 
         public void PrepareWorld(int savedCaught, IEnumerable<string> settledIds = null, List<DollBlessingSave> blessings = null)
         {
-            _loadedCaught = Mathf.Clamp(savedCaught, 0, targetDollCount);
+            // 先恢复补货后的累计生成总数（旧存档没有该键时按初始 targetDollCount 处理）。
+            int persistedGenerated = targetDollCount;
+            if (int.TryParse(PlayerPrefs.GetString(GeneratedCountSaveKey, ""), out int parsedGenerated) && parsedGenerated >= targetDollCount)
+                persistedGenerated = parsedGenerated;
+            TotalGenerated = persistedGenerated;
+            _loadedCaught = Mathf.Clamp(savedCaught, 0, TotalGenerated);
             var previous = new List<int>();
             foreach (string text in PlayerPrefs.GetString(WorldSaveKey, "").Split(','))
-                if (int.TryParse(text, out int id) && id >= 0 && id < targetDollCount) previous.Add(id);
+                if (int.TryParse(text, out int id) && id >= 0 && id < TotalGenerated) previous.Add(id);
             _removedIds.Clear();
             // 主存档中的已结算凭据才是权威：崩溃在移除娃娃与入库之间时，不能白白损失娃娃。
             if (settledIds != null)
                 foreach (string receipt in settledIds)
                     if (receipt != null && receipt.StartsWith(DollReceiptPrefix, System.StringComparison.Ordinal) &&
-                        int.TryParse(receipt.Substring(DollReceiptPrefix.Length), out int id) && id >= 0 && id < targetDollCount) _removedIds.Add(id);
+                        int.TryParse(receipt.Substring(DollReceiptPrefix.Length), out int id) && id >= 0 && id < TotalGenerated) _removedIds.Add(id);
             _loadedCaught = Mathf.Max(_loadedCaught, _removedIds.Count);
             // 没有稳定凭据的旧档只能保留等量有限余量；新档不会采用未结算的额外移除记录。
             foreach (int id in previous) { if (_removedIds.Count >= _loadedCaught) break; _removedIds.Add(id); }
@@ -55,17 +68,22 @@ namespace CatchDoll.World
             _blessingSaves = blessings ?? new List<DollBlessingSave>();
             _blessingTiers.Clear();
             foreach (var blessing in _blessingSaves)
-                if (blessing != null && blessing.worldId >= 0 && blessing.worldId < targetDollCount)
+                if (blessing != null && blessing.worldId >= 0 && blessing.worldId < TotalGenerated)
                 {
                     _blessingTiers.TryGetValue(blessing.worldId, out int prior);
                     _blessingTiers[blessing.worldId] = Mathf.Max(prior, blessing.tier);
                 }
         }
 
-        private void Awake() { EnsureAssets(); }
+        private void Awake()
+        {
+            EnsureAssets();
+            if (TotalGenerated < targetDollCount) TotalGenerated = targetDollCount;
+        }
         private void Start()
         {
             _started = true;
+            if (TotalGenerated < targetDollCount) TotalGenerated = targetDollCount;
             if (ActiveDolls.Count == 0) GeneratePile(false);
         }
         private void OnDisable()
@@ -107,14 +125,65 @@ namespace CatchDoll.World
             }
         }
 
-        /// <summary>仅用于用户确认重开；正常抓取与读档从不调用此方法补货。</summary>
+        /// <summary>仅用于用户确认重开；正常抓取与读档从不调用此方法补货。会清零补货累计总数并删除新键。</summary>
         public void SpawnInitialSandpile()
         {
+            TotalGenerated = targetDollCount;
+            PlayerPrefs.DeleteKey(GeneratedCountSaveKey);
             _removedIds.Clear(); _loadedCaught = 0;
             _blessingSaves.Clear(); _blessingTiers.Clear();
             RestoreVaultState(false);
             PlayerPrefs.DeleteKey(WorldSaveKey);
             GeneratePile(true);
+        }
+
+        private struct PileSlot
+        {
+            public Vector3 position;
+            public Quaternion rotation;
+            public float radius;
+            public int theme;
+            public int tier;
+        }
+
+        /// <summary>固定种子生成槽位表：初始堆与每一批补货共用同一套槽位坐标/朝向/形态（保持原有初始布局不变）。</summary>
+        private List<PileSlot> BuildPileLayout()
+        {
+            var slots = new List<PileSlot>(targetDollCount);
+            var oldRandom = Random.state;
+            Random.InitState(713063);
+            double rareCut = CollectibleDatabase.FormSpawnWeights[2];
+            double premiumCut = rareCut + CollectibleDatabase.FormSpawnWeights[1];
+            for (int layer = 0; layer < 12 && slots.Count < targetDollCount; layer++)
+            {
+                float spread = layer < 3 ? 1.5f : Mathf.Max(0.2f, 1.03f - (layer - 3) * 0.11f);
+                for (int z = -7; z <= 7 && slots.Count < targetDollCount; z++)
+                    for (int x = -12; x <= 12 && slots.Count < targetDollCount; x++)
+                    {
+                        float px = x * 1.55f + (layer % 2) * 0.35f;
+                        float pz = z * 2.12f + (layer % 2) * 0.25f;
+                        float nx = (px - 2f) / 19f, nz = (pz - 1f) / 15f;
+                        if (layer >= 3 && nx * nx + nz * nz > spread * spread) continue;
+                        if (IsInsideChuteExclusion(px, pz, 1.5f)) continue;
+                        // 随机数消耗顺序与原 GeneratePile 完全一致，保证旧存档的初始布局不漂移。
+                        float radius = dollBaseRadius * Random.Range(0.97f, 1.02f);
+                        int theme = Random.Range(0, 8);
+                        float roll = Random.value;
+                        int tier = roll < rareCut ? 2 : roll < premiumCut ? 1 : 0;
+                        Quaternion rotation = Quaternion.Euler(Random.Range(84f, 96f), Random.Range(-4f, 4f) + ((x + z) % 2 == 0 ? 0 : 180), Random.Range(-4f, 4f));
+                        slots.Add(new PileSlot
+                        {
+                            position = new Vector3(px, 0.76f + layer * 1.45f, pz),
+                            rotation = rotation,
+                            radius = radius,
+                            theme = theme,
+                            tier = tier
+                        });
+                    }
+            }
+            Random.state = oldRandom;
+            if (slots.Count < targetDollCount) Debug.LogWarning("娃娃生成几何容量 " + slots.Count + " 小于目标 " + targetDollCount + "，没有重叠补生成。");
+            return slots;
         }
 
         private void GeneratePile(bool reset)
@@ -124,32 +193,48 @@ namespace CatchDoll.World
             if (_manualSimulation) { Physics.simulationMode = SimulationMode.FixedUpdate; _manualSimulation = false; }
             ClearAllDolls();
             CollectedCount = reset ? 0 : _removedIds.Count;
-            var oldRandom = Random.state;
-            Random.InitState(713063);
-            int id = 0;
-            for (int layer = 0; layer < 12 && id < targetDollCount; layer++)
+            var layout = BuildPileLayout();
+            if (layout.Count == 0) return;
+            // 初始/读档：ID [0, TotalGenerated) 中未移除的娃娃按 id 对应槽位重生；补货批次按 id 对槽位数取模，
+            // 因此读档后新批次剩余娃娃仍落在其首次生成时的同一位置。
+            int total = Mathf.Max(targetDollCount, TotalGenerated);
+            for (int id = 0; id < total; id++)
             {
-                float spread = layer < 3 ? 1.5f : Mathf.Max(0.2f, 1.03f - (layer - 3) * 0.11f);
-                for (int z = -7; z <= 7 && id < targetDollCount; z++)
-                    for (int x = -12; x <= 12 && id < targetDollCount; x++)
-                    {
-                        float px = x * 1.55f + (layer % 2) * 0.35f;
-                        float pz = z * 2.12f + (layer % 2) * 0.25f;
-                        float nx = (px - 2f) / 19f, nz = (pz - 1f) / 15f;
-                        if (layer >= 3 && nx * nx + nz * nz > spread * spread) continue;
-                        if (IsInsideChuteExclusion(px, pz, 1.5f)) continue;
-                        float radius = dollBaseRadius * Random.Range(0.97f, 1.02f);
-                        int theme = Random.Range(0, 8);
-                        float roll = Random.value;
-                        int tier = roll < 0.03f ? 2 : roll < 0.15f ? 1 : 0;
-                        Quaternion rotation = Quaternion.Euler(Random.Range(84f, 96f), Random.Range(-4f, 4f) + ((x + z) % 2 == 0 ? 0 : 180), Random.Range(-4f, 4f));
-                        Vector3 pos = new Vector3(px, 0.76f + layer * 1.45f, pz);
-                        if (!_removedIds.Contains(id)) SpawnDoll(pos, rotation, radius, theme, tier, id);
-                        id++;
-                    }
+                if (_removedIds.Contains(id)) continue;
+                if (id < targetDollCount && id >= layout.Count) continue; // 几何容量不足时与旧行为一致：不重叠补生成。
+                PileSlot slot = layout[id % layout.Count];
+                SpawnDoll(slot.position, slot.rotation, slot.radius, slot.theme, slot.tier, id);
             }
-            Random.state = oldRandom;
-            if (id < targetDollCount) Debug.LogWarning("娃娃生成几何容量 " + id + " 小于目标 " + targetDollCount + "，没有重叠补生成。");
+            if (Application.isPlaying && _started) _settleRoutine = StartCoroutine(SettlePile());
+        }
+
+        /// <summary>
+        /// 补货：生成 count 只新娃娃，ID 从 TotalGenerated 起连续递增；新总数写入 GeneratedCountSaveKey。
+        /// 正常只在房间清空后由流程层调用；若仍有在场娃娃会限制数量以避免槽位重叠。
+        /// </summary>
+        public void RestockWave(int count)
+        {
+            EnsureAssets();
+            if (count <= 0) return;
+            ActiveDolls.RemoveAll(d => d == null);
+            count = Mathf.Min(count, targetDollCount - ActiveDolls.Count);
+            if (count <= 0) return;
+            var layout = BuildPileLayout();
+            if (layout.Count == 0) return;
+            if (TotalGenerated < targetDollCount) TotalGenerated = targetDollCount;
+            if (TotalGenerated > int.MaxValue - count) return;
+            if (_settleRoutine != null) { StopCoroutine(_settleRoutine); _settleRoutine = null; IsSettling = false; }
+            if (_manualSimulation) { Physics.simulationMode = SimulationMode.FixedUpdate; _manualSimulation = false; }
+            int startId = TotalGenerated;
+            for (int i = 0; i < count; i++)
+            {
+                int id = startId + i;
+                PileSlot slot = layout[id % layout.Count];
+                SpawnDoll(slot.position, slot.rotation, slot.radius, slot.theme, slot.tier, id);
+            }
+            TotalGenerated = startId + count;
+            PlayerPrefs.SetString(GeneratedCountSaveKey, TotalGenerated.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            // 与旧场景一致：补货后重新沉降，避免新娃娃悬空；读档不重复沉降。
             if (Application.isPlaying && _started) _settleRoutine = StartCoroutine(SettlePile());
         }
 

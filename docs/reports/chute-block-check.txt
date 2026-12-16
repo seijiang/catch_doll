@@ -1,0 +1,6 @@
+出口禁夹检查（真实移动天车到出口上方；不改正式存档）
+到出口上方：IsOverChute=True, TryStartDrop=False, state=Idle, pos=(-15.50,-11.50)
+PASS 出口上方禁夹（拒绝下爪且保持Idle）
+移到出口外：IsOverChute=False, TryStartDrop=True, state=Descending, pos=(-9.83,-5.83)
+PASS 出口禁夹不影响出口外正常下爪；state=Idle
+DONE 已恢复正式存档。
