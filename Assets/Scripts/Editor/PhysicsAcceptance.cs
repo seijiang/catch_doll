@@ -31,6 +31,12 @@ namespace CatchDoll.Editor
                 "出口上方悬空不计分", checks, ref failures);
             Check(room.IsInsideChuteCollectZone(GiantDollRoom.ChuteCenter + Vector3.up * 0.6f),
                 "实际落入出口内部有效", checks, ref failures);
+            Check(room.IsInsideChuteCollectZone(GiantDollRoom.ChuteCenter + new Vector3(GiantDollRoom.ChuteWidth * 0.5f - 0.06f, 0.6f, 0f)),
+                "落在出口方形边框内侧也计入", checks, ref failures);
+            Check(room.IsInsideChuteCollectZone(GiantDollRoom.ChuteCenter + new Vector3(GiantDollRoom.ChuteWidth * 0.5f - 0.12f, GiantDollRoom.ChuteRimHeight + 0.2f, 0f)),
+                "停在出口边框/墙顶的娃娃也计入", checks, ref failures);
+            Check(!room.IsInsideChuteCollectZone(GiantDollRoom.ChuteCenter + new Vector3(GiantDollRoom.ChuteWidth * 0.5f + 0.5f, 0.6f, 0f)),
+                "出口方形区域外的地板不计分", checks, ref failures);
             Object.DestroyImmediate(go);
             return "物理红线：" + (checks.Count - failures) + "/" + checks.Count + "通过\n" + string.Join("\n", checks);
         }

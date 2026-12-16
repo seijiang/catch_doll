@@ -1,6 +1,6 @@
 结果=Succeeded
 错误=0
 警告=1
-字节=108572708
-耗时=00:00:05.5388240
+字节=108585508
+耗时=00:00:05.6534810
 路径=D:/Own/unity_project/catch_doll/Builds/Windows/PlushReserve.exe

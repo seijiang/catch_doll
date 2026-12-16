@@ -260,8 +260,8 @@ namespace CatchDoll.World
         private bool AnyDollAboveChute()
         {
             if (room == null) return false;
-            // 只等出口收集区(半宽3.0)正上方刚落下的娃娃；整块出口平台宽7.4米，若全平台取样会把堆边静止娃娃也算进来，空爪也会等满1.9秒。
-            const float halfW = 3.2f, halfD = 3.2f;
+            // 等待整块出口方形区域（7.4m 见方）内下落的娃娃：收集判定已扩到方形边框/墙顶，这里同步到 3.7 半宽。
+            const float halfW = GiantDollRoom.ChuteWidth * 0.5f, halfD = GiantDollRoom.ChuteDepth * 0.5f;
             var dolls = room.ActiveDolls;
             for (int i = 0; i < dolls.Count; i++)
             {

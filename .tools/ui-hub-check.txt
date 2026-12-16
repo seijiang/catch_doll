@@ -1,0 +1,40 @@
+PASS 100连卡片顺序==ExecuteGachaPull开卡顺序（非价值排序）
+PASS 100张卡片描述与 item.desc 一致
+PASS 100张卡片均有形态标签
+PASS 展列 phase=Results 批次=100 卡片=100 揭晓=100 receipt=True 整批加价=0 顶部位置=1.000
+
+PASS 100连可见文字溢出=0
+PASS 百连滚到底最后一张完整可见 bottom=-314.7 top=82.7 view=(x:-902.44, y:-332.73, width:1804.88, height:665.46)
+PASS 单开一次结算/重复OpenBatch被拒/关闭两次不重付 spentOpened=1
+PASS 关闭后旧卡片已清理
+PASS 单开卡在视口垂直居中 偏移=-0.05
+PASS 单开卡描述完整=47字
+PASS 点击已翻开卡片打开详情浮层
+PASS 详情有关闭按钮
+PASS 详情关闭后收起
+PASS 顶栏已移除全景/商店/图鉴/音效按钮
+PASS 右下角入口不挡摇杆/下爪且在画布内 dock=(735.08, -522.00, 0.00)..(948.92, -295.08, 0.00) canvas=(x:-960.00, y:-540.00, width:1920.00, height:1080.00)
+PASS 入口徽标==待开启数(38) 徽标=38
+PASS 入口点开双Tab面板默认「开盒」Tab（打开=True tab=0）
+PASS 切到「商店」Tab（复用强化商店）
+PASS HUD画布与射线组件
+PASS 重置确认独立模态框（最上层）
+PASS 下爪/出口禁夹按钮状态
+PASS 藏品详情浮层
+PASS 顶栏仅品牌/资金/目标（无全景/商店/图鉴/音效）
+PASS 右下角开盒/商店入口 徽标=38 待开启=38 高亮=True 入口按钮=可点
+PASS 双Tab面板 打开=True 当前Tab=商店 开盒按钮=True
+PASS 暂停菜单含图鉴/音效
+PASS 入仓飞行动效层（在飞token=0）
+PASS 图鉴挂在暂停菜单层（关闭回暂停）
+PASS ShopScroll 格子=8 列=2 宽=1379.0/1379.0
+SKIP CollectionScroll 未打开
+SKIP 抽卡舞台未打开
+PASS 开盒Tab十连：面板收起并打开全屏抽卡舞台 卡片=10 面板=False
+PASS 入仓触发：token在飞=2 徽标=30 脉冲=1.00
+PASS 暂停菜单含图鉴/音效（timeScale=0）
+PASS 暂停中打开图鉴：图鉴盖在暂停菜单上且 timeScale 仍为 0
+PASS 图鉴内重置确认在最上层可见、取消后回图鉴且暂停保持
+PASS 关闭图鉴后回到暂停菜单（timeScale 仍为 0）
+PASS 暂停菜单音效按钮可切换静音
+PASS 继续游戏恢复：paused=False timeScale=1

@@ -33,7 +33,7 @@ namespace CatchDoll.UI
         public static readonly Color Muted = WarmGray;
         public static readonly Color Gold = Brass;
 
-        private static Sprite _roundedPanel, _pill, _capsule, _circle, _disc, _ring, _innerGlow, _frame;
+        private static Sprite _roundedPanel, _pill, _capsule, _circle, _disc, _ring, _innerGlow, _frame, _boxIcon;
         private static readonly Sprite[] _cardGradients = new Sprite[4];
         private static readonly Sprite[] _sealedGradients = new Sprite[4];
 
@@ -52,6 +52,8 @@ namespace CatchDoll.UI
         public static Sprite InnerGlow { get { if (_innerGlow == null) _innerGlow = CreateShape(5); return _innerGlow; } }
         /// <summary>黄铜细线框（9 宫格，透明中心 + 2px 圆角描边），用于面板/按钮/卡片描边。</summary>
         public static Sprite Frame { get { if (_frame == null) _frame = CreateShape(7); return _frame; } }
+        /// <summary>右下角「开盒/商店」入口图标：酒红缎带 + 黄铜珍品匣 + 星屑（96×96 透明底）。</summary>
+        public static Sprite BoxIcon { get { if (_boxIcon == null) _boxIcon = CreateBoxIcon(); return _boxIcon; } }
 
         /// <summary>星级主色：3★ 玉青、4★ 暮紫、5★ 黄铜、6★ 绛红。</summary>
         public static Color Accent(RarityTier rarity)
@@ -240,6 +242,99 @@ namespace CatchDoll.UI
             float u = xf * xf * (3f - 2f * xf), v = yf * yf * (3f - 2f * yf);
             float a = Hash(xi, yi), b = Hash(xi + 1f, yi), c = Hash(xi, yi + 1f), d = Hash(xi + 1f, yi + 1f);
             return Mathf.Lerp(Mathf.Lerp(a, b, u), Mathf.Lerp(c, d, u), v);
+        }
+
+        /// <summary>把 src 以覆盖率 cov 叠到 dst 上（直通 alpha 合成）。</summary>
+        private static void Over(ref Color dst, Color src, float cov)
+        {
+            cov = Mathf.Clamp01(cov);
+            if (cov <= 0f) return;
+            float sa = src.a * cov;
+            if (sa <= 0f) return;
+            float outA = sa + dst.a * (1f - sa);
+            if (outA <= 0.0001f) { dst = new Color(0f, 0f, 0f, 0f); return; }
+            float w = 1f - sa;
+            dst = new Color(
+                (src.r * sa + dst.r * dst.a * w) / outA,
+                (src.g * sa + dst.g * dst.a * w) / outA,
+                (src.b * sa + dst.b * dst.a * w) / outA,
+                outA);
+        }
+
+        private static float RoundedSd(float px, float py, float cx, float cy, float hw, float hh, float r)
+        {
+            float qx = Mathf.Abs(px - cx) - (hw - r);
+            float qy = Mathf.Abs(py - cy) - (hh - r);
+            float outside = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f));
+            return outside + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+        }
+
+        private static float CircleSd(float px, float py, float cx, float cy, float r)
+        {
+            float dx = px - cx, dy = py - cy;
+            return Mathf.Sqrt(dx * dx + dy * dy) - r;
+        }
+
+        /// <summary>程序化绘制「珍品匣」入口图标：黄铜匣身/匣盖 + 酒红缎带蝴蝶结 + 奶油锁扣 + 星屑。</summary>
+        private static Sprite CreateBoxIcon()
+        {
+            const int w = 96, h = 96;
+            var pixels = new Color32[w * h];
+            Color outline = H("#4E381A"), white = H("#FFF4DC"), spark = H("#FFF0CC");
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float px = x + 0.5f, py = y + 0.5f;
+                Color dst = new Color(0f, 0f, 0f, 0f);
+
+                // 星屑（四角菱形）
+                Over(ref dst, spark, 0.5f - (Mathf.Abs(px - 82f) + Mathf.Abs(py - 84f) - 4.6f));
+                Over(ref dst, spark, 0.5f - (Mathf.Abs(px - 13f) + Mathf.Abs(py - 82f) - 3.2f));
+                Over(ref dst, spark, 0.5f - (Mathf.Abs(px - 86f) + Mathf.Abs(py - 28f) - 2.6f));
+
+                // 匣身：深铜描边 + 铜面竖向渐变
+                Over(ref dst, outline, 0.5f - RoundedSd(px, py, 48f, 38f, 28.5f, 17.5f, 6.5f));
+                float bodyT = Mathf.InverseLerp(20f, 56f, py);
+                Over(ref dst, Color.Lerp(H("#A07C42"), H("#D9B46C"), bodyT), 0.5f - RoundedSd(px, py, 48f, 38f, 27f, 16f, 5.5f));
+                // 匣身底部压暗
+                Over(ref dst, H("#8A6838"), 0.5f - RoundedSd(px, py, 48f, 24.5f, 25f, 3f, 2f));
+
+                // 匣盖：深铜描边 + 亮铜渐变
+                Over(ref dst, outline, 0.5f - RoundedSd(px, py, 48f, 57f, 32.5f, 9.5f, 5f));
+                float lidT = Mathf.InverseLerp(48f, 66f, py);
+                Over(ref dst, Color.Lerp(H("#C9A35B"), H("#E8CA88"), lidT), 0.5f - RoundedSd(px, py, 48f, 57f, 31f, 8f, 4f));
+                Over(ref dst, Color.Lerp(white, H("#E4C47E"), 0.5f), 0.5f - RoundedSd(px, py, 48f, 62.6f, 24f, 1.4f, 1.4f));
+
+                // 酒红竖向缎带（跨过匣盖与匣身）
+                Over(ref dst, H("#3A161D"), 0.5f - RoundedSd(px, py, 48f, 42f, 7.5f, 25f, 2.5f));
+                float ribT = Mathf.InverseLerp(17f, 67f, py);
+                Over(ref dst, Color.Lerp(H("#5E252E"), H("#A84552"), ribT), 0.5f - RoundedSd(px, py, 48f, 42f, 6f, 24f, 2f));
+                Over(ref dst, Color.Lerp(H("#8E3A44"), H("#C86772"), ribT), 0.5f - RoundedSd(px, py, 48f, 42f, 1.2f, 23f, 1f));
+
+                // 蝴蝶结：两环 + 结心
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float cx = 48f + side * 11.5f, cy = 75f;
+                    float outer = CircleSd(px, py, cx, cy, 10.2f);
+                    float inner = CircleSd(px, py, cx, cy, 4.6f);
+                    float ringCov = Mathf.Clamp01(0.5f - outer) * Mathf.Clamp01(0.5f + inner);
+                    Over(ref dst, Color.Lerp(H("#5E252E"), H("#B04955"), Mathf.Clamp01((py - 66f) / 18f)), ringCov);
+                }
+                Over(ref dst, outline, 0.5f - CircleSd(px, py, 48f, 75f, 5.2f));
+                Over(ref dst, H("#E4C47E"), 0.5f - CircleSd(px, py, 48f, 75f, 4.2f));
+
+                // 锁扣：奶油圆片 + 酒红芯
+                Over(ref dst, outline, 0.5f - CircleSd(px, py, 48f, 40f, 7.2f));
+                Over(ref dst, white, 0.5f - CircleSd(px, py, 48f, 40f, 6f));
+                Over(ref dst, H("#4C2028"), 0.5f - CircleSd(px, py, 48f, 40f, 2.6f));
+
+                pixels[y * w + x] = new Color32(
+                    (byte)Mathf.RoundToInt(Mathf.Clamp01(dst.r) * 255f),
+                    (byte)Mathf.RoundToInt(Mathf.Clamp01(dst.g) * 255f),
+                    (byte)Mathf.RoundToInt(Mathf.Clamp01(dst.b) * 255f),
+                    (byte)Mathf.RoundToInt(Mathf.Clamp01(dst.a) * 255f));
+            }
+            return Finish(pixels, w, h, "珍品匣图标", Vector4.zero);
         }
 
         private static Sprite Finish(Color32[] pixels, int w, int h, string label, Vector4 border)

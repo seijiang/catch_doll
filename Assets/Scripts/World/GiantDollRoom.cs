@@ -292,7 +292,12 @@ namespace CatchDoll.World
         }
         public bool IsInsideChuteCollectZone(Vector3 p)
         {
-            return p.y >= 0.05f && p.y <= 1.15f && Mathf.Abs(p.x - ChuteCenter.x) <= ChuteWidth * 0.5f - 0.7f && Mathf.Abs(p.z - ChuteCenter.z) <= ChuteDepth * 0.5f - 0.7f;
+            // 用户反馈：娃娃被丢进传送门时会卡在正方形区域边框。收集判定现在覆盖整个 7.4×7.4 方形区域：
+            // 水平只要中心落在方形内（含四周边框与墙顶），高度从坑底到墙顶上方一个娃娃半径都算入仓；
+            // 这样落在边框/墙顶、或贴着内侧壁停住的娃娃不会再漏收。方形外的地板仍不计分。
+            return p.y >= 0.05f && p.y <= ChuteRimHeight + 0.65f &&
+                   Mathf.Abs(p.x - ChuteCenter.x) <= ChuteWidth * 0.5f &&
+                   Mathf.Abs(p.z - ChuteCenter.z) <= ChuteDepth * 0.5f;
         }
         public void RemoveCollectedDoll(PlushDoll doll)
         {
