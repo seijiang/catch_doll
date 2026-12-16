@@ -161,7 +161,7 @@ var helpTabDesc2 = helpTf != null ? findText(helpTf, "Desc_8") : null;
 bool helpFromSettings = helpTf != null && helpTf.gameObject.activeInHierarchy && helpTf.GetSiblingIndex() > settingsTf.GetSiblingIndex() && settingsTf.gameObject.activeInHierarchy
     && startDisabled() && !hud.IsPaused && UnityEngine.Time.timeScale == startScale && hud.IsBlockingOverlayOpen
     && helpCells == 9 && findDeep(helpTf, "KeyW") != null && findDeep(helpTf, "KeyMouse") != null && findDeep(helpTf, "KeyEsc") != null && findDeep(helpTf, "KeyTab") != null
-    && helpTabLegend2 != null && helpTabLegend2.text == "Tab" && helpTabDesc2 != null && helpTabDesc2.text == "打开商店" && helpCloseButton != null;
+    && helpTabLegend2 != null && helpTabLegend2.text == "Tab" && helpTabDesc2 != null && helpTabDesc2.text == "打开/关闭商店" && helpCloseButton != null;
 lines.Add((helpFromSettings ? "PASS" : "FAIL") + " 设置→操作说明：HelpModal 盖在设置之上（键位表 9 格/键帽图标齐全，含 KeyTab「" + (helpTabLegend2 != null ? helpTabLegend2.text : "?") + "」→「" + (helpTabDesc2 != null ? helpTabDesc2.text : "?") + "」）、设置仍在、开始按钮仍禁点、非暂停/timeScale=0（cells=" + helpCells + "）");
 // 操作说明 9 格布局（2 列×5 行，Tab 为第 9 格在左下）：全在面板内、互不重叠；每格 Desc/Keys 与文字（键帽/标签/描述）都在格内，1920/1024 按比例同一逻辑。
 var helpSheetTf = helpTf != null ? findDeep(helpTf, "SheetBody") : null;

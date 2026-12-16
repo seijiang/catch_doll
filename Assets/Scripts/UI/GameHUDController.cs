@@ -12,7 +12,7 @@ namespace CatchDoll.UI
 {
     /// <summary>
     /// 「可爱简约 · 奶油草莓」HUD：奶油白/浅粉底、草莓红/蜜桃主按钮、薄荷/天蓝/奶黄点缀、圆角少装饰。
-    /// 顶部只留品牌/资金/目标进度（+达标开启金库）；右下角单入口 BoxEntry（礼盒；标签「按Tab打开商店」，点击打开「打开娃娃」Tab、Tab 键打开「能力强化」Tab），
+    /// 顶部只留品牌/资金/目标进度（+达标开启金库）；右下角单入口 BoxEntry（礼盒；标签「按Tab打开商店」，点击打开「打开娃娃」Tab、Tab 键打开/关闭面板且默认「打开娃娃」Tab），
     /// 各自打开共享双 Tab 面板并定位到对应 Tab；待开启徽标/高亮/入仓飞入 token 挂在 BoxEntry 上；
     /// 图鉴与音效收进暂停菜单。品牌统一「亿万娃娃屋」。
     /// </summary>
@@ -222,9 +222,9 @@ namespace CatchDoll.UI
             UpdateDropButtonState();
         }
         /// <summary>
-        /// Tab 快捷键：打开共享面板并定位「能力强化」Tab；面板已开则切到「能力强化」（不关闭面板）。
+        /// Tab 快捷键（开关）：面板未开（且允许）→ 打开共享面板并定位「打开娃娃」Tab；面板已开（无论当前是「打开娃娃」还是「能力强化」）→ 关闭面板；不再切换 Tab。
         /// 仅进行中（_started）且非暂停、非大门开启序列、非 GachaStage、无 confirm/collection/help/audio/victory/settings/藏品详情 等可阻塞弹层时生效；
-        /// 开始页/暂停/大门/其它弹层/gacha 打开时忽略；自由区与抓取区都可用。Esc/关闭按钮负责关闭面板。
+        /// 开始页/暂停/大门/其它弹层/gacha 打开时忽略；自由区、抓取区、通关后都可用。Esc/关闭按钮仍按原逻辑关闭面板。
         /// </summary>
         public void HandleTabShortcut()
         {
@@ -232,8 +232,8 @@ namespace CatchDoll.UI
             if (_gachaStage != null && _gachaStage.IsOpen) return;
             if (Active(_confirmModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal) || Active(_settingsModal)) return;
             if (_collectionDetail != null && _collectionDetail.IsOpen) return;
-            if (Active(_boxShopModal)) { SetBoxShopTab(1); return; }
-            SetBoxShopOpen(true, 1);
+            if (Active(_boxShopModal)) { SetBoxShopOpen(false); return; }
+            SetBoxShopOpen(true, 0);
         }
         /// <summary>
         /// ESC 键（真实键盘与验收脚本共用）：按弹层优先级关闭最上层，否则暂停/继续。
@@ -1519,7 +1519,7 @@ namespace CatchDoll.UI
         {
             // 操作说明：键位/图标 + 一句短描述（2 列 × 5 行，9 格）；描述 21、键字/标签 ≥20，无长句/小字；关闭/ESC/层级行为不变。
             // 行0：WASD→移动、F→接管/退出操控台；行1：鼠标→环视、空格→下爪/停止；行2：拖拽→转动视角、C→切换视角；
-            // 行3：滚轮→缩放、ESC→暂停/继续；行4：Tab→打开商店（第 9 格，左列；入口合并后礼盒打开「打开娃娃」、Tab 打开「能力强化」）。
+            // 行3：滚轮→缩放、ESC→暂停/继续；行4：Tab→打开/关闭商店（第 9 格，左列；入口合并后礼盒打开「打开娃娃」、Tab 打开/关闭且默认「打开娃娃」）。
             var sheet = Modal(_menuRoot, "HelpModal", out _helpModal, "操作说明"); ModalClose(sheet, () => SetHelpOpen(false));
             float[] colX0 = { 0.045f, 0.515f };
             float[] rowTop = { 0.812f, 0.672f, 0.532f, 0.392f, 0.252f };
@@ -1573,9 +1573,9 @@ namespace CatchDoll.UI
                         AddKeycap(keys, "KeyEsc", "ESC", 72f, 46f, 0f, 20f, GalleryUI.StrawberryDeep);
                         desc = "暂停 / 继续";
                         break;
-                    default: // Tab → 打开商店（能力强化 Tab）
+                    default: // Tab → 打开/关闭商店（默认打开「打开娃娃」Tab）
                         AddKeycap(keys, "KeyTab", "Tab", 72f, 46f, 0f, 20f, GalleryUI.StrawberryDeep);
-                        desc = "打开商店";
+                        desc = "打开/关闭商店";
                         break;
                 }
                 var descText = GalleryUI.Text(cell.transform, "Desc_" + index, desc, 21, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, false, false);
@@ -2196,7 +2196,7 @@ namespace CatchDoll.UI
                 && HasDescendant(_helpModal.transform, "HelpCell_8") && !HasDescendant(_helpModal.transform, "HelpCell_9")
                 && helpMouse != null && helpMouse.sprite == GachaVisualStyle.MouseIcon && helpDrag != null && helpDrag.sprite == GachaVisualStyle.DragIcon && helpWheel != null && helpWheel.sprite == GachaVisualStyle.WheelIcon
                 && !HasDescendant(_helpModal.transform, "BoxIcon") && !HasDescendant(_helpModal.transform, "ShopIcon");
-            lines.Add(helpKeyOk ? "PASS 操作说明键位表：WASD/F/空格/C/ESC/Tab 键帽 + 鼠标/拖拽/滚轮图标 + 短描述（9 格；Tab→打开商店；无开盒/商店图标项）" : "FAIL 操作说明键位表缺少键帽/图标或残留开盒/商店项");
+            lines.Add(helpKeyOk ? "PASS 操作说明键位表：WASD/F/空格/C/ESC/Tab 键帽 + 鼠标/拖拽/滚轮图标 + 短描述（9 格；Tab→打开/关闭商店；无开盒/商店图标项）" : "FAIL 操作说明键位表缺少键帽/图标或残留开盒/商店项");
             // 开始页：无操作提示（无 ControlsBar/Controls），开始游戏/设置/退出游戏三按钮；设置菜单=操作说明/音效设置/关闭（无内联滑条）；
             // 层级：开始页 < 设置 < 操作说明 < 音效设置（关闭/ESC 按层返回）。
             bool startUiOk = _startMenu != null && _startGameButton != null && _startSettingsButton != null && _startQuitButton != null

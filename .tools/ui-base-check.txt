@@ -14,15 +14,15 @@ PASS 100连可见文字溢出=0
 PASS 全开/100连滚到底最后一张完整可见 bottom=-314.7 top=82.2 view=(x:-901.44, y:-332.73, width:1802.88, height:665.46)
 PASS 圆角9-slice[抽卡/100连]：圆角Image=618 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
 PASS 单抽一次结算/重复OpenBatch被拒/关闭两次不重付 spentOpened=1
-PASS 保底计数仍推进（不显示，仅数值）：5★/6★ 计数 2/40→0/41（本次★5，10抽5★/45抽6★规则保留）
+PASS 保底计数仍推进（不显示，仅数值）：5★/6★ 计数 4/32→0/33（本次★5，10抽5★/45抽6★规则保留）
 PASS 关闭后旧卡片已清理
 PASS 单抽卡在视口垂直居中 偏移=-0.05
-PASS 单抽卡保留完整描述与类别（=item.category，无形态/品相）=51字/机械表具
+PASS 单抽卡保留完整描述与类别（=item.category，无形态/品相）=49字/球鞋藏品
 PASS 单抽字号：星级/名/价/描述/类别 24.1/41.6/50.3/20.8（min 14.6）/19.7
 PASS 点击已翻开卡片打开详情浮层
 PASS 详情只保留关闭按钮（buttons=Close, 空白无按钮=True 无提示=True）
 PASS 详情关闭按钮位于面板右上角
-PASS 详情无形态/品相、Meta=item.category、星级药丸加宽；字号/字体：关闭快乐体、成交价 Noto 粗体；关闭/描述/价格/星级/Meta ≥18/20/30/18/17（实测 20/22(min15)/33/20/19 无形态=True Meta=机械表具 药丸加宽=True）
+PASS 详情无形态/品相、Meta=item.category、星级药丸加宽；字号/字体：关闭快乐体、成交价 Noto 粗体；关闭/描述/价格/星级/Meta ≥18/20/30/18/17（实测 20/22(min15)/33/20/19 无形态=True Meta=球鞋藏品 药丸加宽=True）
 PASS 详情关闭后收起
 PASS 顶栏仅品牌/资金/目标（无按钮、Escape 已删/无副题与全景/商店/图鉴/音效按钮）
 PASS 全 HUD 无「午夜玻璃珍品店」小字/副题
@@ -58,7 +58,7 @@ PASS 开盒空态/数量切换（待开启=38 数量=显示 空态=隐藏 徽标
 PASS 入仓飞行动效层（在飞token=0 最近品质=0 最近文本=「」 飞入数=0 脉冲=0.55s）
 PASS 图鉴挂在暂停菜单层（关闭回暂停；无重新开始按钮）
 PASS 操作说明面板无冗余重置入口
-PASS 操作说明键位表：WASD/F/空格/C/ESC/Tab 键帽 + 鼠标/拖拽/滚轮图标 + 短描述（9 格；Tab→打开商店；无开盒/商店图标项）
+PASS 操作说明键位表：WASD/F/空格/C/ESC/Tab 键帽 + 鼠标/拖拽/滚轮图标 + 短描述（9 格；Tab→打开/关闭商店；无开盒/商店图标项）
 PASS 开始页：三按钮（无 ControlsBar/WASD 提示）+ 设置菜单（操作说明/音效设置/关闭，无内联滑条）+ Help/AudioSettingsModal 层级（设置<操作说明<音效设置）
 PASS 自由区 HUD/钥匙槽：TopHUD 无按钮、单入口礼盒/摇杆/下爪/KeyBadge(KeyIcon+「大门钥匙」)/KeyFlightLayer 齐备；入口标签「按Tab打开商店」（ShopIcon 不再挂 HUD）
 PASS 开始页/暂停已删除「午夜玻璃珍品店」小字
@@ -66,7 +66,7 @@ PASS ShopScroll 格子=8 列=2 宽=1377.1/1377.1
 SKIP CollectionScroll 未打开
 SKIP 抽卡舞台未打开
 PASS 关闭按钮收起面板
-PASS Tab 快捷键（抓取区）：面板关→打开「能力强化」Tab；已开 tab1 再按不关；切到「打开娃娃」后按 Tab 回「能力强化」；不关闭面板（open=True 保持=True 切回=True 关=True）
+PASS Tab 快捷键（抓取区，开关）：关→打开「打开娃娃」Tab；再按 Tab→关闭；礼盒→打开娃娃；开在「能力强化」→Tab 关闭；ESC 仍关（娃娃/能力强化）（开娃娃=True 再按关=True 礼盒娃娃=True 能力强化=True/True ESC=True）
 PASS 开盒Tab十连：面板收起并打开全屏抽卡舞台 卡片=10 面板=False
 PASS 仓库有娃娃：再拆显示「10 件」且可用、收钱离场在右侧(.78–.975)可用（再拆=True 收钱=True/True）
 PASS 仓库空：再拆按钮隐藏（无「仓库空了」）、收钱离场补位加宽(.57–.975)且可点关闭（剩余=28 隐藏=True 加宽=True 可用=True 已关闭=True）
@@ -81,19 +81,19 @@ PASS 音量滑条联动：35 更新标签并写引擎、0=静音、SetMasterVolu
 PASS 细条/按钮圆角自适应：Track/Fill(height≈20) 圆角=高度一半；改尺寸后 multiplier 自动更新、恢复后还原（Track h=21.9 圆角=10.9/10.9 Fill 圆角=10.9/10.9；Track缩到8px→m 2.19→6.00 圆角=4.0 恢复=True；按钮缩到28px→m 1.00→1.72 圆角=14.0 恢复=True）
 PASS 暂停音效设置「返回」/ESC/重开读值：返回后仍在暂停(timeScale=0)、引擎=35 重开读 35（实测 35）、ESC 回暂停（close=True reopen=True esc=True）
 PASS 操作说明打开：盖在暂停菜单上、暂停保持 timeScale=0
-PASS 操作说明键位表：键帽 9(WASD/F/空格/C/ESC/Tab)+图标 3(鼠标/拖拽/滚轮) 格子=9/9 短描述=9 最长=12 字 标签=4 最小字号=20/21 无溢出=True 图标正确=True KeyTab→「Tab」/Desc_8=「打开商店」 无开盒图标/旧项=True 缺关键词=无 缺键帽=无
+PASS 操作说明键位表：键帽 9(WASD/F/空格/C/ESC/Tab)+图标 3(鼠标/拖拽/滚轮) 格子=9/9 短描述=9 最长=12 字 标签=4 最小字号=20/21 无溢出=True 图标正确=True KeyTab→「Tab」/Desc_8=「打开/关闭商店」 无开盒图标/旧项=True 缺关键词=无 缺键帽=无
 PASS 圆角9-slice[操作说明键位表]：圆角Image=49 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
 PASS 面板圆角自适应：改 HelpCell_0 高度后 multiplier 自动更新、恢复后还原（HelpCell_0 h=117.8→24.0 m 1.00→1.33 圆角=12.0 恢复=True）
 PASS ESC/HandleEscape 先关操作说明回暂停（paused=True timeScale=0）
 PASS 操作说明「关闭」按钮收起并回到暂停（timeScale 保持 0）
 PASS 操作说明层级：MenuRoot 下、暂停菜单之上（关闭/ESC 回暂停）
 PASS 暂停菜单字号：继续/图鉴/操作说明/重开/退出 ≥26/22/22/24/24（实测 28/23/23/25/25）
-PASS 暂停「图鉴」：中文快乐体 + 数量(37/48) Noto 粗体
+PASS 暂停「图鉴」：中文快乐体 + 数量(39/48) Noto 粗体
 PASS 暂停中打开图鉴：图鉴盖在暂停菜单上且 timeScale 仍为 0
 PASS 圆角9-slice[图鉴]：圆角Image=214 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
 PASS 图鉴内无「重新开始…」按钮
 PASS 图鉴字号：已收集/记录/星级药丸/名称/序号 ≥16/16/15/20/14（实测 20/17/16/22/15）
-PASS 图鉴数字：已收集/序号/记录 Noto 粗体，名称/星级药丸仍快乐体（记录示例=最高 ¥4,660 · ×6）
+PASS 图鉴数字：已收集/序号/记录 Noto 粗体，名称/星级药丸仍快乐体（记录示例=最高 ¥4,660 · ×7）
 PASS 图鉴详情只保留关闭按钮且无形态/品相（buttons=Close, 无形态=True），关闭后回图鉴、暂停保持
 PASS 关闭图鉴后回到暂停菜单（timeScale 仍为 0）
 PASS 暂停菜单重开确认框显示在最上层、取消后恢复游戏（paused=False timeScale=1）

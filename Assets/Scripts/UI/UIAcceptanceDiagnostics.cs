@@ -133,7 +133,7 @@ namespace CatchDoll.UI
                 lines.Add(openBtnOk && boxLabelOk2 && noShopEntry
                     ? "PASS 开盒按钮/入口标签：单抽/十连/全开（不可用禁用+变暗 α≈0.45、可用恢复）；单入口 BoxEntryLabelBg 深可可圆角底+奶油字 KuaiLe20「按Tab打开商店」、172×32、在图标下方不挡点击、无 ShopEntry"
                     : "FAIL 开盒按钮/入口标签：文本=" + oneText + "/" + tenText + "/" + allText + " 状态OK=" + openBtnOk + " 单入口标签底=" + boxLabelOk2 + " 无ShopEntry=" + noShopEntry);
-                // 入口合并/Tab/帮助：Tab 文案=打开娃娃/能力强化；HandleTabShortcut/NotifyDollsCollectedForTests/LastCollect* 公开；帮助 9 格含 KeyTab→打开商店。
+                // 入口合并/Tab/帮助：Tab 文案=打开娃娃/能力强化；HandleTabShortcut（开关：默认打开娃娃/已开则关）/NotifyDollsCollectedForTests/LastCollect* 公开；帮助 9 格含 KeyTab→打开/关闭商店。
                 var tabOpenT = FindDeep(hud.transform, "TabOpen"); var tabShopT = FindDeep(hud.transform, "TabShop");
                 string tabOpenTxt = tabOpenT != null && tabOpenT.GetComponentInChildren<TMP_Text>(true) != null ? tabOpenT.GetComponentInChildren<TMP_Text>(true).text : "";
                 string tabShopTxt = tabShopT != null && tabShopT.GetComponentInChildren<TMP_Text>(true) != null ? tabShopT.GetComponentInChildren<TMP_Text>(true).text : "";
@@ -143,10 +143,10 @@ namespace CatchDoll.UI
                 var keyTabLegend = keyTabNode != null ? keyTabNode.GetComponentInChildren<TMP_Text>(true) : null;
                 var tabDescNode = helpRoot3 != null ? FindDeep(helpRoot3, "Desc_8") : null;
                 var tabDescT = tabDescNode != null ? tabDescNode.GetComponent<TMP_Text>() : null;
-                bool tabHelpOk = tabOpenTxt == "打开娃娃" && tabShopTxt == "能力强化" && helpCells3 == 9 && keyTabLegend != null && keyTabLegend.text == "Tab" && tabDescT != null && tabDescT.text == "打开商店"
+                bool tabHelpOk = tabOpenTxt == "打开娃娃" && tabShopTxt == "能力强化" && helpCells3 == 9 && keyTabLegend != null && keyTabLegend.text == "Tab" && tabDescT != null && tabDescT.text == "打开/关闭商店"
                     && typeof(GameHUDController).GetMethod("HandleTabShortcut") != null && typeof(GameHUDController).GetMethod("NotifyDollsCollectedForTests") != null
                     && typeof(GameHUDController).GetProperty("LastCollectTier") != null && typeof(GameHUDController).GetProperty("LastCollectTitle") != null;
-                lines.Add(tabHelpOk ? "PASS 入口合并/Tab/帮助：Tab 文案=打开娃娃/能力强化；HandleTabShortcut/NotifyDollsCollectedForTests/LastCollect* 公开；操作说明 9 格含 KeyTab「Tab」→「打开商店」"
+                lines.Add(tabHelpOk ? "PASS 入口合并/Tab/帮助：Tab 文案=打开娃娃/能力强化；HandleTabShortcut（开关：默认打开娃娃/已开则关）/NotifyDollsCollectedForTests/LastCollect* 公开；操作说明 9 格含 KeyTab「Tab」→「打开/关闭商店」"
                     : "FAIL 入口合并/Tab/帮助：Tab=" + tabOpenTxt + "/" + tabShopTxt + " 帮助格=" + helpCells3 + " KeyTab==" + (keyTabLegend != null ? keyTabLegend.text : "?") + " Desc8==" + (tabDescT != null ? tabDescT.text : "?"));
                 // 提示卡（Toast）：隐藏预览校验结构/配色/不接射线；Notice(高58)→Shadow/Frame→Body→Accent+Message；深可可边框+奶油实底+柔和投影。
                 var noticePreview = hud.CreateNoticePreview("已强化 · 巨型钛金爪", GachaVisualStyle.Strawberry);

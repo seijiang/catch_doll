@@ -1,8 +1,8 @@
 // 自由区 HUD / 开盒商店入口 / 1亿钥匙槽与大门序列检查（隔离 HUD，不改正式存档）。
 // 前置：setup-100.csx；建议顺序 check-run → check-menu → check-collect → check-shop → check-roam（check-shop 会把 money 留在 500 万、仓库清空；本脚本开头固定补足 2 只）；本脚本独立可重复运行，自带状态复位与节点查找。
-// 运行方式：可读源；execute_code 运行同目录 check-roam-run.csx（由 make-check-run.py 生成，紧凑版，task-23 约 18.7K 字符）。
-// 覆盖：自由区保留顶栏/单入口礼盒+标签「按Tab打开商店」/钥匙槽（隐藏摇杆/下爪）、SetRoamPrompt 文本切换、自由区开盒/全开（十连不足禁用变暗、全开一次开完仓库全部）、Tab 快捷键（自由区/抓取区/通关后可用；暂停/帮助/图鉴/gacha/开始页/大门/结算忽略；Esc 关闭）、
-//       KeyBadge 默认隐藏/达标飞入/KeyIcon/布局、money<goal 隐藏与再达标、自由区暂停/恢复（Tab 忽略）、抓取区切换、开始页隐藏（Tab 忽略）、
+// 运行方式：可读源；execute_code 运行同目录 check-roam-run.csx（由 make-check-run.py 生成，紧凑版，task-24 约 19K 字符）。
+// 覆盖：自由区保留顶栏/单入口礼盒+标签「按Tab打开商店」/钥匙槽（隐藏摇杆/下爪）、SetRoamPrompt 文本切换、自由区开盒/全开（十连不足禁用变暗、全开一次开完仓库全部）、Tab 开关（关→打开娃娃、再按→关闭、礼盒→打开娃娃、能力强化→Tab 关闭、ESC 仍关；自由区/抓取区/通关后可用；暂停/帮助/图鉴/重开确认/gacha/开始页/大门/结算忽略）、
+//       KeyBadge 默认隐藏/达标飞入/KeyIcon/布局、money<goal 隐藏与再达标、自由区暂停/恢复（暂停/帮助/图鉴/重开确认时 Tab 忽略）、抓取区切换（Tab 开关）、开始页隐藏（Tab 忽略）、
 //       BeginGateOpenSequence 阻塞/忽略 ESC·Tab/不暂停不改 timeScale、ShowEscapeVictory 结算/escaped/继续收集（Tab 忽略）。
 var go = UnityEngine.GameObject.Find("UI最终验收");
 if (go == null) return "先运行 ui-boutique/setup-100.csx";
@@ -89,20 +89,24 @@ UnityEngine.Canvas.ForceUpdateCanvases();
 bool roamBoxClosed = !hud.IsBoxShopOpen && !hud.IsBlockingOverlayOpen && safe != null && safe.gameObject.activeInHierarchy && top != null && top.gameObject.activeInHierarchy && entryDockTf != null && entryDockTf.gameObject.activeInHierarchy
     && !hud.IsClawMode && joyRt != null && !joyRt.gameObject.activeInHierarchy && dropRt != null && !dropRt.gameObject.activeInHierarchy;
 lines.Add((roamBoxOpen && roamBoxClosed ? "PASS" : "FAIL") + " 自由区点开盒：BoxEntry 打开面板开盒 Tab、关闭后回自由区且顶栏/入口仍在、摇杆/下爪仍隐藏（打开=" + roamBoxOpen + " 关闭回自由=" + roamBoxClosed + "）");
-// Tab 快捷键（自由区）：面板关→打开「能力强化」Tab；已开 tab1 再按不关；切到「打开娃娃」后按 Tab 回「能力强化」；Esc 关闭（Tab 不关闭）后回自由区
+// Tab 快捷键（自由区，开关）：关→打开「打开娃娃」Tab；再按 Tab→关闭回自由区；点礼盒→打开娃娃；切「能力强化」→Tab 关闭；ESC 仍关回自由区
 hud.HandleTabShortcut(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool roamTabOpen = hud.IsBoxShopOpen && hud.BoxShopTab == 1 && shopTabTf != null && shopTabTf.gameObject.activeInHierarchy && openTabTf != null && !openTabTf.gameObject.activeInHierarchy
+bool roamTabOpen = hud.IsBoxShopOpen && hud.BoxShopTab == 0 && openTabTf != null && openTabTf.gameObject.activeInHierarchy && shopTabTf != null && !shopTabTf.gameObject.activeInHierarchy
     && hud.IsBlockingOverlayOpen && safe != null && safe.gameObject.activeInHierarchy && top != null && top.gameObject.activeInHierarchy && entryDockTf != null && entryDockTf.gameObject.activeInHierarchy && !hud.IsClawMode;
 hud.HandleTabShortcut(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool roamTabStays = hud.IsBoxShopOpen && hud.BoxShopTab == 1;
-if (tabOpenBtn != null) tabOpenBtn.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool roamTabToOpen = hud.IsBoxShopOpen && hud.BoxShopTab == 0 && openTabTf != null && openTabTf.gameObject.activeInHierarchy;
+bool roamTabClosed = !hud.IsBoxShopOpen && !hud.IsBlockingOverlayOpen && safe != null && safe.gameObject.activeInHierarchy && top != null && top.gameObject.activeInHierarchy && entryDockTf != null && entryDockTf.gameObject.activeInHierarchy
+    && !hud.IsClawMode && joyRt != null && !joyRt.gameObject.activeInHierarchy && dropRt != null && !dropRt.gameObject.activeInHierarchy;
+if (boxEntry != null) boxEntry.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool roamBoxDolls = hud.IsBoxShopOpen && hud.BoxShopTab == 0 && openTabTf != null && openTabTf.gameObject.activeInHierarchy;
+if (tabShopBtn != null) tabShopBtn.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool roamTabWasShop = hud.BoxShopTab == 1 && shopTabTf != null && shopTabTf.gameObject.activeInHierarchy;
 hud.HandleTabShortcut(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool roamTabBack = hud.IsBoxShopOpen && hud.BoxShopTab == 1 && shopTabTf != null && shopTabTf.gameObject.activeInHierarchy;
+bool roamTabClosedFromShop = !hud.IsBoxShopOpen && !hud.IsBlockingOverlayOpen;
+if (boxEntry != null) boxEntry.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
 hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
 bool roamTabEscClosed = !hud.IsBoxShopOpen && !hud.IsBlockingOverlayOpen && safe != null && safe.gameObject.activeInHierarchy && top != null && top.gameObject.activeInHierarchy && entryDockTf != null && entryDockTf.gameObject.activeInHierarchy
     && !hud.IsClawMode && joyRt != null && !joyRt.gameObject.activeInHierarchy && dropRt != null && !dropRt.gameObject.activeInHierarchy;
-lines.Add((roamTabOpen && roamTabStays && roamTabToOpen && roamTabBack && roamTabEscClosed ? "PASS" : "FAIL") + " 自由区 Tab 快捷键：面板关→「能力强化」Tab；已开 tab1 再按不关；切到「打开娃娃」后按 Tab 回「能力强化」；Esc 关闭回自由区（打开=" + roamTabOpen + " 保持=" + roamTabStays + " 切回=" + roamTabBack + " Esc关=" + roamTabEscClosed + "）");
+lines.Add((roamTabOpen && roamTabClosed && roamBoxDolls && roamTabWasShop && roamTabClosedFromShop && roamTabEscClosed ? "PASS" : "FAIL") + " 自由区 Tab 开关：关→打开「打开娃娃」Tab；再按→关闭回自由区；礼盒→打开娃娃、切「能力强化」→Tab 关闭；ESC 仍关回自由区（开娃娃=" + roamTabOpen + " 再按关=" + roamTabClosed + " 礼盒=" + roamBoxDolls + " 能力强化关=" + roamTabClosedFromShop + " ESC关=" + roamTabEscClosed + "）");
 // 自由区开盒抽卡：仓库固定 2 只 → 十连禁用变暗、单抽/全开可用；「全开」在自由区一次开完仓库全部 2 只 → GachaStage 打开/关闭；关闭后回自由区
 int stashBeforeRoamAll = store.State.dollStash.Count;
 if (boxEntry != null) boxEntry.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
@@ -220,21 +224,30 @@ hud.HandleTabShortcut(); UnityEngine.Canvas.ForceUpdateCanvases();
 bool tabColIgnored = !hud.IsBoxShopOpen;
 hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
 bool stillPausedAfterModals = hud.IsPaused && UnityEngine.Time.timeScale == 0f;
-hud.ResumeGame(); UnityEngine.Canvas.ForceUpdateCanvases();
+// 重开确认框（暂停菜单「重新开始」→ 先恢复游戏再弹 ResetConfirmation）：确认框打开时 Tab 被忽略；取消后回到自由区
+var pauseRestartBtnR = pauseMenuTf != null ? findDeep(pauseMenuTf, "Restart")?.GetComponent<UnityEngine.UI.Button>() : null;
+if (pauseRestartBtnR != null) pauseRestartBtnR.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
+var confirmTfR = findDeep(go.transform, "ResetConfirmation");
+bool pauseConfirmOpen = confirmTfR != null && confirmTfR.gameObject.activeInHierarchy && !hud.IsPaused && UnityEngine.Time.timeScale > 0f;
+hud.HandleTabShortcut(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool tabConfirmIgnored = !hud.IsBoxShopOpen && confirmTfR != null && confirmTfR.gameObject.activeInHierarchy;
+var cancelBtnR = confirmTfR != null ? findDeep(confirmTfR, "Cancel")?.GetComponent<UnityEngine.UI.Button>() : null;
+if (cancelBtnR != null) cancelBtnR.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool confirmCancelled = confirmTfR != null && !confirmTfR.gameObject.activeInHierarchy && !hud.IsPaused && UnityEngine.Time.timeScale > 0f;
 bool roamResumed = !hud.IsPaused && UnityEngine.Time.timeScale > 0f && safe != null && safe.gameObject.activeInHierarchy && top != null && top.gameObject.activeInHierarchy && entryDockTf != null && entryDockTf.gameObject.activeInHierarchy
     && roamRootTf != null && roamRootTf.gameObject.activeInHierarchy && joyRt != null && !joyRt.gameObject.activeInHierarchy && dropRt != null && !dropRt.gameObject.activeInHierarchy
     && hud.IsKeyBadgeVisible && !hud.IsClawMode;
-lines.Add((roamPaused && roamResumed && tabPausedIgnored && tabHelpIgnored && tabColIgnored && pauseHelpOpen && pauseColOpen && stillPausedAfterModals ? "PASS" : "FAIL") + " 自由区暂停/恢复：ESC 暂停隐藏 SafeArea/RoamRoot（钥匙不可见）；暂停/操作说明/图鉴打开时 Tab 被忽略（暂停=" + tabPausedIgnored + " 帮助=" + tabHelpIgnored + " 图鉴=" + tabColIgnored + "）；恢复 SafeArea/RoamRoot/顶栏/入口/KeyBadge 可见、摇杆/下爪仍隐藏、非暂停 timeScale=" + UnityEngine.Time.timeScale);
-// 切换抓取区/自由区：EnterClawMode 显示摇杆/下爪并隐藏 RoamRoot；EnterFreeRoam 反向且顶栏/入口/KeyBadge 保持；抓取区 Tab 也可打开「能力强化」并可关闭
+lines.Add((roamPaused && roamResumed && tabPausedIgnored && tabHelpIgnored && tabColIgnored && pauseHelpOpen && pauseColOpen && stillPausedAfterModals && pauseConfirmOpen && tabConfirmIgnored && confirmCancelled ? "PASS" : "FAIL") + " 自由区暂停/恢复：ESC 暂停隐藏 SafeArea/RoamRoot（钥匙不可见）；暂停/操作说明/图鉴/重开确认框打开时 Tab 被忽略（暂停=" + tabPausedIgnored + " 帮助=" + tabHelpIgnored + " 图鉴=" + tabColIgnored + " 确认=" + tabConfirmIgnored + "）；取消重开后恢复 SafeArea/RoamRoot/顶栏/入口/KeyBadge 可见、摇杆/下爪仍隐藏、非暂停 timeScale=" + UnityEngine.Time.timeScale);
+// 切换抓取区/自由区：EnterClawMode 显示摇杆/下爪并隐藏 RoamRoot；EnterFreeRoam 反向且顶栏/入口/KeyBadge 保持；抓取区 Tab 开关（默认打开娃娃、再按关闭）
 hud.EnterClawMode(); UnityEngine.Canvas.ForceUpdateCanvases();
 bool clawRestored = hud.IsClawMode && safe != null && safe.gameObject.activeInHierarchy && joyRt != null && joyRt.gameObject.activeInHierarchy && dropRt != null && dropRt.gameObject.activeInHierarchy && roamRootTf != null && !roamRootTf.gameObject.activeInHierarchy && hud.IsKeyBadgeVisible && entryDockTf != null && entryDockTf.gameObject.activeInHierarchy && !hud.IsPaused;
 hud.HandleTabShortcut(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool clawTabOpen = hud.IsBoxShopOpen && hud.BoxShopTab == 1 && shopTabTf != null && shopTabTf.gameObject.activeInHierarchy && hud.IsClawMode && safe != null && safe.gameObject.activeInHierarchy && hud.IsBlockingOverlayOpen;
-if (boxClose != null) boxClose.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool clawTabClosed = !hud.IsBoxShopOpen && hud.IsClawMode && joyRt != null && joyRt.gameObject.activeInHierarchy;
+bool clawTabOpen = hud.IsBoxShopOpen && hud.BoxShopTab == 0 && openTabTf != null && openTabTf.gameObject.activeInHierarchy && hud.IsClawMode && safe != null && safe.gameObject.activeInHierarchy && hud.IsBlockingOverlayOpen;
+hud.HandleTabShortcut(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool clawTabClosed = !hud.IsBoxShopOpen && !hud.IsBlockingOverlayOpen && hud.IsClawMode && joyRt != null && joyRt.gameObject.activeInHierarchy;
 hud.EnterFreeRoam(); UnityEngine.Canvas.ForceUpdateCanvases();
 bool roamAgain = !hud.IsClawMode && safe != null && safe.gameObject.activeInHierarchy && top != null && top.gameObject.activeInHierarchy && entryDockTf != null && entryDockTf.gameObject.activeInHierarchy && roamRootTf != null && roamRootTf.gameObject.activeInHierarchy && joyRt != null && !joyRt.gameObject.activeInHierarchy && dropRt != null && !dropRt.gameObject.activeInHierarchy && hud.IsKeyBadgeVisible;
-lines.Add((clawRestored && roamAgain && clawTabOpen && clawTabClosed ? "PASS" : "FAIL") + " 切换抓取区/自由区：EnterClawMode 显示摇杆/下爪并隐藏 RoamRoot；EnterFreeRoam 反向且顶栏/入口/KeyBadge 保持；抓取区 Tab 打开「能力强化」并可关闭（claw=" + clawRestored + " roam=" + roamAgain + " clawTab=" + clawTabOpen + "/" + clawTabClosed + "）");
+lines.Add((clawRestored && roamAgain && clawTabOpen && clawTabClosed ? "PASS" : "FAIL") + " 切换抓取区/自由区：EnterClawMode 显示摇杆/下爪并隐藏 RoamRoot；EnterFreeRoam 反向且顶栏/入口/KeyBadge 保持；抓取区 Tab 开（「打开娃娃」）/再按关（claw=" + clawRestored + " roam=" + roamAgain + " clawTab=" + clawTabOpen + "/" + clawTabClosed + "）");
 // 开始页隐藏：ShowStartScreen 隐藏 SafeArea/入口/KeyBadge/RoamRoot；BeginGame 恢复抓取区与钥匙
 hud.ShowStartScreen(); UnityEngine.Canvas.ForceUpdateCanvases();
 bool startHidesKey = hud.IsStartScreenVisible && safe != null && !safe.gameObject.activeInHierarchy && !hud.IsKeyBadgeVisible && entryDockTf != null && !entryDockTf.gameObject.activeInHierarchy && roamRootTf != null && !roamRootTf.gameObject.activeInHierarchy && !hud.IsPaused;
@@ -289,11 +302,11 @@ bool escapedRoamOk = store.State.escaped && !hud.IsKeyBadgeVisible && safe != nu
 hud.SetRoamPrompt(true); UnityEngine.Canvas.ForceUpdateCanvases();
 bool promptAfterEscaped = consolePromptTf != null && consolePromptTf.gameObject.activeInHierarchy && consolePromptTextT != null && consolePromptTextT.text == "F  接管操控台";
 hud.SetRoamPrompt(false); UnityEngine.Canvas.ForceUpdateCanvases();
-// 通关后（escaped）自由区仍可用 Tab 打开「能力强化」，Esc 关闭回自由区
+// 通关后（escaped）自由区仍可用 Tab 开关（打开「打开娃娃」→再按关闭）
 hud.HandleTabShortcut(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool tabEscapedOpen = hud.IsBoxShopOpen && hud.BoxShopTab == 1 && shopTabTf != null && shopTabTf.gameObject.activeInHierarchy && store.State.escaped && !hud.IsClawMode;
-hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool tabEscapedOpen = hud.IsBoxShopOpen && hud.BoxShopTab == 0 && openTabTf != null && openTabTf.gameObject.activeInHierarchy && store.State.escaped && !hud.IsClawMode;
+hud.HandleTabShortcut(); UnityEngine.Canvas.ForceUpdateCanvases();
 bool tabEscapedClosed = !hud.IsBoxShopOpen && !hud.IsBlockingOverlayOpen && safe != null && safe.gameObject.activeInHierarchy && entryDockTf != null && entryDockTf.gameObject.activeInHierarchy && !hud.IsClawMode;
-lines.Add((escapedRoamOk && promptAfterEscaped && tabEscapedOpen && tabEscapedClosed ? "PASS" : "FAIL") + " 通关后自由区：escaped 后 KeyBadge 隐藏、顶栏/入口/准星仍在、摇杆/下爪仍隐藏、提示可再显示；Tab 仍可打开「能力强化」并 Esc 关闭（roam=" + escapedRoamOk + " prompt=" + promptAfterEscaped + " tab=" + tabEscapedOpen + "/" + tabEscapedClosed + "）");
+lines.Add((escapedRoamOk && promptAfterEscaped && tabEscapedOpen && tabEscapedClosed ? "PASS" : "FAIL") + " 通关后自由区：escaped 后 KeyBadge 隐藏、顶栏/入口/准星仍在、摇杆/下爪仍隐藏、提示可再显示；Tab 仍可开关（打开娃娃→再按关闭）（roam=" + escapedRoamOk + " prompt=" + promptAfterEscaped + " tab=" + tabEscapedOpen + "/" + tabEscapedClosed + "）");
 
 return string.Join("\n", lines);

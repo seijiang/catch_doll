@@ -2,18 +2,18 @@
 // 运行方式：本文件为可读源；execute_code 运行同目录 check-run.csx（make-check-run.py 生成的紧凑版，task-23 约 46.4K 字符 / 50.7KB）。
 // 只做去注释/空白 + 局部变量短名化 + 高频前缀换短调用（FC/TS/MN/MX/AB/RI/AP/IN/IX），字符串与断言逻辑逐字不变。
 // 拆分（task-19 起多份 run，各 ≤47K 字符，建议同一 Play 内按顺序跑）：
-//   1) check-run.csx（本文件，基数断言：开盒/抽卡/商店精简/暂停菜单+嵌套音效设置/操作说明 9 格含 Tab/图鉴/单入口礼盒+标签「按Tab打开商店」/面板 Tab 文案=打开娃娃·能力强化/Tab 快捷键/圆角/进度条）——预计 96 PASS（含 HUD.Diagnostic 各行）；
+//   1) check-run.csx（本文件，基数断言：开盒/抽卡/商店精简/暂停菜单+嵌套音效设置/操作说明 9 格含 Tab/图鉴/单入口礼盒+标签「按Tab打开商店」/面板 Tab 文案=打开娃娃·能力强化/Tab 开关键（默认开娃娃/已开则关，ESC 仍关）/圆角/进度条）——预计 97 PASS（含 HUD.Diagnostic 各行）；
 //   2) check-menu.csx → check-menu-run.csx（开始页/设置菜单/操作说明 9 格+Tab/嵌套音效设置/ESC 链/共用引擎/开始游戏 + 开盒按钮 单抽/十连/全开 状态与全开 9/2/10/140 张）——预计 23 PASS；
 //   3) check-collect.csx → check-collect-run.csx（入仓品质：普通/优质/稀有/混合的文案/Toast accent/token 形状·颜色·尺寸·数量/入口光晕光环外圈/脉冲时长与放大/回常驻/仓库徽标/飞行目标）——预计 11 PASS；
 //   4) check-shop.csx → check-shop-run.csx（商店原地刷新不重建/其他按钮不闪/连续升级/升满/买道具/滚动保持 + 提示卡深边实底投影/不接射线/在商店之上可见/最多2条）——预计 12 PASS；
-//   5) check-roam.csx → check-roam-run.csx（自由区 HUD/单入口/自由区 Tab 快捷键（暂停·帮助·图鉴·gacha·开始页·大门·结算忽略；抓取区/通关后可用）/自由区全开/1亿钥匙/大门序列）——预计 17 PASS；合计预计 159 PASS。
+//   5) check-roam.csx → check-roam-run.csx（自由区 HUD/单入口/自由区 Tab 开关（开娃娃↔关；暂停·帮助·图鉴·确认·gacha·开始页·大门·结算忽略；抓取区/通关后可用）/自由区全开/1亿钥匙/大门序列）——预计 17 PASS；合计预计 160 PASS。
 // 其它脚本（single-detail.csx 等）不需要一起跑；生成器：python .tools/ui-boutique/make-check-run.py（一次生成五份 run）。
 // 覆盖：奶油草莓改版 —— 100连开卡顺序/描述隐藏但数据完整/无形态品相/无统计条/无NEW/文字溢出/滚到底；
 // 操作说明=键帽+鼠标/拖拽/滚轮图标+短描述键位表（2列×5行 9 格，含 Tab→打开商店；无开盒/商店图标项）；圆角九宫格自适应（Sliced+fillCenter、有效border≤min边/2、Track/Fill/按钮/面板改尺寸自动更新）；
 // 目标进度条=Sliced胶囊+锚点（非Filled，0/1/50/100%圆角自然）；
 // 单抽居中+完整描述；详情浮层只留右上角关闭（无空白关闭/无提示）；顶栏精简（无副题/旧按钮）；
 // 右下角单入口礼盒 BoxEntry（无 ShopEntry/ShopEntryLabel/ShopEntryLabelBg/ShopIcon 残留），徽标==待开启数、不挡摇杆/下爪且在画布内；入口标签深可可圆角底+奶油白字（BoxEntryLabelBg，172×32，位于图标下方、不挡点击、对比>4.5）；
-// 礼盒打开共享面板「打开娃娃」Tab；顶部 Tab 文案=打开娃娃/能力强化（四字不挤不溢出）；Tab 快捷键（抓取区）：面板关→「能力强化」、已开 tab1 再按不关、切到打开娃娃后回能力强化、不关闭面板；开盒按钮=单抽/十连/全开；开盒Tab十连进全屏舞台；入仓（普通+优质混合）token/徽标/脉冲/文案/accent；
+// 礼盒打开共享面板「打开娃娃」Tab；顶部 Tab 文案=打开娃娃/能力强化（四字不挤不溢出）；Tab 快捷键（抓取区，开关）：关→打开娃娃、再按→关闭、开在能力强化→Tab 关闭；ESC 仍关（打开娃娃/能力强化）；开盒按钮=单抽/十连/全开；开盒Tab十连进全屏舞台；入仓（普通+优质混合）token/徽标/脉冲/文案/accent；
 // 暂停菜单：音效设置按钮 PauseAudio（无内联滑条）+ 嵌套 AudioSettingsModal（标题/音效标签/0–100滑条/返回；默认80/0静音/重开读值）
 //           + 图鉴/操作说明一行；操作说明开/关/ESC 回暂停；暂停→音效设置保持 timeScale=0、关闭/ESC 回暂停；
 // 暂停菜单图鉴（无重新开始按钮）、图鉴详情只留关闭、关闭回暂停（timeScale 保持 0）、重开确认框最上层、继续恢复；
@@ -478,18 +478,25 @@ lines.Add(hud.Diagnostic());
 if (boxClose != null) boxClose.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
 lines.Add((!hud.IsBoxShopOpen ? "PASS" : "FAIL") + " 关闭按钮收起面板");
-// Tab 快捷键（抓取区，基准）：面板关→打开「能力强化」Tab；已开 tab1 再按不关；切到「打开娃娃」后按 Tab 回「能力强化」（不关闭面板）
+// Tab 快捷键（抓取区，开关）：面板关→打开「打开娃娃」Tab；再按 Tab→关闭；点礼盒→打开娃娃；开在「能力强化」→Tab 关闭；ESC 仍关（打开娃娃/能力强化）
 hud.HandleTabShortcut(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool tabOpenedClaw = hud.IsBoxShopOpen && hud.BoxShopTab == 1 && shopTabTf != null && shopTabTf.gameObject.activeInHierarchy && openTabTf != null && !openTabTf.gameObject.activeInHierarchy && hud.IsBlockingOverlayOpen;
+bool tabOpensDolls = hud.IsBoxShopOpen && hud.BoxShopTab == 0 && openTabTf != null && openTabTf.gameObject.activeInHierarchy && shopTabTf != null && !shopTabTf.gameObject.activeInHierarchy && hud.IsBlockingOverlayOpen;
 hud.HandleTabShortcut(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool tabStaysClaw = hud.IsBoxShopOpen && hud.BoxShopTab == 1 && shopTabTf != null && shopTabTf.gameObject.activeInHierarchy;
-if (tabOpen != null) tabOpen.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool tabToOpenTab = hud.BoxShopTab == 0 && openTabTf != null && openTabTf.gameObject.activeInHierarchy;
+bool tabClosesAgain = !hud.IsBoxShopOpen && !hud.IsBlockingOverlayOpen;
+if (boxEntry != null) boxEntry.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool boxOpensDolls = hud.IsBoxShopOpen && hud.BoxShopTab == 0 && openTabTf != null && openTabTf.gameObject.activeInHierarchy;
+if (tabShop != null) tabShop.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool tabWasShop = hud.BoxShopTab == 1 && shopTabTf != null && shopTabTf.gameObject.activeInHierarchy;
 hud.HandleTabShortcut(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool tabBackToShop = hud.IsBoxShopOpen && hud.BoxShopTab == 1 && shopTabTf != null && shopTabTf.gameObject.activeInHierarchy;
-if (boxClose != null) boxClose.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool tabClosedOk = !hud.IsBoxShopOpen;
-lines.Add((tabOpenedClaw && tabStaysClaw && tabToOpenTab && tabBackToShop && tabClosedOk ? "PASS" : "FAIL") + " Tab 快捷键（抓取区）：面板关→打开「能力强化」Tab；已开 tab1 再按不关；切到「打开娃娃」后按 Tab 回「能力强化」；不关闭面板（open=" + tabOpenedClaw + " 保持=" + tabStaysClaw + " 切回=" + tabBackToShop + " 关=" + tabClosedOk + "）");
+bool tabClosesFromShop = !hud.IsBoxShopOpen && !hud.IsBlockingOverlayOpen;
+if (boxEntry != null) boxEntry.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
+hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool escClosesDolls = !hud.IsBoxShopOpen && !hud.IsBlockingOverlayOpen;
+if (boxEntry != null) boxEntry.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
+if (tabShop != null) tabShop.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
+hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool escClosesShop = !hud.IsBoxShopOpen && !hud.IsBlockingOverlayOpen;
+lines.Add((tabOpensDolls && tabClosesAgain && boxOpensDolls && tabWasShop && tabClosesFromShop && escClosesDolls && escClosesShop ? "PASS" : "FAIL") + " Tab 快捷键（抓取区，开关）：关→打开「打开娃娃」Tab；再按 Tab→关闭；礼盒→打开娃娃；开在「能力强化」→Tab 关闭；ESC 仍关（娃娃/能力强化）（开娃娃=" + tabOpensDolls + " 再按关=" + tabClosesAgain + " 礼盒娃娃=" + boxOpensDolls + " 能力强化=" + tabWasShop + "/" + tabClosesFromShop + " ESC=" + (escClosesDolls && escClosesShop) + "）");
 
 // 6) 开盒 Tab 的「十连」按钮：面板收起 → 打开全屏抽卡舞台（10 张）；仓库还有娃娃 → 显示「再拆 N 件」+ 收钱离场在右侧
 if (boxEntry != null) boxEntry.onClick.Invoke();
@@ -743,7 +750,7 @@ bool glyphOk = hmImg != null && hdImg != null && hwImg != null
     && hmImg.preserveAspect && hdImg.preserveAspect && hwImg.preserveAspect
     && hmImg.rectTransform.rect.height >= 46f && hdImg.rectTransform.rect.height >= 46f && hwImg.rectTransform.rect.height >= 46f;
 bool noBoxShopInHelp = helpModalTf != null && findDeep(helpModalTf, "BoxIcon") == null && findDeep(helpModalTf, "ShopIcon") == null;
-string[] helpKw = { "WASD", "鼠标", "拖拽", "滚轮", "移动", "环视", "转动视角", "缩放", "F", "空格", "C", "ESC", "Tab", "打开商店", "接管", "退出操控台", "下爪", "停止", "暂停", "继续" };
+string[] helpKw = { "WASD", "鼠标", "拖拽", "滚轮", "移动", "环视", "转动视角", "缩放", "F", "空格", "C", "ESC", "Tab", "打开/关闭商店", "接管", "退出操控台", "下爪", "停止", "暂停", "继续" };
 string helpMissing = "";
 foreach (var kw in helpKw) if (!helpAll.Contains(kw)) helpMissing += " " + kw;
 string[] helpForbidden = { "开盒", "拆娃娃", "买强化", "形态", "品相" };
@@ -751,7 +758,7 @@ string helpBad = "";
 foreach (var kw in helpForbidden) if (helpAll.Contains(kw)) helpBad += " " + kw;
 var helpTabKey = findDeep(helpModalTf, "KeyTab"); var helpTabLegend = helpTabKey != null ? helpTabKey.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
 var helpTabDesc = helpModalTf != null ? findText(helpModalTf, "Desc_8") : null;
-bool helpTabOk = helpTabLegend != null && helpTabLegend.text == "Tab" && helpTabDesc != null && helpTabDesc.text == "打开商店";
+bool helpTabOk = helpTabLegend != null && helpTabLegend.text == "Tab" && helpTabDesc != null && helpTabDesc.text == "打开/关闭商店";
 bool helpContentOk = helpOpen && helpMissing.Length == 0 && helpBad.Length == 0 && !helpOverflow && helpClose != null && keyMissing.Length == 0 && noBoxShopInHelp && glyphOk
     && cellCount == 9 && descCount == 9 && legendCount == 9 && captionCount == 4 && maxDescLen <= 12 && minHelpFont >= 20f && minDescFont >= 20f && minLegendFont >= 20f && helpTabOk;
 lines.Add((helpContentOk ? "PASS" : "FAIL") + " 操作说明键位表：键帽 9(WASD/F/空格/C/ESC/Tab)+图标 3(鼠标/拖拽/滚轮) 格子=" + cellCount + "/9 短描述=" + descCount + " 最长=" + maxDescLen + " 字 标签=" + captionCount + " 最小字号=" + minLegendFont.ToString("F0") + "/" + minDescFont.ToString("F0") + " 无溢出=" + (!helpOverflow) + " 图标正确=" + glyphOk + " KeyTab→「" + (helpTabLegend != null ? helpTabLegend.text : "?") + "」/Desc_8=「" + (helpTabDesc != null ? helpTabDesc.text : "?") + "」 无开盒图标/旧项=" + (noBoxShopInHelp && helpBad.Length == 0) + " 缺关键词=" + (helpMissing.Length > 0 ? helpMissing : "无") + " 缺键帽=" + (keyMissing.Length > 0 ? keyMissing : "无"));

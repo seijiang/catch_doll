@@ -3,7 +3,7 @@ PASS 开始页三按钮：StartGame/StartSettings/StartQuit=开始游戏/设置/
 PASS 圆角9-slice[开始页]：圆角Image=6 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
 PASS 设置菜单打开：盖在开始页上、开始三按钮禁点、非暂停/timeScale不变(0)、仅「设置」+音效设置/操作说明/关闭 三按钮(≥26、无内联滑条、音效设置置顶)（文本=4 禁点=True 层级=True 顺序=True）
 PASS 圆角9-slice[设置菜单]：圆角Image=12 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
-PASS 设置→操作说明：HelpModal 盖在设置之上（键位表 9 格/键帽图标齐全，含 KeyTab「Tab」→「打开商店」）、设置仍在、开始按钮仍禁点、非暂停/timeScale=0（cells=9）
+PASS 设置→操作说明：HelpModal 盖在设置之上（键位表 9 格/键帽图标齐全，含 KeyTab「Tab」→「打开/关闭商店」）、设置仍在、开始按钮仍禁点、非暂停/timeScale=0（cells=9）
 PASS 操作说明 9 格布局：2列×5行（Tab 第 9 格在左下）、全在面板内/互不重叠、Desc/键帽区/文字都在格内（cells=9 行=5 全在面板内=True 不重叠=True Desc在格内=True Keys在格内=True 字在格内=True）
 PASS 操作说明「关闭」→ 回设置面板（设置仍在、开始按钮仍禁点、非暂停/timeScale=0）
 PASS ESC 关操作说明 → 回设置面板（不直接回开始页、开始按钮仍禁点、timeScale=0）
