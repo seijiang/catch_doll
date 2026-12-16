@@ -1,5 +1,5 @@
 // 商店原地刷新（升级/购买不重建、其他按钮不闪）+ 提示卡（Toast 深边框/实底/投影高对比）检查（隔离 HUD，不改正式存档）。
-// 前置：setup-100.csx；建议顺序：setup-100 → check-run → check-menu → check-shop → check-roam（同一 Play）。
+// 前置：setup-100.csx；建议顺序：setup-100 → check-run → check-menu → check-collect → check-shop → check-roam（同一 Play）。
 // 本脚本开头 store.ResetSave()（隔离档清空升级/仓库/收集）+ money=10,000,000，可重复运行；结尾恢复 money=5,000,000（<1亿）、关闭面板并清空提示，供 check-roam 继续。
 // 覆盖：商店行只建一次（首次构建/缓存/节点齐备）；钱不足→升级→满钱 的原地刷新（行/按钮/价格/Label/子物体数/层级实例不变、无重建）；
 //       升级等级/效果/价格/余额/按钮文字/interactable、连续升级多项、升满（已满级禁用+Price 隐藏+再点无效）、买道具（余额/幸运加成/gold_bless 无目标禁用）、

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""把 check.csx / check-menu.csx / check-shop.csx / check-roam.csx（可读源）压缩为 check-run.csx / check-menu-run.csx / check-shop-run.csx / check-roam-run.csx（可直接 execute_code 的紧凑版，各 <=47,000 字符）。
+"""把 check.csx / check-menu.csx / check-collect.csx / check-shop.csx / check-roam.csx（可读源）压缩为 check-run.csx / check-menu-run.csx / check-collect-run.csx / check-shop-run.csx / check-roam-run.csx（可直接 execute_code 的紧凑版，各 <=47,000 字符）。
 只做机械变换，不改任何断言逻辑：
   1) 去注释/空白（等价 .tools/minify-csx.py 的规则，字符串/字符字面量原样保留）；
   2) 高频长前缀换短调用：ForceUpdateCanvases→FC()、Time.timeScale→TS()、Mathf.Min/Max/Abs/RoundToInt/Approximately→MN/MX/AB/RI/AP
@@ -7,10 +7,11 @@
   3) 局部变量短名化（仅重命名脚本内局部变量/委托/lambda 参数；成员访问、字符串、类型名、关键字不动）。
 用法: python .tools/ui-boutique/make-check-run.py
 生成物: .tools/ui-boutique/check-run.csx（基线：开盒/抽卡/商店精简/暂停+嵌套音效设置/操作说明/图鉴/圆角/进度条）
-       + check-menu-run.csx（task-19 开始页/设置菜单/操作说明/音效设置/ESC 链/共用引擎/开始游戏；task-21 开盒按钮/全开）
+       + check-menu-run.csx（task-19 开始页/设置菜单/操作说明/音效设置/ESC 链/共用引擎/开始游戏；task-21 开盒按钮/全开；task-23 帮助 9 格+Tab/布局）
+       + check-collect-run.csx（task-23 入仓品质：文案/Toast accent/token 形状·颜色·尺寸·数量/入口光晕光环外圈/脉冲/回常驻/仓库徽标）
        + check-shop-run.csx（task-22 商店原地刷新不重建/按钮不闪/连续升级/升满/买道具/滚动保持 + 提示卡结构）
-       + check-roam-run.csx（task-17/21 自由区/钥匙/大门）
-修改 check.csx / check-menu.csx / check-shop.csx / check-roam.csx 后重新运行本脚本即可。
+       + check-roam-run.csx（task-17/21 自由区/钥匙/大门；task-23 单入口/Tab 快捷键）
+修改 check.csx / check-menu.csx / check-collect.csx / check-shop.csx / check-roam.csx 后重新运行本脚本即可。
 """
 import re, sys, os
 
@@ -296,6 +297,7 @@ def build(src_name, dst_name):
 def main():
     build('check.csx', 'check-run.csx')
     build('check-menu.csx', 'check-menu-run.csx')
+    build('check-collect.csx', 'check-collect-run.csx')
     build('check-shop.csx', 'check-shop-run.csx')
     build('check-roam.csx', 'check-roam-run.csx')
 

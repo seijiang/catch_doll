@@ -12,7 +12,7 @@ namespace CatchDoll.UI
 {
     /// <summary>
     /// 「可爱简约 · 奶油草莓」HUD：奶油白/浅粉底、草莓红/蜜桃主按钮、薄荷/天蓝/奶黄点缀、圆角少装饰。
-    /// 顶部只留品牌/资金/目标进度（+达标开启金库）；右下角两个入口 BoxEntry（开盒）与 ShopEntry（商店），
+    /// 顶部只留品牌/资金/目标进度（+达标开启金库）；右下角单入口 BoxEntry（礼盒；标签「按Tab打开商店」，点击打开「打开娃娃」Tab、Tab 键打开「能力强化」Tab），
     /// 各自打开共享双 Tab 面板并定位到对应 Tab；待开启徽标/高亮/入仓飞入 token 挂在 BoxEntry 上；
     /// 图鉴与音效收进暂停菜单。品牌统一「亿万娃娃屋」。
     /// </summary>
@@ -59,7 +59,7 @@ namespace CatchDoll.UI
         private Image _escapeFill;
         private Button _open1, _open10, _open100, _pauseCollectionButton, _pauseHelpButton;
         private CanvasGroup _open1Group, _open10Group, _open100Group;
-        private Image _boxLabelBg, _shopLabelBg;
+        private Image _boxLabelBg;
         private GameObject _boxShopModal, _collectionModal, _helpModal, _victoryModal, _confirmModal, _feverBadge;
         // 抓取专用控件（仅抓取区显示；自由区隐藏，但顶栏/入口/钥匙槽保留）
         private GameObject _movementDock, _dropDock;
@@ -93,14 +93,21 @@ namespace CatchDoll.UI
         private VirtualJoystick _joystick;
         private Rect _lastSafeArea;
         private Vector2Int _lastScreen;
-        // 右下角双入口 + 共享双 Tab 面板
-        private Button _boxEntryButton, _shopEntryButton, _tabOpenButton, _tabShopButton, _boxShopCloseButton;
-        private RectTransform _entryDock, _boxEntryRt, _shopEntryRt;
-        private Image _boxGlow, _boxRing, _boxMedallion, _boxIcon, _boxBadgeBg, _shopGlow, _shopMedallion, _shopIcon;
-        private TMP_Text _boxBadgeText, _boxLabel, _shopLabel, _tabOpenText, _tabShopText;
+        // 右下角单入口 + 共享双 Tab 面板（打开娃娃 / 能力强化）
+        private Button _boxEntryButton, _tabOpenButton, _tabShopButton, _boxShopCloseButton;
+        private RectTransform _entryDock, _boxEntryRt;
+        private Image _boxGlow, _boxRing, _boxRingOuter, _boxMedallion, _boxIcon, _boxBadgeBg;
+        private TMP_Text _boxBadgeText, _boxLabel, _tabOpenText, _tabShopText;
         private RectTransform _openTabContent, _shopTabContent;
         private int _boxShopTab, _pendingDolls;
-        private float _entryPulse;
+        private float _entryPulse, _entryPulseSeconds = 0.55f;
+        private int _pulseTier;
+        // 入仓品质（只读状态，供 check/诊断）：0=普通 1=优质 2=稀有；Title=最近一条入仓提示；Accent=最近 Toast accent；TokenCount=飞入 token 数；PulseDuration=最近脉冲时长。
+        public int LastCollectTier { get; private set; }
+        public string LastCollectTitle { get; private set; } = string.Empty;
+        public Color LastCollectAccent { get; private set; } = GalleryUI.Mint;
+        public int LastCollectTokenCount { get; private set; }
+        public float LastCollectPulseDuration { get; private set; } = 0.55f;
         // 入仓飞行动效
         private sealed class FlyToken
         {
@@ -108,6 +115,7 @@ namespace CatchDoll.UI
             public CanvasGroup group;
             public Vector2 p0, p1, p2, p3;
             public float age, delay, duration, spin;
+            public int tier;
         }
         private readonly List<FlyToken> _flyTokens = new List<FlyToken>();
         private Transform _portalTransform;
@@ -142,7 +150,7 @@ namespace CatchDoll.UI
                 if (_collectionDetail != null) _collectionDetail.Hide();
                 ClearFlyTokens();
             }
-            _portalTransform = null; _entryPulse = 0f;
+            _portalTransform = null; _entryPulse = 0f; _entryPulseSeconds = 0.55f; _pulseTier = 0;
             if (_store != null) _store.OnStateChanged += RefreshHUD;
             if (_crane != null) { _crane.OnDollsCollected += OnDollsCollected; _crane.OnStatusChanged += OnStatusChanged; }
             _subscribed = true;
@@ -169,12 +177,31 @@ namespace CatchDoll.UI
         {
             if (_store == null || dolls == null || dolls.Count == 0) return;
             _store.AddCaughtDolls(dolls);
-            ShowToast($"入仓 +{dolls.Count} 只", GalleryUI.Mint);
-            // 徽标/高亮随 RefreshHUD 更新；同时从传送门飞 token 到右下角 BoxEntry 并触发脉冲。
+            // 按批次品质区分文案/配色/动效：取批次内最高 tier（0 普通 / 1 优质 / 2 稀有）；混批按最高品质做动效。
+            int maxTier = 0; bool hasTier1 = false, hasTier2 = false;
+            foreach (var d in dolls)
+            {
+                if (d == null) continue;
+                int t = Mathf.Clamp(d.tier, 0, 2);
+                if (t > maxTier) maxTier = t;
+                if (t == 1) hasTier1 = true; else if (t == 2) hasTier2 = true;
+            }
+            string suffix = hasTier1 && hasTier2 ? "（含优质、稀有娃娃）" : hasTier2 ? "（含稀有娃娃）" : hasTier1 ? "（含优质娃娃）" : string.Empty;
+            string title = $"入仓 +{dolls.Count} 只{suffix}";
+            Color accent = maxTier >= 2 ? GalleryUI.Strawberry : maxTier == 1 ? GalleryUI.Sky : GalleryUI.Mint;
+            LastCollectTier = maxTier; LastCollectTitle = title; LastCollectAccent = accent;
+            _pulseTier = maxTier;
+            _entryPulseSeconds = maxTier >= 2 ? 0.90f : maxTier == 1 ? 0.72f : 0.55f;
+            LastCollectPulseDuration = _entryPulseSeconds;
+            ShowToast(title, accent);
+            // 徽标/高亮随 RefreshHUD 更新；同时从传送门飞 token 到右下角 BoxEntry 并触发脉冲（普通/优质/稀有在 SpawnFlyTokens/RefreshEntryVisual 中区分）。
             TriggerEntryPulse(1f);
-            if (_safeRoot != null && _safeRoot.gameObject.activeInHierarchy) SpawnFlyTokens(dolls.Count);
+            int spawned = _safeRoot != null && _safeRoot.gameObject.activeInHierarchy ? SpawnFlyTokens(dolls.Count, maxTier) : 0;
+            LastCollectTokenCount = spawned;
             RefreshEntryVisual();
         }
+        /// <summary>测试入口：按真实入仓路径（OnDollsCollected）模拟一批娃娃入仓，用于验证品质文案/Toast/飞入 token/入口光环脉冲/仓库徽标。</summary>
+        public void NotifyDollsCollectedForTests(List<StashedDoll> dolls) { OnDollsCollected(dolls); }
         private void Update()
         {
             if (_store == null) return;
@@ -185,6 +212,7 @@ namespace CatchDoll.UI
             }
             if (_lastSafeArea != Screen.safeArea || _lastScreen.x != Screen.width || _lastScreen.y != Screen.height) UpdateSafeArea();
             if (Input.GetKeyDown(KeyCode.Escape) && !(_gachaStage != null && _gachaStage.IsOpen)) HandleEscape();
+            if (Input.GetKeyDown(KeyCode.Tab)) HandleTabShortcut();
             UpdateEntryAnimation();
             UpdateFlyTokens();
             UpdateKeyAnimation();
@@ -192,6 +220,20 @@ namespace CatchDoll.UI
             TryStartKeyPresentation();
             LockInputs();
             UpdateDropButtonState();
+        }
+        /// <summary>
+        /// Tab 快捷键：打开共享面板并定位「能力强化」Tab；面板已开则切到「能力强化」（不关闭面板）。
+        /// 仅进行中（_started）且非暂停、非大门开启序列、非 GachaStage、无 confirm/collection/help/audio/victory/settings/藏品详情 等可阻塞弹层时生效；
+        /// 开始页/暂停/大门/其它弹层/gacha 打开时忽略；自由区与抓取区都可用。Esc/关闭按钮负责关闭面板。
+        /// </summary>
+        public void HandleTabShortcut()
+        {
+            if (_boxShopModal == null || !_started || _paused || _gateSequence) return;
+            if (_gachaStage != null && _gachaStage.IsOpen) return;
+            if (Active(_confirmModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal) || Active(_settingsModal)) return;
+            if (_collectionDetail != null && _collectionDetail.IsOpen) return;
+            if (Active(_boxShopModal)) { SetBoxShopTab(1); return; }
+            SetBoxShopOpen(true, 1);
         }
         /// <summary>
         /// ESC 键（真实键盘与验收脚本共用）：按弹层优先级关闭最上层，否则暂停/继续。
@@ -884,7 +926,7 @@ namespace CatchDoll.UI
             if (label != null) label.color = labelColor;
         }
 
-        // ============================ 右下角双入口 & 入仓飞入 ============================
+        // ============================ 右下角单入口 & 入仓飞入 ============================
 
         /// <summary>居中锚定的小图标（可复用于入口光晕/星屑/token）。</summary>
         private static Image FlyImage(Transform parent, string name, Sprite sprite, Color color, float size)
@@ -900,38 +942,56 @@ namespace CatchDoll.UI
             _entryPulse = Mathf.Max(_entryPulse, Mathf.Clamp01(strength));
             RefreshEntryVisual();
         }
-        /// <summary>BoxEntry 常驻态：有待开启 → 奶黄/蜜桃高亮呼吸 + 亮徽标；入仓/到达时脉冲放大与光环扩散。ShopEntry 低调常亮。</summary>
+        /// <summary>
+        /// BoxEntry 常驻态：有待开启 → 奶黄/蜜桃高亮呼吸 + 亮徽标；入仓/到达时脉冲放大、光环扩散，并按最近一批品质变色（仅脉冲期间）：
+        /// 普通=光晕 Peach/光环 StrawberryLight/放大 0.12；优质=光晕 Sky/光环 Sky/放大 0.16；稀有=光晕 Strawberry/光环 Butter/放大 0.20 + 外圈 StrawberryLight 扩散。
+        /// 脉冲结束（_entryPulse→0）回常驻（Peach/StrawberryLight）；入口只保留礼盒一个（ShopEntry 已合并）。
+        /// </summary>
         private void RefreshEntryVisual()
         {
             bool hot = _pendingDolls > 0;
             float breath = hot ? 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 2.2f) : 0f;
             float pulse = _entryPulse;
+            int pt = _pulseTier;
+            bool pulsing = pulse > 0.001f;
+            Color glowCol = pulsing && pt == 2 ? GalleryUI.Strawberry : (pulsing && pt == 1 ? GalleryUI.Sky : GalleryUI.Peach);
+            Color ringCol = pulsing && pt == 2 ? GalleryUI.Butter : (pulsing && pt == 1 ? GalleryUI.Sky : GalleryUI.StrawberryLight);
+            float glowPulse = pt == 2 ? 0.64f : pt == 1 ? 0.56f : 0.48f;
+            float scaleGain = pt == 2 ? 0.20f : pt == 1 ? 0.16f : 0.12f;
             if (_boxGlow != null)
-                _boxGlow.color = new Color(GalleryUI.Peach.r, GalleryUI.Peach.g, GalleryUI.Peach.b, hot ? 0.34f + 0.12f * breath + 0.48f * pulse : 0f);
+                _boxGlow.color = new Color(glowCol.r, glowCol.g, glowCol.b, hot ? Mathf.Clamp01(0.34f + 0.12f * breath + glowPulse * pulse) : 0f);
             if (_boxRing != null)
             {
-                _boxRing.color = new Color(GalleryUI.StrawberryLight.r, GalleryUI.StrawberryLight.g, GalleryUI.StrawberryLight.b, 0.82f * pulse);
-                // 待机只轻微外扩（1.22x），避免两个入口的几何边界互相压到；入仓脉冲时回到 1x 再收束。
-                _boxRing.rectTransform.localScale = Vector3.one * (1f + (1f - pulse) * 0.22f);
+                _boxRing.color = new Color(ringCol.r, ringCol.g, ringCol.b, (pt == 2 ? 0.92f : 0.82f) * pulse);
+                // 待机只轻微外扩（1.22x）；入仓脉冲时回到 1x 再收束（稀有扩得更开）。
+                _boxRing.rectTransform.localScale = Vector3.one * (1f + (1f - pulse) * (pt == 2 ? 0.30f : 0.22f));
+            }
+            if (_boxRingOuter != null)
+            {
+                // 稀有多一圈外扩光环（普通/优质/常驻 alpha=0）。
+                bool rarePulse = pt == 2 && pulsing;
+                _boxRingOuter.color = new Color(GalleryUI.StrawberryLight.r, GalleryUI.StrawberryLight.g, GalleryUI.StrawberryLight.b, rarePulse ? 0.55f * pulse : 0f);
+                _boxRingOuter.rectTransform.localScale = Vector3.one * (1f + (1f - pulse) * 0.45f);
             }
             if (_boxEntryRt != null)
             {
-                float s = 1f + 0.12f * pulse;
+                float s = 1f + scaleGain * pulse;
                 _boxEntryRt.localScale = new Vector3(s, s, 1f);
             }
             if (_boxMedallion != null) _boxMedallion.color = hot ? Color.Lerp(GalleryUI.CreamWhite, GalleryUI.Butter, 0.52f + 0.28f * breath) : GalleryUI.CreamWhite;
             if (_boxBadgeBg != null) _boxBadgeBg.color = hot ? GalleryUI.Strawberry : GalleryUI.PinkMid;
             if (_boxBadgeText != null) _boxBadgeText.color = hot ? GalleryUI.CreamWhite : GalleryUI.CocoaSoft;
-            // 入口标签统一奶油白字（深可可胶囊底上的浅色字；待开启高亮只改徽标/图标底/光晕，不改字色，保证对比度恒定）。
+            // 入口标签统一奶油白字（深可可胶囊底上的浅色字；待开启/脉冲只改徽标/图标底/光晕/光环，不改字色，保证对比度恒定）。
             if (_boxLabel != null) _boxLabel.color = GalleryUI.Cream;
-            if (_shopGlow != null) _shopGlow.color = new Color(GalleryUI.Butter.r, GalleryUI.Butter.g, GalleryUI.Butter.b, 0.40f);
-            if (_shopMedallion != null) _shopMedallion.color = GalleryUI.CreamWhite;
-            if (_shopLabel != null) _shopLabel.color = GalleryUI.Cream;
         }
         private void UpdateEntryAnimation()
         {
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-            if (_entryPulse > 0f) _entryPulse = Mathf.Max(0f, _entryPulse - dt / 0.55f);
+            if (_entryPulse > 0f)
+            {
+                _entryPulse = Mathf.Max(0f, _entryPulse - dt / Mathf.Max(0.01f, _entryPulseSeconds));
+                if (_entryPulse <= 0f) _pulseTier = 0;
+            }
             RefreshEntryVisual();
         }
         /// <summary>传送门世界点 → 画布坐标；无相机/无传送门/离屏时 fallback 画布中心。</summary>
@@ -967,33 +1027,61 @@ namespace CatchDoll.UI
             }
             return _portalTransform;
         }
-        private void SpawnFlyTokens(int count)
+        /// <summary>
+        /// 入仓飞入 token（返回实际生成数量）：从传送门（或画布中心 fallback）飞向 BoxEntry；按品质区分：
+        /// 普通=奶油金币(34,圆)+Butter 光晕 76，数量 clamp(1..4)，44px 根，delay .07/时长 .72+i*.04；
+        /// 优质=暖金金币(38)+Sky 光晕 86，数量 clamp(count+1, 2..5)，48px 根，略快略大；
+        /// 稀有=金色星形(46)+草莓内星(32)+Butter/Cream 星光(TokenSparkle/TokenSparkle2)+StrawberryLight 光晕 100，数量 clamp(count+3, 5..6)，52px 根，最慢最盛大。
+        /// </summary>
+        private int SpawnFlyTokens(int count, int tier)
         {
-            if (_flyLayer == null || _boxEntryRt == null) return;
+            if (_flyLayer == null || _boxEntryRt == null) return 0;
             Vector2 start = ResolveTokenStart();
             // 入口图标中心：BoxEntry 以中心为 pivot，位置不受脉冲缩放影响。
             Vector2 target = _flyLayer.InverseTransformPoint(_boxEntryRt.position);
-            int n = Mathf.Clamp(count, 1, 4);
+            int n = tier == 2 ? Mathf.Clamp(count + 3, 5, 6) : tier == 1 ? Mathf.Clamp(count + 1, 2, 5) : Mathf.Clamp(count, 1, 4);
+            float rootSize = tier == 2 ? 52f : tier == 1 ? 48f : 44f;
+            float glowSize = tier == 2 ? 100f : tier == 1 ? 86f : 76f;
+            float coinSize = tier == 2 ? 46f : tier == 1 ? 38f : 34f;
+            float innerSize = tier == 2 ? 32f : tier == 1 ? 27f : 25f;
+            float starFont = tier == 2 ? 20f : tier == 1 ? 17f : 16f;
+            float starBox = tier == 2 ? 38f : tier == 1 ? 34f : 30f;
+            Color glowCol = tier == 2 ? GalleryUI.A(GalleryUI.StrawberryLight, 0.78f) : tier == 1 ? GalleryUI.A(GalleryUI.Sky, 0.74f) : GalleryUI.A(GalleryUI.Butter, 0.70f);
+            Sprite coinSprite = tier == 2 ? GachaVisualStyle.Star : GachaVisualStyle.Circle;
+            Sprite innerSprite = tier == 2 ? GachaVisualStyle.Star : GachaVisualStyle.Circle;
+            Color innerCol = tier == 2 ? GalleryUI.Strawberry : GalleryUI.CreamWhite;
+            Color starCol = tier == 2 ? GalleryUI.CreamWhite : tier == 1 ? GalleryUI.Sky : GalleryUI.StrawberryDeep;
+            float spreadStep = tier == 2 ? 30f : tier == 1 ? 28f : 26f;
+            float delayStep = tier == 2 ? 0.055f : tier == 1 ? 0.06f : 0.07f;
+            float baseDur = tier == 2 ? 0.82f : tier == 1 ? 0.78f : 0.72f;
             for (int i = 0; i < n; i++)
             {
                 var rt = GalleryUI.Node(_flyLayer, "FlyToken");
                 rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = new Vector2(44f, 44f); rt.anchoredPosition = start;
+                rt.sizeDelta = new Vector2(rootSize, rootSize); rt.anchoredPosition = start;
                 var group = rt.gameObject.AddComponent<CanvasGroup>(); group.alpha = 0f; group.blocksRaycasts = false; group.interactable = false;
-                FlyImage(rt, "TokenGlow", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.Butter, 0.70f), 76f);
-                FlyImage(rt, "TokenCoin", GachaVisualStyle.Circle, GalleryUI.Butter, 34f);
-                FlyImage(rt, "TokenInner", GachaVisualStyle.Circle, GalleryUI.CreamWhite, 25f);
-                var star = GalleryUI.Text(rt, "TokenStar", "★", 16, GalleryUI.StrawberryDeep, TextAlignmentOptions.Center, false, false);
+                FlyImage(rt, "TokenGlow", GachaVisualStyle.Disc, glowCol, glowSize);
+                FlyImage(rt, "TokenCoin", coinSprite, GalleryUI.Butter, coinSize);
+                FlyImage(rt, "TokenInner", innerSprite, innerCol, innerSize);
+                if (tier == 2)
+                {
+                    var sparkle = FlyImage(rt, "TokenSparkle", GachaVisualStyle.Star, GalleryUI.Butter, 22f);
+                    sparkle.rectTransform.anchoredPosition = new Vector2(20f, 17f);
+                    var sparkle2 = FlyImage(rt, "TokenSparkle2", GachaVisualStyle.Star, GalleryUI.CreamWhite, 14f);
+                    sparkle2.rectTransform.anchoredPosition = new Vector2(-19f, -15f);
+                }
+                var star = GalleryUI.Text(rt, "TokenStar", "★", starFont, starCol, TextAlignmentOptions.Center, false, false);
                 var srt = star.rectTransform; srt.anchorMin = srt.anchorMax = new Vector2(0.5f, 0.5f); srt.pivot = new Vector2(0.5f, 0.5f);
-                srt.sizeDelta = new Vector2(30f, 30f); srt.anchoredPosition = new Vector2(0f, 1f);
+                srt.sizeDelta = new Vector2(starBox, starBox); srt.anchoredPosition = new Vector2(0f, 1f);
                 float spread = i - (n - 1) * 0.5f;
-                Vector2 p0 = start + new Vector2(spread * 26f, (i % 2) * 16f);
+                Vector2 p0 = start + new Vector2(spread * spreadStep, (i % 2) * (tier == 2 ? 18f : 16f));
                 Vector2 p3 = target;
                 float lift = Mathf.Clamp(Mathf.Abs(p3.x - p0.x) * 0.22f, 80f, 200f);
-                Vector2 p1 = new Vector2(Mathf.Lerp(p0.x, p3.x, 0.22f) + spread * 44f, p0.y + lift);
+                Vector2 p1 = new Vector2(Mathf.Lerp(p0.x, p3.x, 0.22f) + spread * (tier == 2 ? 52f : 44f), p0.y + lift);
                 Vector2 p2 = new Vector2(Mathf.Lerp(p0.x, p3.x, 0.78f) - spread * 30f, p3.y + lift * 0.42f);
-                _flyTokens.Add(new FlyToken { rt = rt, group = group, p0 = p0, p1 = p1, p2 = p2, p3 = p3, age = 0f, delay = i * 0.07f, duration = 0.72f + i * 0.04f, spin = i % 2 == 0 ? 1f : -1f });
+                _flyTokens.Add(new FlyToken { rt = rt, group = group, p0 = p0, p1 = p1, p2 = p2, p3 = p3, age = 0f, delay = i * delayStep, duration = baseDur + i * (tier == 2 ? 0.035f : 0.04f), spin = i % 2 == 0 ? 1f : -1f, tier = tier });
             }
+            return n;
         }
         private void UpdateFlyTokens()
         {
@@ -1016,7 +1104,10 @@ namespace CatchDoll.UI
                 {
                     Destroy(token.rt.gameObject);
                     _flyTokens.RemoveAt(i);
-                    TriggerEntryPulse(0.9f);
+                    // 到点脉冲按该 token 的品质：普通沿用 0.9，优质/稀有更强（1.0）；脉冲时长/配色按品质。
+                    if (token.tier > _pulseTier) _pulseTier = token.tier;
+                    _entryPulseSeconds = token.tier >= 2 ? 0.90f : token.tier == 1 ? 0.72f : 0.55f;
+                    TriggerEntryPulse(token.tier == 0 ? 0.9f : 1f);
                 }
             }
         }
@@ -1426,17 +1517,18 @@ namespace CatchDoll.UI
         }
         private void BuildHelp()
         {
-            // 操作说明：键位/图标 + 一句短描述（2 列 × 4 行），描述 21、键字/标签 ≥20，无长句/小字；关闭/ESC/层级行为不变。
-            // 左列：WASD→移动、鼠标图标→环视、拖拽图标→转动视角、滚轮图标→缩放；右列：F→接管/退出操控台、空格→下爪/停止、C→切换视角、ESC→暂停/继续。
-            // 「开盒/商店」整项已去掉（入口图标常驻右下角 HUD，帮助只讲操作键位）。
+            // 操作说明：键位/图标 + 一句短描述（2 列 × 5 行，9 格）；描述 21、键字/标签 ≥20，无长句/小字；关闭/ESC/层级行为不变。
+            // 行0：WASD→移动、F→接管/退出操控台；行1：鼠标→环视、空格→下爪/停止；行2：拖拽→转动视角、C→切换视角；
+            // 行3：滚轮→缩放、ESC→暂停/继续；行4：Tab→打开商店（第 9 格，左列；入口合并后礼盒打开「打开娃娃」、Tab 打开「能力强化」）。
             var sheet = Modal(_menuRoot, "HelpModal", out _helpModal, "操作说明"); ModalClose(sheet, () => SetHelpOpen(false));
             float[] colX0 = { 0.045f, 0.515f };
-            float[] rowTop = { 0.812f, 0.624f, 0.436f, 0.248f };
-            const float rowH = 0.155f, colW = 0.44f;
-            for (int r = 0; r < 4; r++)
+            float[] rowTop = { 0.812f, 0.672f, 0.532f, 0.392f, 0.252f };
+            const float rowH = 0.125f, colW = 0.44f;
+            for (int r = 0; r < 5; r++)
             for (int c = 0; c < 2; c++)
             {
                 int index = r * 2 + c;
+                if (index > 8) continue;
                 var cell = GalleryUI.Panel(sheet, "HelpCell_" + index, GalleryUI.A(GalleryUI.PinkSoft, 0.50f));
                 GalleryUI.Place(cell.rectTransform, colX0[c], rowTop[r] - rowH, colX0[c] + colW, rowTop[r]);
                 cell.raycastTarget = false;
@@ -1477,9 +1569,13 @@ namespace CatchDoll.UI
                         AddHelpGlyph(keys, "KeyWheel", GachaVisualStyle.WheelIcon, "滚轮", 0f, GalleryUI.Cocoa);
                         desc = "缩放";
                         break;
-                    default: // ESC → 暂停 / 继续
+                    case 7: // ESC → 暂停 / 继续
                         AddKeycap(keys, "KeyEsc", "ESC", 72f, 46f, 0f, 20f, GalleryUI.StrawberryDeep);
                         desc = "暂停 / 继续";
+                        break;
+                    default: // Tab → 打开商店（能力强化 Tab）
+                        AddKeycap(keys, "KeyTab", "Tab", 72f, 46f, 0f, 20f, GalleryUI.StrawberryDeep);
+                        desc = "打开商店";
                         break;
                 }
                 var descText = GalleryUI.Text(cell.transform, "Desc_" + index, desc, 21, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, false, false);
@@ -1675,21 +1771,24 @@ namespace CatchDoll.UI
             _dropKeyCap = keyCap.gameObject; _dropKeyCapImage = keyCap;
             var keyHint = GalleryUI.Text(keyCap.transform, "KeyHint", "空格", 16, GalleryUI.A(GalleryUI.Cocoa, 0.80f), TextAlignmentOptions.Center, false, false); GalleryUI.Stretch(keyHint.rectTransform, 2, 0, 2, 0); _dropKeyHint = keyHint;
         }
-        /// <summary>右下角两个独立入口：BoxEntry（开盒·礼盒+徽标）与 ShopEntry（商店·购物袋）。固定像素锚在右下角，不随宽高比拉伸。</summary>
+        /// <summary>
+        /// 右下角单入口：仅 BoxEntry（礼盒 + 徽标 + 待开启高亮 + 入仓飞入）；ShopEntry/购物车入口已合并移除。
+        /// 点击礼盒打开共享面板「打开娃娃」Tab；Tab 键切到「能力强化」Tab。固定像素锚在右下角，不随宽高比拉伸。
+        /// </summary>
         private void BuildEntryDock()
         {
             _entryDock = GalleryUI.Node(_safeRoot, "EntryDock");
             _entryDock.anchorMin = _entryDock.anchorMax = new Vector2(1f, 0f);
             _entryDock.pivot = new Vector2(1f, 0f);
             _entryDock.anchoredPosition = new Vector2(-18f, 14f);
-            // 加宽到 324：两图标中心相距 180，发光/光环/徽标的几何边界（含脉冲）也不重叠。
-            _entryDock.sizeDelta = new Vector2(324f, 164f);
+            // 单入口：EntryDock 200×164；礼盒中心 (-100,-60)（112 宽）；标签胶囊 172×32 居中 (-100,-137)，在图标正下方 5px。
+            _entryDock.sizeDelta = new Vector2(200f, 164f);
 
-            // ---------- BoxEntry（右）：礼盒 + 徽标 + 待开启高亮 + 飞入 token ----------
+            // ---------- BoxEntry（唯一入口）：礼盒 + 徽标 + 待开启高亮 + 飞入 token ----------
             _boxEntryRt = GalleryUI.Node(_entryDock, "BoxEntry");
             _boxEntryRt.anchorMin = _boxEntryRt.anchorMax = new Vector2(1f, 1f);
             _boxEntryRt.pivot = new Vector2(0.5f, 0.5f);
-            _boxEntryRt.anchoredPosition = new Vector2(-72f, -60f);
+            _boxEntryRt.anchoredPosition = new Vector2(-100f, -60f);
             _boxEntryRt.sizeDelta = new Vector2(112f, 112f);
             var boxHit = _boxEntryRt.gameObject.AddComponent<Image>(); boxHit.color = new Color(0f, 0f, 0f, 0f); boxHit.raycastTarget = true;
             _boxEntryButton = _boxEntryRt.gameObject.AddComponent<Button>();
@@ -1697,6 +1796,9 @@ namespace CatchDoll.UI
             _boxEntryButton.onClick.AddListener(() => SetBoxShopOpen(true, 0));
             _boxGlow = FlyImage(_boxEntryRt, "BoxGlow", GachaVisualStyle.Disc, Color.white, 156f);
             _boxRing = FlyImage(_boxEntryRt, "BoxRing", GachaVisualStyle.Ring, Color.white, 124f); _boxRing.preserveAspect = true;
+            // 稀有多一圈外扩光环（常驻/普通/优质 alpha=0；稀有脉冲时由 RefreshEntryVisual 点亮并扩散）。
+            _boxRingOuter = FlyImage(_boxEntryRt, "BoxRingOuter", GachaVisualStyle.Ring, Color.white, 150f); _boxRingOuter.preserveAspect = true;
+            _boxRingOuter.color = new Color(GalleryUI.StrawberryLight.r, GalleryUI.StrawberryLight.g, GalleryUI.StrawberryLight.b, 0f);
             _boxMedallion = GalleryUI.Panel(_boxEntryRt, "BoxMedallion", GalleryUI.CreamWhite);
             var bmr = _boxMedallion.rectTransform; bmr.anchorMin = bmr.anchorMax = new Vector2(0.5f, 0.5f); bmr.pivot = new Vector2(0.5f, 0.5f); bmr.sizeDelta = new Vector2(104f, 104f); bmr.anchoredPosition = Vector2.zero;
             _boxMedallion.raycastTarget = false;
@@ -1706,36 +1808,14 @@ namespace CatchDoll.UI
             bb.anchoredPosition = new Vector2(-6f, -4f); bb.sizeDelta = new Vector2(58f, 32f);
             _boxBadgeText = GalleryUI.Number(_boxBadgeBg.transform, "BoxBadgeText", "0", 18, GalleryUI.CreamWhite, TextAlignmentOptions.Center, false);
             GalleryUI.Stretch(_boxBadgeText.rectTransform, 4, 0, 4, 0);
-            // 入口标签：深可可圆角胶囊底（Cocoa #4B3630, α0.90）+ 奶油白字（Cream #FFF7EE, KuaiLe 20），保证奶油/木/暗背景下都清晰；
-            // 底/字都不接收射线（不挡入口点击），位于图标正下方（中心 y=-137，避开图标命中区 y≈-4..-116），1920/1024 不溢出。
+            // 入口标签：深可可圆角胶囊底（Cocoa #4B3630, α0.90）+ 奶油白字（Cream #FFF7EE, KuaiLe 20）「按Tab打开商店」；
+            // 胶囊加宽到 172×32（容纳 8 字/不溢出）；底/字不接射线（不挡入口点击），位于图标正下方（中心 y=-137），1920/1024 都在画布内。
             _boxLabelBg = GalleryUI.Panel(_entryDock, "BoxEntryLabelBg", GalleryUI.A(GalleryUI.Cocoa, 0.90f), false, true);
             var blb = _boxLabelBg.rectTransform; blb.anchorMin = blb.anchorMax = new Vector2(1f, 1f); blb.pivot = new Vector2(0.5f, 0.5f);
-            blb.anchoredPosition = new Vector2(-72f, -137f); blb.sizeDelta = new Vector2(96f, 30f);
-            _boxLabel = GalleryUI.Text(_entryDock, "BoxEntryLabel", "开盒", 20, GalleryUI.Cream, TextAlignmentOptions.Center, true, false);
+            blb.anchoredPosition = new Vector2(-100f, -137f); blb.sizeDelta = new Vector2(172f, 32f);
+            _boxLabel = GalleryUI.Text(_entryDock, "BoxEntryLabel", "按Tab打开商店", 20, GalleryUI.Cream, TextAlignmentOptions.Center, true, false);
             var bl = _boxLabel.rectTransform; bl.anchorMin = bl.anchorMax = new Vector2(1f, 1f); bl.pivot = new Vector2(0.5f, 0.5f);
-            bl.anchoredPosition = new Vector2(-72f, -137f); bl.sizeDelta = new Vector2(96f, 30f);
-
-            // ---------- ShopEntry（左）：可爱购物袋，低调常亮 ----------
-            _shopEntryRt = GalleryUI.Node(_entryDock, "ShopEntry");
-            _shopEntryRt.anchorMin = _shopEntryRt.anchorMax = new Vector2(0f, 1f);
-            _shopEntryRt.pivot = new Vector2(0.5f, 0.5f);
-            _shopEntryRt.anchoredPosition = new Vector2(72f, -60f);
-            _shopEntryRt.sizeDelta = new Vector2(112f, 112f);
-            var shopHit = _shopEntryRt.gameObject.AddComponent<Image>(); shopHit.color = new Color(0f, 0f, 0f, 0f); shopHit.raycastTarget = true;
-            _shopEntryButton = _shopEntryRt.gameObject.AddComponent<Button>();
-            _shopEntryButton.targetGraphic = shopHit; _shopEntryButton.transition = Selectable.Transition.None;
-            _shopEntryButton.onClick.AddListener(() => SetBoxShopOpen(true, 1));
-            _shopGlow = FlyImage(_shopEntryRt, "ShopGlow", GachaVisualStyle.Disc, Color.white, 152f);
-            _shopMedallion = GalleryUI.Panel(_shopEntryRt, "ShopMedallion", GalleryUI.CreamWhite);
-            var smr = _shopMedallion.rectTransform; smr.anchorMin = smr.anchorMax = new Vector2(0.5f, 0.5f); smr.pivot = new Vector2(0.5f, 0.5f); smr.sizeDelta = new Vector2(104f, 104f); smr.anchoredPosition = Vector2.zero;
-            _shopMedallion.raycastTarget = false;
-            _shopIcon = FlyImage(_shopMedallion.transform, "ShopIcon", GachaVisualStyle.ShopIcon, Color.white, 82f); _shopIcon.preserveAspect = true;
-            _shopLabelBg = GalleryUI.Panel(_entryDock, "ShopEntryLabelBg", GalleryUI.A(GalleryUI.Cocoa, 0.90f), false, true);
-            var slb = _shopLabelBg.rectTransform; slb.anchorMin = slb.anchorMax = new Vector2(0f, 1f); slb.pivot = new Vector2(0.5f, 0.5f);
-            slb.anchoredPosition = new Vector2(72f, -137f); slb.sizeDelta = new Vector2(96f, 30f);
-            _shopLabel = GalleryUI.Text(_entryDock, "ShopEntryLabel", "商店", 20, GalleryUI.Cream, TextAlignmentOptions.Center, true, false);
-            var sl = _shopLabel.rectTransform; sl.anchorMin = sl.anchorMax = new Vector2(0f, 1f); sl.pivot = new Vector2(0.5f, 0.5f);
-            sl.anchoredPosition = new Vector2(72f, -137f); sl.sizeDelta = new Vector2(96f, 30f);
+            bl.anchoredPosition = new Vector2(-100f, -137f); bl.sizeDelta = new Vector2(172f, 32f);
         }
         /// <summary>
         /// 1 亿钥匙槽 KeyBadge：左下「手里」位置（摇杆右侧、下爪左侧、入口左侧；1920/1024 不重叠），
@@ -1789,13 +1869,13 @@ namespace CatchDoll.UI
             var sheet = GalleryUI.Panel(frame.transform, "SheetBody", GalleryUI.CreamWhite, true);
             GalleryUI.Stretch(sheet.rectTransform, 4, 4, 4, 4);
 
-            // 顶部 Tab 一栏：开盒 / 商店（共享面板，点击入口时定位到对应 Tab，仍可自由切换）。
-            _tabOpenButton = GalleryUI.Button(sheet.transform, "TabOpen", "开盒", false, 28, true);
-            GalleryUI.Place((RectTransform)_tabOpenButton.transform, 0.035f, 0.888f, 0.20f, 0.968f);
+            // 顶部 Tab 一栏：打开娃娃 / 能力强化（点击右下礼盒定位「打开娃娃」；Tab 快捷键定位「能力强化」；仍可自由切换）。
+            _tabOpenButton = GalleryUI.Button(sheet.transform, "TabOpen", "打开娃娃", false, 28, true);
+            GalleryUI.Place((RectTransform)_tabOpenButton.transform, 0.035f, 0.888f, 0.215f, 0.968f);
             _tabOpenText = _tabOpenButton.GetComponentInChildren<TMP_Text>();
             _tabOpenButton.onClick.AddListener(() => SetBoxShopTab(0));
-            _tabShopButton = GalleryUI.Button(sheet.transform, "TabShop", "商店", false, 28, true);
-            GalleryUI.Place((RectTransform)_tabShopButton.transform, 0.21f, 0.888f, 0.375f, 0.968f);
+            _tabShopButton = GalleryUI.Button(sheet.transform, "TabShop", "能力强化", false, 28, true);
+            GalleryUI.Place((RectTransform)_tabShopButton.transform, 0.23f, 0.888f, 0.41f, 0.968f);
             _tabShopText = _tabShopButton.GetComponentInChildren<TMP_Text>();
             _tabShopButton.onClick.AddListener(() => SetBoxShopTab(1));
             _boxShopCloseButton = GalleryUI.Button(sheet.transform, "BoxShopClose", "关闭", false, 20, true);
@@ -2019,9 +2099,10 @@ namespace CatchDoll.UI
             }
             bool noTagline = top != null && top.Find("TopTagline") == null;
             lines.Add(top != null && topButtons == 0 && topExtra.Length == 0 && noTagline ? "PASS 顶栏仅品牌/资金/目标（无按钮/无副题/无旧入口）" : "FAIL 顶栏异常:" + topExtra + (noTagline ? "" : " 副题残留"));
-            lines.Add(_boxEntryButton != null && _shopEntryButton != null && _boxBadgeText != null && _entryDock != null && _boxLabelBg != null && _shopLabelBg != null && _boxLabel != null && _shopLabel != null
-                ? $"PASS 右下角双入口 BoxEntry/ShopEntry 徽标={_boxBadgeText.text} 待开启={_pendingDolls} 高亮={(_pendingDolls > 0)} Box={(_boxEntryButton.interactable ? "可点" : "禁用")} Shop={(_shopEntryButton.interactable ? "可点" : "禁用")} 标签底=深可可圆角/奶油字"
-                : "FAIL 缺少右下角双入口 BoxEntry/ShopEntry 或标签底");
+            bool noShopEntry = _entryDock != null && !HasDescendant(_entryDock.transform, "ShopEntry") && !HasDescendant(_entryDock.transform, "ShopEntryLabel") && !HasDescendant(_entryDock.transform, "ShopEntryLabelBg") && !HasDescendant(_entryDock.transform, "ShopIcon");
+            lines.Add(_boxEntryButton != null && _boxBadgeText != null && _entryDock != null && _boxLabelBg != null && _boxLabel != null && noShopEntry && _boxLabel.text == "按Tab打开商店"
+                ? $"PASS 右下角单入口 BoxEntry（礼盒；无 ShopEntry/购物车入口）徽标={_boxBadgeText.text} 待开启={_pendingDolls} 高亮={(_pendingDolls > 0)} 可点={(_boxEntryButton.interactable ? "是" : "否")} 标签=深可可圆角/奶油字「按Tab打开商店」"
+                : "FAIL 缺少右下角单入口 BoxEntry 或标签/残留 ShopEntry");
             bool noBrand = _boxShopModal == null || !HasDescendant(_boxShopModal.transform, "BoxShopBrand");
             string openStateText = "";
             if (_open1 != null && _open10 != null && _open100 != null)
@@ -2032,9 +2113,10 @@ namespace CatchDoll.UI
                     + " 十连=" + (_open10.interactable ? "亮" : "暗") + " α=" + (_open1Group != null ? _open1Group.alpha.ToString("F2") : "?") + "/" + (_open10Group != null ? _open10Group.alpha.ToString("F2") : "?") + "/" + (_open100Group != null ? _open100Group.alpha.ToString("F2") : "?");
             }
             bool openUiOk = _boxShopModal != null && _tabOpenButton != null && _tabShopButton != null && _openTabContent != null && _shopTabContent != null
-                && _open1 != null && _open10 != null && _open100 != null && _open1Group != null && _open10Group != null && _open100Group != null;
+                && _open1 != null && _open10 != null && _open100 != null && _open1Group != null && _open10Group != null && _open100Group != null
+                && _tabOpenText != null && _tabOpenText.text == "打开娃娃" && _tabShopText != null && _tabShopText.text == "能力强化";
             lines.Add(openUiOk
-                ? $"PASS 双Tab面板 打开={Active(_boxShopModal)} 当前Tab={(_boxShopTab == 0 ? "开盒" : "商店")} 开盒按钮={openStateText}（全开=一次开完仓库全部，当前待开启={_pendingDolls}） 品牌小字={(noBrand ? "无" : "残留")}"
+                ? $"PASS 双Tab面板 打开={Active(_boxShopModal)} 当前Tab={(_boxShopTab == 0 ? "打开娃娃" : "能力强化")} Tab文案={(_tabOpenText != null ? _tabOpenText.text : "?")}/{(_tabShopText != null ? _tabShopText.text : "?")} 开盒按钮={openStateText}（全开=一次开完仓库全部，当前待开启={_pendingDolls}） 品牌小字={(noBrand ? "无" : "残留")}"
                 : "FAIL 双Tab面板结构缺失");
             // 商店原地刷新缓存：行只建一次（升级 6 + 道具 2）；每行 Purchase/Tag(升级)/Effect/Price/BuyLabel 引用齐全；内容子物体数==行数；未建时报告尚未构建。
             int expectedShopRows = GameStore.UpgradeDefs.Length + GameStore.ConsumableDefs.Length;
@@ -2097,7 +2179,7 @@ namespace CatchDoll.UI
             lines.Add(_stashEmpty != null && _stashCount != null
                 ? $"PASS 开盒空态/数量切换（待开启={_pendingDolls} 数量={(_stashCount.gameObject.activeSelf ? "显示" : "隐藏")} 空态={(_stashEmpty.activeSelf ? "显示" : "隐藏")} 徽标={(_boxBadgeBg != null && _boxBadgeBg.gameObject.activeSelf ? _boxBadgeText.text : "隐藏")}）"
                 : "FAIL 开盒空态结构缺失");
-            lines.Add(_flyLayer != null && _boxEntryRt != null ? $"PASS 入仓飞行动效层（在飞token={_flyTokens.Count}）" : "FAIL 缺少入仓飞行动效层");
+            lines.Add(_flyLayer != null && _boxEntryRt != null ? $"PASS 入仓飞行动效层（在飞token={_flyTokens.Count} 最近品质={LastCollectTier} 最近文本=「{LastCollectTitle}」 飞入数={LastCollectTokenCount} 脉冲={LastCollectPulseDuration:F2}s）" : "FAIL 缺少入仓飞行动效层");
             bool noReset = _collectionModal != null && !HasDescendant(_collectionModal.transform, "Reset");
             lines.Add(_topRoot != null && _menuRoot != null && _collectionModal != null && _collectionModal.transform.parent == _menuRoot && noReset ? "PASS 图鉴挂在暂停菜单层（关闭回暂停；无重新开始按钮）" : "FAIL 图鉴层级/按钮异常");
             lines.Add(_helpModal != null && !HasDescendant(_helpModal.transform, "Reset") ? "PASS 操作说明面板无冗余重置入口" : "FAIL 操作说明面板结构异常");
@@ -2110,10 +2192,11 @@ namespace CatchDoll.UI
                     else if (img.name == "KeyWheel") helpWheel = img;
                 }
             bool helpKeyOk = _helpModal != null && HasDescendant(_helpModal.transform, "KeyW") && HasDescendant(_helpModal.transform, "KeyA") && HasDescendant(_helpModal.transform, "KeyS") && HasDescendant(_helpModal.transform, "KeyD")
-                && HasDescendant(_helpModal.transform, "KeyF") && HasDescendant(_helpModal.transform, "KeySpace") && HasDescendant(_helpModal.transform, "KeyC") && HasDescendant(_helpModal.transform, "KeyEsc")
+                && HasDescendant(_helpModal.transform, "KeyF") && HasDescendant(_helpModal.transform, "KeySpace") && HasDescendant(_helpModal.transform, "KeyC") && HasDescendant(_helpModal.transform, "KeyEsc") && HasDescendant(_helpModal.transform, "KeyTab")
+                && HasDescendant(_helpModal.transform, "HelpCell_8") && !HasDescendant(_helpModal.transform, "HelpCell_9")
                 && helpMouse != null && helpMouse.sprite == GachaVisualStyle.MouseIcon && helpDrag != null && helpDrag.sprite == GachaVisualStyle.DragIcon && helpWheel != null && helpWheel.sprite == GachaVisualStyle.WheelIcon
                 && !HasDescendant(_helpModal.transform, "BoxIcon") && !HasDescendant(_helpModal.transform, "ShopIcon");
-            lines.Add(helpKeyOk ? "PASS 操作说明键位表：WASD/F/空格/C/ESC 键帽 + 鼠标/拖拽/滚轮图标 + 短描述（无开盒/商店项）" : "FAIL 操作说明键位表缺少键帽/图标或残留开盒/商店项");
+            lines.Add(helpKeyOk ? "PASS 操作说明键位表：WASD/F/空格/C/ESC/Tab 键帽 + 鼠标/拖拽/滚轮图标 + 短描述（9 格；Tab→打开商店；无开盒/商店图标项）" : "FAIL 操作说明键位表缺少键帽/图标或残留开盒/商店项");
             // 开始页：无操作提示（无 ControlsBar/Controls），开始游戏/设置/退出游戏三按钮；设置菜单=操作说明/音效设置/关闭（无内联滑条）；
             // 层级：开始页 < 设置 < 操作说明 < 音效设置（关闭/ESC 按层返回）。
             bool startUiOk = _startMenu != null && _startGameButton != null && _startSettingsButton != null && _startQuitButton != null
@@ -2124,11 +2207,11 @@ namespace CatchDoll.UI
                 && _helpModal != null && _audioModal != null && _helpModal.transform.parent == _menuRoot && _audioModal.transform.parent == _menuRoot
                 && _helpModal.transform.GetSiblingIndex() > _settingsModal.transform.GetSiblingIndex() && _audioModal.transform.GetSiblingIndex() > _helpModal.transform.GetSiblingIndex();
             lines.Add(startUiOk ? "PASS 开始页：三按钮（无 ControlsBar/WASD 提示）+ 设置菜单（操作说明/音效设置/关闭，无内联滑条）+ Help/AudioSettingsModal 层级（设置<操作说明<音效设置）" : "FAIL 开始页/设置菜单结构异常");
-            // 自由区 HUD/钥匙槽/商店图标：抓取控件仅在抓取区（进入自由区只隐藏摇杆/下爪）；KeyBadge 结构（KeyIcon+「大门钥匙」）；ShopIcon 为购物车（商店图标）。
+            // 自由区 HUD/钥匙槽：抓取控件仅在抓取区（进入自由区只隐藏摇杆/下爪）；KeyBadge 结构（KeyIcon+「大门钥匙」）；单入口礼盒（ShopEntry 已合并，ShopIcon 不再挂 HUD）。
             bool keyUiOk = _keyBadge != null && _keyIconImage != null && _keyBadgeLabel != null && _keyBadgeLabel.text == "大门钥匙" && _keyIconImage.sprite == GachaVisualStyle.KeyIcon
                 && _keyFlightLayer != null && _movementDock != null && _dropDock != null && _entryDock != null && GachaVisualStyle.KeyIcon != null && GachaVisualStyle.KeyIcon.name == "钥匙图标"
-                && _shopIcon != null && _shopIcon.sprite == GachaVisualStyle.ShopIcon && GachaVisualStyle.ShopIcon != null && GachaVisualStyle.ShopIcon.name == "商店图标";
-            lines.Add(keyUiOk ? "PASS 自由区 HUD/钥匙槽：TopHUD 无按钮、入口/摇杆/下爪/KeyBadge(KeyIcon+「大门钥匙」)/KeyFlightLayer 齐备；ShopIcon=购物车（商店图标）" : "FAIL 自由区 HUD/钥匙槽/商店图标结构异常");
+                && noShopEntry && _boxLabel != null && _boxLabel.text == "按Tab打开商店";
+            lines.Add(keyUiOk ? "PASS 自由区 HUD/钥匙槽：TopHUD 无按钮、单入口礼盒/摇杆/下爪/KeyBadge(KeyIcon+「大门钥匙」)/KeyFlightLayer 齐备；入口标签「按Tab打开商店」（ShopIcon 不再挂 HUD）" : "FAIL 自由区 HUD/钥匙槽/入口结构异常");
             bool noKickers = (_startMenu != null && !HasDescendant(_startMenu.transform, "Kicker")) && (_pauseMenu != null && !HasDescendant(_pauseMenu.transform, "PauseKicker"));
             lines.Add(noKickers ? "PASS 开始页/暂停已删除「午夜玻璃珍品店」小字" : "FAIL 开始页或暂停仍有品牌小字");
             foreach (var scroll in new[] { _shopScroll, _collectionScroll })

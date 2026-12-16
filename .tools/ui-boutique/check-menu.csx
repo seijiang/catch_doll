@@ -1,6 +1,6 @@
 // 开始页 / 设置菜单 / 操作说明（从设置打开）/ 嵌套音效设置 / 共用引擎 / 开始游戏 / 开盒按钮（单抽·十连·全开）检查（隔离 HUD，不改正式存档）。
-// 前置：setup-100.csx（建议在 check-run.csx 之后运行）；本脚本自带起始复位，结束时停在抓取区（开盒测试会清空隔离仓库；下一步 check-shop-run 会 ResetSave；check-roam-run 开头会补足 2 只）。
-// 运行方式：可读源；execute_code 运行同目录 check-menu-run.csx（由 make-check-run.py 生成，紧凑版，task-21 约 21.8K 字符）。
+// 前置：setup-100.csx（建议在 check-run.csx 之后运行）；本脚本自带起始复位，结束时停在抓取区（开盒测试会清空隔离仓库；下一步 check-collect-run 会 ResetSave → check-shop-run 再 ResetSave → check-roam-run 开头固定补足 2 只）。
+// 运行方式：可读源；execute_code 运行同目录 check-menu-run.csx（由 make-check-run.py 生成，紧凑版，task-23 约 24.0K 字符）。
 // 覆盖：开始页无操作提示/品牌+tagline/三按钮；设置菜单=操作说明/音效设置/关闭（无内联滑条）；设置→操作说明→关闭/ESC 回设置；
 //       ESC 链 Audio→Help→Settings→开始；设置→音效设置（标题/仅3文本/滑条样式/35/0/恢复/重开读值/关闭返回/ESC 回设置）；
 //       与暂停入口共用引擎；开始游戏进入并恢复 timeScale；
@@ -156,10 +156,62 @@ var helpCloseBtn = helpTf != null ? findDeep(helpTf, "Close") : null;
 var helpCloseButton = helpCloseBtn != null ? helpCloseBtn.GetComponent<UnityEngine.UI.Button>() : null;
 int helpCells = 0; string helpCellNames = "";
 if (helpTf != null) foreach (var t in helpTf.GetComponentsInChildren<UnityEngine.Transform>(true)) if (t.name.StartsWith("HelpCell_")) { helpCells++; helpCellNames += t.name + ","; }
+var helpTabLegend2 = helpTf != null && findDeep(helpTf, "KeyTab") != null ? findDeep(helpTf, "KeyTab").GetComponentInChildren<TMPro.TMP_Text>(true) : null;
+var helpTabDesc2 = helpTf != null ? findText(helpTf, "Desc_8") : null;
 bool helpFromSettings = helpTf != null && helpTf.gameObject.activeInHierarchy && helpTf.GetSiblingIndex() > settingsTf.GetSiblingIndex() && settingsTf.gameObject.activeInHierarchy
     && startDisabled() && !hud.IsPaused && UnityEngine.Time.timeScale == startScale && hud.IsBlockingOverlayOpen
-    && helpCells == 8 && findDeep(helpTf, "KeyW") != null && findDeep(helpTf, "KeyMouse") != null && findDeep(helpTf, "KeyEsc") != null && helpCloseButton != null;
-lines.Add((helpFromSettings ? "PASS" : "FAIL") + " 设置→操作说明：HelpModal 盖在设置之上（键位表 8 格/键帽图标齐全）、设置仍在、开始按钮仍禁点、非暂停/timeScale=0（cells=" + helpCells + "）");
+    && helpCells == 9 && findDeep(helpTf, "KeyW") != null && findDeep(helpTf, "KeyMouse") != null && findDeep(helpTf, "KeyEsc") != null && findDeep(helpTf, "KeyTab") != null
+    && helpTabLegend2 != null && helpTabLegend2.text == "Tab" && helpTabDesc2 != null && helpTabDesc2.text == "打开商店" && helpCloseButton != null;
+lines.Add((helpFromSettings ? "PASS" : "FAIL") + " 设置→操作说明：HelpModal 盖在设置之上（键位表 9 格/键帽图标齐全，含 KeyTab「" + (helpTabLegend2 != null ? helpTabLegend2.text : "?") + "」→「" + (helpTabDesc2 != null ? helpTabDesc2.text : "?") + "」）、设置仍在、开始按钮仍禁点、非暂停/timeScale=0（cells=" + helpCells + "）");
+// 操作说明 9 格布局（2 列×5 行，Tab 为第 9 格在左下）：全在面板内、互不重叠；每格 Desc/Keys 与文字（键帽/标签/描述）都在格内，1920/1024 按比例同一逻辑。
+var helpSheetTf = helpTf != null ? findDeep(helpTf, "SheetBody") : null;
+bool helpLayoutOk = false; string helpLayoutDetail = "";
+if (helpSheetTf != null)
+{
+    var hs = ((UnityEngine.RectTransform)helpSheetTf).rect;
+    // 用世界四角换算到 root 矩形 [0,w]×[0,h]，避免 CalculateRelativeRectTransformBounds 枢轴/居中口径差异。
+    System.Func<UnityEngine.RectTransform, UnityEngine.RectTransform, UnityEngine.Bounds> rel01 = (root, child) =>
+    {
+        var cs = new UnityEngine.Vector3[4]; child.GetWorldCorners(cs);
+        var r = root.rect;
+        var b = new UnityEngine.Bounds();
+        for (int k = 0; k < 4; k++)
+        {
+            var p = root.InverseTransformPoint(cs[k]);
+            p.x -= r.xMin; p.y -= r.yMin;
+            if (k == 0) b = new UnityEngine.Bounds(p, UnityEngine.Vector3.zero); else b.Encapsulate(p);
+        }
+        return b;
+    };
+    var cellBounds = new System.Collections.Generic.List<UnityEngine.Bounds>();
+    bool allIn = true, descIn = true, keyIn = true, textIn = true; string cellBad = "";
+    for (int ci = 0; ci < 9; ci++)
+    {
+        var cTf = findDeep(helpTf, "HelpCell_" + ci);
+        if (cTf == null) { allIn = false; if (cellBad.Length < 40) cellBad += " 缺" + ci; continue; }
+        var cB = rel01(helpSheetTf as UnityEngine.RectTransform, cTf as UnityEngine.RectTransform);
+        cellBounds.Add(cB);
+        if (cB.min.x < -1f || cB.max.x > hs.width + 1f || cB.min.y < -1f || cB.max.y > hs.height + 1f) { allIn = false; if (cellBad.Length < 40) cellBad += " 出界" + ci; }
+        var cRect = ((UnityEngine.RectTransform)cTf).rect;
+        var dTf = findDeep(cTf, "Desc_" + ci);
+        if (dTf != null) { var dB = rel01(cTf as UnityEngine.RectTransform, dTf as UnityEngine.RectTransform); if (dB.min.x < -1f || dB.max.x > cRect.width + 1f || dB.min.y < -1f || dB.max.y > cRect.height + 1f) descIn = false; } else descIn = false;
+        var kTf = cTf.Find("Keys");
+        if (kTf != null) { var kB = rel01(cTf as UnityEngine.RectTransform, kTf as UnityEngine.RectTransform); if (kB.min.x < -1f || kB.max.x > cRect.width + 1f || kB.min.y < -1f || kB.max.y > cRect.height + 1f) keyIn = false; } else keyIn = false;
+        foreach (var tt in cTf.GetComponentsInChildren<TMPro.TMP_Text>(true))
+        {
+            if (!tt.gameObject.activeInHierarchy) continue;
+            var tb = rel01(cTf as UnityEngine.RectTransform, tt.rectTransform);
+            if (tb.min.x < -1f || tb.max.x > cRect.width + 1f || tb.min.y < -1f || tb.max.y > cRect.height + 1f) { textIn = false; if (cellBad.Length < 40) cellBad += " 字出" + ci + ":" + tt.name; }
+        }
+    }
+    bool noOverlap = true;
+    for (int a = 0; a < cellBounds.Count; a++) for (int b = a + 1; b < cellBounds.Count; b++) if (cellBounds[a].Intersects(cellBounds[b])) noOverlap = false;
+    var rowCenters = new System.Collections.Generic.List<float>();
+    foreach (var cB in cellBounds) { bool found = false; foreach (var rc in rowCenters) if (UnityEngine.Mathf.Abs(rc - cB.center.y) < 2f) { found = true; break; } if (!found) rowCenters.Add(cB.center.y); }
+    helpLayoutOk = allIn && noOverlap && descIn && keyIn && textIn && rowCenters.Count == 5 && cellBounds.Count == 9;
+    helpLayoutDetail = "cells=" + cellBounds.Count + " 行=" + rowCenters.Count + " 全在面板内=" + allIn + " 不重叠=" + noOverlap + " Desc在格内=" + descIn + " Keys在格内=" + keyIn + " 字在格内=" + textIn + cellBad;
+}
+lines.Add((helpLayoutOk ? "PASS" : "FAIL") + " 操作说明 9 格布局：2列×5行（Tab 第 9 格在左下）、全在面板内/互不重叠、Desc/键帽区/文字都在格内（" + helpLayoutDetail + "）");
 if (helpCloseButton != null) helpCloseButton.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
 bool helpBackToSettings = helpTf != null && !helpTf.gameObject.activeInHierarchy && settingsTf != null && settingsTf.gameObject.activeInHierarchy && startDisabled()

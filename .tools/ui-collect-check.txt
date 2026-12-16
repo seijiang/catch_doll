@@ -1,0 +1,11 @@
+PASS 普通入仓（1 只 tier0）：文案「入仓 +1 只」（无后缀）、accent=#86DCC8=Mint、仓库=1、徽标=1、提示卡 accent=Mint 且深边奶油底保持=True、Notices=1
+PASS 普通入仓动效：1 枚 44px 奶油金币（圆 34/光晕 Butter76/内圆 CreamWhite25/★ StrawberryDeep16/无星光）、入口光晕 Peach+光环 StrawberryLight(α0.82)+无外圈、放大 1.12、脉冲 0.55s=1.00、token 目标=BoxEntry（ token=1/44px 光晕=#FFE08A/76 金币=圆/34 内圆=圆/25 星字=#C43A50/16「★」 无星光=True 入口光晕=#FFB48A(α0.82) 光环=#FF8FA0(α0.82) 外圈α=0.00 放大=1.12 脉冲=1.00/0.55s 飞行目标=(842.00, -422.00)=BoxEntry (842.00, -422.00)）
+PASS 优质入仓（1 只 tier1）：文案「入仓 +1 只（含优质娃娃）」（含优质娃娃）、accent=#9AD8F5=Sky、仓库=2、徽标=2、提示卡 accent=Sky、Notices=1
+PASS 优质入仓动效：2 枚（略多）48px 暖金圆币（38/光晕 Sky86/内圆 27/★ Sky17/无星光）、入口光晕 Sky+光环 Sky(α0.82)+无外圈、放大 1.16、脉冲 0.72s=1.00（ token=2 枚/48px 光晕Sky/86(α0.74) 金币=圆/38 内圆=圆/27 星字=Sky/17 无星光=True 入口光晕=#9AD8F5(α0.90) 光环=#9AD8F5(α0.82) 外圈α=0.00 放大=1.16 脉冲=1.00/0.72s）
+PASS 稀有入仓（1 只 tier2）：文案「入仓 +1 只（含稀有娃娃）」（含稀有娃娃）、accent=#F25D6E=Strawberry、仓库=3、徽标=3、提示卡 accent=Strawberry、Notices=1
+PASS 稀有入仓动效：5 枚（更多）52px 金色星形（星 46/草莓内星 32/光晕 StrawberryLight100/★ CreamWhite20/两枚星光）、入口光晕 Strawberry+光环 Butter(α0.92)+外圈 StrawberryLight(α0.55) 扩散、放大 1.20、脉冲 0.90s=1.00（ token=5 枚/52px 光晕StrawberryLight/100(α0.78) 金币=星/46 内星=星/32 星字=CreamWhite/20 星光=星/22+星/14 入口光晕=#F25D6E(α0.98) 光环=#FFE08A(α0.92) 外圈=#FF8FA0(α0.55) 放大=1.20 脉冲=1.00/0.90s）
+PASS 入仓品质分档：脉冲时长 0.55/0.72/0.90s（更久）、放大 1.12/1.16/1.20（更强）、token 1/2/5 枚（更多）、金币 34/38/46px（更大）、根 44/48/52px（实测 1.12/1.16/1.20 枚=1/2/5 币=34/38/46）
+PASS 脉冲结束回常驻：稀有脉冲结束后光晕回 Peach(α0.34 待机呼吸)、光环回 StrawberryLight(α0.00)、外圈 α=0.00、入口缩放=1.00（LastCollectTier 保留=2）
+PASS 混合入仓（普通+优质+稀有）：文案「入仓 +3 只（含优质、稀有娃娃）」、最高品质=稀有（token 6 枚星形+星光/52px、外圈α=0.55、放大=1.20、脉冲=0.90s）、accent=Strawberry、仓库=6、徽标=6、最新提示一致、Notices=1
+PASS 稀有+普通（无优质）：文案「入仓 +2 只（含稀有娃娃）」（含稀有、不列优质）、N=2、token=5 枚（clamp(2+3,5,6)）/52px 星形+星光、外圈 α=0.55、accent=Strawberry、仓库=8、徽标=8
+PASS 入仓 token 飞行/计数：在飞=5（飞入数=5）、父节点=FlyTokens=True、目标=BoxEntry=True（(842.00, -422.00)）、起点错开=True、提示≤2 且最新=「入仓 +2 只（含稀有娃娃）」
