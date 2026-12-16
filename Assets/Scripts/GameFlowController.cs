@@ -22,6 +22,8 @@ namespace CatchDoll
         private CraneController _crane;
         private FirstPersonPlayerController _player;
         private ConsoleOperatorController _operator;
+        private EntranceDoorController _entranceDoor;
+        private bool _gateOpening;
 
         public FirstPersonPlayerController Player => _player;
 
@@ -32,6 +34,9 @@ namespace CatchDoll
             _operator = bootstrap != null ? bootstrap.consoleOperator : null;
             if (_player == null) _player = FindObjectOfType<FirstPersonPlayerController>();
             if (_operator == null) _operator = FindObjectOfType<ConsoleOperatorController>();
+            _entranceDoor = FindObjectOfType<EntranceDoorController>();
+            if (_entranceDoor != null && _bootstrap != null && _bootstrap.Store != null)
+                _entranceDoor.SetOpenImmediate(_bootstrap.Store.State.escaped);
             CurrentMode = FlowMode.Start;
             if (_player != null)
             {
@@ -54,11 +59,31 @@ namespace CatchDoll
             }
             if (CurrentMode == FlowMode.FreeRoam)
             {
+                if (_gateOpening)
+                {
+                    if (_player != null) _player.SetControlEnabled(false);
+                    _hud.SetRoamPrompt(false);
+                    return;
+                }
+                // 重开/清档后把已打开的大门恢复关闭；通关存档保持打开。
+                if (_entranceDoor != null && _entranceDoor.IsOpen && _bootstrap != null && _bootstrap.Store != null)
+                {
+                    var state = _bootstrap.Store.State;
+                    if (!state.escaped || state.money < CollectibleDatabase.GoalMoney) _entranceDoor.SetOpenImmediate(false);
+                }
                 bool canControl = !_hud.IsPaused && !_hud.IsBlockingOverlayOpen;
                 if (_player != null) _player.SetControlEnabled(canControl);
-                bool near = canControl && _player != null && _player.IsNearConsole;
-                _hud.SetRoamPrompt(near);
-                if (near && Input.GetKeyDown(KeyCode.F)) EnterClawModeInternal();
+                bool hasKey = _bootstrap != null && _bootstrap.Store != null
+                    && _bootstrap.Store.State.money >= CollectibleDatabase.GoalMoney && !_bootstrap.Store.State.escaped;
+                bool nearGate = canControl && hasKey && _player != null && _player.IsNearGate;
+                bool nearConsole = canControl && _player != null && _player.IsNearConsole;
+                if (nearGate) _hud.SetRoamPrompt(true, "F  用钥匙打开大门");
+                else _hud.SetRoamPrompt(nearConsole, null);
+                if (canControl && Input.GetKeyDown(KeyCode.F))
+                {
+                    if (nearGate) BeginGateOpen();
+                    else if (nearConsole) EnterClawModeInternal();
+                }
                 return;
             }
             // Claw
@@ -72,6 +97,34 @@ namespace CatchDoll
                 }
                 ExitClawMode();
             }
+        }
+
+        /// <summary>有钥匙走到大门按 F：播门打开动画，门开后进入结算；期间玩家输入/ESC 暂停均被 HUD 的 _gateSequence 阻塞。</summary>
+        private void BeginGateOpen()
+        {
+            if (_gateOpening) return;
+            if (_bootstrap == null || _bootstrap.Store == null) return;
+            var state = _bootstrap.Store.State;
+            if (state.money < CollectibleDatabase.GoalMoney || state.escaped) return;
+            _gateOpening = true;
+            if (_player != null) _player.SetControlEnabled(false);
+            _hud.SetRoamPrompt(false);
+            _hud.BeginGateOpenSequence();
+            if (_entranceDoor != null) _entranceDoor.Open();
+            StartCoroutine(GateOpenRoutine());
+        }
+
+        private System.Collections.IEnumerator GateOpenRoutine()
+        {
+            float waited = 0f;
+            while (_entranceDoor != null && !_entranceDoor.IsOpen && waited < 2.5f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            yield return new WaitForSecondsRealtime(0.12f);
+            _gateOpening = false;
+            _hud.ShowEscapeVictory();
         }
 
         /// <summary>抓空全部存量且仓库为空、金额仍未达 1 亿时补一批新娃；达到目标后不再补，让玩家去开金库。</summary>

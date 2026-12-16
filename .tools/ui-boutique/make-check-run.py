@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-"""把 check.csx（可读源，约 77KB）压缩为 check-run.csx（可直接 execute_code 的紧凑版，<=47,000 字符）。
+"""把 check.csx / check-roam.csx（可读源）压缩为 check-run.csx / check-roam-run.csx（可直接 execute_code 的紧凑版，各 <=47,000 字符）。
 只做机械变换，不改任何断言逻辑：
   1) 去注释/空白（等价 .tools/minify-csx.py 的规则，字符串/字符字面量原样保留）；
   2) 高频长前缀换短调用：ForceUpdateCanvases→FC()、Time.timeScale→TS()、Mathf.Min/Max/Abs/RoundToInt/Approximately→MN/MX/AB/RI/AP
      （Min/Max 的 int 结果调用点单独走 IN/IX；全部是脚本顶部 Func 委托，不改语义）；
   3) 局部变量短名化（仅重命名脚本内局部变量/委托/lambda 参数；成员访问、字符串、类型名、关键字不动）。
 用法: python .tools/ui-boutique/make-check-run.py
-生成物: .tools/ui-boutique/check-run.csx
-修改 check.csx 后重新运行本脚本即可。
+生成物: .tools/ui-boutique/check-run.csx（基线）+ check-roam-run.csx（task-17 自由区/钥匙/大门）
+修改 check.csx / check-roam.csx 后重新运行本脚本即可。
 """
 import re, sys, os
 
@@ -239,11 +239,15 @@ def apply_helpers(code):
         ('UnityEngine.Mathf.Min(10,stashBeforeTen)', 'IN(10,stashBeforeTen)'),
         ('UnityEngine.Mathf.Max(maxDescLen,tx.text.Length)', 'IX(maxDescLen,tx.text.Length)'),
     ]
+    counts = {}
     for old, new in int_sites:
-        if body.count(old) != 1:
-            raise SystemExit('int-site mismatch: ' + old + ' x' + str(body.count(old)))
+        c = body.count(old)
+        if c == 0:
+            continue
+        if c != 1:
+            raise SystemExit('int-site mismatch: ' + old + ' x' + str(c))
         body = body.replace(old, new)
-    counts = {'IN': len(int_sites) - 1, 'IX': 1}
+        counts[new[:2]] = counts.get(new[:2], 0) + 1
     specs = [
         ('UnityEngine.Mathf.Min(', 'MN', ['System.Func<float,float,float> MN=(_a,_b)=>UnityEngine.Mathf.Min(_a,_b);']),
         ('UnityEngine.Mathf.Max(', 'MX', ['System.Func<float,float,float> MX=(_a,_b)=>UnityEngine.Mathf.Max(_a,_b);']),
@@ -270,20 +274,25 @@ def apply_helpers(code):
     return body, ''.join(pre), counts
 
 
-def main():
-    src = open(SRC, encoding='utf-8').read()
+def build(src_name, dst_name):
+    src = open(os.path.join(HERE, src_name), encoding='utf-8').read()
     m = minify(src)
     body, pre, helper_counts = apply_helpers(m)
     masked, interp = mask_literals(body)
     renamed, mapping = rename_locals(body, masked, interp)
     renamed = pre + renamed
-    open(DST, 'w', encoding='utf-8', newline='\n').write(renamed)
-    print('src chars:', len(src), 'minified:', len(m), 'renamed+helpers:', len(renamed), 'helpers:', helper_counts, 'renamed locals:', len(mapping))
-    print('output chars:', len(renamed), 'output bytes:', len(renamed.encode('utf-8')))
-    # 简单一致性：断言行数 / PASS 字样数量与原脚本一致（仅大小写相关字面量不变）。
+    open(os.path.join(HERE, dst_name), 'w', encoding='utf-8', newline='\n').write(renamed)
     def count(pat, s): return len(re.findall(pat, s))
-    print('lines.Add:', count(r'\.Add\(', renamed), '| PASS literals:', count(r'"PASS', renamed), '| FAIL literals:', count(r'"FAIL', renamed), '| WARN literals:', count(r'"WARN', renamed))
-    print('src lines.Add:', count(r'lines\.Add\(', src), '| src PASS literals:', count(r'"PASS', src), '| src FAIL literals:', count(r'"FAIL', src), '| src WARN literals:', count(r'"WARN', src))
+    print('==', src_name, '->', dst_name)
+    print('  src chars:', len(src), 'minified:', len(m), 'renamed+helpers:', len(renamed), 'output bytes:', len(renamed.encode('utf-8')))
+    print('  helpers:', helper_counts, 'renamed locals:', len(mapping))
+    print('  .Add(:', count(r'\.Add\(', renamed), '| PASS literals:', count(r'"PASS', renamed), '| FAIL literals:', count(r'"FAIL', renamed), '| WARN literals:', count(r'"WARN', renamed))
+    print('  src lines.Add:', count(r'lines\.Add\(', src), '| src PASS literals:', count(r'"PASS', src), '| src FAIL literals:', count(r'"FAIL', src))
+
+
+def main():
+    build('check.csx', 'check-run.csx')
+    build('check-roam.csx', 'check-roam-run.csx')
 
 
 if __name__ == '__main__':

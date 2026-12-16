@@ -39,6 +39,11 @@ namespace CatchDoll.Editor
         private const string CocoaTextHex = "#4B3630";
         private const string CameraBgHex = "#FFE9E6";
 
+        // 入口门洞尺寸（世界坐标）：双开门闭合时正好盖住门洞；打开后露出门洞内 z=-30.12 的「门外暖光」。
+        // 门洞视觉开口在入口墙（碰撞体仍为整面墙盒、不可穿过）；左右边界 1.15 略窄于门扇外缘 1.17，避免门缝漏光。
+        private const float GateHalfWidth = 1.15f;
+        private const float GateTop = 3.06f;          // 与门扇顶（1.56+3.0/2）一致
+
         [MenuItem("CatchDoll/重建真实抓取主场景")]
         public static void BuildMainScene()
         {
@@ -145,7 +150,7 @@ namespace CatchDoll.Editor
             // 柔和点缀
             public Material white, cream, cloud, pink, pinkSoft, pinkDeep, mint, mintDeep, sky, butter, peach, lavender, cocoa, cocoaDark, woodLight, strawberry, leaf;
             // 自发光
-            public Material glowWarm, glowButter, glowCream, glowPink, glowMint, vaultGlowMat, buttonIdle, buttonPressed, starGlow;
+            public Material glowWarm, glowButter, glowCream, glowPink, glowMint, vaultGlowMat, buttonIdle, buttonPressed, starGlow, outsideGlow;
             // 角色/机械
             public Material skin, hair, sleeve, apron, cheek, clawMetal, clawPink;
             // 玻璃/光柱
@@ -193,6 +198,8 @@ namespace CatchDoll.Editor
             p.buttonIdle = Lit("Cream_Button", "#F25D6E", 0.05f, 0.55f, 0.12f);
             p.buttonPressed = Lit("Cream_ButtonPressed", "#FF8FA0", 0.05f, 0.60f, 1.00f);
             p.starGlow = Lit("Cream_Star", "#FFE08A", 0f, 0.40f, 1.70f);
+            // 门外暖光：门洞里被门扇挡住的奶黄/奶油发光面，开门后露出。
+            p.outsideGlow = Lit("Cream_OutsideGlow", "#FFE3A6", 0f, 0.25f, 1.90f);
             // 角色/机械
             p.skin = Lit("Cream_Skin", "#FFD9C4", 0f, 0.38f);
             p.hair = Lit("Cream_Hair", "#8C7169", 0f, 0.34f);
@@ -659,7 +666,15 @@ namespace CatchDoll.Editor
             Box(t, "门厅木地板", new Vector3(0f, -0.25f, -24.2f), new Vector3(33f, 0.5f, 12.4f), p.floorFoyer, true);
             Box(t, "门厅左墙", new Vector3(-16.3f, 3.7f, -24.2f), new Vector3(0.6f, 7.4f, 12.4f), p.wallPink, true);
             Box(t, "门厅右墙", new Vector3(16.3f, 3.7f, -24.2f), new Vector3(0.6f, 7.4f, 12.4f), p.wallPink, true);
-            Box(t, "入口墙", new Vector3(0f, 3.7f, -30.1f), new Vector3(33.6f, 7.4f, 0.6f), p.wallPink, true);
+            // 入口墙：碰撞盒仍是原来的整面墙（对象名/尺寸/位置不变、不可穿过），但渲染改为围绕门洞的三段墙：
+            // 门洞 x∈[-GateHalfWidth, GateHalfWidth]、y∈[0, GateTop] 被关闭的双开门扇盖住；打开后露出门洞内 z=-30.12 的「门外暖光」。
+            var entranceWall = Box(t, "入口墙", new Vector3(0f, 3.7f, -30.1f), new Vector3(33.6f, 7.4f, 0.6f), p.wallPink, true);
+            var entranceWallRenderer = entranceWall.GetComponent<Renderer>();
+            if (entranceWallRenderer != null) entranceWallRenderer.enabled = false;
+            float wallSideWidth = 16.8f - GateHalfWidth;
+            Box(t, "入口墙段_左", new Vector3(-GateHalfWidth - wallSideWidth * 0.5f, 3.7f, -30.1f), new Vector3(wallSideWidth, 7.4f, 0.6f), p.wallPink, false);
+            Box(t, "入口墙段_右", new Vector3(GateHalfWidth + wallSideWidth * 0.5f, 3.7f, -30.1f), new Vector3(wallSideWidth, 7.4f, 0.6f), p.wallPink, false);
+            Box(t, "入口墙段_上", new Vector3(0f, (GateTop + 7.4f) * 0.5f, -30.1f), new Vector3(GateHalfWidth * 2f, 7.4f - GateTop, 0.6f), p.wallPink, false);
 
             // 木地板拼缝 + 中央草莓牛奶色地毯（无碰撞，纯视觉）。
             for (int i = -4; i <= 4; i++)
@@ -696,9 +711,12 @@ namespace CatchDoll.Editor
                 }
             }
 
-            // 入口墙内表面装饰（门两侧）
-            Box(t, "入口墙护墙板", new Vector3(0f, 0.60f, -29.78f), new Vector3(32f, 1.2f, 0.06f), p.wainscot, false);
-            Box(t, "入口墙护墙铜线", new Vector3(0f, 1.24f, -29.74f), new Vector3(32f, 0.06f, 0.08f), p.white, false);
+            // 入口墙内表面装饰（门两侧）：护墙板/铜线在门洞处断开（门打开后门洞底部无遮挡）；原对象名保留为左段，另加右段。
+            float wallTrimWidth = 16f - GateHalfWidth;
+            Box(t, "入口墙护墙板", new Vector3(-GateHalfWidth - wallTrimWidth * 0.5f, 0.60f, -29.78f), new Vector3(wallTrimWidth, 1.2f, 0.06f), p.wainscot, false);
+            Box(t, "入口墙护墙板_右", new Vector3(GateHalfWidth + wallTrimWidth * 0.5f, 0.60f, -29.78f), new Vector3(wallTrimWidth, 1.2f, 0.06f), p.wainscot, false);
+            Box(t, "入口墙护墙铜线", new Vector3(-GateHalfWidth - wallTrimWidth * 0.5f, 1.24f, -29.74f), new Vector3(wallTrimWidth, 0.06f, 0.08f), p.white, false);
+            Box(t, "入口墙护墙铜线_右", new Vector3(GateHalfWidth + wallTrimWidth * 0.5f, 1.24f, -29.74f), new Vector3(wallTrimWidth, 0.06f, 0.08f), p.white, false);
             for (int sign = -1; sign <= 1; sign += 2)
             {
                 for (int i = 0; i < 2; i++)
@@ -838,22 +856,46 @@ namespace CatchDoll.Editor
             Box(t, "门坎", new Vector3(0f, 0.05f, 0.24f), new Vector3(2.72f, 0.10f, 0.38f), p.mint, false);
             Box(t, "门框顶饰", new Vector3(0f, 3.64f, 0.17f), new Vector3(3.30f, 0.14f, 0.38f), p.white, false);
 
-            // 双开门扇：奶白门板 + 蜜桃嵌板 + 草莓粉嵌框 + 奶黄踢脚/把手。
+            // 双开门扇：奶白门板 + 蜜桃嵌板 + 草莓粉嵌框 + 奶黄踢脚/把手；按左右归到「门扇根L/门扇根R」容器（EntranceDoorController 只滑这两个根）。
+            Transform leafL = null, leafR = null;
             for (int sign = -1; sign <= 1; sign += 2)
             {
                 string tag = sign < 0 ? "L" : "R";
-                Box(t, "门扇" + tag, new Vector3(sign * 0.60f, 1.56f, 0.20f), new Vector3(1.14f, 3.0f, 0.10f), p.white, false);
-                Box(t, "门扇嵌板_下" + tag, new Vector3(sign * 0.60f, 0.98f, 0.26f), new Vector3(0.76f, 0.98f, 0.04f), p.peach, false);
-                Box(t, "门扇嵌板_上" + tag, new Vector3(sign * 0.60f, 2.20f, 0.26f), new Vector3(0.76f, 1.00f, 0.04f), p.peach, false);
-                Box(t, "门扇嵌板铜框上" + tag, new Vector3(sign * 0.60f, 2.72f, 0.27f), new Vector3(0.80f, 0.05f, 0.04f), p.pink, false);
-                Box(t, "门扇嵌板铜框中" + tag, new Vector3(sign * 0.60f, 1.58f, 0.27f), new Vector3(0.80f, 0.05f, 0.04f), p.pink, false);
-                Box(t, "门扇踢脚铜板" + tag, new Vector3(sign * 0.60f, 0.24f, 0.27f), new Vector3(0.98f, 0.26f, 0.035f), p.butter, false);
-                var handle = Primitive(t, "门把手" + tag, PrimitiveType.Cylinder, new Vector3(sign * 0.13f, 1.34f, 0.30f), new Vector3(0.055f, 0.24f, 0.055f), p.butter, false);
+                var leafRoot = new GameObject("门扇根" + tag).transform;
+                leafRoot.SetParent(t, false);
+                leafRoot.localPosition = new Vector3(sign * 0.60f, 0f, 0f);
+                if (sign < 0) leafL = leafRoot; else leafR = leafRoot;
+                Box(leafRoot, "门扇" + tag, new Vector3(0f, 1.56f, 0.20f), new Vector3(1.14f, 3.0f, 0.10f), p.white, false);
+                Box(leafRoot, "门扇嵌板_下" + tag, new Vector3(0f, 0.98f, 0.26f), new Vector3(0.76f, 0.98f, 0.04f), p.peach, false);
+                Box(leafRoot, "门扇嵌板_上" + tag, new Vector3(0f, 2.20f, 0.26f), new Vector3(0.76f, 1.00f, 0.04f), p.peach, false);
+                Box(leafRoot, "门扇嵌板铜框上" + tag, new Vector3(0f, 2.72f, 0.27f), new Vector3(0.80f, 0.05f, 0.04f), p.pink, false);
+                Box(leafRoot, "门扇嵌板铜框中" + tag, new Vector3(0f, 1.58f, 0.27f), new Vector3(0.80f, 0.05f, 0.04f), p.pink, false);
+                Box(leafRoot, "门扇踢脚铜板" + tag, new Vector3(0f, 0.24f, 0.27f), new Vector3(0.98f, 0.26f, 0.035f), p.butter, false);
+                // 把手/把手珠靠近中缝：原世界局部 x=sign*0.13 → 相对门扇根（sign*0.60）为 -sign*0.47。
+                float handleX = -sign * 0.47f;
+                var handle = Primitive(leafRoot, "门把手" + tag, PrimitiveType.Cylinder, new Vector3(handleX, 1.34f, 0.30f), new Vector3(0.055f, 0.24f, 0.055f), p.butter, false);
                 handle.transform.localRotation = Quaternion.identity;
-                NeonSphere(t, "门把手珠" + tag, new Vector3(sign * 0.13f, 1.56f, 0.30f), 0.11f, p.butter);
-                NeonSphere(t, "门把手珠下" + tag, new Vector3(sign * 0.13f, 1.12f, 0.30f), 0.09f, p.pink);
+                NeonSphere(leafRoot, "门把手珠" + tag, new Vector3(handleX, 1.56f, 0.30f), 0.11f, p.butter);
+                NeonSphere(leafRoot, "门把手珠下" + tag, new Vector3(handleX, 1.12f, 0.30f), 0.09f, p.pink);
             }
-            Box(t, "门缝铜线", new Vector3(0f, 1.56f, 0.26f), new Vector3(0.05f, 3.0f, 0.05f), p.pinkSoft, false);
+            // 中缝铜线：挂在左门扇根上（local x=+0.60 → 关闭时仍在中缝 x=0），开门时随左门扇一起移走，不在门洞中央残留。
+            if (leafL != null) Box(leafL, "门缝铜线", new Vector3(0.60f, 1.56f, 0.26f), new Vector3(0.05f, 3.0f, 0.05f), p.pinkSoft, false);
+
+            // 门外暖光：门洞内 z=-30.12（门扇后）的奶黄/奶油发光面 + 渐亮暖光点光源；关闭时被门扇挡住，开门后露出。
+            var glowPlane = NeonBox(t, "门外暖光", new Vector3(0f, (GateTop + 0.02f) * 0.5f, -0.17f), new Vector3(GateHalfWidth * 2f + 0.10f, GateTop - 0.01f, 0.04f), p.outsideGlow);
+            var outsideLightGo = new GameObject("门外暖光光源"); outsideLightGo.transform.SetParent(t, false);
+            outsideLightGo.transform.localPosition = new Vector3(0f, 1.85f, 0.26f);
+            var outsideLight = outsideLightGo.AddComponent<Light>();
+            outsideLight.type = LightType.Point; outsideLight.color = Hex("#FFE1A6"); outsideLight.range = 8f; outsideLight.intensity = 0f;
+            outsideLight.shadows = LightShadows.None; outsideLight.renderMode = LightRenderMode.ForcePixel;
+
+            // 开门控制器：只滑左右门扇根（门框/门头/门槛/灯不动），不新增碰撞；GameFlow 负责 F 触发 Open() 与结算。
+            var doorController = door.gameObject.AddComponent<EntranceDoorController>();
+            doorController.leftLeaf = leafL; doorController.rightLeaf = leafR;
+            doorController.openDistance = 1.18f; doorController.openDuration = 0.9f;
+            doorController.outsideGlow = glowPlane.GetComponent<Renderer>();
+            doorController.outsideLight = outsideLight;
+            doorController.outsideGlowClosedBrightness = 0.22f; doorController.outsideLightMaxIntensity = 1.6f;
 
             // 门头品牌灯牌（面向门厅内部：旋转 180°）：奶白底板 + 草莓粉边框 + 快乐体「亿万娃娃屋」+ 两侧小草莓。
             Box(t, "门头底板", new Vector3(0f, 5.06f, 0.14f), new Vector3(6.2f, 1.30f, 0.12f), p.white, false);

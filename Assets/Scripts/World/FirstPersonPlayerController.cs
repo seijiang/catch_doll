@@ -43,12 +43,20 @@ namespace CatchDoll.World
         public Vector3 consoleInteractPoint = new Vector3(0f, 0f, -20f);
         public float consoleInteractRadius = 2.4f;
 
+        [Header("大门")]
+        [Tooltip("入口大门交互点（世界坐标）；玩家水平距离 ≤ gateInteractRadius 时 IsNearGate=true（GameFlow 用它在有钥匙时提示「F 用钥匙打开大门」）。")]
+        public Vector3 gateInteractPoint = new Vector3(0f, 0f, -29.4f);
+        [Tooltip("大门交互半径（米）。1.55：出生点距交互点 1.90m 不触发；需转身向门走约 0.35m 才进入判定，走到门口即可触发。")]
+        public float gateInteractRadius = 1.55f;
+
         [Header("控制")]
         public bool manageCursor = true;
         public bool controlEnabledOnStart = false;
 
         /// <summary>玩家是否处于操控台可接管范围（Lead 用它在 HUD 显示「F 接管操控台」并响应 F）。</summary>
         public bool IsNearConsole { get; private set; }
+        /// <summary>玩家是否处于入口大门交互范围（GameFlow 在有钥匙且未通关时显示「F 用钥匙打开大门」）。</summary>
+        public bool IsNearGate { get; private set; }
         public bool ControlEnabled => _controlEnabled;
         public bool IsMoving => _isMoving;
         public float Yaw => _yaw;
@@ -98,6 +106,7 @@ namespace CatchDoll.World
             _controlEnabled = false;
             ApplyPose();
             IsNearConsole = ComputeNearConsole();
+            IsNearGate = ComputeNearGate();
             if (armRoot != null) armRoot.localPosition = _armRestLocal;
             if (controlEnabledOnStart) SetControlEnabled(true);
         }
@@ -167,6 +176,7 @@ namespace CatchDoll.World
             }
             ApplyPose();
             IsNearConsole = ComputeNearConsole();
+            IsNearGate = ComputeNearGate();
         }
 
         private bool ComputeNearConsole()
@@ -176,6 +186,15 @@ namespace CatchDoll.World
             float dz = p.z - consoleInteractPoint.z;
             if (Mathf.Abs(p.y - consoleInteractPoint.y) > 2.5f) return false;
             return dx * dx + dz * dz <= consoleInteractRadius * consoleInteractRadius;
+        }
+
+        private bool ComputeNearGate()
+        {
+            Vector3 p = transform.position;
+            float dx = p.x - gateInteractPoint.x;
+            float dz = p.z - gateInteractPoint.z;
+            if (Mathf.Abs(p.y - gateInteractPoint.y) > 2.5f) return false;
+            return dx * dx + dz * dz <= gateInteractRadius * gateInteractRadius;
         }
 
         private void ApplyPose()
@@ -190,8 +209,9 @@ namespace CatchDoll.World
 
         private void Update()
         {
-            // 暂停（timeScale<=0）或未启用控制时完全不读鼠标/键盘，只刷新操控台邻近状态。
+            // 暂停（timeScale<=0）或未启用控制时完全不读鼠标/键盘，只刷新操控台/大门邻近状态。
             IsNearConsole = ComputeNearConsole();
+            IsNearGate = ComputeNearGate();
             if (Time.timeScale <= 0f || !_controlEnabled)
             {
                 _strafe = 0f;

@@ -52,7 +52,7 @@ namespace CatchDoll.UI
         public static readonly Color Gold = Strawberry;
 
         private static Sprite _roundedPanel, _pill, _keycap, _capsule, _circle, _disc, _ring, _innerGlow, _frame, _shadow;
-        private static Sprite _star, _petal, _heart, _beam, _boxIcon, _shopIcon, _strawberryIcon, _mouseIcon, _dragIcon, _wheelIcon;
+        private static Sprite _star, _petal, _heart, _beam, _boxIcon, _shopIcon, _strawberryIcon, _mouseIcon, _dragIcon, _wheelIcon, _keyIcon;
         private static readonly Sprite[] _cardGradients = new Sprite[4];
         private static readonly Sprite[] _sealedGradients = new Sprite[4];
 
@@ -94,8 +94,10 @@ namespace CatchDoll.UI
         public static Sprite Beam { get { if (_beam == null) _beam = CreateShape(12); return _beam; } }
         /// <summary>「开盒」入口图标：奶油草莓礼盒 + 草莓红缎带蝴蝶结 + 奶黄结心 + 星屑（96×96）。</summary>
         public static Sprite BoxIcon { get { if (_boxIcon == null) _boxIcon = CreateBoxIcon(); return _boxIcon; } }
-        /// <summary>「商店」入口图标：蜜桃/草莓粉购物袋 + 奶油提手 + 爱心（96×96）。</summary>
+        /// <summary>「商店」入口图标：薄荷购物车（斜把手 + 推车篮 + 两个轮子 + 奶油爱心，明确不是挂锁；96×96）。</summary>
         public static Sprite ShopIcon { get { if (_shopIcon == null) _shopIcon = CreateShopIcon(); return _shopIcon; } }
+        /// <summary>1 亿大门钥匙图标：奶黄金钥匙（爱心柄 + 钥匙齿）+ 草莓小丝带 + 星屑（96×96）。</summary>
+        public static Sprite KeyIcon { get { if (_keyIcon == null) _keyIcon = CreateKeyIcon(); return _keyIcon; } }
         /// <summary>空仓空态的小草莓图标（草莓红果身 + 奶油籽 + 薄荷叶，96×96）。</summary>
         public static Sprite StrawberryIcon { get { if (_strawberryIcon == null) _strawberryIcon = CreateStrawberryIcon(); return _strawberryIcon; } }
         /// <summary>操作说明「鼠标」图标（奶油/蜜桃键帽底 + 可可描边 + 草莓滚轮/按键，96×96）。</summary>
@@ -353,6 +355,34 @@ namespace CatchDoll.UI
             return Mathf.Sqrt(dx * dx + dy * dy) - r;
         }
 
+        /// <summary>线段胶囊 SDF（用于购物车斜把手等粗线条）。</summary>
+        private static float SegmentSd(float px, float py, float ax, float ay, float bx, float by)
+        {
+            float dx = bx - ax, dy = by - ay;
+            float t = Mathf.Clamp01(((px - ax) * dx + (py - ay) * dy) / Mathf.Max(0.0001f, dx * dx + dy * dy));
+            return CircleSd(px, py, ax + t * dx, ay + t * dy, 0f);
+        }
+
+        /// <summary>圆角梯形 SDF（购物车篮：上宽下窄、四角圆润）。</summary>
+        private static float TrapezoidSd(float px, float py, float cx, float yBot, float yTop, float halfBot, float halfTop, float r)
+        {
+            float yc = Mathf.Clamp(py, yBot + r, yTop - r);
+            float t = Mathf.InverseLerp(yBot, yTop, yc);
+            float hw = Mathf.Lerp(halfBot, halfTop, t) - r;
+            float dx = Mathf.Abs(px - cx) - hw;
+            float dy = Mathf.Max((yBot + r) - py, py - (yTop - r));
+            float outside = Mathf.Sqrt(Mathf.Max(dx, 0f) * Mathf.Max(dx, 0f) + Mathf.Max(dy, 0f) * Mathf.Max(dy, 0f));
+            return outside + Mathf.Min(Mathf.Max(dx, dy), 0f) - r;
+        }
+
+        /// <summary>爱心隐式方程的覆盖率（1=内部，0=外部）。</summary>
+        private static float HeartCov(float px, float py, float cx, float cy, float sx, float sy)
+        {
+            float hx = (px - cx) / sx, hy = (py - cy) / sy;
+            float f = Mathf.Pow(hx * hx + hy * hy - 1f, 3f) - hx * hx * hy * hy * hy;
+            return Mathf.Clamp01(-f * 18f);
+        }
+
         /// <summary>程序化绘制「开盒」图标：奶油草莓礼盒（蜜桃盒身 + 草莓红缎带蝴蝶结 + 奶黄结心 + 奶油星屑）。</summary>
         private static Sprite CreateBoxIcon()
         {
@@ -415,56 +445,115 @@ namespace CatchDoll.UI
         }
 
         /// <summary>程序化绘制「商店」图标：草莓粉购物袋 + 奶黄提手 + 奶油爱心与圆点。</summary>
+        /// <summary>程序化绘制「商店」图标：薄荷购物车（斜把手+推车篮+奶油网格与爱心+两个轮子+星屑）——明确是购物车，不再像挂锁。</summary>
         private static Sprite CreateShopIcon()
         {
             const int w = 96, h = 96;
             var pixels = new Color32[w * h];
-            Color outline = H("#B5655E"), cream = H("#FFF7EE"), butter = H("#FFE08A");
+            Color outline = H("#4B3630"), rose = H("#B5655E"), cream = H("#FFFCF8"), butter = H("#FFE08A"), berry = H("#F25D6E"), spark = H("#FFE08A");
             for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
                 float px = x + 0.5f, py = y + 0.5f;
                 Color dst = new Color(0f, 0f, 0f, 0f);
 
-                // 星屑
-                Over(ref dst, H("#FFF0CC"), 0.5f - (Mathf.Abs(px - 82f) + Mathf.Abs(py - 84f) - 4.2f));
-                Over(ref dst, H("#FFF0CC"), 0.5f - (Mathf.Abs(px - 12f) + Mathf.Abs(py - 74f) - 3.0f));
+                // 星屑（四角菱形）
+                Over(ref dst, spark, 0.5f - (Mathf.Abs(px - 86f) + Mathf.Abs(py - 80f) - 4.0f));
+                Over(ref dst, spark, 0.5f - (Mathf.Abs(px - 9f) + Mathf.Abs(py - 57f) - 2.8f));
 
-                // 提手：奶黄圆环（只保留袋口以上部分）
-                float hdist = Mathf.Abs(Mathf.Sqrt((px - 48f) * (px - 48f) + (py - 64f) * (py - 64f)) - 15.5f);
-                float handle = Mathf.Clamp01(0.5f + 3.6f - hdist);
-                handle *= Mathf.Clamp01(0.5f + py - 62f);
-                Over(ref dst, outline, Mathf.Clamp01(0.5f + 5.2f - hdist) * Mathf.Clamp01(0.5f + py - 62f));
-                Over(ref dst, butter, handle);
+                // 斜把手 + 圆形握把（从左上伸向车篮；明确购物车特征）
+                Over(ref dst, outline, 0.5f - (SegmentSd(px, py, 15f, 83f, 36f, 63f) - 4.8f));
+                Over(ref dst, berry, 0.5f - (SegmentSd(px, py, 15f, 83f, 36f, 63f) - 3.1f));
+                Over(ref dst, outline, 0.5f - CircleSd(px, py, 15f, 83f, 5.4f));
+                Over(ref dst, butter, 0.5f - CircleSd(px, py, 15f, 83f, 3.7f));
+                Over(ref dst, cream, 0.5f - CircleSd(px, py, 13.8f, 84.4f, 1.2f));
 
-                // 袋身：圆角梯形（用圆角矩形近似）+ 草莓粉渐变
-                Over(ref dst, outline, 0.5f - RoundedSd(px, py, 48f, 38f, 31.5f, 23.5f, 9.5f));
-                float bagT = Mathf.InverseLerp(15f, 61f, py);
-                Over(ref dst, Color.Lerp(H("#FF9EAE"), H("#FFC4CC"), bagT), 0.5f - RoundedSd(px, py, 48f, 38f, 30f, 22f, 8.5f));
-                // 袋口奶黄饰边
-                Over(ref dst, H("#FFE08A"), 0.5f - RoundedSd(px, py, 48f, 55f, 28f, 4.4f, 3.6f));
-                Over(ref dst, H("#F2B33D"), 0.5f - RoundedSd(px, py, 48f, 51.6f, 29f, 1.2f, 1.2f));
+                // 车篮：上宽下窄的圆角梯形（暖棕描边 + 薄荷渐变）
+                Over(ref dst, rose, 0.5f - TrapezoidSd(px, py, 55f, 36f, 64f, 15.5f, 21.5f, 6.5f));
+                float basketT = Mathf.InverseLerp(36f, 64f, py);
+                float inner = 0.5f - TrapezoidSd(px, py, 55f, 38.8f, 61.4f, 13.0f, 19.0f, 4.0f);
+                Over(ref dst, Color.Lerp(H("#7ED8C4"), H("#B8F2E5"), basketT), inner);
+                float innerCov = Mathf.Clamp01(inner);
 
-                // 袋身奶油圆点
-                Over(ref dst, cream, 0.5f - CircleSd(px, py, 30f, 36f, 3.4f));
-                Over(ref dst, cream, 0.5f - CircleSd(px, py, 66f, 34f, 3.0f));
-                Over(ref dst, cream, 0.5f - CircleSd(px, py, 60f, 25f, 2.2f));
+                // 篮身网格（奶油竖条 × 横条）与奶黄篮口
+                for (int i = 0; i < 3; i++)
+                {
+                    float lx = 47.6f + i * 7.4f;
+                    float vCov = Mathf.Clamp01(1.2f - Mathf.Abs(px - lx)) * Mathf.Clamp01(0.5f + 10.5f - Mathf.Abs(py - 49f));
+                    Over(ref dst, cream, vCov * innerCov);
+                }
+                Over(ref dst, cream, Mathf.Clamp01(1.2f - Mathf.Abs(py - 48.5f)) * Mathf.Clamp01(12.0f - Mathf.Abs(px - 55f)) * innerCov);
+                Over(ref dst, butter, Mathf.Clamp01(0.5f - RoundedSd(px, py, 55f, 59.2f, 17.0f, 2.1f, 1.8f)) * innerCov);
 
-                // 奶油爱心（袋身中央，用隐式方程 + 覆盖率）
-                float hx = (px - 48f) / 9.5f, hy = (py - 33f) / 8.6f;
-                float f = Mathf.Pow(hx * hx + hy * hy - 1f, 3f) - hx * hx * hy * hy * hy;
-                Over(ref dst, outline, Mathf.Clamp01(-f * 16f + 0.35f));
-                float hx2 = (px - 48f) / 8.2f, hy2 = (py - 33f) / 7.4f;
-                float f2 = Mathf.Pow(hx2 * hx2 + hy2 * hy2 - 1f, 3f) - hx2 * hx2 * hy2 * hy2 * hy2;
-                Over(ref dst, cream, Mathf.Clamp01(-f2 * 16f));
+                // 奶油爱心（车篮中央）
+                Over(ref dst, rose, Mathf.Max(0f, HeartCov(px, py, 55f, 50.5f, 6.4f, 6.0f) - HeartCov(px, py, 55f, 50.5f, 5.5f, 5.1f)));
+                Over(ref dst, cream, HeartCov(px, py, 55f, 50.5f, 5.5f, 5.1f));
 
-                pixels[y * w + x] = new Color32(
-                    (byte)Mathf.RoundToInt(Mathf.Clamp01(dst.r) * 255f),
-                    (byte)Mathf.RoundToInt(Mathf.Clamp01(dst.g) * 255f),
-                    (byte)Mathf.RoundToInt(Mathf.Clamp01(dst.b) * 255f),
-                    (byte)Mathf.RoundToInt(Mathf.Clamp01(dst.a) * 255f));
+                // 连接杆 + 两个轮子（草莓红轮毂）
+                for (int i = 0; i < 2; i++)
+                {
+                    float ax = i == 0 ? 42f : 68f;
+                    Over(ref dst, outline, 0.5f - RoundedSd(px, py, ax, 33.5f, 3.2f, 4.8f, 2.6f));
+                    Over(ref dst, berry, 0.5f - RoundedSd(px, py, ax, 33.5f, 2.0f, 3.6f, 1.8f));
+                    Over(ref dst, outline, 0.5f - CircleSd(px, py, ax, 24.5f, 7.2f));
+                    Over(ref dst, cream, 0.5f - CircleSd(px, py, ax, 24.5f, 5.4f));
+                    Over(ref dst, berry, 0.5f - CircleSd(px, py, ax, 24.5f, 2.4f));
+                }
+
+                pixels[y * w + x] = PackColor(dst);
             }
             return Finish(pixels, w, h, "商店图标", Vector4.zero);
+        }
+
+        /// <summary>程序化绘制「大门钥匙」图标：奶黄金钥匙（空心爱心柄 + 钥匙杆 + 齿环 + 两个钥匙齿）+ 草莓小丝带蝴蝶结 + 星屑。</summary>
+        private static Sprite CreateKeyIcon()
+        {
+            const int w = 96, h = 96;
+            var pixels = new Color32[w * h];
+            Color outline = H("#B5655E"), goldDeep = H("#F7C44E"), gold = H("#FFE08A"), cream = H("#FFFCF8"), berry = H("#F25D6E"), berryDeep = H("#C43A50"), spark = H("#FFF0CC"), butter = H("#FFE08A");
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float px = x + 0.5f, py = y + 0.5f;
+                Color dst = new Color(0f, 0f, 0f, 0f);
+
+                // 星屑（四角菱形）
+                Over(ref dst, spark, 0.5f - (Mathf.Abs(px - 87f) + Mathf.Abs(py - 82f) - 4.0f));
+                Over(ref dst, spark, 0.5f - (Mathf.Abs(px - 10f) + Mathf.Abs(py - 44f) - 3.0f));
+
+                // 钥匙杆 + 齿环（靠近爱心柄的一圈凸起）+ 高光
+                Over(ref dst, outline, 0.5f - RoundedSd(px, py, 64f, 57f, 23.0f, 4.9f, 4.8f));
+                Over(ref dst, Color.Lerp(goldDeep, gold, 0.5f), 0.5f - RoundedSd(px, py, 64f, 57f, 22.0f, 3.2f, 3.0f));
+                Over(ref dst, outline, 0.5f - RoundedSd(px, py, 46.5f, 57f, 3.4f, 6.8f, 2.4f));
+                Over(ref dst, H("#F2B33D"), 0.5f - RoundedSd(px, py, 46.5f, 57f, 2.1f, 5.5f, 1.6f));
+                Over(ref dst, cream, 0.5f - RoundedSd(px, py, 60f, 58.6f, 8.0f, 0.9f, 0.8f));
+
+                // 两个钥匙齿（向下）
+                for (int i = 0; i < 2; i++)
+                {
+                    float tx = i == 0 ? 72f : 81f;
+                    Over(ref dst, outline, 0.5f - RoundedSd(px, py, tx, 49.5f, 4.3f, 7.2f, 2.6f));
+                    Over(ref dst, goldDeep, 0.5f - RoundedSd(px, py, tx, 49.8f, 2.7f, 5.7f, 1.8f));
+                }
+
+                // 爱心柄环：外层描边带 + 内层奶黄金带（中间空心，露出贴纸底）
+                float outerO = HeartCov(px, py, 27f, 58f, 14.6f, 13.6f), innerO = HeartCov(px, py, 27f, 58f, 7.2f, 6.6f);
+                float outerG = HeartCov(px, py, 27f, 58f, 12.6f, 11.8f), innerG = HeartCov(px, py, 27f, 58f, 8.8f, 8.2f);
+                Over(ref dst, outline, Mathf.Max(0f, outerO - innerO));
+                Over(ref dst, Color.Lerp(goldDeep, gold, 0.45f), Mathf.Max(0f, outerG - innerG));
+                Over(ref dst, cream, 0.5f - RoundedSd(px, py, 20f, 65f, 3.2f, 1.1f, 1.0f));
+
+                // 草莓小丝带蝴蝶结（爱心柄顶部：两片小爱心结耳 + 奶黄结心）
+                Over(ref dst, berryDeep, HeartCov(px, py, 21.5f, 73.5f, 5.0f, 4.6f));
+                Over(ref dst, berry, HeartCov(px, py, 21.5f, 73.5f, 4.2f, 3.8f));
+                Over(ref dst, berryDeep, HeartCov(px, py, 33f, 73.5f, 5.0f, 4.6f));
+                Over(ref dst, berry, HeartCov(px, py, 33f, 73.5f, 4.2f, 3.8f));
+                Over(ref dst, berryDeep, 0.5f - CircleSd(px, py, 27.2f, 73.2f, 3.4f));
+                Over(ref dst, butter, 0.5f - CircleSd(px, py, 27.2f, 73.2f, 2.1f));
+
+                pixels[y * w + x] = PackColor(dst);
+            }
+            return Finish(pixels, w, h, "钥匙图标", Vector4.zero);
         }
 
         /// <summary>程序化绘制空态小草莓：草莓红果身（爱心形）+ 奶油籽 + 薄荷三叶 + 高光星屑。</summary>

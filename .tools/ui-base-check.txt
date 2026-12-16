@@ -1,0 +1,105 @@
+PASS 100连卡片顺序==ExecuteGachaPull开卡顺序（非价值排序）
+PASS 100张卡片描述数据与 item.desc 一致（隐藏但可进详情）
+PASS 100张卡片无形态/品相：无 FormPill/FormLabel/FormAura、无形态/品相/成色/全新品文案，类别=item.category
+PASS 十连/百连卡面只留 星级/名称/价格（类别与描述隐藏、无NEW标签、星级药丸加宽占满顶部）
+PASS 100连药丸/名称字号：星级≥16 名称≥25（实测 21.9/32.8）
+PASS 抽卡金额/计数 Noto 粗体：卡片价/总额/整批加价/横幅/拆封数/可见范围/再拆数量（40 件）；卡片名称仍快乐体
+PASS 抽卡顶部无稀有度统计条（无 summaryCountsText / Counts 节点）
+PASS 出货横幅/爪机提示只按星级无形态：横幅=<color=#C92F48>6★ 神话出货！</color> / <size=68%><c… 含星级头=True 提示无形态=True
+PASS 翻牌时长只按星级 0.30/0.44/0.62/0.82（无形态加成）
+PASS 展示字体站酷快乐体已加载（卡片名称用 KuaiLe）
+PASS 展列 phase=Results 批次=100 卡片=100 揭晓=100 receipt=True 整批加价=0 顶部位置=1.000 统计条=无 精简卡=星级/名称/价格
+
+PASS 100连可见文字溢出=0
+PASS 百连滚到底最后一张完整可见 bottom=-314.7 top=82.2 view=(x:-901.44, y:-332.73, width:1802.88, height:665.46)
+PASS 圆角9-slice[抽卡/100连]：圆角Image=618 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 单开一次结算/重复OpenBatch被拒/关闭两次不重付 spentOpened=1
+PASS 保底计数仍推进（不显示，仅数值）：5★/6★ 计数 4/4→0/5（本次★5，10抽5★/45抽6★规则保留）
+PASS 关闭后旧卡片已清理
+PASS 单开卡在视口垂直居中 偏移=-0.05
+PASS 单开卡保留完整描述与类别（=item.category，无形态/品相）=50字/潮流手办
+PASS 单开字号：星级/名/价/描述/类别 24.1/41.6/50.3/20.8（min 14.6）/19.7
+PASS 点击已翻开卡片打开详情浮层
+PASS 详情只保留关闭按钮（buttons=Close, 空白无按钮=True 无提示=True）
+PASS 详情关闭按钮位于面板右上角
+PASS 详情无形态/品相、Meta=item.category、星级药丸加宽；字号/字体：关闭快乐体、成交价 Noto 粗体；关闭/描述/价格/星级/Meta ≥18/20/30/18/17（实测 20/22(min15)/33/20/19 无形态=True Meta=潮流手办 药丸加宽=True）
+PASS 详情关闭后收起
+PASS 顶栏仅品牌/资金/目标（无按钮、Escape 已删/无副题与全景/商店/图鉴/音效按钮）
+PASS 全 HUD 无「午夜玻璃珍品店」小字/副题
+PASS 双入口互不重叠、不挡摇杆/下爪且在画布内 box=(792.00, -500.00, 0.00)..(949.00, -344.00, 0.00) shop=(614.00, -498.00, 0.00)..(766.00, -346.00, 0.00)
+PASS 双入口 BoxEntry(开盒)/ShopEntry(商店) 徽标==待开启数(38) 徽标=38 标签=开盒/商店
+PASS 开盒非空态：大号数量显示/空态隐藏/徽标显示/无重复提示（待开启=38）
+PASS 开盒票面无保底提示：无 Pity/TicketRule 节点、TMP 无「保底」（Pity=False 文案无保底=True）
+PASS 开盒字号：待开启娃娃≥16 空态≥18 大数字≥80 开盒按钮≥20（实测 24/24/100）
+PASS 顶栏/开盒数字：资金/目标/徽标/大号数量 Noto 粗体；品牌/待开启娃娃/空态文案仍快乐体
+PASS 圆角9-slice[HUD(抓取)]：圆角Image=10 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 目标进度条(Sliced 胶囊+锚点，非 Filled)：0/1/50/100% 两端圆角自然=min边/2（0%隐藏=True；1% w=6.7 h=19.8 圆角=3.4/3.4=True；50% w=335.8 h=19.8 圆角=9.9/9.9=True；100% w=671.7 h=19.8 圆角=9.9/9.9=True）
+PASS BoxEntry 打开共享面板并定位「开盒」Tab（打开=True tab=0）
+PASS 圆角9-slice[开盒面板]：圆角Image=21 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 面板内 Tab 可切换到「商店」
+PASS 圆角9-slice[商店面板]：圆角Image=44 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 面板顶部无「午夜玻璃珍品店」品牌小字
+PASS 商店精简：每项仅名称/等级或道具/效果/价格（格子=8/8 缺项=0 长描述=0 道具Tag=0 升级缺Tag=0 当前→下一级=6）
+PASS 商店字号：等级/效果/名称/按钮/余额标签/余额 ≥16/19/26/20/16/24（实测 17/19/28/22/18/27）
+PASS 商店数字：余额/等级/价格 Noto 粗体；可用余额与升级/使用动作仍快乐体（等级粗体=True 价格粗体=True 动作快乐体=True）
+PASS HUD画布与射线组件
+PASS 重置确认独立模态框（最上层）
+PASS 下爪/出口禁夹按钮状态
+PASS 藏品详情浮层
+PASS 顶栏仅品牌/资金/目标（无按钮/无副题/无旧入口）
+PASS 右下角双入口 BoxEntry/ShopEntry 徽标=38 待开启=38 高亮=True Box=可点 Shop=可点
+PASS 双Tab面板 打开=True 当前Tab=商店 开盒按钮=True 品牌小字=无
+PASS 暂停菜单：音效滑条 0–100（值=80 标签=音效 80）+ 图鉴/操作说明（无 PauseSound 开关）
+PASS 操作说明挂在暂停菜单层（盖在暂停上，关闭回暂停）
+PASS 金额/计数使用 Noto 粗体（资金/目标/开盒数量/徽标/余额/图鉴数量/音效数值），中文标签仍快乐体
+PASS 开盒空态/数量切换（待开启=38 数量=显示 空态=隐藏 徽标=38）
+PASS 入仓飞行动效层（在飞token=0）
+PASS 图鉴挂在暂停菜单层（关闭回暂停；无重新开始按钮）
+PASS 操作说明面板无冗余重置入口
+PASS 操作说明键位表：WASD/F/空格/C/ESC 键帽 + 鼠标/拖拽/滚轮图标 + 短描述（无开盒/商店项）
+PASS 开始页：开始游戏/设置/退出游戏三按钮（无 ControlsBar/WASD 操作提示）+ 设置面板（音效滑条+关闭，盖在开始页上）
+PASS 自由区 HUD/钥匙槽：TopHUD 无按钮、入口/摇杆/下爪/KeyBadge(KeyIcon+「大门钥匙」)/KeyFlightLayer 齐备；ShopIcon=购物车（商店图标）
+PASS 开始页/暂停已删除「午夜玻璃珍品店」小字
+PASS ShopScroll 格子=8 列=2 宽=1377.1/1377.1
+SKIP CollectionScroll 未打开
+SKIP 抽卡舞台未打开
+PASS 关闭按钮收起面板
+PASS ShopEntry 直接打开共享面板并定位「商店」Tab（打开=True tab=1）
+PASS 开盒Tab十连：面板收起并打开全屏抽卡舞台 卡片=10 面板=False
+PASS 仓库有娃娃：再拆显示「10 件」且可用、收钱离场在右侧(.78–.975)可用（再拆=True 收钱=True/True）
+PASS 仓库空：再拆按钮隐藏（无「仓库空了」）、收钱离场补位加宽(.57–.975)且可点关闭（剩余=28 隐藏=True 加宽=True 可用=True 已关闭=True）
+PASS 入仓触发：token在飞=2 层内=2 徽标=2 脉冲=1.00
+PASS 暂停菜单：图鉴/操作说明/继续/重新开始/退出，无 PauseSound 开关、无品牌小字（timeScale=0）
+PASS 圆角9-slice[暂停面板]：圆角Image=11 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 音效滑条：min=0/max=100/整数/当前值=80（引擎值=80，默认常量=80）/标签「音效 80」Noto粗体
+PASS 暂停面板排布：标题→音效标签→滑条→继续→[图鉴][操作说明]→重新开始→退出，全在面板内/不重叠/无文字溢出（inside=True overlap=False order=True overflow=0）
+PASS 音量滑条联动：35 更新标签并写引擎、0=静音、SetMasterVolume(35)生效、恢复原值 35→True 0→True 直接SetMasterVolume(35)=True 恢复=True（原值=80）
+PASS 细条/按钮圆角自适应：Track/Fill(height≈20) 圆角=高度一半；改尺寸后 multiplier 自动更新、恢复后还原（Track h=17.4 圆角=8.7/8.7 Fill 圆角=8.7/8.7；Track缩到8px→m 2.76→6.00 圆角=4.0 恢复=True；按钮缩到28px→m 1.00→1.72 圆角=14.0 恢复=True）
+PASS 操作说明打开：盖在暂停菜单上、暂停保持 timeScale=0
+PASS 操作说明键位表：键帽 8(WASD/F/空格/C/ESC)+图标 3(鼠标/拖拽/滚轮) 格子=8/8 短描述=8 最长=12 字 标签=4 最小字号=20/21 无溢出=True 图标正确=True 无开盒/商店=True 缺关键词=无 缺键帽=无
+PASS 圆角9-slice[操作说明键位表]：圆角Image=47 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 面板圆角自适应：改 HelpCell_0 高度后 multiplier 自动更新、恢复后还原（HelpCell_0 h=146.1→24.0 m 1.00→1.33 圆角=12.0 恢复=True）
+PASS ESC/HandleEscape 先关操作说明回暂停（paused=True timeScale=0）
+PASS 操作说明「关闭」按钮收起并回到暂停（timeScale 保持 0）
+PASS 操作说明层级：MenuRoot 下、暂停菜单之上（关闭/ESC 回暂停）
+PASS 暂停菜单字号：继续/图鉴/操作说明/重开/退出 ≥26/22/22/24/24（实测 28/23/23/25/25）
+PASS 暂停「图鉴」：中文快乐体 + 数量(40/48) Noto 粗体
+PASS 暂停中打开图鉴：图鉴盖在暂停菜单上且 timeScale 仍为 0
+PASS 圆角9-slice[图鉴]：圆角Image=216 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 图鉴内无「重新开始…」按钮
+PASS 图鉴字号：已收集/记录/星级药丸/名称/序号 ≥16/16/15/20/14（实测 20/17/16/22/15）
+PASS 图鉴数字：已收集/序号/记录 Noto 粗体，名称/星级药丸仍快乐体（记录示例=最高 ¥4,660 · ×8）
+PASS 图鉴详情只保留关闭按钮且无形态/品相（buttons=Close, 无形态=True），关闭后回图鉴、暂停保持
+PASS 关闭图鉴后回到暂停菜单（timeScale 仍为 0）
+PASS 暂停菜单重开确认框显示在最上层、取消后恢复游戏（paused=False timeScale=1）
+PASS 继续游戏恢复：paused=False timeScale=1
+PASS 开始页：品牌+tagline保留、无 ControlsBar/Controls/WASD/鼠标/接管/保底提示、无溢出、非暂停（在开始页=True paused=False timeScale=0 文本=5）
+PASS 开始页三按钮：StartGame/StartSettings/StartQuit=开始游戏/设置/退出游戏（字号 40/28/28 ≥26、无溢出、在卡片内=True、不重叠=True）
+PASS 圆角9-slice[开始页]：圆角Image=6 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 设置打开：SettingsModal 盖在开始页上、IsBlockingOverlayOpen、开始页三按钮禁点、非暂停/timeScale不变(0)、仅「设置」+音效标签+「关闭」无操作提示/保底（文本=3 禁点=True 层级=True）
+PASS 设置滑条：min=0/max=100/整数/当前值=80（引擎/默认=80）/标签「音效 80」Noto粗体/同暂停样式（奶油底Pill+适配/薄荷轨道/草莓填充/圆钮=True）
+PASS 设置音量联动：35 更新标签并写引擎、0=静音、恢复原值（原值=80）35→True 0→True 恢复=True
+PASS 圆角9-slice[设置面板]：圆角Image=13 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 设置「关闭」：回开始页、开始页三按钮恢复可点、非暂停/timeScale不变(0)、非阻塞
+PASS 设置重开读当前值+ESC优先关设置：重开值=35（期望35）读当前=True ESC关设置=True paused=False timeScale=0 按钮恢复=True
+PASS 开始游戏：StartGame 点击进入游戏、菜单收起、非暂停、timeScale 恢复=1

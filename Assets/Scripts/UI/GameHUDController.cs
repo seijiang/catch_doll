@@ -26,6 +26,7 @@ namespace CatchDoll.UI
         private CardDetailOverlay _collectionDetail;
         private RectTransform _canvasRoot, _safeRoot, _menuRoot, _roamRoot, _topRoot, _flyLayer;
         private GameObject _roamPrompt;
+        private TMP_Text _roamPromptText;
         private TMP_Text _moneyText, _escapePctText, _stashCount, _status, _collectionCount, _feverText;
         private GameObject _stashEmpty;
         private TMP_Text _volumeLabel;
@@ -52,10 +53,22 @@ namespace CatchDoll.UI
         public int BoxShopTab => _boxShopTab;
         /// <summary>当前在飞的入仓 token 数（只读，验收用）。</summary>
         public int PendingTokenCount => _flyTokens.Count;
-        public bool IsBlockingOverlayOpen => Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || (_gachaStage != null && _gachaStage.IsOpen) || (_collectionDetail != null && _collectionDetail.IsOpen);
+        public bool IsBlockingOverlayOpen => Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || _gateSequence || (_gachaStage != null && _gachaStage.IsOpen) || (_collectionDetail != null && _collectionDetail.IsOpen);
+        /// <summary>左下角钥匙槽当前是否可见（验收/测试用）。</summary>
+        public bool IsKeyBadgeVisible => _keyBadge != null && _keyBadge.activeInHierarchy;
         private Image _escapeFill;
-        private Button _escapeButton, _open1, _open10, _open100, _pauseCollectionButton, _pauseHelpButton;
+        private Button _open1, _open10, _open100, _pauseCollectionButton, _pauseHelpButton;
         private GameObject _boxShopModal, _collectionModal, _helpModal, _victoryModal, _confirmModal, _feverBadge;
+        // 抓取专用控件（仅抓取区显示；自由区隐藏，但顶栏/入口/钥匙槽保留）
+        private GameObject _movementDock, _dropDock;
+        // 1 亿钥匙槽 + 飞入动画 + 大门开启序列（世界侧大门由 GameFlow 驱动，这里只负责 HUD 状态）
+        private GameObject _keyBadge;
+        private RectTransform _keyBadgeRt, _keyFlightLayer, _keyFlightToken;
+        private Image _keyBadgeGlow, _keyBadgeRing, _keyIconImage, _keyFlightGlow, _keyFlightCoin, _keyFlightKey;
+        private TMP_Text _keyBadgeLabel, _keyFlightStar;
+        private bool _keyShown, _keyFlightActive, _keyFlightSwapped, _gateSequence;
+        private float _keyBadgePulse = -1f, _keyFlightAge, _keyFlightDuration = 1.2f;
+        private Vector2 _keyFlightFrom, _keyFlightTo;
         private TMP_Text _shopMoney, _collectionStat, _victoryStats, _confirmText;
         private RectTransform _shopContent, _collectionContent, _toastRoot;
         private ScrollRect _shopScroll, _collectionScroll;
@@ -93,6 +106,8 @@ namespace CatchDoll.UI
             _store = store; _room = room; _crane = crane; _cameraCtrl = camCtrl;
             _started = true; _paused = false; _menuOwnsTimeScale = false; _shownCraneState = (CraneState)(-1); _shownOverChute = false;
             _clawMode = true;
+            _keyShown = false; _gateSequence = false; _keyFlightActive = false; _keyFlightSwapped = false; _keyBadgePulse = -1f;
+            CancelKeyFlight();
             if (_canvasRoot == null) BuildEntireUI();
             else
             {
@@ -158,6 +173,9 @@ namespace CatchDoll.UI
             if (Input.GetKeyDown(KeyCode.Escape) && !(_gachaStage != null && _gachaStage.IsOpen)) HandleEscape();
             UpdateEntryAnimation();
             UpdateFlyTokens();
+            UpdateKeyAnimation();
+            UpdateKeyFlight();
+            TryStartKeyPresentation();
             LockInputs();
             UpdateDropButtonState();
         }
@@ -165,10 +183,12 @@ namespace CatchDoll.UI
         /// ESC 键（真实键盘与验收脚本共用）：按弹层优先级关闭最上层，否则暂停/继续。
         /// 顺序：藏品详情 → 重置确认 → 开盒/商店面板 → 操作说明 → 图鉴 → 开始页设置 → 胜利结算 → 暂停/继续。
         /// 操作说明打开时 ESC 先关说明回到暂停（timeScale 保持 0）；图鉴仍保持“关闭回暂停”；
-        /// 开始页设置打开时 ESC 只关设置回到开始页（不进入暂停、不改 timeScale）。
+        /// 开始页设置打开时 ESC 只关设置回到开始页（不进入暂停、不改 timeScale）；
+        /// 大门开启序列（_gateSequence）期间忽略 ESC；胜利结算打开时 ESC 可关（继续收集）。
         /// </summary>
         public void HandleEscape()
         {
+            if (_gateSequence) return;
             if (_collectionDetail != null && _collectionDetail.IsOpen) _collectionDetail.Hide();
             else if (Active(_confirmModal)) CancelConfirmation();
             else if (Active(_boxShopModal)) SetBoxShopOpen(false);
@@ -181,7 +201,7 @@ namespace CatchDoll.UI
         private static bool Active(GameObject go) => go != null && go.activeSelf;
         private void LockInputs()
         {
-            bool locked = !_started || _paused || !_clawMode || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || (_gachaStage != null && _gachaStage.IsOpen);
+            bool locked = !_started || _paused || !_clawMode || _gateSequence || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || (_gachaStage != null && _gachaStage.IsOpen);
             if (_crane != null) _crane.SetInputLocked(locked);
             if (_cameraCtrl != null) _cameraCtrl.SetInputLocked(locked);
             if (locked && _joystick != null && _joystick.Direction != Vector2.zero) _joystick.ResetInput();
@@ -217,7 +237,11 @@ namespace CatchDoll.UI
             float progress = Mathf.Clamp01((float)((double)state.money / CollectibleDatabase.GoalMoney));
             if (_escapePctText != null) _escapePctText.text = $"逃离目标 ¥100,000,000  ·  {progress * 100:F2}%";
             UpdateGoalFill(progress);
-            if (_escapeButton != null) _escapeButton.gameObject.SetActive(state.money >= CollectibleDatabase.GoalMoney && !state.escaped);
+            // 顶栏不再有「目标达成 · 开启金库」按钮；达标后改为钥匙飞入左下 KeyBadge（见 UpdateKeyFlight / TryStartKeyPresentation）。
+            // 钥匙持有条件：money≥1亿 且未 escaped；未达标/通关/重开后隐藏并复位 _keyShown。
+            bool hasKey = state.money >= CollectibleDatabase.GoalMoney && !state.escaped;
+            if (!hasKey) { _keyShown = false; CancelKeyFlight(); }
+            RefreshHudChrome();
             int pending = state.dollStash.Count;
             _pendingDolls = pending;
             bool hasDolls = pending > 0;
@@ -237,7 +261,8 @@ namespace CatchDoll.UI
             if (_collectionCount != null) _collectionCount.text = $"{_store.UnlockedCollectionCount}/{CollectibleDatabase.AllItems.Count}";
             if (_boxBadgeText != null) _boxBadgeText.text = pending.ToString();
             if (_boxBadgeBg != null) _boxBadgeBg.gameObject.SetActive(hasDolls);
-            bool available = pending > 0 && _started && !_paused && _clawMode;
+            // 开盒/十连/百开在自由区与抓取区都可用（不再要求 _clawMode）；空仓或暂停/大门序列时禁用。
+            bool available = pending > 0 && _started && !_paused && !_gateSequence;
             if (_open1 != null) _open1.interactable = available;
             if (_open10 != null) _open10.interactable = available;
             if (_open100 != null) _open100.interactable = available;
@@ -247,7 +272,8 @@ namespace CatchDoll.UI
         }
         public void OpenGacha(int count)
         {
-            if (!_started || _paused || !_clawMode || _gachaStage == null || Active(_confirmModal) || Active(_collectionModal) || Active(_helpModal) || Active(_victoryModal)) return;
+            // 自由区也能开盒/抽卡（去掉 _clawMode 限制）；大门开启序列/暂停/其他弹层时拒绝。
+            if (!_started || _paused || _gateSequence || _gachaStage == null || Active(_confirmModal) || Active(_collectionModal) || Active(_helpModal) || Active(_victoryModal)) return;
             if (_store != null && _store.State.dollStash.Count <= 0)
             {
                 ShowToast("还没有娃娃，先去抓一只", GalleryUI.Mint);
@@ -273,7 +299,8 @@ namespace CatchDoll.UI
         public void ShowStartScreen()
         {
             if (_menuRoot == null || _startMenu == null) return;
-            _started = false; _paused = false; _clawMode = false;
+            _started = false; _paused = false; _clawMode = false; _gateSequence = false;
+            CancelKeyFlight();
             if (!_menuOwnsTimeScale) { _timeScaleBeforeMenu = Time.timeScale; _menuOwnsTimeScale = true; }
             Time.timeScale = 0f;
             CloseTransientOverlays();
@@ -287,23 +314,27 @@ namespace CatchDoll.UI
             SetStartButtonsInteractable(true);
             LockInputs();
         }
-        /// <summary>由 GameFlow 在离开开始页后调用：隐藏抓取 HUD，显示第一人称自由区的小准星/操作提示。</summary>
+        /// <summary>
+        /// 由 GameFlow 在离开开始页/退出操控台时调用：自由区保留顶栏（资金/进度/幸运）、右下入口、FlyTokens 与 KeyBadge，
+        /// 只隐藏抓取专用控件 MovementDock（WASD 摇杆）与 DropDock（下爪/空格/状态）；显示 RoamRoot 准星与交互提示。
+        /// </summary>
         public void EnterFreeRoam()
         {
-            _started = true; _paused = false; _clawMode = false;
+            _started = true; _paused = false; _clawMode = false; _gateSequence = false;
             CloseTransientOverlays();
             if (_menuRoot != null) _menuRoot.gameObject.SetActive(false);
             if (_startMenu != null) _startMenu.SetActive(false);
             if (_pauseMenu != null) _pauseMenu.SetActive(false);
-            if (_safeRoot != null) _safeRoot.gameObject.SetActive(false);
+            if (_safeRoot != null) _safeRoot.gameObject.SetActive(true);
             if (_roamRoot != null) _roamRoot.gameObject.SetActive(true);
             if (_roamPrompt != null) _roamPrompt.SetActive(false);
-            LockInputs();
+            RefreshHudChrome();
+            LockInputs(); RefreshHUD();
         }
-        /// <summary>由 GameFlow 按 F 接管操控台后调用：显示抓取 HUD，隐藏自由区准星与提示。</summary>
+        /// <summary>由 GameFlow 按 F 接管操控台后调用：显示抓取 HUD（含摇杆/下爪），隐藏自由区准星与提示。</summary>
         public void EnterClawMode()
         {
-            _started = true; _paused = false; _clawMode = true;
+            _started = true; _paused = false; _clawMode = true; _gateSequence = false;
             if (_settingsModal != null) _settingsModal.SetActive(false);
             SetStartButtonsInteractable(true);
             if (_menuRoot != null) _menuRoot.gameObject.SetActive(false);
@@ -312,19 +343,24 @@ namespace CatchDoll.UI
             if (_roamRoot != null) _roamRoot.gameObject.SetActive(false);
             if (_roamPrompt != null) _roamPrompt.SetActive(false);
             if (_safeRoot != null) _safeRoot.gameObject.SetActive(true);
+            RefreshHudChrome();
             LockInputs(); RefreshHUD(); _shownCraneState = (CraneState)(-1); _shownOverChute = false; UpdateDropButtonState();
         }
-        /// <summary>自由区靠近操控台时显示「F 接管操控台」。</summary>
-        public void SetRoamPrompt(bool visible)
+        /// <summary>
+        /// 自由区交互提示：null/空 = 默认「F  接管操控台」；有钥匙靠近大门时 GameFlow 传「F  用钥匙打开大门」。
+        /// 显示条件：_roamRoot 激活、非暂停、无阻塞弹层、不在大门开启序列。
+        /// </summary>
+        public void SetRoamPrompt(bool visible, string text = null)
         {
             if (_roamPrompt == null) return;
-            bool show = visible && _roamRoot != null && _roamRoot.gameObject.activeSelf && !_paused && !IsBlockingOverlayOpen;
+            if (_roamPromptText != null) _roamPromptText.text = string.IsNullOrEmpty(text) ? "F  接管操控台" : text;
+            bool show = visible && !_gateSequence && _roamRoot != null && _roamRoot.gameObject.activeSelf && !_paused && !IsBlockingOverlayOpen;
             if (_roamPrompt.activeSelf != show) _roamPrompt.SetActive(show);
         }
         public void BeginGame() { if (!_started) StartGameFromMenu(); }
         private void StartGameFromMenu()
         {
-            _started = true; _paused = false; _clawMode = true;
+            _started = true; _paused = false; _clawMode = true; _gateSequence = false;
             RestoreMenuTimeScale();
             if (_settingsModal != null) _settingsModal.SetActive(false);
             SetStartButtonsInteractable(true);
@@ -335,11 +371,12 @@ namespace CatchDoll.UI
             if (_roamPrompt != null) _roamPrompt.SetActive(false);
             if (_safeRoot != null) _safeRoot.gameObject.SetActive(true);
             if (_toastRoot != null) _toastRoot.gameObject.SetActive(true);
+            RefreshHudChrome();
             LockInputs(); RefreshHUD(); _shownCraneState = (CraneState)(-1); _shownOverChute = false; UpdateDropButtonState();
         }
         public void PauseGame()
         {
-            if (!_started || _paused || Active(_confirmModal) || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_settingsModal) || Active(_victoryModal) || (_gachaStage != null && _gachaStage.IsOpen)) return;
+            if (!_started || _paused || _gateSequence || Active(_confirmModal) || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_settingsModal) || Active(_victoryModal) || (_gachaStage != null && _gachaStage.IsOpen)) return;
             _paused = true;
             _timeScaleBeforeMenu = Time.timeScale;
             _menuOwnsTimeScale = true;
@@ -377,11 +414,13 @@ namespace CatchDoll.UI
             }
             else
             {
-                if (_safeRoot != null) _safeRoot.gameObject.SetActive(false);
+                // 自由区恢复：顶栏/入口/钥匙槽（SafeArea）与 RoamRoot 都显示，抓取控件仍隐藏（由 RefreshHudChrome 控制）。
+                if (_safeRoot != null) _safeRoot.gameObject.SetActive(true);
                 if (_roamRoot != null) _roamRoot.gameObject.SetActive(true);
                 if (_roamPrompt != null) _roamPrompt.SetActive(false);
             }
             if (_toastRoot != null) _toastRoot.gameObject.SetActive(true);
+            RefreshHudChrome();
             LockInputs(); RefreshHUD(); _shownCraneState = (CraneState)(-1); _shownOverChute = false; UpdateDropButtonState();
         }
         /// <summary>收起所有临时弹层（开始页/进自由区/暂停时调用），不改变暂停/时间倍率。</summary>
@@ -462,7 +501,7 @@ namespace CatchDoll.UI
         private void OnReceipt(long earned, bool crit)
         {
             RefreshHUD();
-            if (_store.State.money >= CollectibleDatabase.GoalMoney && !_store.State.escaped) ShowToast("1 亿目标达成！快开启金库逃离娃娃屋", GalleryUI.Strawberry);
+            // 达标提示改由钥匙飞入完成时一次性弹出（见 CompleteKeyPresentation）；这里不再提示旧的「开启金库」按钮。
         }
         /// <summary>打开/关闭共享双 Tab 面板；open 时可指定定位 Tab（0 开盒 / 1 商店）。</summary>
         private void SetBoxShopOpen(bool open, int tab = 0)
@@ -470,7 +509,8 @@ namespace CatchDoll.UI
             if (_boxShopModal == null) return;
             if (open)
             {
-                if (!_started || _paused || !_clawMode || (_gachaStage != null && _gachaStage.IsOpen) || Active(_confirmModal) || Active(_collectionModal) || Active(_victoryModal)) return;
+                // 开盒/商店在自由区与抓取区都可用（去掉 _clawMode 限制）；大门开启序列/暂停/其他弹层时拒绝。
+                if (!_started || _paused || _gateSequence || (_gachaStage != null && _gachaStage.IsOpen) || Active(_confirmModal) || Active(_collectionModal) || Active(_victoryModal) || Active(_helpModal)) return;
                 if (_collectionDetail != null) _collectionDetail.Hide();
                 _boxShopModal.SetActive(true);
                 SetBoxShopTab(tab);
@@ -530,9 +570,15 @@ namespace CatchDoll.UI
             var record = _store.GetCollectionRecord(item.id);
             _collectionDetail.ShowCollectible(item, record != null, record);
         }
-        private void TriggerEscapeVictory()
+        /// <summary>
+        /// 供 GameFlow 在「大门开启动画播完」后调用：公开化的原 TriggerEscapeVictory。
+        /// MarkEscaped → PlayVictory → 填充结算 stats → 显示胜利结算 modal → _gateSequence=false → RefreshHUD；
+        /// 钥匙/提示随 escaped 隐藏；结算沿用现有「成功逃离娃娃屋！」+ 继续收集。
+        /// </summary>
+        public void ShowEscapeVictory()
         {
-            if (_store == null || _store.State.money < CollectibleDatabase.GoalMoney || _store.State.escaped) return;
+            _gateSequence = false;
+            if (_store == null || _store.State.money < CollectibleDatabase.GoalMoney || _store.State.escaped) { RefreshHUD(); return; }
             _store.MarkEscaped(); _room?.OpenVaultDoor(); ProceduralAudioEngine.Instance?.PlayVictory();
             var s = _store.State;
             _victoryStats.text =
@@ -540,7 +586,178 @@ namespace CatchDoll.UI
                 $"<color=#8C7169>收藏旅程</color>   {Mathf.FloorToInt(s.playTimeSeconds / 60)} 分 {Mathf.FloorToInt(s.playTimeSeconds % 60)} 秒\n" +
                 $"<color=#8C7169>抓获</color> {s.totalCaught:N0} 只    <color=#8C7169>开启</color> {s.totalOpened:N0} 件\n\n" +
                 $"<color=#8C7169>最高单件</color>\n<size=112%><color=#4B3630>{s.bestPullName}</color></size>\n<size=132%><color=#C43A50>{CollectibleDatabase.FormatMoney(s.bestPullPrice)}</color></size>";
-            _victoryModal.SetActive(true); LockInputs();
+            if (_roamPrompt != null) _roamPrompt.SetActive(false);
+            CancelKeyFlight();
+            _keyShown = false;
+            _victoryModal.SetActive(true);
+            RefreshHUD();
+            LockInputs();
+        }
+        /// <summary>
+        /// 供 GameFlow 在自由区有钥匙靠近大门按 F 时调用：进入大门开启序列。
+        /// 隐藏 RoamPrompt/EntryDock/KeyBadge、收起开盒/商店/图鉴等弹层；IsBlockingOverlayOpen 含它；
+        /// HandleEscape 直接忽略；PauseGame/SetBoxShopOpen/OpenGacha/SetRoamPrompt 守卫；不暂停、不改 timeScale。
+        /// </summary>
+        public void BeginGateOpenSequence()
+        {
+            if (_gateSequence) return;
+            _gateSequence = true;
+            CloseTransientOverlays();
+            if (_roamPrompt != null) _roamPrompt.SetActive(false);
+            CancelKeyFlight();
+            RefreshHudChrome();
+            LockInputs();
+        }
+        /// <summary>HUD 常驻部件的显示规则（自由区/抓取区共用）：摇杆/下爪仅抓取区；入口/钥匙槽由大门序列隐藏；KeyBadge 仅达标并已展示。</summary>
+        private void RefreshHudChrome()
+        {
+            bool gate = _gateSequence;
+            bool showClawControls = _clawMode && !gate;
+            if (_movementDock != null && _movementDock.activeSelf != showClawControls) _movementDock.SetActive(showClawControls);
+            if (_dropDock != null && _dropDock.activeSelf != showClawControls) _dropDock.SetActive(showClawControls);
+            if (_entryDock != null && _entryDock.gameObject.activeSelf != !gate) _entryDock.gameObject.SetActive(!gate);
+            bool hasKey = _store != null && _store.State.money >= CollectibleDatabase.GoalMoney && !_store.State.escaped;
+            bool showBadge = hasKey && _keyShown && !gate && !_keyFlightActive;
+            if (_keyBadge != null && _keyBadge.activeSelf != showBadge) _keyBadge.SetActive(showBadge);
+            if (!showBadge)
+            {
+                _keyBadgePulse = -1f;
+                if (_keyBadgeRt != null) _keyBadgeRt.localScale = Vector3.one;
+                if (_keyBadgeRing != null) { var rc = _keyBadgeRing.color; rc.a = 0f; _keyBadgeRing.color = rc; _keyBadgeRing.rectTransform.localScale = Vector3.one; }
+                if (_keyBadgeGlow != null) { var gc = _keyBadgeGlow.color; gc.a = 0.55f; _keyBadgeGlow.color = gc; }
+            }
+        }
+        /// <summary>首次达标/读档达标/开卡舞台关闭后：条件满足时开始一次钥匙飞入（只播一次，_keyShown 标记已展示）。</summary>
+        private void TryStartKeyPresentation()
+        {
+            if (_keyFlightActive || _keyShown || _store == null || _keyBadge == null || _keyFlightLayer == null) return;
+            if (!_started || _paused || _gateSequence) return;
+            if (_safeRoot == null || !_safeRoot.gameObject.activeInHierarchy) return;
+            if (_gachaStage != null && _gachaStage.IsOpen) return;
+            var state = _store.State;
+            if (state.money < CollectibleDatabase.GoalMoney || state.escaped) return;
+            StartKeyFlight();
+        }
+        private void StartKeyFlight()
+        {
+            if (_keyFlightLayer == null || _keyBadgeRt == null || _safeRoot == null) return;
+            Canvas.ForceUpdateCanvases();
+            RectTransform goalRt = _escapePctText != null ? _escapePctText.rectTransform : null;
+            Vector3 fromWorld = goalRt != null ? goalRt.TransformPoint(goalRt.rect.center) : _safeRoot.position;
+            _keyFlightFrom = _keyFlightLayer.InverseTransformPoint(fromWorld);
+            // 落点用锚点几何直接算（KeyBadge 飞行期间处于隐藏态，不依赖其 TransformPoint）：与 SafeArea/KeyFlightLayer 同坐标系。
+            _keyFlightTo = new Vector2((_keyBadgeRt.anchorMin.x - 0.5f) * _keyFlightLayer.rect.width + _keyBadgeRt.rect.width * 0.5f,
+                                       (_keyBadgeRt.anchorMin.y - 0.5f) * _keyFlightLayer.rect.height + _keyBadgeRt.rect.height * 0.5f);
+            _keyFlightActive = true; _keyFlightSwapped = false; _keyFlightAge = 0f;
+            _keyFlightDuration = 1.2f;
+            var rt = GalleryUI.Node(_keyFlightLayer, "KeyFlightToken");
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(48f, 48f); rt.anchoredPosition = _keyFlightFrom;
+            var glow = GalleryUI.Panel(rt, "KeyFlightGlow", GalleryUI.A(GalleryUI.Butter, 0.72f)); glow.sprite = GachaVisualStyle.Disc; glow.type = Image.Type.Simple; glow.raycastTarget = false;
+            GalleryUI.Stretch(glow.rectTransform, -16, -16, -16, -16);
+            var coin = GalleryUI.Panel(rt, "KeyFlightCoin", GalleryUI.Butter); coin.sprite = GachaVisualStyle.Circle; coin.type = Image.Type.Simple; coin.preserveAspect = true; coin.raycastTarget = false;
+            GalleryUI.Stretch(coin.rectTransform, 4, 4, 4, 4);
+            var star = GalleryUI.Text(rt, "KeyFlightStar", "★", 20, GalleryUI.StrawberryDeep, TextAlignmentOptions.Center, false, false);
+            GalleryUI.Stretch(star.rectTransform); star.raycastTarget = false;
+            var key = GalleryUI.Panel(rt, "KeyFlightKey", Color.white); key.sprite = GachaVisualStyle.KeyIcon; key.type = Image.Type.Simple; key.preserveAspect = true; key.raycastTarget = false;
+            GalleryUI.Stretch(key.rectTransform, -8, -8, -8, -8); key.gameObject.SetActive(false);
+            _keyFlightToken = rt; _keyFlightGlow = glow; _keyFlightCoin = coin; _keyFlightStar = star; _keyFlightKey = key;
+            RefreshHudChrome(); // 飞行中先隐藏 KeyBadge
+        }
+        /// <summary>钥匙飞入：从顶栏 Goal 位置沿弧线飞向 KeyBadge；过半时金色星币变为 KeyIcon，落地触发 KeyBadge 弹出/光环/脉冲/音效/Toast（1.2s unscaled）。</summary>
+        private void UpdateKeyFlight()
+        {
+            if (!_keyFlightActive || _keyFlightToken == null) return;
+            if (_paused || _gateSequence || (_gachaStage != null && _gachaStage.IsOpen)) return; // 暂停/开卡时冻结
+            _keyFlightAge += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            float t = Mathf.Clamp01(_keyFlightAge / Mathf.Max(0.01f, _keyFlightDuration));
+            float u = Mathf.SmoothStep(0f, 1f, t);
+            Vector2 c1 = _keyFlightFrom + new Vector2(-36f, 140f);
+            Vector2 c2 = _keyFlightTo + new Vector2(-70f, 110f);
+            _keyFlightToken.anchoredPosition = CubicBezier(_keyFlightFrom, c1, c2, _keyFlightTo, u);
+            _keyFlightToken.localScale = Vector3.one * Mathf.Lerp(1.12f, 0.78f, u);
+            _keyFlightToken.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(u * Mathf.PI * 2f) * 14f);
+            if (!_keyFlightSwapped && t >= 0.5f)
+            {
+                _keyFlightSwapped = true;
+                if (_keyFlightCoin != null) _keyFlightCoin.gameObject.SetActive(false);
+                if (_keyFlightStar != null) _keyFlightStar.gameObject.SetActive(false);
+                if (_keyFlightKey != null) _keyFlightKey.gameObject.SetActive(true);
+            }
+            if (t >= 1f) CompleteKeyPresentation(true);
+        }
+        private void CompleteKeyPresentation(bool playFeedback)
+        {
+            DestroyKeyFlightToken();
+            _keyFlightActive = false;
+            bool hasKey = _store != null && _store.State.money >= CollectibleDatabase.GoalMoney && !_store.State.escaped;
+            _keyShown = hasKey && !_gateSequence;
+            if (_keyShown && playFeedback)
+            {
+                _keyBadgePulse = 0f;
+                ProceduralAudioEngine.Instance?.PlayUpgrade();
+                ShowToast("1亿到手！大门钥匙已到手", GalleryUI.Strawberry);
+            }
+            RefreshHudChrome();
+        }
+        private void DestroyKeyFlightToken()
+        {
+            if (_keyFlightToken != null)
+            {
+                _keyFlightToken.gameObject.SetActive(false);
+                _keyFlightToken.SetParent(null, false);
+                Destroy(_keyFlightToken.gameObject);
+            }
+            _keyFlightToken = null; _keyFlightGlow = null; _keyFlightCoin = null; _keyFlightKey = null; _keyFlightStar = null;
+            _keyFlightSwapped = false;
+        }
+        private void CancelKeyFlight()
+        {
+            if (!_keyFlightActive && _keyFlightToken == null) return;
+            DestroyKeyFlightToken();
+            _keyFlightActive = false;
+        }
+        /// <summary>测试/截图用：立即跳过飞入动画并显示钥匙（不播音频/不弹 Toast；仍受 _gateSequence/持有条件约束）。</summary>
+        public void SkipKeyFlightImmediate()
+        {
+            if (_store == null) return;
+            DestroyKeyFlightToken();
+            _keyFlightActive = false;
+            bool hasKey = _store.State.money >= CollectibleDatabase.GoalMoney && !_store.State.escaped;
+            _keyShown = hasKey && !_gateSequence;
+            _keyBadgePulse = -1f;
+            if (_keyBadgeRt != null)
+            {
+                _keyBadgeRt.localScale = Vector3.one;
+                if (_keyBadgeRing != null) { var rc = _keyBadgeRing.color; rc.a = 0f; _keyBadgeRing.color = rc; _keyBadgeRing.rectTransform.localScale = Vector3.one; }
+                if (_keyBadgeGlow != null) { var gc = _keyBadgeGlow.color; gc.a = 0.55f; _keyBadgeGlow.color = gc; }
+            }
+            RefreshHudChrome();
+        }
+        /// <summary>钥匙落点：KeyBadge 弹出 + 光环扩散 + 柔光脉冲（约 0.6s，unscaled）。</summary>
+        private void UpdateKeyAnimation()
+        {
+            if (_keyBadgePulse < 0f || _keyBadgeRt == null || _keyBadge == null || !_keyBadge.activeInHierarchy) return;
+            _keyBadgePulse += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            float t = Mathf.Clamp01(_keyBadgePulse / 0.6f);
+            float pop = Mathf.Sin(t * Mathf.PI);
+            _keyBadgeRt.localScale = Vector3.one * (1f + 0.2f * pop);
+            if (_keyBadgeRing != null)
+            {
+                var rc = _keyBadgeRing.color; rc.a = 0.85f * (1f - t); _keyBadgeRing.color = rc;
+                _keyBadgeRing.rectTransform.localScale = Vector3.one * (1f + 0.45f * t);
+            }
+            if (_keyBadgeGlow != null)
+            {
+                var gc = _keyBadgeGlow.color; gc.a = 0.55f + 0.35f * pop; _keyBadgeGlow.color = gc;
+            }
+            if (t >= 1f)
+            {
+                _keyBadgePulse = -1f;
+                _keyBadgeRt.localScale = Vector3.one;
+                if (_keyBadgeRing != null) { var rc = _keyBadgeRing.color; rc.a = 0f; _keyBadgeRing.color = rc; _keyBadgeRing.rectTransform.localScale = Vector3.one; }
+                if (_keyBadgeGlow != null) { var gc = _keyBadgeGlow.color; gc.a = 0.55f; _keyBadgeGlow.color = gc; }
+            }
         }
         private void RequestReset()
         {
@@ -877,12 +1094,15 @@ namespace CatchDoll.UI
             scaler.referenceResolution = new Vector2(1920, 1080); scaler.matchWidthOrHeight = 0.5f;
             _canvasRoot.gameObject.AddComponent<GraphicRaycaster>();
             _safeRoot = GalleryUI.Node(_canvasRoot, "SafeArea"); GalleryUI.Stretch(_safeRoot);
-            BuildHeader(); BuildControls(); BuildEntryDock(); BuildBoxShopPanel(); BuildVictory(); BuildGacha();
+            BuildHeader(); BuildControls(); BuildEntryDock(); BuildKeyBadge();
+            // 1 亿钥匙飞入层：在 HUD（顶栏/入口/钥匙槽）之上、开盒/商店/抽卡/结算弹层之下，弹层打开时 token 被盖住不穿模。
+            _keyFlightLayer = GalleryUI.Node(_safeRoot, "KeyFlightLayer"); GalleryUI.Stretch(_keyFlightLayer);
+            BuildBoxShopPanel(); BuildVictory(); BuildGacha();
             // 暂停菜单层：开始页 / 设置 / 暂停菜单 / 图鉴（图鉴从暂停菜单打开，盖在暂停菜单之上，关闭回到暂停）。
             _menuRoot = GalleryUI.Node(_canvasRoot, "MenuRoot"); GalleryUI.Stretch(_menuRoot);
             BuildStartMenu(); BuildPauseMenu(); BuildCollection(); BuildHelp(); BuildSettings();
             _menuRoot.gameObject.SetActive(false);
-            // 第一人称自由区：只保留一个很小的准星与靠近操控台时的「F 接管操控台」提示，不显示抓取 HUD。
+            // 第一人称自由区：小准星 + 靠近操控台/大门时的 F 提示；顶栏/入口/钥匙槽在 SafeArea，自由区同样保留。
             _roamRoot = GalleryUI.Node(_canvasRoot, "RoamRoot"); GalleryUI.Stretch(_roamRoot);
             var reticle = GalleryUI.Panel(_roamRoot, "Reticle", GalleryUI.A(GalleryUI.CreamWhite, 0.85f)); reticle.sprite = GachaVisualStyle.Circle; reticle.type = Image.Type.Simple; reticle.raycastTarget = false;
             GalleryUI.Place(reticle.rectTransform, 0.4975f, 0.4975f, 0.5025f, 0.5025f);
@@ -890,8 +1110,11 @@ namespace CatchDoll.UI
             GalleryUI.Place(prompt.rectTransform, 0.385f, 0.105f, 0.615f, 0.168f);
             var promptText = GalleryUI.Text(prompt.transform, "Text", "F  接管操控台", 22, GalleryUI.StrawberryDeep, TextAlignmentOptions.Center, true, false);
             GalleryUI.Stretch(promptText.rectTransform, 12, 0, 12, 0); promptText.raycastTarget = false;
+            _roamPromptText = promptText;
             _roamPrompt = prompt.gameObject; _roamPrompt.SetActive(false);
             _roamRoot.gameObject.SetActive(false);
+            // RoamRoot 放到最底层（在 SafeArea 顶栏/入口/弹层之下），自由区打开商店/抽卡时准星与提示不会盖在弹层上。
+            _roamRoot.SetSiblingIndex(0);
             // 最上层：图鉴详情、重置确认与 Toast 提示；暂停/自由区/抓取都能盖住（Toast 在确认框之上）。
             _topRoot = GalleryUI.Node(_canvasRoot, "TopOverlay"); GalleryUI.Stretch(_topRoot);
             _collectionDetail = CardDetailOverlay.Create(_topRoot);
@@ -1252,7 +1475,7 @@ namespace CatchDoll.UI
         }
         private void BuildHeader()
         {
-            // 柔和投影 + 奶油白顶栏；只保留 品牌/资金/目标进度（+达标后的开启金库按钮）。
+            // 柔和投影 + 奶油白顶栏；只保留 品牌/资金/目标+进度（+幸运徽标在下方），不再有任何顶栏按钮（原 Escape 已删）。
             var shadow = GalleryUI.Shadow(_safeRoot, "TopShadow", GalleryUI.A(GalleryUI.Cocoa, 0.14f));
             var srt = shadow.rectTransform; srt.anchorMin = new Vector2(0, 1); srt.anchorMax = new Vector2(1, 1); srt.pivot = new Vector2(0.5f, 1); srt.offsetMin = new Vector2(8f, -108f); srt.offsetMax = new Vector2(-8f, -6f);
             var bar = GalleryUI.Panel(_safeRoot, "TopHUD", GalleryUI.A(GalleryUI.CreamWhite, 0.97f));
@@ -1274,8 +1497,6 @@ namespace CatchDoll.UI
             _escapeFill.sprite = GachaVisualStyle.Pill; _escapeFill.type = Image.Type.Sliced; _escapeFill.fillCenter = true; _escapeFill.raycastTarget = false;
             GalleryUI.Place(_escapeFill.rectTransform, 0f, 0f, 0f, 1f);
             _escapeFill.gameObject.SetActive(false);
-            _escapeButton = GalleryUI.Button(bar.transform, "Escape", "目标达成 · 开启金库", true, 22, true);
-            GalleryUI.Place((RectTransform)_escapeButton.transform, 0.392f, 0.12f, 0.716f, 0.88f); _escapeButton.onClick.AddListener(TriggerEscapeVictory); _escapeButton.gameObject.SetActive(false);
             // 幸运加成：仅在有剩余抽数时显示在顶栏下方左侧（不是按钮，不占顶栏）。
             var feverBadge = GalleryUI.Panel(_safeRoot, "FeverBadge", GalleryUI.A(GalleryUI.Butter, 0.96f), false, true);
             GalleryUI.Place(feverBadge.rectTransform, 0.02f, 0.845f, 0.215f, 0.897f);
@@ -1301,7 +1522,9 @@ namespace CatchDoll.UI
             GalleryUI.Place(knobPin.rectTransform, 0.36f, 0.36f, 0.64f, 0.64f);
             _joystick = pad.gameObject.AddComponent<VirtualJoystick>(); _joystick.background = pad.rectTransform; _joystick.handle = knob.rectTransform; _joystick.maxRadius = 36;
             _joystick.OnDirectionChanged += value => { if (_crane != null) _crane.SetExternalMoveInput(value); };
+            _movementDock = joy.gameObject;
             var dock = GalleryUI.Node(_safeRoot, "DropDock"); GalleryUI.Place(dock, 0.37f, 0.025f, 0.61f, 0.17f);
+            _dropDock = dock.gameObject;
             _status = GalleryUI.Text(dock, "Status", "", 16, GalleryUI.Cocoa, TextAlignmentOptions.Center, false, false); GalleryUI.Place(_status.rectTransform, 0, 0.70f, 1, 0.99f); _status.gameObject.SetActive(false);
             var drop = GalleryUI.Button(dock, "Drop", "下爪", true, 38, true); GalleryUI.Place((RectTransform)drop.transform, 0.04f, 0.08f, 0.96f, 0.64f); drop.onClick.AddListener(() => _crane?.TryStartDrop());
             // 禁用态（含出口禁夹）保留深草莓警示色/浅粉过渡的可见度，不压成暗灰。
@@ -1364,6 +1587,44 @@ namespace CatchDoll.UI
             _shopLabel = GalleryUI.Text(_entryDock, "ShopEntryLabel", "商店", 20, GalleryUI.CocoaSoft, TextAlignmentOptions.Center, true, false);
             var sl = _shopLabel.rectTransform; sl.anchorMin = sl.anchorMax = new Vector2(0f, 1f); sl.pivot = new Vector2(0.5f, 0.5f);
             sl.anchoredPosition = new Vector2(72f, -137f); sl.sizeDelta = new Vector2(112f, 30f);
+        }
+        /// <summary>
+        /// 1 亿钥匙槽 KeyBadge：左下「手里」位置（摇杆右侧、下爪左侧、入口左侧；1920/1024 不重叠），
+        /// 150px 奶油贴纸底 + KeyIcon 金钥匙（爱心柄+草莓丝带）+ 标签「大门钥匙」+ 柔光/光环（落点脉冲）。
+        /// 仅 money≥1亿 且未 escaped、已展示（_keyShown）、不在大门序列/飞行中时显示。
+        /// </summary>
+        private void BuildKeyBadge()
+        {
+            var root = GalleryUI.Node(_safeRoot, "KeyBadge");
+            _keyBadgeRt = root;
+            _keyBadgeRt.anchorMin = _keyBadgeRt.anchorMax = new Vector2(0.155f, 0.03f);
+            _keyBadgeRt.pivot = new Vector2(0f, 0f);
+            _keyBadgeRt.sizeDelta = new Vector2(150f, 150f);
+            _keyBadgeRt.anchoredPosition = Vector2.zero;
+            _keyBadge = root.gameObject;
+
+            var glow = GalleryUI.Panel(root, "KeyBadgeGlow", GalleryUI.A(GalleryUI.Butter, 0.55f));
+            glow.sprite = GachaVisualStyle.Disc; glow.type = Image.Type.Simple; glow.preserveAspect = true; glow.raycastTarget = false;
+            GalleryUI.Stretch(glow.rectTransform, -10, -10, -10, -10);
+            _keyBadgeGlow = glow;
+            var ring = GalleryUI.Panel(root, "KeyBadgeRing", GalleryUI.A(GalleryUI.StrawberryLight, 0f));
+            ring.sprite = GachaVisualStyle.Ring; ring.type = Image.Type.Simple; ring.preserveAspect = true; ring.raycastTarget = false;
+            GalleryUI.Stretch(ring.rectTransform, -16, -16, -16, -16);
+            _keyBadgeRing = ring;
+
+            GalleryUI.PlaceShadow(root, "KeyBadgeShadow", 0.08f, 0.05f, 0.94f, 0.91f, 12f, 6f);
+            var frame = GalleryUI.Panel(root, "KeyBadgeFrame", GalleryUI.PinkMid);
+            GalleryUI.Place(frame.rectTransform, 0.06f, 0.09f, 0.94f, 0.95f);
+            var sticker = GalleryUI.Panel(frame.transform, "KeyBadgeSticker", GalleryUI.CreamWhite);
+            GalleryUI.Stretch(sticker.rectTransform, 3, 3, 3, 3);
+
+            var icon = GalleryUI.Panel(sticker.transform, "KeyIcon", Color.white);
+            icon.sprite = GachaVisualStyle.KeyIcon; icon.type = Image.Type.Simple; icon.preserveAspect = true; icon.raycastTarget = false;
+            GalleryUI.Place(icon.rectTransform, 0.19f, 0.32f, 0.81f, 0.92f);
+            _keyIconImage = icon;
+            _keyBadgeLabel = GalleryUI.Text(sticker.transform, "KeyBadgeLabel", "大门钥匙", 20, GalleryUI.Cocoa, TextAlignmentOptions.Center, true, false);
+            GalleryUI.Place(_keyBadgeLabel.rectTransform, 0.08f, 0.06f, 0.92f, 0.28f);
+            _keyBadge.SetActive(false);
         }
         /// <summary>共享双 Tab 面板：顶部「开盒 / 商店」；开盒为奶油寄存票 + 三按钮，商店为精简后的强化/道具列表。</summary>
         private void BuildBoxShopPanel()
@@ -1590,7 +1851,7 @@ namespace CatchDoll.UI
             lines.Add(_confirmModal != null ? "PASS 重置确认独立模态框（最上层）" : "FAIL 缺少重置确认");
             lines.Add(_dropButton != null && _dropLabel != null ? "PASS 下爪/出口禁夹按钮状态" : "FAIL 缺少下爪按钮");
             lines.Add(_collectionDetail != null ? "PASS 藏品详情浮层" : "FAIL 缺少藏品详情浮层");
-            // 顶栏精简：只允许「达标开启金库」一个按钮；副题/全景/商店/图鉴/音效已移除。
+            // 顶栏精简：无任何按钮（原「目标达成 · 开启金库」Escape 已删；达标改走钥匙飞入 KeyBadge）；副题/全景/商店/图鉴/音效已移除。
             int topButtons = 0; string topExtra = "";
             var top = _safeRoot != null ? _safeRoot.Find("TopHUD") : null;
             if (top != null)
@@ -1598,11 +1859,11 @@ namespace CatchDoll.UI
                 foreach (var button in top.GetComponentsInChildren<Button>(true))
                 {
                     topButtons++;
-                    if (button.name != "Escape") topExtra += " " + button.name;
+                    topExtra += " " + button.name;
                 }
             }
             bool noTagline = top != null && top.Find("TopTagline") == null;
-            lines.Add(top != null && topButtons <= 1 && topExtra.Length == 0 && noTagline ? "PASS 顶栏仅品牌/资金/目标（无副题/全景/商店/图鉴/音效）" : "FAIL 顶栏异常:" + topExtra + (noTagline ? "" : " 副题残留"));
+            lines.Add(top != null && topButtons == 0 && topExtra.Length == 0 && noTagline ? "PASS 顶栏仅品牌/资金/目标（无按钮/无副题/无旧入口）" : "FAIL 顶栏异常:" + topExtra + (noTagline ? "" : " 副题残留"));
             lines.Add(_boxEntryButton != null && _shopEntryButton != null && _boxBadgeText != null && _entryDock != null
                 ? $"PASS 右下角双入口 BoxEntry/ShopEntry 徽标={_boxBadgeText.text} 待开启={_pendingDolls} 高亮={(_pendingDolls > 0)} Box={(_boxEntryButton.interactable ? "可点" : "禁用")} Shop={(_shopEntryButton.interactable ? "可点" : "禁用")}"
                 : "FAIL 缺少右下角双入口 BoxEntry/ShopEntry");
@@ -1649,6 +1910,11 @@ namespace CatchDoll.UI
                 && !HasDescendant(_startMenu.transform, "ControlsBar") && !HasDescendant(_startMenu.transform, "Controls")
                 && _settingsVolumeSlider != null && _settingsVolumeLabel != null && HasDescendant(_settingsModal.transform, "SettingsVolume");
             lines.Add(startUiOk ? "PASS 开始页：开始游戏/设置/退出游戏三按钮（无 ControlsBar/WASD 操作提示）+ 设置面板（音效滑条+关闭，盖在开始页上）" : "FAIL 开始页/设置结构异常");
+            // 自由区 HUD/钥匙槽/商店图标：抓取控件仅在抓取区（进入自由区只隐藏摇杆/下爪）；KeyBadge 结构（KeyIcon+「大门钥匙」）；ShopIcon 为购物车（商店图标）。
+            bool keyUiOk = _keyBadge != null && _keyIconImage != null && _keyBadgeLabel != null && _keyBadgeLabel.text == "大门钥匙" && _keyIconImage.sprite == GachaVisualStyle.KeyIcon
+                && _keyFlightLayer != null && _movementDock != null && _dropDock != null && _entryDock != null && GachaVisualStyle.KeyIcon != null && GachaVisualStyle.KeyIcon.name == "钥匙图标"
+                && _shopIcon != null && _shopIcon.sprite == GachaVisualStyle.ShopIcon && GachaVisualStyle.ShopIcon != null && GachaVisualStyle.ShopIcon.name == "商店图标";
+            lines.Add(keyUiOk ? "PASS 自由区 HUD/钥匙槽：TopHUD 无按钮、入口/摇杆/下爪/KeyBadge(KeyIcon+「大门钥匙」)/KeyFlightLayer 齐备；ShopIcon=购物车（商店图标）" : "FAIL 自由区 HUD/钥匙槽/商店图标结构异常");
             bool noKickers = (_startMenu != null && !HasDescendant(_startMenu.transform, "Kicker")) && (_pauseMenu != null && !HasDescendant(_pauseMenu.transform, "PauseKicker"));
             lines.Add(noKickers ? "PASS 开始页/暂停已删除「午夜玻璃珍品店」小字" : "FAIL 开始页或暂停仍有品牌小字");
             foreach (var scroll in new[] { _shopScroll, _collectionScroll })

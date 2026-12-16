@@ -76,6 +76,21 @@ namespace CatchDoll.UI
                 var openTabRoot = hud.transform.Find("GalleryHUDCanvas/SafeArea/BoxShopModal/Sheet/SheetBody/OpenTabContent");
                 bool openNoPity = openTabRoot != null && FindDeep(openTabRoot, "Pity") == null && !CollectTexts(openTabRoot).Contains("保底");
                 lines.Add(openNoPity ? "PASS 开盒票面无保底提示（无 Pity 节点/无「保底」文案）" : "FAIL 开盒票面仍含保底提示");
+                // 自由区 HUD/钥匙槽/商店图标：顶栏无按钮（Escape 已删）；自由区保留 TopHUD/EntryDock/KeyBadge，抓取控件按模式显隐；ShopIcon=购物车、KeyIcon 可用。
+                var topHud = hud.transform.Find("GalleryHUDCanvas/SafeArea/TopHUD");
+                bool topNoButtons = topHud != null && topHud.GetComponentsInChildren<UnityEngine.UI.Button>(true).Length == 0 && FindDeep(hud.transform, "Escape") == null;
+                var keyBadgeRoot = FindDeep(hud.transform, "KeyBadge");
+                var keyIconNode = FindDeep(hud.transform, "KeyIcon");
+                var keyLabelNode = FindDeep(hud.transform, "KeyBadgeLabel");
+                var keyIconImg = keyIconNode != null ? keyIconNode.GetComponent<UnityEngine.UI.Image>() : null;
+                var keyLabelT = keyLabelNode != null ? keyLabelNode.GetComponent<TMP_Text>() : null;
+                var shopIconNode = FindDeep(hud.transform, "ShopIcon");
+                var shopIconImg = shopIconNode != null ? shopIconNode.GetComponent<UnityEngine.UI.Image>() : null;
+                bool keyUiOk = topNoButtons && keyBadgeRoot != null && keyIconImg != null && keyIconImg.sprite == GachaVisualStyle.KeyIcon && GachaVisualStyle.KeyIcon != null && GachaVisualStyle.KeyIcon.name == "钥匙图标"
+                    && keyLabelT != null && keyLabelT.text == "大门钥匙" && FindDeep(hud.transform, "KeyFlightLayer") != null
+                    && FindDeep(hud.transform, "EntryDock") != null && FindDeep(hud.transform, "MovementDock") != null && FindDeep(hud.transform, "DropDock") != null
+                    && shopIconImg != null && shopIconImg.sprite == GachaVisualStyle.ShopIcon && GachaVisualStyle.ShopIcon != null && GachaVisualStyle.ShopIcon.name == "商店图标";
+                lines.Add(keyUiOk ? "PASS 自由区HUD/钥匙槽/图标：顶栏无按钮(Escape已删)、TopHUD/EntryDock/KeyBadge(KeyIcon+「大门钥匙」)/KeyFlightLayer 齐备、ShopIcon=购物车" : "FAIL 自由区HUD/钥匙槽/图标结构异常");
                 lines.Add(!hasEscHint ? "PASS UI无ESC文案提示（操作说明面板内的 ESC 说明除外）" : "FAIL UI仍含ESC提示文案");
                 lines.Add(hud.IsStartScreenVisible ? "INFO 当前在开始页" : "INFO 当前不在开始页");
             }

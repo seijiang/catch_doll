@@ -1,7 +1,9 @@
 // HUD/抽卡 UI 逻辑检查（隔离 HUD，不改正式存档）。前置：setup-100.csx。
-// 运行方式：本文件为可读源；execute_code 请运行同目录 check-run.csx（由 make-check-run.py 生成的紧凑版，约 46.5K 字符 / 50.8KB，
+// 运行方式：本文件为可读源；execute_code 请运行同目录 check-run.csx（由 make-check-run.py 生成的紧凑版，约 46.5K 字符 / 50.9KB，
 // 只做去注释/空白 + 局部变量短名化 + 高频前缀换短调用（FC/TS/MN/MX/AB/RI/AP/IN/IX），字符串与断言逻辑逐字不变，可直接跑、再压缩也仍是 46.5K 字符）。
-// 其它脚本（check-run.csx / single-detail.csx 等）不需要一起跑；生成器：python .tools/ui-boutique/make-check-run.py。
+// 拆分：本脚本覆盖基线断言（含开始页/设置、开盒/抽卡、暂停/图鉴/圆角/进度条）；task-17 的自由区 HUD/入口/1亿钥匙/大门序列断言在 check-roam.csx
+//       → 生成 check-roam-run.csx（约 13.8K 字符）。建议一次 Play 内依次运行：check-run.csx（约 102 PASS）→ check-roam-run.csx（16 PASS）。
+// 其它脚本（single-detail.csx 等）不需要一起跑；生成器：python .tools/ui-boutique/make-check-run.py（一次生成两份 run）。
 // 覆盖：奶油草莓改版 —— 100连开卡顺序/描述隐藏但数据完整/无形态品相/无统计条/无NEW/文字溢出/滚到底；
 // 操作说明=键帽+鼠标/拖拽/滚轮图标+短描述键位表（2列×4行，无开盒/商店项）；圆角九宫格自适应（Sliced+fillCenter、有效border≤min边/2、Track/Fill/按钮/面板改尺寸自动更新）；
 // 目标进度条=Sliced胶囊+锚点（非Filled，0/1/50/100%圆角自然）；
@@ -255,10 +257,11 @@ if (top != null)
     foreach (var b in top.GetComponentsInChildren<UnityEngine.UI.Button>(true))
     {
         topBtnCount++;
-        if (b.name != "Escape") badTop.Add(b.name);
+        badTop.Add(b.name);
     }
 bool noTagline = top != null && top.Find("TopTagline") == null;
-lines.Add((top != null && badTop.Count == 0 && noTagline && topBtnCount <= 1 ? "PASS" : "FAIL") + " 顶栏仅品牌/资金/目标（无副题与全景/商店/图鉴/音效按钮）" + (badTop.Count > 0 ? " 残留:" + string.Join(",", badTop) : ""));
+bool noEscapeBtn = findDeep(go.transform, "Escape") == null;
+lines.Add((top != null && badTop.Count == 0 && noTagline && topBtnCount == 0 && noEscapeBtn ? "PASS" : "FAIL") + " 顶栏仅品牌/资金/目标（无按钮、Escape 已删/无副题与全景/商店/图鉴/音效按钮）" + (badTop.Count > 0 ? " 残留:" + string.Join(",", badTop) : ""));
 int oldBrand = 0; string oldBrandWhere = "";
 foreach (var t in go.GetComponentsInChildren<TMPro.TMP_Text>(true))
     if ((t.text ?? "").Contains("午夜玻璃珍品店")) { oldBrand++; if (oldBrandWhere.Length < 40) oldBrandWhere += " " + t.name; }
