@@ -1,7 +1,7 @@
 PASS 开始页：品牌+tagline保留、无 ControlsBar/Controls/WASD/鼠标/接管/保底提示、无溢出、非暂停（在开始页=True paused=False timeScale=0 文本=5）
 PASS 开始页三按钮：StartGame/StartSettings/StartQuit=开始游戏/设置/退出游戏（字号 40/28/28 ≥26、无溢出、在卡片内=True、不重叠=True）
 PASS 圆角9-slice[开始页]：圆角Image=6 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
-PASS 设置菜单打开：盖在开始页上、开始三按钮禁点、非暂停/timeScale不变(0)、仅「设置」+操作说明/音效设置/关闭 三按钮(≥26、无内联滑条)（文本=4 禁点=True 层级=True）
+PASS 设置菜单打开：盖在开始页上、开始三按钮禁点、非暂停/timeScale不变(0)、仅「设置」+音效设置/操作说明/关闭 三按钮(≥26、无内联滑条、音效设置置顶)（文本=4 禁点=True 层级=True 顺序=True）
 PASS 圆角9-slice[设置菜单]：圆角Image=12 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
 PASS 设置→操作说明：HelpModal 盖在设置之上（键位表 8 格/键帽图标齐全）、设置仍在、开始按钮仍禁点、非暂停/timeScale=0（cells=8）
 PASS 操作说明「关闭」→ 回设置面板（设置仍在、开始按钮仍禁点、非暂停/timeScale=0）

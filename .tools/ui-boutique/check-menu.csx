@@ -140,7 +140,10 @@ bool settingsContentOk = settingsTitleT != null && settingsTitleT.text == "设�
     && settingsTexts == 4 && settingsAll.Contains("操作说明") && settingsAll.Contains("音效设置") && settingsAll.Contains("关闭")
     && !settingsAll.Contains("WASD") && !settingsAll.Contains("鼠标") && !settingsAll.Contains("接管") && !settingsAll.Contains("保底")
     && settingsInlineGone && !settingsOverflow;
-lines.Add((settingsOpen && settingsLayer && startDisabled() && settingsContentOk ? "PASS" : "FAIL") + " 设置菜单打开：盖在开始页上、开始三按钮禁点、非暂停/timeScale不变(" + UnityEngine.Time.timeScale + ")、仅「设置」+操作说明/音效设置/关闭 三按钮(≥26、无内联滑条)（文本=" + settingsTexts + " 禁点=" + startDisabled() + " 层级=" + settingsLayer + "）");
+bool settingsOrderOk = settingsAudioBtn != null && settingsHelpBtn != null && settingsCloseBtn != null
+    && settingsAudioBtn.transform.position.y > settingsHelpBtn.transform.position.y
+    && settingsHelpBtn.transform.position.y > settingsCloseBtn.transform.position.y;
+lines.Add((settingsOpen && settingsLayer && startDisabled() && settingsContentOk && settingsOrderOk ? "PASS" : "FAIL") + " 设置菜单打开：盖在开始页上、开始三按钮禁点、非暂停/timeScale不变(" + UnityEngine.Time.timeScale + ")、仅「设置」+音效设置/操作说明/关闭 三按钮(≥26、无内联滑条、音效设置置顶)（文本=" + settingsTexts + " 禁点=" + startDisabled() + " 层级=" + settingsLayer + " 顺序=" + settingsOrderOk + "）");
 lines.Add(scanRounded(go.transform, "设置菜单"));
 
 // C) 设置→操作说明：HelpModal 盖在设置上；关闭/ESC 回设置（设置仍在、开始按钮仍禁点）

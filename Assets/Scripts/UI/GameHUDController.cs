@@ -1395,19 +1395,20 @@ namespace CatchDoll.UI
         }
         /// <summary>
         /// 开始页「设置」菜单：盖在开始页上（MenuRoot 内，位于 HelpModal/AudioSettingsModal 之下）。
-        /// 只放三个按钮：操作说明（SettingsHelp → HelpModal，关闭/ESC 回设置）、音效设置（SettingsAudio → 嵌套 AudioSettingsModal，关闭/ESC 回设置）、
+        /// 只放三个按钮（自上而下）：音效设置（SettingsAudio → 嵌套 AudioSettingsModal，关闭/ESC 回设置）、操作说明（SettingsHelp → HelpModal，关闭/ESC 回设置）、
         /// 关闭（SettingsClose → 回开始页）；不再有内联音效滑条。打开时开始页按钮禁点/IsBlockingOverlayOpen/LockInputs 生效；不进入暂停、不改 timeScale。
+        /// 音效设置置顶，与暂停菜单顺序一致。
         /// </summary>
         private void BuildSettings()
         {
             var sheet = Modal(_menuRoot, "SettingsModal", out _settingsModal, "设置", 0.32f, 0.31f, 0.68f, 0.69f);
             _settingsHelpButton = GalleryUI.Button(sheet, "SettingsHelp", "操作说明", false, 28, true);
             StyleButton(_settingsHelpButton, GalleryUI.Sky, GalleryUI.Cocoa);
-            GalleryUI.Place((RectTransform)_settingsHelpButton.transform, 0.13f, 0.57f, 0.87f, 0.70f);
+            GalleryUI.Place((RectTransform)_settingsHelpButton.transform, 0.13f, 0.40f, 0.87f, 0.53f);
             _settingsHelpButton.onClick.AddListener(() => SetHelpOpen(true, true));
             _settingsAudioButton = GalleryUI.Button(sheet, "SettingsAudio", "音效设置", false, 28, true);
             StyleButton(_settingsAudioButton, GalleryUI.Mint, GalleryUI.Cocoa);
-            GalleryUI.Place((RectTransform)_settingsAudioButton.transform, 0.13f, 0.40f, 0.87f, 0.53f);
+            GalleryUI.Place((RectTransform)_settingsAudioButton.transform, 0.13f, 0.57f, 0.87f, 0.70f);
             _settingsAudioButton.onClick.AddListener(() => OpenAudioSettings(true));
             var close = GalleryUI.Button(sheet, "SettingsClose", "关闭", true, 26, true);
             GalleryUI.Place((RectTransform)close.transform, 0.13f, 0.14f, 0.87f, 0.27f);
