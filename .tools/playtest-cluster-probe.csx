@@ -1,4 +1,5 @@
 var b=CatchDoll.GameBootstrap.Instance;
+if(b!=null&&b.HUD!=null&&b.HUD.IsStartScreenVisible)b.HUD.BeginGame();
 var crane=b.craneController;var room=b.dollRoom;
 var report=new System.Collections.Generic.List<string>();
 string reportPath=System.IO.Path.GetFullPath("docs/reports/physical-playtest-live.txt");

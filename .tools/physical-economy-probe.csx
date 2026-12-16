@@ -1,5 +1,6 @@
 // 固定60Hz生产控制器+真实PhysX加速验收；直接使用当前生产配表，不覆写目录价格。
-var b=CatchDoll.GameBootstrap.Instance;var room=b.dollRoom;var crane=b.craneController;
+var b=CatchDoll.GameBootstrap.Instance;
+if(b!=null&&b.HUD!=null&&b.HUD.IsStartScreenVisible)b.HUD.BeginGame();var room=b.dollRoom;var crane=b.craneController;
 if(room.IsSettling||crane.CurrentState!=CatchDoll.World.CraneState.Idle)return "拒绝：等待房间沉降且天车空闲。";
 var originalStore=b.Store;var store=new CatchDoll.Data.GameStore("PhysicalEconomy_NoSave",false);
 var storeProperty=typeof(CatchDoll.GameBootstrap).GetProperty("Store");

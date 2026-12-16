@@ -37,7 +37,7 @@ namespace CatchDoll.World
         private Vector2 _moveVelocity;
         private float _verticalVelocity, _stateTimer, _appliedScale = -1;
         private int _cycleStartCount;
-        private LineRenderer _aimRingLine, _aimDotLine;
+        private LineRenderer _aimRingLine, _aimDotLine, _releaseBeam, _releaseRing;
         private Material _aimRingMaterial;
         private Light _clawLight;
         private readonly List<StashedDoll> _collected = new List<StashedDoll>();
@@ -95,6 +95,7 @@ namespace CatchDoll.World
                 if (!TryStartDrop() && CurrentState != CraneState.Descending) ProceduralAudioEngine.Instance?.PlayDeny();
             }
             UpdateAim();
+            UpdateReleaseFx();
             UpdateClawLight();
         }
 
@@ -158,11 +159,16 @@ namespace CatchDoll.World
                     EnterState(CraneState.Releasing, "松爪 · 只有落入出口才入仓");
                 }
             }
-            else if (CurrentState == CraneState.Releasing && _stateTimer >= 3f)
+            else if (CurrentState == CraneState.Releasing)
             {
-                CompletedCycles++;
-                LastCycleCollected = room.CollectedCount - _cycleStartCount;
-                EnterState(CraneState.Idle, LastCycleCollected > 0 ? "本次入仓 " + LastCycleCollected + " 只 · 继续瞄准" : "这次未入仓 · 换个位置或提前收爪试试");
+                // 不再固定罚站3秒：空爪0.5秒即可操作；有娃娃时等它们落过出口上沿（最多1.9秒），
+                // 这样“是否入仓”在回到Idle前已经确定，同时用光束/出口扩散环/爪灯脉冲说明正在放下。
+                if (_stateTimer >= 0.5f && (_stateTimer >= 1.9f || !AnyDollAboveChute()))
+                {
+                    CompletedCycles++;
+                    LastCycleCollected = room.CollectedCount - _cycleStartCount;
+                    EnterState(CraneState.Idle, LastCycleCollected > 0 ? "本次入仓 " + LastCycleCollected + " 只" : "这次没有入仓");
+                }
             }
 
             PhysicalRig.MoveAnchor(new Vector3(_posX, _clawY, _posZ));
@@ -239,6 +245,27 @@ namespace CatchDoll.World
             return top;
         }
 
+        /// <summary>出口上方/收集区内仍有下落中的娃娃时，松爪状态先不收尾，保证本轮入仓数完整。</summary>
+        private bool AnyDollAboveChute()
+        {
+            if (room == null) return false;
+            // 只等出口收集区(半宽3.0)正上方刚落下的娃娃；整块出口平台宽7.4米，若全平台取样会把堆边静止娃娃也算进来，空爪也会等满1.9秒。
+            const float halfW = 3.2f, halfD = 3.2f;
+            var dolls = room.ActiveDolls;
+            for (int i = 0; i < dolls.Count; i++)
+            {
+                var doll = dolls[i];
+                if (doll == null || doll.isCollected) continue;
+                Vector3 p = doll.rb.position;
+                // 收集区内/正上方的活动娃娃都会由 CollectAtExit 收走；这里不再设高度下限，
+                // 否则娃娃落到0.35以下而收集节拍尚未到时会提前回到Idle，少算本轮入仓。
+                if (p.y < GiantDollRoom.RailY &&
+                    Mathf.Abs(p.x - GiantDollRoom.ChuteCenter.x) < halfW &&
+                    Mathf.Abs(p.z - GiantDollRoom.ChuteCenter.z) < halfD) return true;
+            }
+            return false;
+        }
+
         private void CollectAtExit()
         {
             if (room == null) return;
@@ -256,6 +283,8 @@ namespace CatchDoll.World
                 ProceduralAudioEngine.Instance?.PlayCollect();
                 OnFeedback?.Invoke(Mathf.Min(0.38f, 0.20f + 0.08f * _collected.Count), -(1.5f + 0.35f * Mathf.Min(_collected.Count, 3)));
                 OnDollsCollected?.Invoke(new List<StashedDoll>(_collected));
+                // 极少数情况下娃娃在回到Idle后才滚入收集区；它仍属于本轮，动态补记避免入仓数滞后一循环。
+                if (CurrentState == CraneState.Idle) LastCycleCollected = room.CollectedCount - _cycleStartCount;
             }
         }
 
@@ -296,6 +325,47 @@ namespace CatchDoll.World
             _aimDotLine.positionCount = 24; _aimDotLine.widthMultiplier = 0.085f;
             _aimDotLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _aimDotLine.receiveShadows = false;
+            // 松爪反馈：从爪体到出口的一束绿色下落光 + 出口口沿的扩散环，无碰撞体。
+            var beam = new GameObject("松爪下落光束"); beam.transform.SetParent(transform, false);
+            _releaseBeam = beam.AddComponent<LineRenderer>(); _releaseBeam.sharedMaterial = _aimRingMaterial;
+            _releaseBeam.useWorldSpace = true; _releaseBeam.loop = false; _releaseBeam.positionCount = 2; _releaseBeam.widthMultiplier = 0.12f;
+            _releaseBeam.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; _releaseBeam.receiveShadows = false; _releaseBeam.enabled = false;
+            var ring = new GameObject("出口松爪扩散环"); ring.transform.SetParent(transform, false);
+            _releaseRing = ring.AddComponent<LineRenderer>(); _releaseRing.sharedMaterial = _aimRingMaterial;
+            _releaseRing.useWorldSpace = true; _releaseRing.loop = true; _releaseRing.positionCount = 48; _releaseRing.widthMultiplier = 0.11f;
+            _releaseRing.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; _releaseRing.receiveShadows = false; _releaseRing.enabled = false;
+        }
+
+        private void UpdateReleaseFx()
+        {
+            if (_releaseBeam == null) return;
+            bool on = CurrentState == CraneState.Releasing;
+            _releaseBeam.enabled = on;
+            if (_releaseRing != null) _releaseRing.enabled = on;
+            if (!on) return;
+            float t = _stateTimer;
+            Vector3 hub = ClawWorldPosition;
+            Vector3 mouth = new Vector3(GiantDollRoom.ChuteCenter.x, GiantDollRoom.ChuteRimHeight + 0.25f, GiantDollRoom.ChuteCenter.z);
+            _releaseBeam.SetPosition(0, hub + Vector3.down * (0.8f * _appliedScale));
+            _releaseBeam.SetPosition(1, mouth);
+            float fade = 1f - Mathf.Clamp01(t / 1.15f);
+            Color beamColor = new Color(0.35f, 1f, 0.80f, 0.9f * fade);
+            _releaseBeam.startColor = _releaseBeam.endColor = beamColor;
+            _releaseBeam.widthMultiplier = Mathf.Lerp(0.17f, 0.035f, Mathf.Clamp01(t / 1.15f));
+            if (_releaseRing != null)
+            {
+                float cyc = Mathf.Repeat(t, 0.65f) / 0.65f;
+                float radius = Mathf.Lerp(1.0f, 5.2f, cyc);
+                Color ringColor = new Color(0.40f, 1f, 0.80f, (1f - cyc) * 0.95f);
+                _releaseRing.startColor = _releaseRing.endColor = ringColor;
+                _releaseRing.widthMultiplier = Mathf.Lerp(0.17f, 0.06f, cyc);
+                float ry = GiantDollRoom.ChuteRimHeight + 0.16f;
+                for (int i = 0; i < 48; i++)
+                {
+                    float a = i * Mathf.PI * 2f / 48f;
+                    _releaseRing.SetPosition(i, new Vector3(GiantDollRoom.ChuteCenter.x + Mathf.Cos(a) * radius, ry, GiantDollRoom.ChuteCenter.z + Mathf.Sin(a) * radius));
+                }
+            }
         }
 
         private void UpdateAim()
@@ -339,7 +409,10 @@ namespace CatchDoll.World
                 case CraneState.Closing: targetIntensity = 2.5f; targetColor = new Color(1f, 0.76f, 0.4f, 1f); break;
                 case CraneState.Ascending: targetIntensity = 1.25f; break;
                 case CraneState.ReturningToChute: targetIntensity = 1.15f; break;
-                case CraneState.Releasing: targetIntensity = 0.7f; break;
+                case CraneState.Releasing:
+                    targetIntensity = 2.4f + Mathf.Sin(Time.unscaledTime * 14f) * 0.9f;
+                    targetColor = new Color(0.26f, 0.94f, 0.72f, 1f);
+                    break;
             }
             float k = 1f - Mathf.Exp(-9f * Mathf.Min(Time.unscaledDeltaTime, 0.05f));
             _clawLight.intensity = Mathf.Lerp(_clawLight.intensity, targetIntensity, k);

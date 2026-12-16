@@ -77,6 +77,7 @@ namespace CatchDoll
             var hudGo = new GameObject("GameHUDRoot");
             HUD = hudGo.AddComponent<GameHUDController>();
             HUD.Initialize(Store, dollRoom, craneController, cameraController);
+            HUD.ShowStartScreen();
         }
 
         private System.Collections.IEnumerator Start()

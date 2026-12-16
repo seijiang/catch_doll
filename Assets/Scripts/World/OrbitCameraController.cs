@@ -63,9 +63,9 @@ namespace CatchDoll.World
         {
             switch (CurrentMode)
             {
-                case CameraViewMode.ClawFollow: return "爪尖特写";
-                case CameraViewMode.TopDown: return "高空俯瞰";
-                default: return "全景机位";
+                case CameraViewMode.ClawFollow: return "爪尖";
+                case CameraViewMode.TopDown: return "俯瞰";
+                default: return "全景";
             }
         }
 

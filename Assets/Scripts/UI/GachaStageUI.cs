@@ -175,13 +175,13 @@ namespace CatchDoll.UI
             _responsive = cardsContent.GetComponent<GalleryResponsiveGrid>();
             if (_responsive != null)
             {
-                // 单开大卡约 330 宽；十连 5 列 2 行且两行必须同时可见（卡宽上限 240、居中，允许两侧留白）；
+                // 单开大卡约 360 宽；十连 5 列 2 行且两行必须同时可见（卡宽上限 240、居中，允许两侧留白）；
                 // 百连 6 列铺满视口宽度、可滚动看全量 100 张。
                 _responsive.preferredWidth = 230f;
                 _responsive.maxColumns = 5;
                 _responsive.aspect = 0.70f;
                 _responsive.singleFeature = true;
-                if (_batch.Count == 1) { _responsive.maxCellWidth = 330f; _responsive.fitTwoRows = false; }
+                if (_batch.Count == 1) { _responsive.maxCellWidth = 360f; _responsive.fitTwoRows = false; }
                 else if (_batch.Count <= 4) { _responsive.maxCellWidth = 330f; _responsive.fitTwoRows = false; }
                 else if (_batch.Count <= 10) { _responsive.maxCellWidth = 240f; _responsive.fitTwoRows = true; }
                 else { _responsive.maxColumns = 6; _responsive.maxCellWidth = 0f; _responsive.fitTwoRows = false; }
@@ -198,7 +198,7 @@ namespace CatchDoll.UI
             LayoutRebuilder.ForceRebuildLayoutImmediate(cardsContent);
             if (cardsScrollRect != null) { cardsScrollRect.StopMovement(); cardsScrollRect.verticalNormalizedPosition = 1; }
             if (verticalScrollSlider != null) verticalScrollSlider.SetValueWithoutNotify(0);
-            UpdateScrollLabel(); RefreshFooter();
+            UpdateScrollLabel(); UpdateScrollChrome(); RefreshFooter();
         }
         private IEnumerator PresentCards()
         {
@@ -304,7 +304,12 @@ namespace CatchDoll.UI
                 if (!_moneyStarted) { _moneyStarted = true; _moneyRoll = StartCoroutine(RollMoney()); }
             }
             if (btnClaimClose != null) btnClaimClose.interactable = !hidden;
-            if (btnRevealAll != null) btnRevealAll.interactable = hidden;
+            if (btnRevealAll != null)
+            {
+                btnRevealAll.interactable = hidden;
+                // 全部揭晓后“一键全翻”没有意义，直接收起，底栏只留收款/再拆。
+                if (btnRevealAll.gameObject.activeSelf != hidden) btnRevealAll.gameObject.SetActive(hidden);
+            }
             if (btnSkip != null) btnSkip.gameObject.SetActive(hidden || _phase == Phase.Sealed);
             int remain = _store != null ? _store.State.dollStash.Count : 0;
             if (btnOpenAgain != null) btnOpenAgain.interactable = _presented && _phase == Phase.Results && remain > 0;
@@ -381,7 +386,17 @@ namespace CatchDoll.UI
             int firstRow = Mathf.Max(0, Mathf.FloorToInt((cardsContent.anchoredPosition.y - cardsGrid.padding.top) / Mathf.Max(1, rowHeight)));
             int lastRow = Mathf.Max(firstRow, Mathf.CeilToInt((cardsContent.anchoredPosition.y + cardsScrollRect.viewport.rect.height - cardsGrid.padding.top) / Mathf.Max(1, rowHeight)) - 1);
             int first = Mathf.Min(_batch.Count, firstRow * columns + 1), last = Mathf.Min(_batch.Count, (lastRow + 1) * columns);
-            scrollProgressText.text = $"{first:D2}–{last:D2} / {_batch.Count:D2} 张   ·   拖动右侧滑条";
+            scrollProgressText.text = $"{first:D2}–{last:D2} / {_batch.Count:D2}";
+        }
+        /// <summary>只有当前批次真的超出视口时才显示滑条和进度，单开/十连不挂一条无用的亮条。</summary>
+        private void UpdateScrollChrome()
+        {
+            if (cardsScrollRect == null || cardsContent == null) return;
+            bool needsScroll = cardsContent.rect.height > cardsScrollRect.viewport.rect.height + 1f;
+            if (cardsScrollRect.verticalScrollbar != null && cardsScrollRect.verticalScrollbar.gameObject.activeSelf != needsScroll)
+                cardsScrollRect.verticalScrollbar.gameObject.SetActive(needsScroll);
+            if (scrollProgressText != null && scrollProgressText.gameObject.activeSelf != needsScroll)
+                scrollProgressText.gameObject.SetActive(needsScroll);
         }
         private void Update()
         {
@@ -406,7 +421,7 @@ namespace CatchDoll.UI
                 if (_moneyPop <= 0f) totalMoneyText.rectTransform.localScale = Vector3.one;
             }
         }
-        private void LateUpdate() { if (IsOpen && _presented) UpdateScrollLabel(); }
+        private void LateUpdate() { if (IsOpen && _presented) { UpdateScrollLabel(); UpdateScrollChrome(); } }
         private void OnDisable() { StopPresentation(); }
         private void OnDestroy() { Unwire(); }
 

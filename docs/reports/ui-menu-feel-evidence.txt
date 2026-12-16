@@ -1,0 +1,68 @@
+界面与手感修订 · 实际运行证据摘录
+时间：2026-12-16（Asia/Shanghai）；Unity 2022.3.62f3c1 编辑器 Play + 独立 Windows 构建
+说明：截图为 Unity GameView 实际输出，已用模型直接读图检查；不是像素统计代替看图。音效未人工试听。
+
+[开始页]
+分辨率=1920x1080, 开始页=True, timeScale=0, 沉降=False, 状态=Idle
+点击开始按钮：开始按钮=True, 开始页=False, timeScale=1, 状态=Idle
+1024 开始页：Screen=1024x768, 开始页=True, timeScale=0
+
+[真实 ESC 键：聚焦 GameView 后发送 VK_ESCAPE]
+第一次 ESC：按真实ESC后: 暂停=True, 开始页=False, timeScale=0, 状态=Idle
+第二次 ESC：再次按真实ESC后: 暂停=False, timeScale=1, 状态=Idle
+最终一轮：真实ESC后暂停=True, timeScale=0
+点“继续游戏”：找到继续按钮=True, 暂停=False, timeScale=1, 状态=Releasing（松爪中暂停后恢复）
+点“重新开始”：重启按钮=True, 暂停=False, timeScale=1, 确认框=True
+点确认框“继续当前旅程”（取消）：取消按钮=True, 确认框=False, 暂停=False, timeScale=1, 资金=573116
+点“退出游戏”：退出按钮=True, 暂停=True；随后 Play中=False, timeScale=1
+
+[停止按钮]
+点下爪：下爪点击后状态=Descending
+下探中约0.45秒：状态=Descending, 按钮=停止, 可交互=True, 按钮底色=FF4D8D
+下探中再点一次：提前收爪 点击前=Descending, 点击后=Closing（即时）
+按钮状态还包括：夹紧中 / 上升中 / 送往出口 / 放下中
+
+[松爪等待与入仓]
+旧值：固定 3.0 秒（CraneController 原实现）。
+新值：最短 0.5 秒；随后等待出口收集区（半宽 3.0m；取样半宽 3.2m）正上方/内部无活动娃娃，最长 1.9 秒。
+松爪反馈：绿色光束（约1.15秒渐隐）+ 出口口沿扩散环（0.65秒脉冲）+ 薄荷绿脉冲爪灯 + “放下中”按钮；截图 Assets/Screenshots/app_31_release_final.png。
+中途发现并修正：按高度阈值提前结束会让“娃娃已落进收集区但 CollectAtExit 尚未执行”的入仓数少算；最终不设高度下限，且在 Idle 的迟到入仓会补记 LastCycleCollected。
+最终 12 轮基础爪（4 倍时间、无升级、无免费资源）：
+trial=1,seconds=14.94,caught=1,rise=8.59
+trial=2,seconds=15.67,caught=1,rise=8.87
+trial=3,seconds=16.19,caught=1,rise=9.09
+trial=4,seconds=16.84,caught=1,rise=9.33
+trial=5,seconds=17.46,caught=1,rise=9.30
+trial=6,seconds=15.58,caught=1,rise=8.92
+trial=7,seconds=14.92,caught=0,rise=8.62
+trial=8,seconds=16.41,caught=1,rise=9.06
+trial=9,seconds=16.98,caught=1,rise=9.09
+trial=10,seconds=17.69,caught=1,rise=8.97
+trial=11,seconds=15.89,caught=1,rise=8.92
+trial=12,seconds=16.56,caught=1,rise=9.67
+DONE 已恢复正式存档，测试没有免费发放资源。
+结束后继续等待检查：内存资金=573116、抓获=5、仓库=0；存档资金=573116、抓获=5、仓库=0；再等3秒仍为5/0，无迟到入仓污染。
+（完整原始记录见 physical-playtest-live.txt。）
+
+[抽卡与 HUD]
+单抽（1920）：实际分辨率=1920x1080,一次结算=True,降序=True | PASS 展列 phase=Results 批次=1 卡片=1 揭晓=1 receipt=True
+单抽：滑条激活=False, 全翻激活=False, 卡片=1
+十连（1920）：PASS 展列 phase=Results 批次=10 卡片=10 揭晓=10 receipt=True
+十连：滑条激活=False, 进度激活=False, 全翻激活=False, TMP溢出=0
+十连（1024）：实际分辨率=1024x768,一次结算=True,降序=True | PASS …；卡片=10, 滑条激活=False, 全翻激活=False, TMP溢出=0
+百连（1920）：PASS 展列 phase=Results 批次=100 卡片=100 揭晓=100 receipt=True 顶部位置=1.000
+百连：滑条激活=True, 进度激活=True, 进度=01–12 / 100, 全翻按钮激活=False, TMP溢出=0
+真实拖动到底：PASS …；真实滑块拖动到底=True, 拖条值=0, 最后一张完整可见=True；重复操作不重付=True, 文字溢出=0
+百连（1024）：PASS 展列 phase=Results 批次=100 卡片=100 揭晓=100 receipt=True 顶部位置=1.000
+toast：ShowToast 后 OpenGacha(10)：抽卡打开=True，抽卡时 toast 根激活=False；关闭后抽卡=False，toast 根激活=True
+HUD 溢出：1920 主 HUD 可见文字溢出=0；1024 主 HUD 可见文字溢出=0；暂停菜单 1920 溢出=0（1024 截图检查正常）；图鉴 1024 溢出=0
+
+[字体]
+重新生成展示字体：1353 字形，1 图集。
+缺字扫描（含全部已构建 HUD 文本与百连 100 张卡）：已扫描文本=506，字符=3193，缺字文本=0，缺失字符=[]
+控制台编译/运行错误：0。
+
+[构建与原生启动]
+最终 Windows 构建：结果=Succeeded，错误=0，警告=0，字节=99595520（约 95.0MiB），耗时=2.018 秒。
+独立进程=96088，窗口标题=亿万娃娃屋，客户区=1600x900，响应=True，工作集MB=294.2，抓取方式=前台窗口客户区屏幕抓取，抽样非黑比例=1，错误着色器近似洋红比例=0，正常关闭退出码=0。
+截图 docs/reports/windows-player-startup.png 显示新的开始游戏界面（非黑比例=1 是因为开始页暗化覆盖了大部分画面）。

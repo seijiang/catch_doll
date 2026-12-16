@@ -238,17 +238,10 @@ namespace CatchDoll.Editor
             }
         }
 
-        /// <summary>后墙：高位大标语 + 目标说明 + 圆点灯牌 + 竖向霓虹与踢脚霓虹。品牌大字灯牌挂在金库门上方（见 BuildVault）；
-        /// 默认 43° 俯角 + HUD 顶栏(顶部约 100px) 下：主招牌(y≈11.0)、目标金额(y≈8.9)、锁轮(y≈7.35) 与两块圆点灯牌可见；
-        /// 后墙高位标语(y≈15.55)与目标说明(y≈14.2)在压低俯角时可见。</summary>
+        /// <summary>后墙：圆点灯牌 + 竖向霓虹与踢脚霓虹（高位大标语与目标说明已去掉，避免被 HUD 顶栏遮挡和重复文本）。
+        /// 品牌大字灯牌挂在金库门上方（见 BuildVault）；默认 43° 俯角下主招牌(y≈11.0)、目标金额(y≈8.9)、锁轮(y≈7.35) 与两块圆点灯牌可见。</summary>
         private static void BuildBackWallShow(Transform root, Material panel, Material deepPanel, Material gold, Material pinkStrip, Material blueStrip, Material goldStrip, Material warmStrip)
         {
-            // 后墙高位大标语：上下粉/青霓虹横条夹住；标语 16 字用 Noto 保证不缺字、可读（站酷快乐体缺「山/凑/齐」）。
-            WorldText(root, "后墙大标语", "抓空整座娃娃山，凑齐一亿就逃跑", new Vector3(0f, 15.55f, 16.76f), 0.95f, Hex("#FFD166"), new Vector2(22f, 1.6f));
-            NeonBox(root, "后墙标语上沿", new Vector3(0f, 16.35f, 16.80f), new Vector3(17.5f, 0.07f, 0.08f), blueStrip);
-            NeonBox(root, "后墙标语下沿", new Vector3(0f, 14.78f, 16.80f), new Vector3(17.5f, 0.07f, 0.08f), pinkStrip);
-            WorldText(root, "目标说明", "凑齐一亿，金库开门", new Vector3(0f, 14.2f, 16.76f), 0.48f, Hex("#FFF0D6"), new Vector2(18f, 0.8f));
-
             // 后墙竖向霓虹（粉条夹金库、青条靠两侧）与避开金库门洞的底部踢脚霓虹。
             for (int sign = -1; sign <= 1; sign += 2)
             {
