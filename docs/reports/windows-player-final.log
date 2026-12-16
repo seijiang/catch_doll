@@ -12,13 +12,13 @@ Direct3D:
     VRAM:     15995 MB
     Driver:   32.0.16.2147
 Begin MonoManager ReloadAssembly
-- Loaded All Assemblies, in  0.094 seconds
+- Loaded All Assemblies, in  0.090 seconds
 - Finished resetting the current domain, in  0.001 seconds
 <RI> Initializing input.
 <RI> Input initialized.
 <RI> Initialized touch support.
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
-UnloadTime: 0.555900 ms
+UnloadTime: 0.545900 ms
 Input System module state changed to: ShutdownInProgress.
 Input System polling thread exited.
 Input System module state changed to: Shutdown.
@@ -26,7 +26,7 @@ Memory Statistics:
 [ALLOC_TEMP_TLS] TLS Allocator
   StackAllocators : 
     [ALLOC_TEMP_MAIN]
-      Peak usage frame count: [128.0 KB-256.0 KB]: 393 frames, [2.0 MB-4.0 MB]: 1 frames
+      Peak usage frame count: [128.0 KB-256.0 KB]: 391 frames, [2.0 MB-4.0 MB]: 1 frames
       Initial Block Size 4.0 MB
       Current Block Size 4.0 MB
       Peak Allocated Bytes 2.1 MB
@@ -74,7 +74,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 17]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 6.1 KB
+      Peak Allocated Bytes 30.2 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 14]
       Initial Block Size 256.0 KB
@@ -119,7 +119,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 2]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 31.3 KB
+      Peak Allocated Bytes 31.1 KB
       Overflow Count 0
     [ALLOC_TEMP_Background Job.Worker 3]
       Initial Block Size 32.0 KB
@@ -134,7 +134,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 20]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 5.4 KB
+      Peak Allocated Bytes 30.2 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 11]
       Initial Block Size 256.0 KB
@@ -156,10 +156,10 @@ Memory Statistics:
       Current Block Size 256.0 KB
       Peak Allocated Bytes 5.4 KB
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 6]
-      Initial Block Size 256.0 KB
-      Current Block Size 256.0 KB
-      Peak Allocated Bytes 30.3 KB
+    [ALLOC_TEMP_Background Job.Worker 9]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 0]
       Initial Block Size 256.0 KB
@@ -169,7 +169,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 21]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 5.4 KB
+      Peak Allocated Bytes 30.2 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 26]
       Initial Block Size 256.0 KB
@@ -179,9 +179,9 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 5]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 30.2 KB
+      Peak Allocated Bytes 30.7 KB
       Overflow Count 0
-    [ALLOC_TEMP_Background Job.Worker 9]
+    [ALLOC_TEMP_Background Job.Worker 14]
       Initial Block Size 32.0 KB
       Current Block Size 32.0 KB
       Peak Allocated Bytes 54 B
@@ -191,10 +191,10 @@ Memory Statistics:
       Current Block Size 256.0 KB
       Peak Allocated Bytes 5.4 KB
       Overflow Count 0
-    [ALLOC_TEMP_Background Job.Worker 14]
-      Initial Block Size 32.0 KB
-      Current Block Size 32.0 KB
-      Peak Allocated Bytes 54 B
+    [ALLOC_TEMP_Job.Worker 6]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 30.3 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 29]
       Initial Block Size 256.0 KB
@@ -204,7 +204,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 13]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 30.2 KB
+      Peak Allocated Bytes 30.3 KB
       Overflow Count 0
     [ALLOC_TEMP_EnlightenWorker] x 8
       Initial Block Size 64.0 KB
@@ -221,10 +221,10 @@ Memory Statistics:
       Current Block Size 32.0 KB
       Peak Allocated Bytes 54 B
       Overflow Count 0
-    [ALLOC_TEMP_Job.Worker 28]
-      Initial Block Size 256.0 KB
-      Current Block Size 256.0 KB
-      Peak Allocated Bytes 5.4 KB
+    [ALLOC_TEMP_Background Job.Worker 7]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 54 B
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 22]
       Initial Block Size 256.0 KB
@@ -236,10 +236,10 @@ Memory Statistics:
       Current Block Size 256.0 KB
       Peak Allocated Bytes 43.2 KB
       Overflow Count 0
-    [ALLOC_TEMP_Background Job.Worker 7]
-      Initial Block Size 32.0 KB
-      Current Block Size 32.0 KB
-      Peak Allocated Bytes 54 B
+    [ALLOC_TEMP_Job.Worker 28]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 5.4 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 9]
       Initial Block Size 256.0 KB
@@ -254,7 +254,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 7]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 31.5 KB
+      Peak Allocated Bytes 30.2 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 23]
       Initial Block Size 256.0 KB
@@ -269,12 +269,12 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 10]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 30.7 KB
+      Peak Allocated Bytes 31.3 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 15]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 30.7 KB
+      Peak Allocated Bytes 30.2 KB
       Overflow Count 0
     [ALLOC_TEMP_Job.Worker 24]
       Initial Block Size 256.0 KB
@@ -289,7 +289,7 @@ Memory Statistics:
     [ALLOC_TEMP_Job.Worker 12]
       Initial Block Size 256.0 KB
       Current Block Size 256.0 KB
-      Peak Allocated Bytes 5.9 KB
+      Peak Allocated Bytes 30.1 KB
       Overflow Count 0
     [ALLOC_TEMP_Loading.AsyncRead]
       Initial Block Size 64.0 KB
@@ -303,16 +303,16 @@ Memory Statistics:
       Used Block count 1
       Peak Allocated bytes 3.3 MB
     [ALLOC_DEFAULT_MAIN]
-      Peak usage frame count: [32.0 MB-64.0 MB]: 394 frames
+      Peak usage frame count: [32.0 MB-64.0 MB]: 392 frames
       Requested Block Size 16.0 MB
       Peak Block count 3
-      Peak Allocated memory 49.8 MB
+      Peak Allocated memory 51.0 MB
       Peak Large allocation bytes 8.0 MB
     [ALLOC_DEFAULT_THREAD]
-      Peak usage frame count: [16.0 MB-32.0 MB]: 394 frames
+      Peak usage frame count: [16.0 MB-32.0 MB]: 392 frames
       Requested Block Size 16.0 MB
       Peak Block count 1
-      Peak Allocated memory 31.6 MB
+      Peak Allocated memory 31.3 MB
       Peak Large allocation bytes 16.0 MB
 [ALLOC_TEMP_JOB_1_FRAME]
   Initial Block Size 2.0 MB
@@ -341,13 +341,13 @@ Memory Statistics:
       Used Block count 1
       Peak Allocated bytes 3.3 MB
     [ALLOC_GFX_MAIN]
-      Peak usage frame count: [4.0 MB-8.0 MB]: 393 frames, [8.0 MB-16.0 MB]: 1 frames
+      Peak usage frame count: [4.0 MB-8.0 MB]: 391 frames, [8.0 MB-16.0 MB]: 1 frames
       Requested Block Size 16.0 MB
       Peak Block count 1
-      Peak Allocated memory 8.5 MB
+      Peak Allocated memory 8.2 MB
       Peak Large allocation bytes 0 B
     [ALLOC_GFX_THREAD]
-      Peak usage frame count: [8.0 MB-16.0 MB]: 394 frames
+      Peak usage frame count: [8.0 MB-16.0 MB]: 392 frames
       Requested Block Size 16.0 MB
       Peak Block count 1
       Peak Allocated memory 12.7 MB
@@ -359,13 +359,13 @@ Memory Statistics:
       Used Block count 1
       Peak Allocated bytes 3.3 MB
     [ALLOC_CACHEOBJECTS_MAIN]
-      Peak usage frame count: [4.0 MB-8.0 MB]: 394 frames
+      Peak usage frame count: [4.0 MB-8.0 MB]: 392 frames
       Requested Block Size 4.0 MB
       Peak Block count 2
       Peak Allocated memory 5.5 MB
       Peak Large allocation bytes 0 B
     [ALLOC_CACHEOBJECTS_THREAD]
-      Peak usage frame count: [8.0 MB-16.0 MB]: 394 frames
+      Peak usage frame count: [8.0 MB-16.0 MB]: 392 frames
       Requested Block Size 4.0 MB
       Peak Block count 2
       Peak Allocated memory 12.1 MB
@@ -377,13 +377,13 @@ Memory Statistics:
       Used Block count 1
       Peak Allocated bytes 3.3 MB
     [ALLOC_TYPETREE_MAIN]
-      Peak usage frame count: [8.0 KB-16.0 KB]: 394 frames
+      Peak usage frame count: [8.0 KB-16.0 KB]: 392 frames
       Requested Block Size 2.0 MB
       Peak Block count 1
       Peak Allocated memory 12.9 KB
       Peak Large allocation bytes 0 B
     [ALLOC_TYPETREE_THREAD]
-      Peak usage frame count: [4.0 KB-8.0 KB]: 394 frames
+      Peak usage frame count: [4.0 KB-8.0 KB]: 392 frames
       Requested Block Size 2.0 MB
       Peak Block count 1
       Peak Allocated memory 6.8 KB

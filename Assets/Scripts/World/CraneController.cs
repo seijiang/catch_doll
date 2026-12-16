@@ -260,8 +260,8 @@ namespace CatchDoll.World
         private bool AnyDollAboveChute()
         {
             if (room == null) return false;
-            // 等待整块出口方形区域（7.4m 见方）内下落的娃娃：收集判定已扩到方形边框/墙顶，这里同步到 3.7 半宽。
-            const float halfW = GiantDollRoom.ChuteWidth * 0.5f, halfD = GiantDollRoom.ChuteDepth * 0.5f;
+            // 等待整块收集区（左下整角投影 x∈[-21,-11.8]、z∈[-17,-7.8]，见 GiantDollRoom.IsInsideChuteFootprint）内下落的娃娃：
+            // 与 CollectAtExit 用的 IsInsideChuteCollectZone 水平范围同步；否则娃娃飞向左/前条带时松爪状态会提前结束、漏等本轮入仓。
             var dolls = room.ActiveDolls;
             for (int i = 0; i < dolls.Count; i++)
             {
@@ -270,9 +270,7 @@ namespace CatchDoll.World
                 Vector3 p = doll.rb.position;
                 // 收集区内/正上方的活动娃娃都会由 CollectAtExit 收走；这里不再设高度下限，
                 // 否则娃娃落到0.35以下而收集节拍尚未到时会提前回到Idle，少算本轮入仓。
-                if (p.y < GiantDollRoom.RailY &&
-                    Mathf.Abs(p.x - GiantDollRoom.ChuteCenter.x) < halfW &&
-                    Mathf.Abs(p.z - GiantDollRoom.ChuteCenter.z) < halfD) return true;
+                if (p.y < GiantDollRoom.RailY && room.IsInsideChuteFootprint(p.x, p.z)) return true;
             }
             return false;
         }

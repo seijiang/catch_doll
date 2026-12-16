@@ -37,6 +37,29 @@ namespace CatchDoll.Editor
                 "停在出口边框/墙顶的娃娃也计入", checks, ref failures);
             Check(!room.IsInsideChuteCollectZone(GiantDollRoom.ChuteCenter + new Vector3(GiantDollRoom.ChuteWidth * 0.5f + 0.5f, 0.6f, 0f)),
                 "出口方形区域外的地板不计分", checks, ref failures);
+            // 收集区扩到「左下整角」x∈[-21.0,-11.8]、z∈[-17.0,-7.8]（左墙内表面/前侧玻璃内表面 → 收货口右沿/后沿）后的新增红线：
+            Check(room.IsInsideChuteCollectZone(new Vector3(-20.0f, 0.6f, GiantDollRoom.ChuteCenter.z)),
+                "收货口左侧条带（贴左墙一侧）计入", checks, ref failures);
+            Check(room.IsInsideChuteCollectZone(new Vector3(GiantDollRoom.ChuteCenter.x, 0.6f, -16.1f)),
+                "收货口前侧条带（贴前侧玻璃一侧）计入", checks, ref failures);
+            Check(room.IsInsideChuteCollectZone(new Vector3(-20.2f, 0.6f, -16.2f)),
+                "左下角落点计入", checks, ref failures);
+            Check(room.IsInsideChuteCollectZone(new Vector3(GiantDollRoom.RoomLeftInnerX + 0.05f, 0.6f, GiantDollRoom.ChuteCenter.z)),
+                "紧贴左墙内表面（x=-20.95）计入", checks, ref failures);
+            Check(room.IsInsideChuteCollectZone(new Vector3(GiantDollRoom.ChuteCenter.x, 0.6f, GiantDollRoom.RoomFrontInnerZ + 0.05f)),
+                "紧贴前侧玻璃内表面（z=-16.95）计入", checks, ref failures);
+            Check(!room.IsInsideChuteCollectZone(new Vector3(GiantDollRoom.RoomLeftInnerX - 0.5f, 0.6f, GiantDollRoom.ChuteCenter.z)),
+                "左墙外（x=-21.5）不计分", checks, ref failures);
+            Check(!room.IsInsideChuteCollectZone(new Vector3(GiantDollRoom.ChuteCenter.x, 0.6f, GiantDollRoom.RoomFrontInnerZ - 0.5f)),
+                "前侧玻璃外（z=-17.5）不计分", checks, ref failures);
+            Check(!room.IsInsideChuteCollectZone(new Vector3(GiantDollRoom.ChuteRightX + 0.8f, 0.6f, -16.0f)),
+                "前侧条带但超出收货口右沿（x=-11.0）不计分", checks, ref failures);
+            Check(!room.IsInsideChuteCollectZone(new Vector3(GiantDollRoom.ChuteCenter.x, 0.6f, GiantDollRoom.ChuteBackZ + 0.8f)),
+                "收货口后沿外（z=-7.0）不计分", checks, ref failures);
+            Check(!room.IsInsideChuteCollectZone(new Vector3(-20.0f, 8f, GiantDollRoom.ChuteCenter.z)),
+                "左侧条带上方悬空（y=8）不计分", checks, ref failures);
+            Check(!room.IsInsideChuteCollectZone(new Vector3(-20.0f, -100f, GiantDollRoom.ChuteCenter.z)),
+                "左侧条带掉出世界（y=-100）不计分", checks, ref failures);
             Object.DestroyImmediate(go);
             return "物理红线：" + (checks.Count - failures) + "/" + checks.Count + "通过\n" + string.Join("\n", checks);
         }
