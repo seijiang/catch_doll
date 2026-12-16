@@ -22,8 +22,11 @@ namespace CatchDoll.Editor
         private const string ScenePath = "Assets/Scenes/MainGame.unity";
         private const string MatDir = "Assets/Materials/Generated";
 
-        // 供 Lead/测试引用的关键坐标（世界坐标；+Z 朝金库/玻璃），与旧版一致。
-        public const float FoyerHalfWidth = 16f;
+        // 供 Lead/测试引用的关键坐标（世界坐标；+Z 朝金库/玻璃）。
+        // 门厅（进门到娃娃机之间）加宽到与娃娃机同宽略宽：内空 x∈[-21.5, 21.5]（43m；娃娃机内空 x∈[-21,21] 为 42m，每侧宽 0.5m）；
+        // 门厅侧墙中心 ±21.8（厚 0.6 → 内表面 ±21.5），旧 ±16.3 侧墙已移除；入口门/门洞/门扇/暖光/雨棚/地毯/吊灯/陈列柜/接收装置/玩家出生点/操控台/门交互点保持原位。
+        public const float FoyerHalfWidth = 21.5f;
+        public const float FoyerSideWallX = 21.8f;   // 门厅侧墙中心（内表面 = FoyerHalfWidth）
         public const float FoyerCeiling = 7.4f;
         public const float EntranceWallZ = -29.8f;   // 入口墙内表面
         public const float GlassPlaneZ = -18.04f;    // 玻璃幕墙所在平面（原前侧物理边界外表面 z=-18）
@@ -797,22 +800,24 @@ namespace CatchDoll.Editor
             var free = new GameObject("FreeArea").transform; free.SetParent(parent, false);
             Transform t = free;
 
-            // 走行面与围合（全部带碰撞，尺寸位置与旧版一致）：顶面 y=0；内空 x[-16,16]，z[-29.8,-18.0]；出口由原前侧玻璃物理边界挡住。
-            Box(t, "门厅木地板", new Vector3(0f, -0.25f, -24.2f), new Vector3(33f, 0.5f, 12.4f), p.floorFoyer, true);
-            Box(t, "门厅左墙", new Vector3(-16.3f, 3.7f, -24.2f), new Vector3(0.6f, 7.4f, 12.4f), p.wallPink, true);
-            Box(t, "门厅右墙", new Vector3(16.3f, 3.7f, -24.2f), new Vector3(0.6f, 7.4f, 12.4f), p.wallPink, true);
-            // 入口墙：碰撞盒仍是原来的整面墙（对象名/尺寸/位置不变、不可穿过），但渲染改为围绕门洞的三段墙：
-            // 门洞 x∈[-GateHalfWidth, GateHalfWidth]、y∈[0, GateTop] 被关闭的双开门扇盖住；打开后露出门洞内 z=-30.12 的「门外暖光」。
-            var entranceWall = Box(t, "入口墙", new Vector3(0f, 3.7f, -30.1f), new Vector3(33.6f, 7.4f, 0.6f), p.wallPink, true);
+            // 走行面与围合（全部带碰撞）：顶面 y=0；门厅内空现为 x∈[-21.5,21.5]（43m，比娃娃机内空 x±21.0 每侧宽 0.5m），z∈[-29.8,-18.0]；
+            // 旧 ±16.3 侧墙已移除，门厅不再比娃娃机窄、不挡机器前侧与收货口；出口由原前侧玻璃物理边界挡住。
+            Box(t, "门厅木地板", new Vector3(0f, -0.25f, -24.2f), new Vector3((FoyerHalfWidth + 0.5f) * 2f, 0.5f, 12.4f), p.floorFoyer, true);
+            Box(t, "门厅左墙", new Vector3(-FoyerSideWallX, 3.7f, -24.2f), new Vector3(0.6f, 7.4f, 12.4f), p.wallPink, true);
+            Box(t, "门厅右墙", new Vector3(FoyerSideWallX, 3.7f, -24.2f), new Vector3(0.6f, 7.4f, 12.4f), p.wallPink, true);
+            // 入口墙：碰撞盒仍是整面墙（对象名保留、不可穿过），但渲染改为围绕门洞的三段墙；墙随门厅加宽（半宽 = 侧墙中心+0.5 = 22.3 → 44.6m）。
+            // 门洞 x∈[-GateHalfWidth, GateHalfWidth]、y∈[0, GateTop] 被关闭的双开门扇盖住；打开后露出门洞内 z=-30.12 的「门外暖光」（门/门洞位置不变）。
+            float entranceWallHalf = FoyerSideWallX + 0.5f;
+            var entranceWall = Box(t, "入口墙", new Vector3(0f, 3.7f, -30.1f), new Vector3(entranceWallHalf * 2f, 7.4f, 0.6f), p.wallPink, true);
             var entranceWallRenderer = entranceWall.GetComponent<Renderer>();
             if (entranceWallRenderer != null) entranceWallRenderer.enabled = false;
-            float wallSideWidth = 16.8f - GateHalfWidth;
+            float wallSideWidth = entranceWallHalf - GateHalfWidth;
             Box(t, "入口墙段_左", new Vector3(-GateHalfWidth - wallSideWidth * 0.5f, 3.7f, -30.1f), new Vector3(wallSideWidth, 7.4f, 0.6f), p.wallPink, false);
             Box(t, "入口墙段_右", new Vector3(GateHalfWidth + wallSideWidth * 0.5f, 3.7f, -30.1f), new Vector3(wallSideWidth, 7.4f, 0.6f), p.wallPink, false);
             Box(t, "入口墙段_上", new Vector3(0f, (GateTop + 7.4f) * 0.5f, -30.1f), new Vector3(GateHalfWidth * 2f, 7.4f - GateTop, 0.6f), p.wallPink, false);
 
-            // 木地板拼缝 + 中央草莓牛奶色地毯（无碰撞，纯视觉）。
-            for (int i = -4; i <= 4; i++)
+            // 木地板拼缝 + 中央草莓牛奶色地毯（无碰撞，纯视觉）。拼缝随 44m 宽地板扩到 x=±20.4。
+            for (int i = -6; i <= 6; i++)
                 Box(t, "木地板拼缝" + i, new Vector3(i * 3.4f, 0.008f, -24.2f), new Vector3(0.035f, 0.012f, 12.2f), p.floorSeam, false);
             Box(t, "门厅地毯", new Vector3(0f, 0.012f, -24.6f), new Vector3(5.4f, 0.02f, 9.8f), p.rug, false);
             Box(t, "地毯铜边_左", new Vector3(-2.76f, 0.024f, -24.6f), new Vector3(0.10f, 0.012f, 9.9f), p.rugBorder, false);
@@ -827,34 +832,36 @@ namespace CatchDoll.Editor
                     NoShadow(dot);
                 }
 
-            // 侧墙护墙板/浅粉壁板/奶白壁柱
+            // 侧墙护墙板/浅粉壁板/奶白壁柱：x 从旧内表面 16.0 外移到新内表面 21.5（相对内表面的偏移量不变）；z 位置与尺寸不变。
             for (int sign = -1; sign <= 1; sign += 2)
             {
-                Box(t, "门厅护墙板" + sign, new Vector3(sign * 15.97f, 0.60f, -24.2f), new Vector3(0.06f, 1.2f, 12.2f), p.wainscot, false);
-                Box(t, "门厅护墙铜线" + sign, new Vector3(sign * 15.93f, 1.24f, -24.2f), new Vector3(0.08f, 0.06f, 12.3f), p.white, false);
+                float innerX = FoyerHalfWidth;
+                Box(t, "门厅护墙板" + sign, new Vector3(sign * (innerX - 0.03f), 0.60f, -24.2f), new Vector3(0.06f, 1.2f, 12.2f), p.wainscot, false);
+                Box(t, "门厅护墙铜线" + sign, new Vector3(sign * (innerX - 0.07f), 1.24f, -24.2f), new Vector3(0.08f, 0.06f, 12.3f), p.white, false);
                 for (int i = 0; i < 3; i++)
                 {
                     float z = -27.5f + i * 3.6f;
-                    Box(t, "门厅丝绒壁板" + sign + "_" + i, new Vector3(sign * 15.96f, 3.25f, z), new Vector3(0.06f, 3.5f, 2.6f), p.wallPinkDeep, false);
-                    Box(t, "门厅壁板铜框上" + sign + "_" + i, new Vector3(sign * 15.90f, 5.02f, z), new Vector3(0.05f, 0.05f, 2.72f), p.white, false);
-                    Box(t, "门厅壁板铜框下" + sign + "_" + i, new Vector3(sign * 15.90f, 1.48f, z), new Vector3(0.05f, 0.05f, 2.72f), p.white, false);
+                    Box(t, "门厅丝绒壁板" + sign + "_" + i, new Vector3(sign * (innerX - 0.04f), 3.25f, z), new Vector3(0.06f, 3.5f, 2.6f), p.wallPinkDeep, false);
+                    Box(t, "门厅壁板铜框上" + sign + "_" + i, new Vector3(sign * (innerX - 0.10f), 5.02f, z), new Vector3(0.05f, 0.05f, 2.72f), p.white, false);
+                    Box(t, "门厅壁板铜框下" + sign + "_" + i, new Vector3(sign * (innerX - 0.10f), 1.48f, z), new Vector3(0.05f, 0.05f, 2.72f), p.white, false);
                 }
                 for (int i = 0; i < 4; i++)
                 {
                     float z = -29.4f + i * 3.75f;
-                    Box(t, "门厅黄铜壁柱" + sign + "_" + i, new Vector3(sign * 15.93f, 3.7f, z), new Vector3(0.14f, 7.3f, 0.14f), p.white, false);
+                    Box(t, "门厅黄铜壁柱" + sign + "_" + i, new Vector3(sign * (innerX - 0.07f), 3.7f, z), new Vector3(0.14f, 7.3f, 0.14f), p.white, false);
                 }
             }
 
-            // 入口墙内表面装饰（门两侧）：护墙板/铜线在门洞处断开（门打开后门洞底部无遮挡）；原对象名保留为左段，另加右段。
-            float wallTrimWidth = 16f - GateHalfWidth;
+            // 入口墙内表面装饰（门两侧）：护墙板/铜线在门洞处断开（门打开后门洞底部无遮挡）；随 43m 门厅加宽（半宽 21.5）；原对象名保留为左段，另加右段。
+            float wallTrimWidth = FoyerHalfWidth - GateHalfWidth;
             Box(t, "入口墙护墙板", new Vector3(-GateHalfWidth - wallTrimWidth * 0.5f, 0.60f, -29.78f), new Vector3(wallTrimWidth, 1.2f, 0.06f), p.wainscot, false);
             Box(t, "入口墙护墙板_右", new Vector3(GateHalfWidth + wallTrimWidth * 0.5f, 0.60f, -29.78f), new Vector3(wallTrimWidth, 1.2f, 0.06f), p.wainscot, false);
             Box(t, "入口墙护墙铜线", new Vector3(-GateHalfWidth - wallTrimWidth * 0.5f, 1.24f, -29.74f), new Vector3(wallTrimWidth, 0.06f, 0.08f), p.white, false);
             Box(t, "入口墙护墙铜线_右", new Vector3(GateHalfWidth + wallTrimWidth * 0.5f, 1.24f, -29.74f), new Vector3(wallTrimWidth, 0.06f, 0.08f), p.white, false);
             for (int sign = -1; sign <= 1; sign += 2)
             {
-                for (int i = 0; i < 2; i++)
+                // 入口墙壁板循环扩到 3 块（±6.2 / ±11.8 / ±17.4），覆盖加宽后的 44.6m 入口墙。
+                for (int i = 0; i < 3; i++)
                 {
                     float x = sign * (6.2f + i * 5.6f);
                     Box(t, "入口墙丝绒壁板" + sign + "_" + i, new Vector3(x, 3.45f, -29.77f), new Vector3(4.4f, 3.6f, 0.06f), p.wallPinkDeep, false);
@@ -862,7 +869,8 @@ namespace CatchDoll.Editor
                     Box(t, "入口墙壁板铜框下" + sign + "_" + i, new Vector3(x, 1.64f, -29.72f), new Vector3(4.5f, 0.05f, 0.05f), p.white, false);
                 }
                 Box(t, "入口墙黄铜饰条" + sign, new Vector3(sign * 3.4f, 4.2f, -29.74f), new Vector3(0.10f, 5.9f, 0.08f), p.white, false);
-                Box(t, "入口墙黄铜饰条外" + sign, new Vector3(sign * 15.1f, 4.2f, -29.74f), new Vector3(0.10f, 5.9f, 0.08f), p.white, false);
+                // 饰条外：旧位于 16.0-0.9=15.1 → 新内表面 21.5-0.9=20.6。
+                Box(t, "入口墙黄铜饰条外" + sign, new Vector3(sign * (FoyerHalfWidth - 0.9f), 4.2f, -29.74f), new Vector3(0.10f, 5.9f, 0.08f), p.white, false);
             }
             // 入口墙云朵挂饰（淡蓝白云朵，呼应 Candy 小屋氛围；简约两朵）。
             Cloud(t, "入口墙云朵_左", new Vector3(-5.2f, 4.72f, -29.72f), 1.0f, p.cloud, 180f);
@@ -871,8 +879,8 @@ namespace CatchDoll.Editor
             // 门厅上方保持开敞（不做整片玻璃顶棚/铜梁）：俯瞰抓取时这些梁会横在镜头与娃娃堆之间。
             // 只在两侧墙顶与入口墙顶加奶油粉压顶，并在入口门内侧做一小片薄荷框玻璃雨棚。
             for (int sign = -1; sign <= 1; sign += 2)
-                Box(t, "门厅墙顶铜檐" + sign, new Vector3(sign * 16.02f, 7.42f, -24.2f), new Vector3(0.42f, 0.12f, 12.5f), p.pinkSoft, false);
-            Box(t, "入口墙顶铜檐", new Vector3(0f, 7.42f, -29.87f), new Vector3(32.4f, 0.12f, 0.42f), p.pinkSoft, false);
+                Box(t, "门厅墙顶铜檐" + sign, new Vector3(sign * (FoyerHalfWidth + 0.02f), 7.42f, -24.2f), new Vector3(0.42f, 0.12f, 12.5f), p.pinkSoft, false);
+            Box(t, "入口墙顶铜檐", new Vector3(0f, 7.42f, -29.87f), new Vector3((FoyerHalfWidth + 0.2f) * 2f, 0.12f, 0.42f), p.pinkSoft, false);
             var awning = Box(t, "入口玻璃雨棚", new Vector3(0f, 6.52f, -29.15f), new Vector3(5.2f, 0.04f, 1.35f), p.glassFacade, false);
             NoShadow(awning);
             Box(t, "雨棚铜梁_前", new Vector3(0f, 6.47f, -28.50f), new Vector3(5.36f, 0.12f, 0.12f), p.mint, false);
@@ -886,24 +894,25 @@ namespace CatchDoll.Editor
             BuildPendantLamp(t, "吊灯_左后", -8.2f, -20.4f, p);
             BuildPendantLamp(t, "吊灯_右后", 8.2f, -20.4f, p);
 
-            // 两侧云朵壁灯（奶白/浅粉/淡蓝云团 + 小点光源）
+            // 两侧云朵壁灯（奶白/浅粉/淡蓝云团 + 小点光源）：整体外移到新门厅侧墙内表面 21.5（保持旧 16.0 内表面的偏移量）。
             for (int sign = -1; sign <= 1; sign += 2)
             {
-                Box(t, "门厅壁灯底座" + sign, new Vector3(sign * 15.93f, 3.95f, -26.3f), new Vector3(0.12f, 0.46f, 0.24f), p.pinkSoft, false);
-                var arm = Primitive(t, "门厅壁灯臂" + sign, PrimitiveType.Cylinder, new Vector3(sign * 15.80f, 4.0f, -26.3f), new Vector3(0.06f, 0.10f, 0.06f), p.white, false);
+                float innerX = FoyerHalfWidth;
+                Box(t, "门厅壁灯底座" + sign, new Vector3(sign * (innerX - 0.07f), 3.95f, -26.3f), new Vector3(0.12f, 0.46f, 0.24f), p.pinkSoft, false);
+                var arm = Primitive(t, "门厅壁灯臂" + sign, PrimitiveType.Cylinder, new Vector3(sign * (innerX - 0.20f), 4.0f, -26.3f), new Vector3(0.06f, 0.10f, 0.06f), p.white, false);
                 arm.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-                Primitive(t, "门厅壁灯铜托" + sign, PrimitiveType.Cylinder, new Vector3(sign * 15.66f, 4.02f, -26.3f), new Vector3(0.26f, 0.03f, 0.26f), p.pink, false);
+                Primitive(t, "门厅壁灯铜托" + sign, PrimitiveType.Cylinder, new Vector3(sign * (innerX - 0.34f), 4.02f, -26.3f), new Vector3(0.26f, 0.03f, 0.26f), p.pink, false);
                 // 云朵灯罩：主团（沿用旧对象名）+ 三团小云朵（新增），柔光奶白。
-                var globe = Primitive(t, "门厅壁灯乳白罩" + sign, PrimitiveType.Sphere, new Vector3(sign * 15.63f, 4.2f, -26.3f), new Vector3(0.38f, 0.36f, 0.44f), p.glowCream, false);
+                var globe = Primitive(t, "门厅壁灯乳白罩" + sign, PrimitiveType.Sphere, new Vector3(sign * (innerX - 0.37f), 4.2f, -26.3f), new Vector3(0.38f, 0.36f, 0.44f), p.glowCream, false);
                 NoShadow(globe);
-                NoShadow(Primitive(t, "云朵灯团A" + sign, PrimitiveType.Sphere, new Vector3(sign * 15.64f, 4.33f, -26.54f), new Vector3(0.26f, 0.24f, 0.26f), p.glowCream, false));
-                NoShadow(Primitive(t, "云朵灯团B" + sign, PrimitiveType.Sphere, new Vector3(sign * 15.64f, 4.33f, -26.06f), new Vector3(0.26f, 0.24f, 0.26f), p.glowCream, false));
-                NoShadow(Primitive(t, "云朵灯团C" + sign, PrimitiveType.Sphere, new Vector3(sign * 15.66f, 4.10f, -26.3f), new Vector3(0.24f, 0.22f, 0.40f), p.glowCream, false));
-                PointLight(t, "门厅壁灯光" + sign, new Vector3(sign * 15.15f, 4.15f, -26.3f), Hex("#FFEFDC"), 4f, 8.5f);
+                NoShadow(Primitive(t, "云朵灯团A" + sign, PrimitiveType.Sphere, new Vector3(sign * (innerX - 0.36f), 4.33f, -26.54f), new Vector3(0.26f, 0.24f, 0.26f), p.glowCream, false));
+                NoShadow(Primitive(t, "云朵灯团B" + sign, PrimitiveType.Sphere, new Vector3(sign * (innerX - 0.36f), 4.33f, -26.06f), new Vector3(0.26f, 0.24f, 0.26f), p.glowCream, false));
+                NoShadow(Primitive(t, "云朵灯团C" + sign, PrimitiveType.Sphere, new Vector3(sign * (innerX - 0.34f), 4.10f, -26.3f), new Vector3(0.24f, 0.22f, 0.40f), p.glowCream, false));
+                PointLight(t, "门厅壁灯光" + sign, new Vector3(sign * (innerX - 0.85f), 4.15f, -26.3f), Hex("#FFEFDC"), 4f, 8.5f);
             }
-            // 门厅侧墙云朵挂饰（淡蓝白，两朵；简约）。
-            Cloud(t, "门厅侧墙云朵_左", new Vector3(-15.90f, 5.75f, -21.0f), 1.05f, p.cloud, -90f);
-            Cloud(t, "门厅侧墙云朵_右", new Vector3(15.90f, 5.75f, -21.0f), 1.05f, p.cloud, 90f);
+            // 门厅侧墙云朵挂饰（淡蓝白，两朵；简约）：外移到新内表面 21.5（旧 16.0-0.1 → 21.5-0.1）。
+            Cloud(t, "门厅侧墙云朵_左", new Vector3(-(FoyerHalfWidth - 0.10f), 5.75f, -21.0f), 1.05f, p.cloud, -90f);
+            Cloud(t, "门厅侧墙云朵_右", new Vector3(FoyerHalfWidth - 0.10f, 5.75f, -21.0f), 1.05f, p.cloud, 90f);
 
             // 两侧珍品陈列柜（薄荷底座 + 奶白台面 + 草莓粉圆框玻璃罩 + 展示娃 + 奶黄铭牌）；底座带碰撞。
             BuildVitrine(t, -1, 4, 1, "优质珍品", p);

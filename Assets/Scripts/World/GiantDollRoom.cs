@@ -12,16 +12,19 @@ namespace CatchDoll.World
     public class GiantDollRoom : MonoBehaviour
     {
         public const float RoomWidth = 42f, RoomDepth = 34f, RoomHeight = 22f, RailY = 19.6f;
-        public static readonly Vector3 ChuteCenter = new Vector3(-15.5f, 0f, -11.5f);
+        // 收货口实物贴住左下角：中心 (-17.3, 0, -13.3)、7.4m 见方 → 左沿 x=-21.0（贴左墙内表面）、前沿 z=-17.0（贴前侧玻璃内表面），
+        // 右沿 x=-13.6（ChuteRightX）、后沿 z=-9.6（ChuteBackZ）；收货口挡板外沿嵌入墙/玻璃 0.2m（贴紧无缝隙）。
+        public static readonly Vector3 ChuteCenter = new Vector3(-17.3f, 0f, -13.3f);
         public const float ChuteWidth = 7.4f, ChuteDepth = 7.4f, ChuteRimHeight = 2.6f;
 
-        // 收集区（左下整角）几何常量（世界坐标，来自场景物理边界）：
+        // 收集区几何常量（世界坐标，来自场景物理边界与收货口贴边位置）：
         // 主房间内空：左侧围墙内表面 x=-21.0（墙中心 -21.5、厚 1）、前侧玻璃幕墙内表面 z=-17.0（物理边界中心 -17.5、厚 1）。
-        // 收货口中心 (-15.5, 0, -11.5)、7.4m 见方 → 右沿 x=-11.8、后沿 z=-7.8。
-        // 收集判定覆盖整个左下角：x∈[-21.0, -11.8]、z∈[-17.0, -7.8]（旧 7.4m 方形整块 + 左侧 1.8m 条带 + 前侧 1.8m 条带 + 左下 1.8m 方角）。
-        // 右沿/后沿保持收货口原方形边界（-11.8 / -7.8），不改变既有右/后语义。
+        // 收货口已贴住左下角（无左侧/前侧缝隙）：左沿 x=-21.0=RoomLeftInnerX、前沿 z=-17.0=RoomFrontInnerZ；
+        // 右沿/后沿由 ChuteCenter + ChuteWidth/Depth 的半宽/半深计算（-13.6 / -9.6）。
+        // 收集判定 = 收货口方形本身：x∈[-21.0, -13.6]、z∈[-17.0, -9.6]（不再有方形外的隐形条带）。
         public const float RoomLeftInnerX = -21f, RoomFrontInnerZ = -17f;
-        public const float ChuteRightX = -11.8f, ChuteBackZ = -7.8f;
+        public static readonly float ChuteRightX = ChuteCenter.x + ChuteWidth * 0.5f;   // -13.6
+        public static readonly float ChuteBackZ = ChuteCenter.z + ChuteDepth * 0.5f;    // -9.6
         public const int RestockWaveDollCount = 360; // 每批补货建议数量（由流程层传给 RestockWave）
         public int targetDollCount = 1800;
         public float dollBaseRadius = 0.62f;
@@ -296,14 +299,15 @@ namespace CatchDoll.World
 
         public bool IsInsideChuteExclusion(float x, float z, float margin)
         {
-            // 爪禁夹/初始与补货堆槽位排除仍用原 7.4m 方形 + margin，不随收集区扩大（避免改变取爪范围与旧堆布局）。
+            // 爪禁夹/初始与补货堆槽位排除：仍以 ChuteCenter 为中心的收货口方形 + margin（center 已随贴边改为 (-17.3,-13.3)；不额外扩大）。
             return Mathf.Abs(x - ChuteCenter.x) < ChuteWidth * 0.5f + margin && Mathf.Abs(z - ChuteCenter.z) < ChuteDepth * 0.5f + margin;
         }
 
         /// <summary>
-        /// 收集区的水平投影（左下整角）：左起主房间左墙内表面 x=-21.0，右到收货口右沿 x=-11.8（-15.5+3.7）；
-        /// 前起前侧玻璃内表面 z=-17.0，后到收货口后沿 z=-7.8（-11.5+3.7）。边界含端点。
-        /// 不含右沿/后沿之外，也不含前侧玻璃/左墙之外；爪禁夹与堆槽位仍用 IsInsideChuteExclusion（原方形+margin）。
+        /// 收集区的水平投影（收货口方形本身，已贴住左下角）：左端 = 主房间左墙内表面 x=-21.0，右端 = 收货口右沿 x=-13.6（-17.3+3.7）；
+        /// 前端 = 前侧玻璃内表面 z=-17.0，后端 = 收货口后沿 z=-9.6（-13.3+3.7）。边界含端点；不含墙外/玻璃外/右沿外/后沿外。
+        /// 收货口实物已贴边（挡板外沿嵌墙 0.2m），不再有左侧/前侧缝隙，也没有方形外的隐形条带。
+        /// 爪禁夹与堆槽位仍用 IsInsideChuteExclusion（ChuteCenter 方形 + margin）。
         /// </summary>
         public bool IsInsideChuteFootprint(float x, float z)
         {
@@ -312,11 +316,10 @@ namespace CatchDoll.World
 
         public bool IsInsideChuteCollectZone(Vector3 p)
         {
-            // 用户反馈：娃娃被丢到收娃娃区左边/前边时未被收入 —— 原判定只覆盖收货口 7.4m 方形（x -19.2..-11.8、z -15.2..-7.8），
-            // 距左墙内表面 x=-21.0、前侧玻璃内表面 z=-17.0 各有 1.8m 缝隙，落在左条带/前条带/左下角不被收。
-            // 收集判定现覆盖整个左下角（见 IsInsideChuteFootprint）：x∈[-21.0,-11.8]、z∈[-17.0,-7.8]，
-            // 保留旧方形内所有点（含四周边框/墙顶）；右沿/后沿外的地板仍不计分。
-            // 高度仍从 y=0.05 到墙顶上方一个娃娃半径（ChuteRimHeight+0.65=3.25）：房内中央/悬空/掉出世界不计。
+            // 收货口实物已贴住左墙（x=-21.0）与前侧玻璃（z=-17.0），旧左侧/前侧 1.8m 缝隙不再存在；
+            // 收集判定就是收货口方形本身（见 IsInsideChuteFootprint）：x∈[-21.0,-13.6]、z∈[-17.0,-9.6]，含四周边框/墙顶；
+            // 右沿/后沿之外、左墙外、前侧玻璃外不计分。
+            // 高度从 y=0.05 到墙顶上方一个娃娃半径（ChuteRimHeight+0.65=3.25）：房内中央/悬空/掉出世界不计。
             return p.y >= 0.05f && p.y <= ChuteRimHeight + 0.65f && IsInsideChuteFootprint(p.x, p.z);
         }
         public void RemoveCollectedDoll(PlushDoll doll)
