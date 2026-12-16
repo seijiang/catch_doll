@@ -186,6 +186,20 @@ namespace CatchDoll.UI
             _safeRoot.offsetMin = _safeRoot.offsetMax = Vector2.zero;
             _lastSafeArea = safe; _lastScreen = new Vector2Int(Screen.width, Screen.height);
         }
+        /// <summary>
+        /// 目标进度条：用 Sliced 胶囊的锚点宽度表达进度（不再用 Image.Type.Filled —— Filled 不支持 9-slice，会把圆角裁扁）。
+        /// 0% 隐藏；1% 时宽度小于高度，RoundedSliceFitter 自动把圆角收缩到 宽度/2（两端都是圆头）；
+        /// 50%/100% 时圆角=高度/2，两端自然半圆。高度约 20px，任何进度下圆角都不被压扁。
+        /// </summary>
+        private void UpdateGoalFill(float progress)
+        {
+            if (_escapeFill == null) return;
+            progress = Mathf.Clamp01(progress);
+            bool show = progress > 0.0005f;
+            if (_escapeFill.gameObject.activeSelf != show) _escapeFill.gameObject.SetActive(show);
+            if (!show) return;
+            GalleryUI.Place(_escapeFill.rectTransform, 0f, 0f, progress, 1f);
+        }
         public void RefreshHUD()
         {
             if (_store == null) return;
@@ -193,7 +207,7 @@ namespace CatchDoll.UI
             if (_moneyText != null) _moneyText.text = CollectibleDatabase.FormatMoney(state.money);
             float progress = Mathf.Clamp01((float)((double)state.money / CollectibleDatabase.GoalMoney));
             if (_escapePctText != null) _escapePctText.text = $"逃离目标 ¥100,000,000  ·  {progress * 100:F2}%";
-            if (_escapeFill != null) _escapeFill.fillAmount = progress;
+            UpdateGoalFill(progress);
             if (_escapeButton != null) _escapeButton.gameObject.SetActive(state.money >= CollectibleDatabase.GoalMoney && !state.escaped);
             int pending = state.dollStash.Count;
             _pendingDolls = pending;
@@ -938,6 +952,7 @@ namespace CatchDoll.UI
             var sliderHit = sliderRt.gameObject.AddComponent<Image>();
             sliderHit.sprite = GachaVisualStyle.Pill; sliderHit.type = Image.Type.Sliced;
             sliderHit.color = GalleryUI.A(GalleryUI.CreamWarm, 0.95f); sliderHit.raycastTarget = true;
+            RoundedSliceFitter.Ensure(sliderHit);
             _volumeSlider = sliderRt.gameObject.AddComponent<Slider>();
             _volumeSlider.transition = Selectable.Transition.None;
             _volumeSlider.targetGraphic = sliderHit;
@@ -1027,37 +1042,95 @@ namespace CatchDoll.UI
         }
         private void BuildHelp()
         {
-            // 操作说明：只列必要操作，标签 24 / 正文 22（≥18），无冗余小字；关闭/ESC 都回暂停。
+            // 操作说明：键帽/图标 + 一句短描述（2 列 × 4 行），键字与描述 ≥20，无长句/小字；关闭/ESC 回暂停。
             var sheet = Modal(_menuRoot, "HelpModal", out _helpModal, "操作说明"); ModalClose(sheet, () => SetHelpOpen(false));
-            string[] tags = { "自由区", "抓取", "视角", "退出", "暂停", "开盒 · 商店" };
-            string[] texts =
+            // 两列：[0.045..0.485] / [0.515..0.955]；四行（从下到上）：.093-.248 / .281-.436 / .469-.624 / .657-.812。
+            float[] colX0 = { 0.045f, 0.515f };
+            float[] rowTop = { 0.812f, 0.624f, 0.436f, 0.248f };
+            const float rowH = 0.155f, colW = 0.44f;
+            for (int r = 0; r < 4; r++)
+            for (int c = 0; c < 2; c++)
             {
-                "WASD 移动 · 鼠标环视 · 在操控台前按 F 接管",
-                "WASD / 摇杆移动 · 空格或（下爪）按钮下爪 · 抓取中按空格或（停止）按钮停住",
-                "C 切换视角 · 按住鼠标拖拽转动 · 滚轮缩放",
-                "抓取中按 F 退出操控台（等这一爪结算完再离开）",
-                "ESC 暂停 / 继续；暂停时可打开图鉴、操作说明与调整音效",
-                "右下角点（开盒）拆待开启娃娃，（商店）买强化与道具；有待开启娃娃时点（开盒）"
-            };
-            Color[] tagColors =
-            {
-                GalleryUI.Butter, GalleryUI.Mint, GalleryUI.Sky, GalleryUI.PeachLight, GalleryUI.PinkMid,
-                Color.Lerp(GalleryUI.StrawberryLight, GalleryUI.CreamWhite, 0.35f)
-            };
-            float[] centers = { 0.765f, 0.655f, 0.545f, 0.435f, 0.325f, 0.215f };
-            for (int i = 0; i < texts.Length; i++)
-            {
-                var row = GalleryUI.Panel(sheet, "HelpRow" + i, GalleryUI.A(GalleryUI.PinkSoft, 0.55f));
-                GalleryUI.Place(row.rectTransform, 0.045f, centers[i] - 0.046f, 0.955f, centers[i] + 0.046f);
-                row.raycastTarget = false;
-                var pill = GalleryUI.Panel(row.transform, "TagBg", tagColors[i], false, true);
-                GalleryUI.Place(pill.rectTransform, 0.012f, 0.14f, 0.19f, 0.86f);
-                var tagText = GalleryUI.Text(pill.transform, "Tag", tags[i], 24, GalleryUI.Cocoa, TextAlignmentOptions.Center, true, false);
-                GalleryUI.Stretch(tagText.rectTransform, 6, 0, 6, 0);
-                var body = GalleryUI.Text(row.transform, "Text", texts[i], 22, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, false, true);
-                GalleryUI.Place(body.rectTransform, 0.215f, 0.06f, 0.985f, 0.94f);
+                int index = r * 2 + c;
+                var cell = GalleryUI.Panel(sheet, "HelpCell_" + index, GalleryUI.A(GalleryUI.PinkSoft, 0.50f));
+                GalleryUI.Place(cell.rectTransform, colX0[c], rowTop[r] - rowH, colX0[c] + colW, rowTop[r]);
+                cell.raycastTarget = false;
+                var keys = GalleryUI.Node(cell.transform, "Keys");
+                GalleryUI.Place(keys, 0.035f, 0.16f, 0.43f, 0.84f);
+                string desc;
+                switch (index)
+                {
+                    case 0: // WASD → 移动（自由区 / 天车）
+                        AddKeycap(keys, "KeyW", "W", 44f, 46f, 0f, 26f, GalleryUI.Cocoa);
+                        AddKeycap(keys, "KeyA", "A", 44f, 46f, 50f, 26f, GalleryUI.Cocoa);
+                        AddKeycap(keys, "KeyS", "S", 44f, 46f, 100f, 26f, GalleryUI.Cocoa);
+                        AddKeycap(keys, "KeyD", "D", 44f, 46f, 150f, 26f, GalleryUI.Cocoa);
+                        desc = "移动（自由区 / 天车）";
+                        break;
+                    case 1: // 鼠标 → 环视
+                        AddKeycap(keys, "KeyMouse", "鼠标", 68f, 46f, 0f, 20f, GalleryUI.Cocoa);
+                        desc = "环视";
+                        break;
+                    case 2: // F → 接管 / 退出操控台
+                        AddKeycap(keys, "KeyF", "F", 46f, 46f, 0f, 26f, GalleryUI.StrawberryDeep);
+                        desc = "接管 / 退出操控台";
+                        break;
+                    case 3: // 空格 → 下爪 / 停止
+                        AddKeycap(keys, "KeySpace", "空格", 68f, 46f, 0f, 20f, GalleryUI.StrawberryDeep);
+                        desc = "下爪 / 停止";
+                        break;
+                    case 4: // C → 切换视角
+                        AddKeycap(keys, "KeyC", "C", 46f, 46f, 0f, 26f, GalleryUI.Cocoa);
+                        desc = "切换视角";
+                        break;
+                    case 5: // 拖拽 / 滚轮 → 转动 / 缩放
+                        AddKeycap(keys, "KeyDrag", "拖拽", 68f, 46f, 0f, 20f, GalleryUI.Cocoa);
+                        AddKeycap(keys, "KeyWheel", "滚轮", 68f, 46f, 74f, 20f, GalleryUI.Cocoa);
+                        desc = "转动 / 缩放";
+                        break;
+                    case 6: // ESC → 暂停 / 继续
+                        AddKeycap(keys, "KeyEsc", "ESC", 72f, 46f, 0f, 20f, GalleryUI.StrawberryDeep);
+                        desc = "暂停 / 继续";
+                        break;
+                    default: // 开盒 / 商店图标 → 拆娃娃 / 买强化
+                        AddHelpIcon(keys, "BoxIcon", GachaVisualStyle.BoxIcon, 0f, "开盒", GalleryUI.StrawberryDeep);
+                        AddHelpIcon(keys, "ShopIcon", GachaVisualStyle.ShopIcon, 56f, "商店", GalleryUI.Cocoa);
+                        desc = "拆娃娃 / 买强化";
+                        break;
+                }
+                var descText = GalleryUI.Text(cell.transform, "Desc_" + index, desc, 21, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, false, false);
+                GalleryUI.Place(descText.rectTransform, 0.46f, 0.10f, 0.98f, 0.90f);
             }
             _helpModal.SetActive(false);
+        }
+        /// <summary>帮助键位表的键帽：奶油白键面 + 蜜桃键身 + 底部浅阴影 + 可可/草莓键字；圆角走 RoundedSliceFitter。</summary>
+        private static void AddKeycap(Transform keys, string name, string legend, float width, float height, float x, float fontSize, Color legendColor)
+        {
+            var root = GalleryUI.Node(keys, name);
+            var rt = root; rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f); rt.pivot = new Vector2(0f, 0.5f);
+            rt.sizeDelta = new Vector2(width, height); rt.anchoredPosition = new Vector2(x, 0f);
+            var shadow = GalleryUI.Panel(root, "Shadow", GalleryUI.A(GalleryUI.Cocoa, 0.16f));
+            shadow.sprite = GachaVisualStyle.Keycap; shadow.type = Image.Type.Sliced;
+            GalleryUI.Place(shadow.rectTransform, 0.05f, 0.00f, 0.95f, 0.82f); shadow.raycastTarget = false;
+            var rim = GalleryUI.Panel(root, "Rim", GalleryUI.PeachLight);
+            rim.sprite = GachaVisualStyle.Keycap; rim.type = Image.Type.Sliced;
+            GalleryUI.Place(rim.rectTransform, 0f, 0.10f, 1f, 0.96f); rim.raycastTarget = false;
+            var face = GalleryUI.Panel(root, "Face", GalleryUI.CreamWhite);
+            face.sprite = GachaVisualStyle.Keycap; face.type = Image.Type.Sliced;
+            GalleryUI.Place(face.rectTransform, 0.04f, 0.18f, 0.96f, 0.97f); face.raycastTarget = false;
+            var text = GalleryUI.Text(face.transform, "Legend", legend, fontSize, legendColor, TextAlignmentOptions.Center, true, false);
+            GalleryUI.Stretch(text.rectTransform, 2, 0, 2, 1);
+        }
+        private static void AddHelpIcon(Transform keys, string name, Sprite sprite, float x, string label, Color labelColor)
+        {
+            var image = GalleryUI.Panel(keys, name, Color.white);
+            image.sprite = sprite; image.type = Image.Type.Simple; image.preserveAspect = true; image.raycastTarget = false;
+            var rt = image.rectTransform; rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f); rt.pivot = new Vector2(0f, 0.5f);
+            rt.sizeDelta = new Vector2(40f, 40f); rt.anchoredPosition = new Vector2(x + 2f, 13f);
+            // 图标下方短标签（开盒 / 商店，20px 快乐体），让玩家把键位表和右下角入口对应起来。
+            var text = GalleryUI.Text(keys, name + "Label", label, 20f, labelColor, TextAlignmentOptions.Center, true, false);
+            var trt = text.rectTransform; trt.anchorMin = trt.anchorMax = new Vector2(0f, 0.5f); trt.pivot = new Vector2(0f, 0.5f);
+            trt.sizeDelta = new Vector2(44f, 24f); trt.anchoredPosition = new Vector2(x, -20f);
         }
         private void BuildHeader()
         {
@@ -1079,9 +1152,10 @@ namespace CatchDoll.UI
             track.sprite = GachaVisualStyle.Pill; track.type = Image.Type.Sliced;
             GalleryUI.Place(track.rectTransform, 0.395f, 0.26f, 0.75f, 0.48f);
             _escapeFill = GalleryUI.Panel(track.transform, "Progress", GalleryUI.Strawberry);
-            _escapeFill.sprite = GachaVisualStyle.Pill; _escapeFill.type = Image.Type.Filled; _escapeFill.fillMethod = Image.FillMethod.Horizontal; _escapeFill.fillOrigin = 0; _escapeFill.raycastTarget = false;
-            _escapeFill.fillAmount = 0f;
-            GalleryUI.Stretch(_escapeFill.rectTransform, 0, 0, 0, 0);
+            // 进度条改用 Sliced 胶囊 + 锚点宽度（旧的 Pill+Filled 不支持 9-slice，圆角会被裁扁）；见 UpdateGoalFill。
+            _escapeFill.sprite = GachaVisualStyle.Pill; _escapeFill.type = Image.Type.Sliced; _escapeFill.fillCenter = true; _escapeFill.raycastTarget = false;
+            GalleryUI.Place(_escapeFill.rectTransform, 0f, 0f, 0f, 1f);
+            _escapeFill.gameObject.SetActive(false);
             _escapeButton = GalleryUI.Button(bar.transform, "Escape", "目标达成 · 开启金库", true, 22, true);
             GalleryUI.Place((RectTransform)_escapeButton.transform, 0.392f, 0.12f, 0.716f, 0.88f); _escapeButton.onClick.AddListener(TriggerEscapeVictory); _escapeButton.gameObject.SetActive(false);
             // 幸运加成：仅在有剩余抽数时显示在顶栏下方左侧（不是按钮，不占顶栏）。
@@ -1439,6 +1513,10 @@ namespace CatchDoll.UI
             bool noReset = _collectionModal != null && !HasDescendant(_collectionModal.transform, "Reset");
             lines.Add(_topRoot != null && _menuRoot != null && _collectionModal != null && _collectionModal.transform.parent == _menuRoot && noReset ? "PASS 图鉴挂在暂停菜单层（关闭回暂停；无重新开始按钮）" : "FAIL 图鉴层级/按钮异常");
             lines.Add(_helpModal != null && !HasDescendant(_helpModal.transform, "Reset") ? "PASS 操作说明面板无冗余重置入口" : "FAIL 操作说明面板结构异常");
+            bool helpKeyOk = _helpModal != null && HasDescendant(_helpModal.transform, "KeyW") && HasDescendant(_helpModal.transform, "KeyA") && HasDescendant(_helpModal.transform, "KeyS") && HasDescendant(_helpModal.transform, "KeyD")
+                && HasDescendant(_helpModal.transform, "KeyMouse") && HasDescendant(_helpModal.transform, "KeyF") && HasDescendant(_helpModal.transform, "KeySpace") && HasDescendant(_helpModal.transform, "KeyC")
+                && HasDescendant(_helpModal.transform, "KeyDrag") && HasDescendant(_helpModal.transform, "KeyWheel") && HasDescendant(_helpModal.transform, "KeyEsc") && HasDescendant(_helpModal.transform, "BoxIcon") && HasDescendant(_helpModal.transform, "ShopIcon");
+            lines.Add(helpKeyOk ? "PASS 操作说明键位表：WASD/鼠标/F/空格/C/拖拽/滚轮/ESC/开盒·商店图标 + 短描述" : "FAIL 操作说明键位表缺少键帽/图标");
             bool noKickers = (_startMenu != null && !HasDescendant(_startMenu.transform, "Kicker")) && (_pauseMenu != null && !HasDescendant(_pauseMenu.transform, "PauseKicker"));
             lines.Add(noKickers ? "PASS 开始页/暂停已删除「午夜玻璃珍品店」小字" : "FAIL 开始页或暂停仍有品牌小字");
             foreach (var scroll in new[] { _shopScroll, _collectionScroll })

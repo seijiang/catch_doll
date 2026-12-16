@@ -1,5 +1,7 @@
 // HUD/抽卡 UI 逻辑检查（隔离 HUD，不改正式存档）。前置：setup-100.csx。
 // 覆盖：奶油草莓改版 —— 100连开卡顺序/描述隐藏但数据完整/形态/无统计条/无NEW/文字溢出/滚到底；
+// 操作说明=键帽/图标+短描述键位表（2列×4行）；圆角九宫格自适应（Sliced+fillCenter、有效border≤min边/2、Track/Fill/按钮/面板改尺寸自动更新）；
+// 目标进度条=Sliced胶囊+锚点（非Filled，0/1/50/100%圆角自然）；
 // 单开居中+完整描述；详情浮层只留右上角关闭（无空白关闭/无提示）；顶栏精简（无副题/旧按钮）；
 // 右下角双入口 BoxEntry/ShopEntry 标签/徽标/互不重叠且不挡摇杆下爪；两入口各开共享双Tab并定位对应Tab；
 // 商店精简（名称/等级/效果/价格；道具无Tag无长描述）；开盒Tab十连进全屏舞台；入仓 token/徽标/脉冲；
@@ -37,6 +39,38 @@ btnLabel = (root, name) =>
 };
 System.Func<TMPro.TMP_Text, bool> isBoldNum = t => t != null && (t.fontStyle & TMPro.FontStyles.Bold) != 0 && t.font != CatchDoll.UI.ArcadeFonts.Display;
 System.Func<TMPro.TMP_Text, bool> isKuaiLe = t => t != null && t.font == CatchDoll.UI.ArcadeFonts.Display;
+// 圆角九宫格自适应检查：圆角 Sprite（带 border 的 Sliced 形状）必须 Sliced + fillCenter + 带 RoundedSliceFitter，
+// 且有效 border（sprite.border / pixelsPerUnitMultiplier）每边 ≤ min(rect)/2；Circle/Star/Heart/图标等 Simple 图不算圆角。
+System.Func<UnityEngine.UI.Image, bool> isRoundedSprite = img =>
+{
+    if (img == null || img.sprite == null) return false;
+    string sn = img.sprite.name;
+    return sn == "圆角面板" || sn == "胶囊圆角" || sn == "键帽" || sn == "圆角描边" || sn == "柔和投影" || sn == "奶油卡面" || sn == "草莓卡背";
+};
+System.Func<UnityEngine.UI.Image, float> maxSpriteBorder = img =>
+{
+    var b = img.sprite.border; return UnityEngine.Mathf.Max(UnityEngine.Mathf.Max(b.x, b.y), UnityEngine.Mathf.Max(b.z, b.w));
+};
+System.Func<UnityEngine.Transform, string, string> scanRounded = (root, tag) =>
+{
+    int checkedCount = 0, badType = 0, badBorder = 0, badFitter = 0; string badNames = "";
+    if (root != null)
+        foreach (var img in root.GetComponentsInChildren<UnityEngine.UI.Image>(false))
+        {
+            if (!isRoundedSprite(img)) continue;
+            checkedCount++;
+            float w = img.rectTransform.rect.width, h = img.rectTransform.rect.height;
+            float minEdge = UnityEngine.Mathf.Min(w, h);
+            float eff = maxSpriteBorder(img) / UnityEngine.Mathf.Max(0.0001f, img.pixelsPerUnitMultiplier);
+            bool typeOk = img.type == UnityEngine.UI.Image.Type.Sliced && img.fillCenter;
+            bool borderOk = minEdge > 0.5f && eff <= minEdge * 0.5f + 0.5f;
+            bool fitterOk = img.GetComponent<CatchDoll.UI.RoundedSliceFitter>() != null;
+            if (!typeOk) { badType++; if (badNames.Length < 100) badNames += img.sprite.name + ":" + img.name + "(type=" + img.type + ",fill=" + img.fillCenter + ") "; }
+            if (!borderOk) { badBorder++; if (badNames.Length < 100) badNames += img.sprite.name + ":" + img.name + "(eff=" + eff.ToString("F1") + ">half=" + (minEdge * 0.5f).ToString("F1") + ") "; }
+            if (!fitterOk) badFitter++;
+        }
+    return (checkedCount > 0 && badType == 0 && badBorder == 0 && badFitter == 0 ? "PASS" : "FAIL") + " 圆角9-slice[" + tag + "]：圆角Image=" + checkedCount + " 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=" + badType + " 超界=" + badBorder + " 缺适配=" + badFitter + (badNames.Length > 0 ? " 例:" + badNames : "") + "）";
+};
 UnityEngine.Canvas.ForceUpdateCanvases();
 
 // 1) 100 连：开卡顺序、描述数据、形态、精简后卡面、无统计条/NEW、诊断、文字溢出、滚到底
@@ -99,6 +133,8 @@ if (g.cardsScrollRect != null && g.Cards.Count > 0)
     lines.Add((visible ? "PASS" : "FAIL") + " 百连滚到底最后一张完整可见 bottom=" + lastBottom.ToString("F1") + " top=" + lastTop.ToString("F1") + " view=" + view);
     g.cardsScrollRect.StopMovement(); g.cardsScrollRect.verticalNormalizedPosition = 1;
 }
+
+lines.Add(scanRounded(go.transform, "抽卡/100连"));
 
 // 2) 单开：一次结算、重复打开被拒、关闭两次不重付
 g.Close();
@@ -232,6 +268,41 @@ var moneyT = top != null ? findText(top, "Money") : null; var goalT = top != nul
 var stashCountTextT = stashCountTf != null ? stashCountTf.GetComponent<TMPro.TMP_Text>() : null;
 bool topNumOk = isBoldNum(moneyT) && isBoldNum(goalT) && isKuaiLe(brandT) && isBoldNum(badgeText) && isBoldNum(stashCountTextT) && isKuaiLe(kickerTf) && isKuaiLe(emptyTextTf);
 lines.Add((topNumOk ? "PASS" : "FAIL") + " 顶栏/开盒数字：资金/目标/徽标/大号数量 Noto 粗体；品牌/待开启娃娃/空态文案仍快乐体");
+lines.Add(scanRounded(go.transform, "HUD(抓取)"));
+// 4b) 目标进度条 _escapeFill：Sliced 胶囊 + 锚点宽度（不是 Filled）；0% 隐藏；1%/50%/100% 两端圆角=min边/2 不被压扁。
+var goalTrackTf = safe != null ? findDeep(safe, "GoalTrack") : null;
+var progressTf = goalTrackTf != null ? findDeep(goalTrackTf, "Progress") : null;
+var progressImg = progressTf != null ? progressTf.GetComponent<UnityEngine.UI.Image>() : null;
+if (progressImg != null)
+{
+    long origMoney = store.State.money;
+    bool progressOk = progressImg.type == UnityEngine.UI.Image.Type.Sliced && progressImg.sprite != null && progressImg.sprite.name == "胶囊圆角"
+        && progressImg.GetComponent<CatchDoll.UI.RoundedSliceFitter>() != null;
+    var pNotes = new System.Collections.Generic.List<string>();
+    float[] ps = { 0f, 0.01f, 0.5f, 1f };
+    foreach (var p in ps)
+    {
+        store.State.money = (long)(CatchDoll.Data.CollectibleDatabase.GoalMoney * (double)p);
+        hud.RefreshHUD(); UnityEngine.Canvas.ForceUpdateCanvases();
+        var frt = progressImg.rectTransform; float w = frt.rect.width, h = frt.rect.height, minE = UnityEngine.Mathf.Min(w, h);
+        if (p <= 0f)
+        {
+            bool hidden = !progressImg.gameObject.activeSelf;
+            progressOk &= hidden; pNotes.Add("0%隐藏=" + hidden);
+        }
+        else
+        {
+            float eff = maxSpriteBorder(progressImg) / UnityEngine.Mathf.Max(0.0001f, progressImg.pixelsPerUnitMultiplier);
+            float half = minE * 0.5f;
+            bool okp = progressImg.gameObject.activeSelf && progressImg.type == UnityEngine.UI.Image.Type.Sliced && minE > 1f && eff <= half + 0.6f && eff >= half - 0.8f;
+            progressOk &= okp;
+            pNotes.Add(UnityEngine.Mathf.RoundToInt(p * 100f) + "% w=" + w.ToString("F1") + " h=" + h.ToString("F1") + " 圆角=" + eff.ToString("F1") + "/" + half.ToString("F1") + "=" + okp);
+        }
+    }
+    store.State.money = origMoney; hud.RefreshHUD(); UnityEngine.Canvas.ForceUpdateCanvases();
+    lines.Add((progressOk ? "PASS" : "FAIL") + " 目标进度条(Sliced 胶囊+锚点，非 Filled)：0/1/50/100% 两端圆角自然=min边/2（" + string.Join("；", pNotes) + "）");
+}
+else lines.Add("FAIL 未找到 GoalTrack/Progress 进度条");
 
 // 5) 双入口定位共享双 Tab 面板 + 商店精简断言
 var openTabTf = safe != null ? safe.Find("BoxShopModal/Sheet/SheetBody/OpenTabContent") : null;
@@ -240,9 +311,11 @@ if (boxEntry != null) boxEntry.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
 bool openedBox = hud.IsBoxShopOpen && hud.BoxShopTab == 0 && openTabTf != null && openTabTf.gameObject.activeInHierarchy && shopTabTf != null && !shopTabTf.gameObject.activeInHierarchy;
 lines.Add((openedBox ? "PASS" : "FAIL") + " BoxEntry 打开共享面板并定位「开盒」Tab（打开=" + hud.IsBoxShopOpen + " tab=" + hud.BoxShopTab + "）");
+lines.Add(scanRounded(go.transform, "开盒面板"));
 if (hud.IsBoxShopOpen && tabShop != null) tabShop.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
 lines.Add((hud.BoxShopTab == 1 && shopTabTf != null && shopTabTf.gameObject.activeInHierarchy ? "PASS" : "FAIL") + " 面板内 Tab 可切换到「商店」");
+lines.Add(scanRounded(go.transform, "商店面板"));
 bool noBrand = findDeep(safe != null ? safe.Find("BoxShopModal") : null, "BoxShopBrand") == null;
 var shopContent = (UnityEngine.RectTransform)typeof(CatchDoll.UI.GameHUDController).GetField("_shopContent", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(hud);
 int shopBad = 0, shopDesc = 0, itemTag = 0, upNoTag = 0, shopCells = 0, effectArrow = 0;
@@ -338,6 +411,8 @@ if (pauseMenuTf != null)
 bool noPauseSound = pauseMenuTf != null && findDeep(pauseMenuTf, "PauseSound") == null;
 bool noPauseKicker = pauseMenuTf != null && findDeep(pauseMenuTf, "PauseKicker") == null;
 lines.Add((pausedOk && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy && pauseCollection != null && pauseHelp != null && pauseResume != null && pauseRestart != null && noPauseSound && noPauseKicker ? "PASS" : "FAIL") + " 暂停菜单：图鉴/操作说明/继续/重新开始/退出，无 PauseSound 开关、无品牌小字（timeScale=" + UnityEngine.Time.timeScale + "）");
+UnityEngine.Canvas.ForceUpdateCanvases();
+lines.Add(scanRounded(go.transform, "暂停面板"));
 // ---------- 音效 0–100 滑条（置顶、默认80、标签同步、0静音） ----------
 var engine = CatchDoll.Audio.ProceduralAudioEngine.Instance;
 int origVol = engine != null ? UnityEngine.Mathf.Clamp(engine.MasterVolume, 0, 100) : 80;
@@ -386,13 +461,59 @@ if (volumeSlider != null)
     volDetail = "35→" + at35 + " 0→" + at0 + " 直接SetMasterVolume(35)=" + directOk + " 恢复=" + restored + "（原值=" + origVol + "）";
 }
 lines.Add((volInteraction ? "PASS" : "FAIL") + " 音量滑条联动：35 更新标签并写引擎、0=静音、SetMasterVolume(35)生效、恢复原值 " + volDetail);
-// 操作说明：打开盖在暂停上、timeScale=0、文案含全部操作且字号≥18 → ESC/HandleEscape 先关帮助回暂停 → 关闭按钮回暂停 → 层级。
+// 8b) 圆角自适应尺寸变化：细条 Track/Fill（height≈20）与「操作说明」按钮在改 RectTransform 尺寸后 pixelsPerUnitMultiplier 自动更新，恢复后还原。
+var volumeTrackTf = sliderTf != null ? findDeep(sliderTf, "Track") as UnityEngine.RectTransform : null;
+var volumeFillTf = sliderTf != null ? findDeep(sliderTf, "Fill") as UnityEngine.RectTransform : null;
+var trackImg = volumeTrackTf != null ? volumeTrackTf.GetComponent<UnityEngine.UI.Image>() : null;
+var fillImg = volumeFillTf != null ? volumeFillTf.GetComponent<UnityEngine.UI.Image>() : null;
+bool thinOk = true; string thinDetail = "";
+if (trackImg != null && fillImg != null && pauseHelp != null)
+{
+    float tH = volumeTrackTf.rect.height, tW = volumeTrackTf.rect.width;
+    float tEff = maxSpriteBorder(trackImg) / UnityEngine.Mathf.Max(0.0001f, trackImg.pixelsPerUnitMultiplier);
+    float tHalf = UnityEngine.Mathf.Min(tW, tH) * 0.5f;
+    float fEff = maxSpriteBorder(fillImg) / UnityEngine.Mathf.Max(0.0001f, fillImg.pixelsPerUnitMultiplier);
+    float fHalf = UnityEngine.Mathf.Min(volumeFillTf.rect.width, volumeFillTf.rect.height) * 0.5f;
+    thinOk = trackImg.type == UnityEngine.UI.Image.Type.Sliced && fillImg.type == UnityEngine.UI.Image.Type.Sliced && tH > 10f && tH < 30f
+        && tEff <= tHalf + 0.6f && tEff >= tHalf - 0.8f
+        && (volumeFillTf.rect.width <= 1f || (fEff <= fHalf + 0.6f && fEff >= fHalf - 0.8f));
+    var ta = volumeTrackTf.anchorMin; var tb = volumeTrackTf.anchorMax; var to = volumeTrackTf.offsetMin; var tp = volumeTrackTf.offsetMax;
+    float mBefore = trackImg.pixelsPerUnitMultiplier;
+    volumeTrackTf.anchorMin = new UnityEngine.Vector2(ta.x, 0.5f); volumeTrackTf.anchorMax = new UnityEngine.Vector2(tb.x, 0.5f);
+    volumeTrackTf.offsetMin = new UnityEngine.Vector2(0f, -4f); volumeTrackTf.offsetMax = new UnityEngine.Vector2(0f, 4f);
+    UnityEngine.Canvas.ForceUpdateCanvases();
+    float h8 = volumeTrackTf.rect.height, m8 = trackImg.pixelsPerUnitMultiplier;
+    float eff8 = maxSpriteBorder(trackImg) / UnityEngine.Mathf.Max(0.0001f, m8);
+    bool trackResized = UnityEngine.Mathf.Abs(h8 - 8f) < 0.6f && m8 > mBefore * 1.5f && eff8 <= 4.6f && eff8 >= 3.3f;
+    volumeTrackTf.anchorMin = ta; volumeTrackTf.anchorMax = tb; volumeTrackTf.offsetMin = to; volumeTrackTf.offsetMax = tp;
+    UnityEngine.Canvas.ForceUpdateCanvases();
+    bool trackRestored = UnityEngine.Mathf.Abs(trackImg.pixelsPerUnitMultiplier - mBefore) < 0.03f;
+    var btnRt = (UnityEngine.RectTransform)pauseHelp.transform;
+    var ba = btnRt.anchorMin; var bb = btnRt.anchorMax; var bo = btnRt.offsetMin; var bp = btnRt.offsetMax;
+    var helpBtnImg = pauseHelp.GetComponent<UnityEngine.UI.Image>();
+    float bmBefore = helpBtnImg != null ? helpBtnImg.pixelsPerUnitMultiplier : 1f;
+    btnRt.anchorMin = new UnityEngine.Vector2(ba.x, 0.5f); btnRt.anchorMax = new UnityEngine.Vector2(bb.x, 0.5f);
+    btnRt.offsetMin = new UnityEngine.Vector2(0f, -14f); btnRt.offsetMax = new UnityEngine.Vector2(0f, 14f);
+    UnityEngine.Canvas.ForceUpdateCanvases();
+    float bh = btnRt.rect.height, bm = helpBtnImg != null ? helpBtnImg.pixelsPerUnitMultiplier : 1f;
+    float beff = helpBtnImg != null ? maxSpriteBorder(helpBtnImg) / UnityEngine.Mathf.Max(0.0001f, bm) : 0f;
+    bool btnResized = UnityEngine.Mathf.Abs(bh - 28f) < 0.6f && bm > bmBefore * 1.3f && beff <= 14.6f && beff >= 13.3f;
+    btnRt.anchorMin = ba; btnRt.anchorMax = bb; btnRt.offsetMin = bo; btnRt.offsetMax = bp;
+    UnityEngine.Canvas.ForceUpdateCanvases();
+    bool btnRestored = helpBtnImg != null && UnityEngine.Mathf.Abs(helpBtnImg.pixelsPerUnitMultiplier - bmBefore) < 0.03f;
+    thinOk &= trackResized && trackRestored && btnResized && btnRestored;
+    thinDetail = "Track h=" + tH.ToString("F1") + " 圆角=" + tEff.ToString("F1") + "/" + tHalf.ToString("F1") + " Fill 圆角=" + fEff.ToString("F1") + "/" + fHalf.ToString("F1")
+        + "；Track缩到8px→m " + mBefore.ToString("F2") + "→" + m8.ToString("F2") + " 圆角=" + eff8.ToString("F1") + " 恢复=" + trackRestored
+        + "；按钮缩到28px→m " + bmBefore.ToString("F2") + "→" + bm.ToString("F2") + " 圆角=" + beff.ToString("F1") + " 恢复=" + btnRestored;
+}
+lines.Add((thinOk ? "PASS" : "FAIL") + " 细条/按钮圆角自适应：Track/Fill(height≈20) 圆角=高度一半；改尺寸后 multiplier 自动更新、恢复后还原（" + thinDetail + "）");
+// 操作说明：键帽/图标 + 短描述（2列×4行）键位表；打开盖在暂停上、timeScale=0；ESC 先关回暂停；关闭按钮回暂停；层级不变。
 var helpModalTf = go.transform.Find("GalleryHUDCanvas/MenuRoot/HelpModal");
 if (pauseHelp != null) pauseHelp.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
 bool helpOpen = helpModalTf != null && helpModalTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy;
 lines.Add((helpOpen ? "PASS" : "FAIL") + " 操作说明打开：盖在暂停菜单上、暂停保持 timeScale=" + UnityEngine.Time.timeScale);
-string helpAll = ""; float minHelpFont = 999f; int helpTexts = 0; bool helpOverflow = false;
+string helpAll = ""; float minHelpFont = 999f, minDescFont = 999f, minLegendFont = 999f; int helpTexts = 0, descCount = 0, legendCount = 0, maxDescLen = 0; bool helpOverflow = false;
 UnityEngine.UI.Button helpClose = null;
 if (helpModalTf != null)
 {
@@ -400,15 +521,47 @@ if (helpModalTf != null)
     {
         if (!tx.gameObject.activeInHierarchy) continue;
         helpTexts++; helpAll += tx.text + "\n"; minHelpFont = UnityEngine.Mathf.Min(minHelpFont, tx.fontSizeMax);
+        if (tx.name == "Legend") { legendCount++; minLegendFont = UnityEngine.Mathf.Min(minLegendFont, tx.fontSizeMax); }
+        if (tx.name.StartsWith("Desc_")) { descCount++; maxDescLen = UnityEngine.Mathf.Max(maxDescLen, tx.text.Length); minDescFont = UnityEngine.Mathf.Min(minDescFont, tx.fontSizeMax); }
         tx.ForceMeshUpdate(); if (tx.isTextOverflowing) helpOverflow = true;
     }
     foreach (var b in helpModalTf.GetComponentsInChildren<UnityEngine.UI.Button>(true)) if (b.name == "Close") helpClose = b;
 }
-string[] helpKw = { "WASD", "鼠标", "F", "接管", "退出", "摇杆", "空格", "下爪", "停止", "C", "视角", "拖拽", "滚轮", "ESC", "暂停", "开盒", "商店", "图鉴", "待开启" };
+string[] keyNames = { "KeyW", "KeyA", "KeyS", "KeyD", "KeyMouse", "KeyF", "KeySpace", "KeyC", "KeyDrag", "KeyWheel", "KeyEsc", "BoxIcon", "ShopIcon" };
+string keyMissing = ""; int cellCount = 0;
+if (helpModalTf != null)
+{
+    foreach (var kn in keyNames) if (findDeep(helpModalTf, kn) == null) keyMissing += " " + kn;
+    foreach (var t in helpModalTf.GetComponentsInChildren<UnityEngine.Transform>(true)) if (t.name.StartsWith("HelpCell_")) cellCount++;
+}
+string[] helpKw = { "鼠标", "接管", "退出操控台", "下爪", "停止", "视角", "拖拽", "滚轮", "缩放", "ESC", "暂停", "继续", "开盒", "商店", "拆娃娃", "买强化", "移动", "环视", "空格", "F", "C" };
 string helpMissing = "";
 foreach (var kw in helpKw) if (!helpAll.Contains(kw)) helpMissing += " " + kw;
-bool helpContentOk = helpOpen && helpMissing.Length == 0 && minHelpFont >= 18f && !helpOverflow && helpClose != null;
-lines.Add((helpContentOk ? "PASS" : "FAIL") + " 操作说明内容/字号：文本=" + helpTexts + " 最小字号=" + (helpTexts > 0 ? minHelpFont.ToString("F0") : "?") + " 溢出=" + helpOverflow + " 缺关键词=" + (helpMissing.Length > 0 ? helpMissing : "无"));
+bool helpContentOk = helpOpen && helpMissing.Length == 0 && !helpOverflow && helpClose != null && keyMissing.Length == 0 && cellCount == 8 && descCount == 8 && legendCount == 11 && maxDescLen <= 12
+    && minHelpFont >= 20f && minDescFont >= 20f && minLegendFont >= 20f;
+lines.Add((helpContentOk ? "PASS" : "FAIL") + " 操作说明键位表：键帽/图标=13 格子=" + cellCount + "/8 短描述=" + descCount + " 最长=" + maxDescLen + " 字 键字/描述最小字号=" + minLegendFont.ToString("F0") + "/" + minDescFont.ToString("F0") + " 无溢出=" + (!helpOverflow) + " 缺关键词=" + (helpMissing.Length > 0 ? helpMissing : "无") + " 缺键帽=" + (keyMissing.Length > 0 ? keyMissing : "无"));
+lines.Add(scanRounded(go.transform, "操作说明键位表"));
+// 面板尺寸变化：把 HelpCell_0（圆角面板 RoundedPanel）临时缩到 24px 高 → multiplier 自动变大、圆角=12；恢复后还原。
+var helpCellTf = helpModalTf != null ? findDeep(helpModalTf, "HelpCell_0") as UnityEngine.RectTransform : null;
+bool helpCellResizeOk = false; string helpCellDetail = "";
+if (helpCellTf != null)
+{
+    var cellImg = helpCellTf.GetComponent<UnityEngine.UI.Image>();
+    var ca = helpCellTf.anchorMin; var cb = helpCellTf.anchorMax; var co = helpCellTf.offsetMin; var cp = helpCellTf.offsetMax;
+    float cH = helpCellTf.rect.height; float cmBefore = cellImg != null ? cellImg.pixelsPerUnitMultiplier : 1f;
+    helpCellTf.anchorMin = new UnityEngine.Vector2(ca.x, 0.5f); helpCellTf.anchorMax = new UnityEngine.Vector2(cb.x, 0.5f);
+    helpCellTf.offsetMin = new UnityEngine.Vector2(0f, -12f); helpCellTf.offsetMax = new UnityEngine.Vector2(0f, 12f);
+    UnityEngine.Canvas.ForceUpdateCanvases();
+    float ch = helpCellTf.rect.height, cm = cellImg != null ? cellImg.pixelsPerUnitMultiplier : 1f;
+    float ceff = cellImg != null ? maxSpriteBorder(cellImg) / UnityEngine.Mathf.Max(0.0001f, cm) : 0f;
+    bool resized = UnityEngine.Mathf.Abs(ch - 24f) < 0.6f && cm > cmBefore * 1.2f && ceff <= 12.6f && ceff >= 11.3f;
+    helpCellTf.anchorMin = ca; helpCellTf.anchorMax = cb; helpCellTf.offsetMin = co; helpCellTf.offsetMax = cp;
+    UnityEngine.Canvas.ForceUpdateCanvases();
+    bool restored = cellImg != null && UnityEngine.Mathf.Abs(cellImg.pixelsPerUnitMultiplier - cmBefore) < 0.03f;
+    helpCellResizeOk = resized && restored;
+    helpCellDetail = "HelpCell_0 h=" + cH.ToString("F1") + "→" + ch.ToString("F1") + " m " + cmBefore.ToString("F2") + "→" + cm.ToString("F2") + " 圆角=" + ceff.ToString("F1") + " 恢复=" + restored;
+}
+lines.Add((helpCellResizeOk ? "PASS" : "FAIL") + " 面板圆角自适应：改 HelpCell_0 高度后 multiplier 自动更新、恢复后还原（" + helpCellDetail + "）");
 hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
 bool escHelpClosed = helpModalTf != null && !helpModalTf.gameObject.activeInHierarchy && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
 lines.Add((escHelpClosed ? "PASS" : "FAIL") + " ESC/HandleEscape 先关操作说明回暂停（paused=" + hud.IsPaused + " timeScale=" + UnityEngine.Time.timeScale + "）");
@@ -432,6 +585,8 @@ UnityEngine.Canvas.ForceUpdateCanvases();
 bool colOpenPaused = hud.IsPaused && UnityEngine.Time.timeScale == 0f && colModalTf != null && colModalTf.gameObject.activeInHierarchy && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy;
 bool noResetInCollection = colModalTf != null && findDeep(colModalTf, "Reset") == null;
 lines.Add((colOpenPaused ? "PASS" : "FAIL") + " 暂停中打开图鉴：图鉴盖在暂停菜单上且 timeScale 仍为 0");
+UnityEngine.Canvas.ForceUpdateCanvases();
+lines.Add(scanRounded(go.transform, "图鉴"));
 lines.Add((noResetInCollection ? "PASS" : "FAIL") + " 图鉴内无「重新开始…」按钮");
 if (colModalTf != null)
 {

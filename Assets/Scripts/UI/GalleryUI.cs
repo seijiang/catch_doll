@@ -71,6 +71,8 @@ namespace CatchDoll.UI
             image.type = Image.Type.Sliced;
             image.color = color;
             image.raycastTarget = blocks;
+            // 所有圆角九宫格图都挂自适应：按当前最小边与 sprite border 自动设 pixelsPerUnitMultiplier，防止拉伸时圆角被压扁。
+            RoundedSliceFitter.Ensure(image);
             return image;
         }
 

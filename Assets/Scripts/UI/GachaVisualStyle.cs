@@ -51,7 +51,7 @@ namespace CatchDoll.UI
         public static readonly Color Muted = CocoaSoft;
         public static readonly Color Gold = Strawberry;
 
-        private static Sprite _roundedPanel, _pill, _capsule, _circle, _disc, _ring, _innerGlow, _frame, _shadow;
+        private static Sprite _roundedPanel, _pill, _keycap, _capsule, _circle, _disc, _ring, _innerGlow, _frame, _shadow;
         private static Sprite _star, _petal, _heart, _beam, _boxIcon, _shopIcon, _strawberryIcon;
         private static readonly Sprite[] _cardGradients = new Sprite[4];
         private static readonly Sprite[] _sealedGradients = new Sprite[4];
@@ -71,8 +71,10 @@ namespace CatchDoll.UI
         };
 
         public static Sprite RoundedPanel { get { if (_roundedPanel == null) _roundedPanel = CreateShape(0); return _roundedPanel; } }
-        /// <summary>可爱胶囊圆角（9 宫格，圆角 24；用于高度 ≥ 48 的按钮/标签）。</summary>
+        /// <summary>可爱胶囊圆角（9 宫格，圆角 24；用于高度 ≥ 48 的按钮/标签；短条由 RoundedSliceFitter 自动收成高度一半）。</summary>
         public static Sprite Pill { get { if (_pill == null) _pill = CreateShape(3); return _pill; } }
+        /// <summary>键帽圆角（9 宫格，圆角 11 / border 14；操作说明的键位图标用，避免小键帽圆得过于胶囊）。</summary>
+        public static Sprite Keycap { get { if (_keycap == null) _keycap = CreateShape(13); return _keycap; } }
         public static Sprite Capsule { get { if (_capsule == null) _capsule = CreateShape(6); return _capsule; } }
         public static Sprite Circle { get { if (_circle == null) _circle = CreateShape(4); return _circle; } }
         public static Sprite Disc { get { if (_disc == null) _disc = CreateShape(1); return _disc; } }
@@ -197,6 +199,7 @@ namespace CatchDoll.UI
                 case 10: label = "花瓣"; break;
                 case 11: label = "爱心"; break;
                 case 12: label = "光柱"; break;
+                case 13: label = "键帽"; radius = 11f; border = new Vector4(14, 14, 14, 14); break;
                 default: label = "圆角面板"; border = new Vector4(16, 16, 16, 16); break;
             }
             var pixels = new Color32[w * h];
