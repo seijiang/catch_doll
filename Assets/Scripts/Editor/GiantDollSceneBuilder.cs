@@ -47,6 +47,11 @@ namespace CatchDoll.Editor
         [MenuItem("CatchDoll/重建真实抓取主场景")]
         public static void BuildMainScene()
         {
+            // 清场重建前，先纯读取当前打开场景里 Main Camera 的 OrbitCameraController 机位字段与 Camera 基础项：
+            // 重建后用捕获值写回新 Main Camera（初始 transform 由 overview 字段按运行时同一公式计算），避免覆盖用户在 Inspector 手调的机位。
+            // 当前场景没有 Main Camera 时（首次建场景/空场景）使用默认常量。
+            MainCameraPreset cameraPreset = CaptureExistingCameraPreset();
+
             Directory.CreateDirectory(MatDir);
             Directory.CreateDirectory("Assets/Scenes");
             Directory.CreateDirectory("Assets/Settings");
@@ -96,33 +101,17 @@ namespace CatchDoll.Editor
             var player = BuildPlayer(root, p);
             var consoleOperator = BuildConsole(root, p, player, crane);
 
-            // 观察窗/俯瞰相机：机位取 OrbitCameraController 的全景预设（操作员/操控台进入画面左下空档）；
+            // 观察窗/俯瞰相机：机位沿用重建前捕获的 Main Camera 设置（当前场景没有 Main Camera 时为默认常量）；
             // AudioListener 放在独立对象，避免与第一人称相机冲突。
             var listenerGo = new GameObject("AudioListener");
             listenerGo.AddComponent<AudioListener>();
             var cameraGo = new GameObject("Main Camera"); cameraGo.tag = "MainCamera";
-            var cam = cameraGo.AddComponent<Camera>(); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Hex(CameraBgHex);
-            cam.fieldOfView = 46f; cam.nearClipPlane = 0.15f; cam.farClipPlane = 160f; cam.allowHDR = true;
+            var cam = cameraGo.AddComponent<Camera>();
             var data = cameraGo.AddComponent<UniversalAdditionalCameraData>(); data.renderPostProcessing = true;
             data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
             var orbit = cameraGo.AddComponent<OrbitCameraController>(); orbit.crane = crane;
-            // 机位预设写入 OrbitCameraController 的 Inspector 可编辑字段（默认值来自其 static 常量）。
-            // 注意：重新执行「CatchDoll/重建真实抓取主场景」会按这里的默认值覆盖字段；手工调好的机位请直接保存场景、不要重建。
-            orbit.overviewFocus = OrbitCameraController.OverviewFocus;
-            orbit.overviewYaw = OrbitCameraController.OverviewYaw;
-            orbit.overviewPitch = OrbitCameraController.OverviewPitch;
-            orbit.overviewDistance = OrbitCameraController.OverviewDistance;
-            orbit.clawFollowPitch = OrbitCameraController.ClawFollowPitch;
-            orbit.clawFollowDistance = OrbitCameraController.ClawFollowDistance;
-            orbit.topDownPitch = OrbitCameraController.TopDownPitch;
-            orbit.topDownDistance = OrbitCameraController.TopDownDistance;
-            // 初始机位按这组 overview 字段摆放（与运行时 LateUpdate 的 Overview 机位一致，方便编辑模式预览/保存）。
-            Vector3 overviewFocus = orbit.overviewFocus;
-            Quaternion overviewRot = Quaternion.Euler(orbit.overviewPitch, orbit.overviewYaw, 0f);
-            Vector3 overviewPos = overviewFocus - overviewRot * Vector3.forward * orbit.overviewDistance;
-            overviewPos.y = Mathf.Max(2.8f, overviewPos.y);
-            cameraGo.transform.position = overviewPos;
-            cameraGo.transform.rotation = Quaternion.LookRotation(overviewFocus - overviewPos, Vector3.up);
+            // 写入保留的 8 个机位字段 + FOV/near/far/clear/背景/HDR，并按 overview 字段计算初始 transform（见 ApplyCameraPreset）。
+            ApplyCameraPreset(cameraPreset, orbit, cam, cameraGo.transform);
 
             var bootstrap = new GameObject("GameBootstrap").AddComponent<GameBootstrap>();
             bootstrap.dollRoom = room; bootstrap.craneController = crane; bootstrap.cameraController = orbit;
@@ -136,7 +125,153 @@ namespace CatchDoll.Editor
             PlayerSettings.defaultScreenWidth = 1600; PlayerSettings.defaultScreenHeight = 900;
             PlayerSettings.resizableWindow = true; PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             AssetDatabase.SaveAssets();
-            Debug.Log("场景已重建（可爱简约·奶油草莓·亿万娃娃屋），需物理与画面验收：" + ScenePath);
+            Debug.Log("场景已重建（可爱简约·奶油草莓·亿万娃娃屋），需物理与画面验收：" + ScenePath
+                + (cameraPreset.captured
+                    ? "；已沿用重建前 Main Camera 设置：overviewFocus=" + cameraPreset.overviewFocus
+                        + " yaw=" + cameraPreset.overviewYaw + " pitch=" + cameraPreset.overviewPitch + " distance=" + cameraPreset.overviewDistance
+                        + " clawFollow=" + cameraPreset.clawFollowPitch + "/" + cameraPreset.clawFollowDistance
+                        + " topDown=" + cameraPreset.topDownPitch + "/" + cameraPreset.topDownDistance
+                        + " FOV=" + cameraPreset.fieldOfView + " near/far=" + cameraPreset.nearClipPlane + "/" + cameraPreset.farClipPlane
+                    : "；当前场景没有 Main Camera，机位使用默认常量"));
+        }
+
+        // ============================================================================================
+        //  Main Camera 机位/相机设置保留：重建前捕获当前场景里的自定义值，重建后写回新 Main Camera。
+        //  字段是权威（用户改的是 OrbitCameraController 的字段值），不从旧 Camera.transform 反推；
+        //  初始 transform 由 overview 字段按运行时同一公式计算。
+        // ============================================================================================
+
+        /// <summary>
+        /// 重建前捕获的 Main Camera 设置：OrbitCameraController 的 8 个机位字段 + Camera 基础项。
+        /// 默认值取自 OrbitCameraController 的 static 常量与构建器原本写死的相机参数（首次建场景/无 Main Camera 时使用）。
+        /// </summary>
+        private struct MainCameraPreset
+        {
+            public bool captured;                 // 当前场景里确实找到了 Main Camera（日志/区分默认用）
+            public Vector3 overviewFocus;
+            public float overviewYaw, overviewPitch, overviewDistance;
+            public float clawFollowPitch, clawFollowDistance;
+            public float topDownPitch, topDownDistance;
+            public float fieldOfView, nearClipPlane, farClipPlane;
+            public CameraClearFlags clearFlags;
+            public Color backgroundColor;
+            public bool allowHdr;
+
+            public static MainCameraPreset Defaults()
+            {
+                return new MainCameraPreset
+                {
+                    captured = false,
+                    overviewFocus = OrbitCameraController.OverviewFocus,
+                    overviewYaw = OrbitCameraController.OverviewYaw,
+                    overviewPitch = OrbitCameraController.OverviewPitch,
+                    overviewDistance = OrbitCameraController.OverviewDistance,
+                    clawFollowPitch = OrbitCameraController.ClawFollowPitch,
+                    clawFollowDistance = OrbitCameraController.ClawFollowDistance,
+                    topDownPitch = OrbitCameraController.TopDownPitch,
+                    topDownDistance = OrbitCameraController.TopDownDistance,
+                    fieldOfView = 46f,
+                    nearClipPlane = 0.15f,
+                    farClipPlane = 160f,
+                    clearFlags = CameraClearFlags.SolidColor,
+                    backgroundColor = Hex(CameraBgHex),
+                    allowHdr = true,
+                };
+            }
+        }
+
+        /// <summary>
+        /// 纯读取（不改场景）：查找当前打开场景里的 Main Camera，捕获其 OrbitCameraController 的 8 个机位字段与 Camera 基础项。
+        /// 找不到 Main Camera 时返回 MainCameraPreset.Defaults()。先扫激活场景的根物体；没有时再在当前已加载场景里按组件兜底查找。
+        /// </summary>
+        private static MainCameraPreset CaptureExistingCameraPreset()
+        {
+            MainCameraPreset preset = MainCameraPreset.Defaults();
+            OrbitCameraController orbit = null;
+            Camera cam = null;
+
+            var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (active.IsValid())
+            {
+                foreach (var root in active.GetRootGameObjects())
+                {
+                    if (root == null) continue;
+                    var rootOrbit = root.GetComponent<OrbitCameraController>();
+                    var rootCamera = root.GetComponent<Camera>();
+                    if (root.name != "Main Camera" && rootOrbit == null) continue;
+                    if (rootOrbit == null && rootCamera == null) continue;
+                    orbit = rootOrbit;
+                    cam = rootCamera;
+                    break;
+                }
+            }
+            if (orbit == null && cam == null)
+            {
+                // 激活场景里找不到（例如 Main Camera 被改名/移动，或从别的场景调用）：在当前已加载场景里按组件再找一次。
+                orbit = Object.FindObjectOfType<OrbitCameraController>();
+                if (orbit != null) cam = orbit.GetComponent<Camera>();
+                else
+                {
+                    foreach (var candidate in Object.FindObjectsOfType<Camera>())
+                    {
+                        if (candidate != null && candidate.gameObject.name == "Main Camera") { cam = candidate; break; }
+                    }
+                }
+            }
+            if (orbit == null && cam == null) return preset;
+
+            preset.captured = true;
+            if (orbit != null)
+            {
+                preset.overviewFocus = orbit.overviewFocus;
+                preset.overviewYaw = orbit.overviewYaw;
+                preset.overviewPitch = orbit.overviewPitch;
+                preset.overviewDistance = orbit.overviewDistance;
+                preset.clawFollowPitch = orbit.clawFollowPitch;
+                preset.clawFollowDistance = orbit.clawFollowDistance;
+                preset.topDownPitch = orbit.topDownPitch;
+                preset.topDownDistance = orbit.topDownDistance;
+            }
+            if (cam != null)
+            {
+                preset.fieldOfView = cam.fieldOfView;
+                preset.nearClipPlane = cam.nearClipPlane;
+                preset.farClipPlane = cam.farClipPlane;
+                preset.clearFlags = cam.clearFlags;
+                preset.backgroundColor = cam.backgroundColor;
+                preset.allowHdr = cam.allowHDR;
+            }
+            return preset;
+        }
+
+        /// <summary>
+        /// 把捕获（或默认）的机位字段/相机设置写入新建的 Main Camera，并按 overview 字段计算初始 transform
+        /// （与 OrbitCameraController 的 Overview 机位公式一致：focus - Euler(pitch,yaw,0)*forward*distance，y 下限 2.8）。
+        /// </summary>
+        private static void ApplyCameraPreset(MainCameraPreset preset, OrbitCameraController orbit, Camera cam, Transform cameraTransform)
+        {
+            orbit.overviewFocus = preset.overviewFocus;
+            orbit.overviewYaw = preset.overviewYaw;
+            orbit.overviewPitch = preset.overviewPitch;
+            orbit.overviewDistance = preset.overviewDistance;
+            orbit.clawFollowPitch = preset.clawFollowPitch;
+            orbit.clawFollowDistance = preset.clawFollowDistance;
+            orbit.topDownPitch = preset.topDownPitch;
+            orbit.topDownDistance = preset.topDownDistance;
+
+            cam.fieldOfView = preset.fieldOfView;
+            cam.nearClipPlane = preset.nearClipPlane;
+            cam.farClipPlane = preset.farClipPlane;
+            cam.clearFlags = preset.clearFlags;
+            cam.backgroundColor = preset.backgroundColor;
+            cam.allowHDR = preset.allowHdr;
+
+            Vector3 focus = preset.overviewFocus;
+            Quaternion rot = Quaternion.Euler(preset.overviewPitch, preset.overviewYaw, 0f);
+            Vector3 pos = focus - rot * Vector3.forward * preset.overviewDistance;
+            pos.y = Mathf.Max(2.8f, pos.y);
+            cameraTransform.position = pos;
+            cameraTransform.rotation = Quaternion.LookRotation(focus - pos, Vector3.up);
         }
 
         // ============================================================================================

@@ -55,23 +55,35 @@ namespace CatchDoll.UI
                 lines.Add(missing.Count == 0
                     ? $"PASS UI文本字形可解析（文本{textCount} 字符{scanned}）"
                     : $"FAIL UI文本缺字[{string.Join("", missing)}]（文本{textCount} 字符{scanned}）");
-                // 开始页改版：去掉 ControlsBar/Controls（WASD/鼠标/F 接管）与任何操作提示；保留品牌+tagline；
-                // 三按钮 开始游戏/设置/退出游戏；设置面板（SettingsModal）含音效滑条+关闭、无操作提示/保底。
+                // 开始页/设置菜单/嵌套音效设置：开始页无操作提示；三按钮；设置=操作说明/音效设置/关闭（无内联滑条）；
+                // 层级 开始/暂停 < 设置/图鉴 < 操作说明 < 音效设置；暂停菜单=音效设置按钮（无内联滑条）。
                 var menuRoot = hud.transform.Find("GalleryHUDCanvas/MenuRoot");
                 var startRoot = menuRoot != null ? menuRoot.Find("StartMenu") : null;
                 var settingsRoot = menuRoot != null ? menuRoot.Find("SettingsModal") : null;
+                var helpRoot2 = menuRoot != null ? menuRoot.Find("HelpModal") : null;
+                var audioRoot = menuRoot != null ? menuRoot.Find("AudioSettingsModal") : null;
+                var pauseRoot = menuRoot != null ? menuRoot.Find("PauseMenu") : null;
                 string startText = CollectTexts(startRoot);
                 string settingsText = CollectTexts(settingsRoot);
+                string audioText = CollectTexts(audioRoot);
+                string pauseText = CollectTexts(pauseRoot);
                 bool noControls = FindDeep(hud.transform, "ControlsBar") == null && FindDeep(hud.transform, "Controls") == null;
                 bool startClean = noControls && startRoot != null && startText.Contains("亿万娃娃屋") && startText.Contains("抓空娃娃山，凑齐一亿就逃跑")
                     && !startText.Contains("WASD") && !startText.Contains("鼠标") && !startText.Contains("接管") && !startText.Contains("保底") && !startText.Contains("环视");
                 bool startButtons = startRoot != null && FindDeep(startRoot, "StartGame") != null && FindDeep(startRoot, "StartSettings") != null && FindDeep(startRoot, "StartQuit") != null;
-                bool settingsOk = settingsRoot != null && FindDeep(settingsRoot, "SettingsVolume") != null && FindDeep(settingsRoot, "SettingsVolumeLabel") != null && FindDeep(settingsRoot, "Close") != null
-                    && settingsText.Contains("设置") && settingsText.Contains("音效") && settingsText.Contains("关闭")
+                bool settingsOk = settingsRoot != null && FindDeep(settingsRoot, "SettingsHelp") != null && FindDeep(settingsRoot, "SettingsAudio") != null && FindDeep(settingsRoot, "SettingsClose") != null
+                    && FindDeep(settingsRoot, "SettingsVolume") == null && FindDeep(settingsRoot, "SettingsVolumeLabel") == null
+                    && settingsText.Contains("设置") && settingsText.Contains("操作说明") && settingsText.Contains("音效设置") && settingsText.Contains("关闭")
                     && !settingsText.Contains("WASD") && !settingsText.Contains("鼠标") && !settingsText.Contains("接管") && !settingsText.Contains("保底");
-                lines.Add(startClean && startButtons && settingsOk
-                    ? "PASS 开始页：无 ControlsBar/Controls/WASD/鼠标/接管/保底提示，品牌+tagline+三按钮(StartGame/StartSettings/StartQuit)，设置面板含音效滑条+关闭"
-                    : "FAIL 开始页/设置结构：无Controls=" + noControls + " 文案OK=" + startClean + " 三按钮=" + startButtons + " 设置=" + settingsOk);
+                bool audioOk = audioRoot != null && FindDeep(audioRoot, "AudioVolume") != null && FindDeep(audioRoot, "AudioVolumeLabel") != null && FindDeep(audioRoot, "AudioClose") != null
+                    && audioText.Contains("音效设置") && audioText.Contains("音效") && audioText.Contains("返回");
+                bool pauseMenuOk = pauseRoot != null && FindDeep(pauseRoot, "PauseAudio") != null && FindDeep(pauseRoot, "PauseVolume") == null && FindDeep(pauseRoot, "PauseVolumeLabel") == null && pauseText.Contains("音效设置");
+                bool menuLayers = menuRoot != null && startRoot != null && settingsRoot != null && helpRoot2 != null && audioRoot != null && pauseRoot != null
+                    && settingsRoot.GetSiblingIndex() > startRoot.GetSiblingIndex() && helpRoot2.GetSiblingIndex() > settingsRoot.GetSiblingIndex() && helpRoot2.GetSiblingIndex() > pauseRoot.GetSiblingIndex()
+                    && audioRoot.GetSiblingIndex() > helpRoot2.GetSiblingIndex();
+                lines.Add(startClean && startButtons && settingsOk && audioOk && pauseMenuOk && menuLayers
+                    ? "PASS 开始页/菜单层级：无 ControlsBar/WASD 提示；开始三按钮；设置=操作说明/音效设置/关闭(无内联滑条)；AudioSettingsModal=音效设置+音效标签/滑条+返回；暂停=PauseAudio(无内联滑条)；层级 开始/暂停<设置<操作说明<音效设置"
+                    : "FAIL 菜单结构：无Controls=" + noControls + " 文案OK=" + startClean + " 三按钮=" + startButtons + " 设置=" + settingsOk + " 音效面板=" + audioOk + " 暂停=" + pauseMenuOk + " 层级=" + menuLayers);
                 // 开盒票面去保底：无 Pity 节点、无「保底」文案（机制保留但不可见）。
                 var openTabRoot = hud.transform.Find("GalleryHUDCanvas/SafeArea/BoxShopModal/Sheet/SheetBody/OpenTabContent");
                 bool openNoPity = openTabRoot != null && FindDeep(openTabRoot, "Pity") == null && !CollectTexts(openTabRoot).Contains("保底");

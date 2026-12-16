@@ -29,11 +29,11 @@ namespace CatchDoll.UI
         private TMP_Text _roamPromptText;
         private TMP_Text _moneyText, _escapePctText, _stashCount, _status, _collectionCount, _feverText;
         private GameObject _stashEmpty;
-        private TMP_Text _volumeLabel;
-        private Slider _volumeSlider;
-        // 开始页「设置」面板：独立音效滑条（与暂停同款样式，读写同一引擎音量）。
-        private TMP_Text _settingsVolumeLabel;
-        private Slider _settingsVolumeSlider;
+        // 嵌套「音效设置」面板（开始页设置 / 暂停菜单共用同一模态 + 同一引擎音量）
+        private TMP_Text _audioVolumeLabel;
+        private Slider _audioVolumeSlider;
+        private GameObject _audioModal;
+        private Button _pauseAudioButton, _settingsHelpButton, _settingsAudioButton;
         private Button _startGameButton, _startSettingsButton, _startQuitButton;
         private GameObject _settingsModal;
         private GameObject _startMenu, _pauseMenu, _dropKeyCap;
@@ -53,7 +53,7 @@ namespace CatchDoll.UI
         public int BoxShopTab => _boxShopTab;
         /// <summary>当前在飞的入仓 token 数（只读，验收用）。</summary>
         public int PendingTokenCount => _flyTokens.Count;
-        public bool IsBlockingOverlayOpen => Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || _gateSequence || (_gachaStage != null && _gachaStage.IsOpen) || (_collectionDetail != null && _collectionDetail.IsOpen);
+        public bool IsBlockingOverlayOpen => Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || _gateSequence || (_gachaStage != null && _gachaStage.IsOpen) || (_collectionDetail != null && _collectionDetail.IsOpen);
         /// <summary>左下角钥匙槽当前是否可见（验收/测试用）。</summary>
         public bool IsKeyBadgeVisible => _keyBadge != null && _keyBadge.activeInHierarchy;
         private Image _escapeFill;
@@ -121,6 +121,7 @@ namespace CatchDoll.UI
                 if (_boxShopModal != null) _boxShopModal.SetActive(false);
                 if (_collectionModal != null) _collectionModal.SetActive(false);
                 if (_helpModal != null) _helpModal.SetActive(false);
+                if (_audioModal != null) _audioModal.SetActive(false);
                 if (_settingsModal != null) _settingsModal.SetActive(false);
                 SetStartButtonsInteractable(true);
                 if (_confirmModal != null) _confirmModal.SetActive(false);
@@ -132,7 +133,7 @@ namespace CatchDoll.UI
             if (_store != null) _store.OnStateChanged += RefreshHUD;
             if (_crane != null) { _crane.OnDollsCollected += OnDollsCollected; _crane.OnStatusChanged += OnStatusChanged; }
             _subscribed = true;
-            RefreshHUD(); UpdateSafeArea(); UpdateDropButtonState(); RefreshEntryVisual(); SyncVolumeFromEngine();
+            RefreshHUD(); UpdateSafeArea(); UpdateDropButtonState(); RefreshEntryVisual(); SyncAudioFromEngine();
         }
         private void Unsubscribe()
         {
@@ -181,9 +182,8 @@ namespace CatchDoll.UI
         }
         /// <summary>
         /// ESC 键（真实键盘与验收脚本共用）：按弹层优先级关闭最上层，否则暂停/继续。
-        /// 顺序：藏品详情 → 重置确认 → 开盒/商店面板 → 操作说明 → 图鉴 → 开始页设置 → 胜利结算 → 暂停/继续。
-        /// 操作说明打开时 ESC 先关说明回到暂停（timeScale 保持 0）；图鉴仍保持“关闭回暂停”；
-        /// 开始页设置打开时 ESC 只关设置回到开始页（不进入暂停、不改 timeScale）；
+        /// 顺序：藏品详情 → 重置确认 → 开盒/商店面板 → 音效设置 → 操作说明 → 图鉴 → 开始页设置 → 胜利结算 → 暂停/继续。
+        /// 嵌套层级：音效设置盖在最上；操作说明关闭后回它打开前的面板（暂停或设置）；开始页 ESC：音效设置 → 操作说明 → 设置 → 无操作；
         /// 大门开启序列（_gateSequence）期间忽略 ESC；胜利结算打开时 ESC 可关（继续收集）。
         /// </summary>
         public void HandleEscape()
@@ -192,6 +192,7 @@ namespace CatchDoll.UI
             if (_collectionDetail != null && _collectionDetail.IsOpen) _collectionDetail.Hide();
             else if (Active(_confirmModal)) CancelConfirmation();
             else if (Active(_boxShopModal)) SetBoxShopOpen(false);
+            else if (Active(_audioModal)) CloseAudioSettings();
             else if (Active(_helpModal)) SetHelpOpen(false);
             else if (Active(_collectionModal)) SetCollectionOpen(false);
             else if (Active(_settingsModal)) SetSettingsOpen(false);
@@ -201,7 +202,7 @@ namespace CatchDoll.UI
         private static bool Active(GameObject go) => go != null && go.activeSelf;
         private void LockInputs()
         {
-            bool locked = !_started || _paused || !_clawMode || _gateSequence || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || (_gachaStage != null && _gachaStage.IsOpen);
+            bool locked = !_started || _paused || !_clawMode || _gateSequence || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || (_gachaStage != null && _gachaStage.IsOpen);
             if (_crane != null) _crane.SetInputLocked(locked);
             if (_cameraCtrl != null) _cameraCtrl.SetInputLocked(locked);
             if (locked && _joystick != null && _joystick.Direction != Vector2.zero) _joystick.ResetInput();
@@ -273,7 +274,7 @@ namespace CatchDoll.UI
         public void OpenGacha(int count)
         {
             // 自由区也能开盒/抽卡（去掉 _clawMode 限制）；大门开启序列/暂停/其他弹层时拒绝。
-            if (!_started || _paused || _gateSequence || _gachaStage == null || Active(_confirmModal) || Active(_collectionModal) || Active(_helpModal) || Active(_victoryModal)) return;
+            if (!_started || _paused || _gateSequence || _gachaStage == null || Active(_confirmModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal)) return;
             if (_store != null && _store.State.dollStash.Count <= 0)
             {
                 ShowToast("还没有娃娃，先去抓一只", GalleryUI.Mint);
@@ -363,6 +364,8 @@ namespace CatchDoll.UI
             _started = true; _paused = false; _clawMode = true; _gateSequence = false;
             RestoreMenuTimeScale();
             if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_helpModal != null) _helpModal.SetActive(false);
+            if (_audioModal != null) _audioModal.SetActive(false);
             SetStartButtonsInteractable(true);
             if (_menuRoot != null) _menuRoot.gameObject.SetActive(false);
             if (_startMenu != null) _startMenu.SetActive(false);
@@ -376,7 +379,7 @@ namespace CatchDoll.UI
         }
         public void PauseGame()
         {
-            if (!_started || _paused || _gateSequence || Active(_confirmModal) || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_settingsModal) || Active(_victoryModal) || (_gachaStage != null && _gachaStage.IsOpen)) return;
+            if (!_started || _paused || _gateSequence || Active(_confirmModal) || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_settingsModal) || Active(_victoryModal) || (_gachaStage != null && _gachaStage.IsOpen)) return;
             _paused = true;
             _timeScaleBeforeMenu = Time.timeScale;
             _menuOwnsTimeScale = true;
@@ -390,10 +393,11 @@ namespace CatchDoll.UI
             if (_startMenu != null) _startMenu.SetActive(false);
             if (_collectionModal != null) _collectionModal.SetActive(false);
             if (_helpModal != null) _helpModal.SetActive(false);
+            if (_audioModal != null) _audioModal.SetActive(false);
             if (_collectionDetail != null) _collectionDetail.Hide();
             if (_pauseMenu != null) _pauseMenu.SetActive(true);
-            // 每次打开暂停菜单都把音量滑条/标签同步到引擎当前 MasterVolume（引擎负责持久化，可能被外部改变）。
-            SyncVolumeFromEngine();
+            // 每次打开暂停菜单都把嵌套音效面板的滑条/标签同步到引擎当前 MasterVolume（引擎负责持久化，可能被外部改变）。
+            SyncAudioFromEngine();
             RefreshHUD();
             LockInputs();
         }
@@ -405,6 +409,7 @@ namespace CatchDoll.UI
             if (_collectionDetail != null) _collectionDetail.Hide();
             if (_collectionModal != null) _collectionModal.SetActive(false);
             if (_helpModal != null) _helpModal.SetActive(false);
+            if (_audioModal != null) _audioModal.SetActive(false);
             if (_menuRoot != null) _menuRoot.gameObject.SetActive(false);
             if (_pauseMenu != null) _pauseMenu.SetActive(false);
             if (_clawMode)
@@ -429,6 +434,7 @@ namespace CatchDoll.UI
             if (_boxShopModal != null) _boxShopModal.SetActive(false);
             if (_collectionModal != null) _collectionModal.SetActive(false);
             if (_helpModal != null) _helpModal.SetActive(false);
+            if (_audioModal != null) _audioModal.SetActive(false);
             if (_settingsModal != null) _settingsModal.SetActive(false);
             SetStartButtonsInteractable(true);
             if (_confirmModal != null) _confirmModal.SetActive(false);
@@ -510,7 +516,7 @@ namespace CatchDoll.UI
             if (open)
             {
                 // 开盒/商店在自由区与抓取区都可用（去掉 _clawMode 限制）；大门开启序列/暂停/其他弹层时拒绝。
-                if (!_started || _paused || _gateSequence || (_gachaStage != null && _gachaStage.IsOpen) || Active(_confirmModal) || Active(_collectionModal) || Active(_victoryModal) || Active(_helpModal)) return;
+                if (!_started || _paused || _gateSequence || (_gachaStage != null && _gachaStage.IsOpen) || Active(_confirmModal) || Active(_collectionModal) || Active(_victoryModal) || Active(_helpModal) || Active(_audioModal)) return;
                 if (_collectionDetail != null) _collectionDetail.Hide();
                 _boxShopModal.SetActive(true);
                 SetBoxShopTab(tab);
@@ -550,7 +556,7 @@ namespace CatchDoll.UI
             if (_collectionModal == null) return;
             if (open)
             {
-                if (!_paused || (_gachaStage != null && _gachaStage.IsOpen) || Active(_boxShopModal) || Active(_helpModal)) return;
+                if (!_paused || (_gachaStage != null && _gachaStage.IsOpen) || Active(_boxShopModal) || Active(_helpModal) || Active(_audioModal)) return;
                 if (_collectionDetail != null) _collectionDetail.Hide();
                 _collectionModal.SetActive(true);
                 RebuildCollectionContent();
@@ -1098,9 +1104,9 @@ namespace CatchDoll.UI
             // 1 亿钥匙飞入层：在 HUD（顶栏/入口/钥匙槽）之上、开盒/商店/抽卡/结算弹层之下，弹层打开时 token 被盖住不穿模。
             _keyFlightLayer = GalleryUI.Node(_safeRoot, "KeyFlightLayer"); GalleryUI.Stretch(_keyFlightLayer);
             BuildBoxShopPanel(); BuildVictory(); BuildGacha();
-            // 暂停菜单层：开始页 / 设置 / 暂停菜单 / 图鉴（图鉴从暂停菜单打开，盖在暂停菜单之上，关闭回到暂停）。
+            // 暂停菜单层：开始页 / 暂停 / 图鉴 / 设置 / 操作说明 / 音效设置（由下到上：开始/暂停 → 设置/图鉴 → 帮助 → 音效设置）。
             _menuRoot = GalleryUI.Node(_canvasRoot, "MenuRoot"); GalleryUI.Stretch(_menuRoot);
-            BuildStartMenu(); BuildPauseMenu(); BuildCollection(); BuildHelp(); BuildSettings();
+            BuildStartMenu(); BuildPauseMenu(); BuildCollection(); BuildSettings(); BuildHelp(); BuildAudioSettings();
             _menuRoot.gameObject.SetActive(false);
             // 第一人称自由区：小准星 + 靠近操控台/大门时的 F 提示；顶栏/入口/钥匙槽在 SafeArea，自由区同样保留。
             _roamRoot = GalleryUI.Node(_canvasRoot, "RoamRoot"); GalleryUI.Stretch(_roamRoot);
@@ -1189,51 +1195,17 @@ namespace CatchDoll.UI
             GalleryUI.Place(frame.rectTransform, 0.33f, 0.20f, 0.67f, 0.80f);
             var sheet = GalleryUI.Panel(frame.transform, "PauseSheet", GalleryUI.CreamWhite, true);
             GalleryUI.Stretch(sheet.rectTransform, 4, 4, 4, 4);
-            // 顺序：标题「暂停」→ 音效 0–100 滑条（置顶）→ 继续游戏 → [图鉴][操作说明] → 重新开始 → 退出游戏。
+            // 顺序：标题「暂停」→ 音效设置按钮（PauseAudio，打开嵌套 AudioSettingsModal）→ 继续游戏 → [图鉴][操作说明] → 重新开始 → 退出游戏。
+            // 不再有内联「音效 N」标签/滑条（滑条移入嵌套 AudioSettingsModal，与开始页设置共用同一模态/引擎音量）。
             var title = GalleryUI.Text(sheet.transform, "Title", "暂停", 54, GalleryUI.StrawberryDeep, TextAlignmentOptions.Center, true, false);
             GalleryUI.Place(title.rectTransform, 0.08f, 0.80f, 0.92f, 0.93f);
             GalleryUI.RuleBetween(sheet.transform, "PauseRule", 0.36f, 0.786f, 0.64f, GalleryUI.Line, 2f);
 
-            // ---------- 音效 0–100 滑条（默认 80，显示数值「音效 80」；0=静音） ----------
-            // 标签含数字 → Noto 粗体（快乐体 0 是斜方框）；中文“音效”保留在同一行即可。
-            _volumeLabel = GalleryUI.Number(sheet.transform, "PauseVolumeLabel", "音效 80", 23, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, false);
-            GalleryUI.Place(_volumeLabel.rectTransform, 0.13f, 0.720f, 0.87f, 0.778f);
-            var sliderRt = GalleryUI.Node(sheet.transform, "PauseVolume");
-            GalleryUI.Place(sliderRt, 0.13f, 0.632f, 0.87f, 0.712f);
-            // 整条滑条放在一块奶油色圆角底板上：既是视觉底座，也是整段可点/可拖的命中区（不依赖透明图）。
-            var sliderHit = sliderRt.gameObject.AddComponent<Image>();
-            sliderHit.sprite = GachaVisualStyle.Pill; sliderHit.type = Image.Type.Sliced;
-            sliderHit.color = GalleryUI.A(GalleryUI.CreamWarm, 0.95f); sliderHit.raycastTarget = true;
-            RoundedSliceFitter.Ensure(sliderHit);
-            _volumeSlider = sliderRt.gameObject.AddComponent<Slider>();
-            _volumeSlider.transition = Selectable.Transition.None;
-            _volumeSlider.targetGraphic = sliderHit;
-            _volumeSlider.direction = Slider.Direction.LeftToRight;
-            _volumeSlider.wholeNumbers = true;
-            _volumeSlider.minValue = 0f; _volumeSlider.maxValue = 100f;
-            // 轨道：薄荷奶绿胶囊；已填充部分：草莓红；圆钮：草莓红外圈 + 奶油白内芯 + 草莓爱心。
-            var track = GalleryUI.Panel(sliderRt, "Track", GalleryUI.A(GalleryUI.Mint, 0.60f));
-            track.sprite = GachaVisualStyle.Pill; track.type = Image.Type.Sliced; track.raycastTarget = false;
-            GalleryUI.Place(track.rectTransform, 0.012f, 0.33f, 0.988f, 0.67f);
-            var fillArea = GalleryUI.Node(sliderRt, "FillArea");
-            GalleryUI.Place(fillArea, 0.012f, 0.33f, 0.988f, 0.67f);
-            var fill = GalleryUI.Panel(fillArea, "Fill", GalleryUI.Strawberry);
-            fill.sprite = GachaVisualStyle.Pill; fill.type = Image.Type.Sliced; fill.raycastTarget = false;
-            GalleryUI.Stretch(fill.rectTransform);
-            _volumeSlider.fillRect = fill.rectTransform;
-            var handleArea = GalleryUI.Node(sliderRt, "HandleArea");
-            GalleryUI.Stretch(handleArea, 20f, 0f, 20f, 0f);
-            var handle = GalleryUI.Panel(handleArea, "Handle", GalleryUI.Strawberry);
-            handle.sprite = GachaVisualStyle.Circle; handle.type = Image.Type.Simple; handle.preserveAspect = true; handle.raycastTarget = false;
-            var hrt = handle.rectTransform; hrt.sizeDelta = new Vector2(40f, -12f); hrt.anchoredPosition = Vector2.zero;
-            var knobInner = GalleryUI.Panel(handle.transform, "KnobInner", GalleryUI.CreamWhite);
-            knobInner.sprite = GachaVisualStyle.Circle; knobInner.type = Image.Type.Simple; knobInner.preserveAspect = true; knobInner.raycastTarget = false;
-            GalleryUI.Stretch(knobInner.rectTransform, 3.5f, 3.5f, 3.5f, 3.5f);
-            AddDecor(handle.transform, "KnobHeart", GachaVisualStyle.Heart, GalleryUI.Strawberry, 0.33f, 0.33f, 0.67f, 0.67f);
-            _volumeSlider.handleRect = hrt;
-            _volumeSlider.SetValueWithoutNotify(InitialVolume());
-            _volumeSlider.onValueChanged.AddListener(OnVolumeChanged);
-            SyncVolumeFromEngine();
+            // ---------- 音效设置按钮（≥26px；点击在暂停之上打开 AudioSettingsModal；暂停保持 timeScale=0） ----------
+            _pauseAudioButton = GalleryUI.Button(sheet.transform, "PauseAudio", "音效设置", false, 28, true);
+            StyleButton(_pauseAudioButton, GalleryUI.Mint, GalleryUI.Cocoa);
+            GalleryUI.Place((RectTransform)_pauseAudioButton.transform, 0.13f, 0.645f, 0.87f, 0.748f);
+            _pauseAudioButton.onClick.AddListener(() => OpenAudioSettings(false));
 
             var resume = GalleryUI.Button(sheet.transform, "Resume", "继续游戏", true, 28, true);
             GalleryUI.Place((RectTransform)resume.transform, 0.13f, 0.520f, 0.87f, 0.605f); resume.onClick.AddListener(ResumeGame);
@@ -1264,27 +1236,59 @@ namespace CatchDoll.UI
             var engine = ProceduralAudioEngine.Instance;
             return engine != null ? Mathf.Clamp(engine.MasterVolume, 0, 100) : ProceduralAudioEngine.DefaultMasterVolume;
         }
-        /// <summary>把滑条与「音效 N」标签同步到引擎当前音量（不回调、不写引擎）。</summary>
-        private void SyncVolumeFromEngine()
+        /// <summary>把嵌套音效面板的滑条与「音效 N」标签同步到引擎当前音量（不回调、不写引擎）。</summary>
+        private void SyncAudioFromEngine()
         {
             int volume = InitialVolume();
-            if (_volumeSlider != null) _volumeSlider.SetValueWithoutNotify(volume);
-            if (_volumeLabel != null) _volumeLabel.text = $"音效 {volume}";
+            if (_audioVolumeSlider != null) _audioVolumeSlider.SetValueWithoutNotify(volume);
+            if (_audioVolumeLabel != null) _audioVolumeLabel.text = $"音效 {volume}";
         }
-        /// <summary>滑条拖动/点击：更新「音效 N」并把 0–100 写入引擎；0 即静音（引擎负责 AudioListener 与持久化）。</summary>
-        private void OnVolumeChanged(float value)
+        /// <summary>音效滑条拖动/点击：更新「音效 N」并把 0–100 写入引擎；0 即静音（开始页设置与暂停共用同一模态/引擎值）。</summary>
+        private void OnAudioVolumeChanged(float value)
         {
             int volume = Mathf.Clamp(Mathf.RoundToInt(value), 0, 100);
-            if (_volumeLabel != null) _volumeLabel.text = $"音效 {volume}";
+            if (_audioVolumeLabel != null) _audioVolumeLabel.text = $"音效 {volume}";
             ProceduralAudioEngine.Instance?.SetMasterVolume(volume);
         }
-        /// <summary>由暂停菜单打开「操作说明」：面板挂在 MenuRoot 下盖在暂停菜单上，暂停保持 timeScale=0；关闭回暂停。</summary>
-        private void SetHelpOpen(bool open)
+        /// <summary>
+        /// 打开嵌套「音效设置」面板（AudioSettingsModal）：fromSettings = 开始页设置菜单里点「音效设置」；
+        /// false = 暂停菜单里点「音效设置」。面板盖在当前面板之上，打开时同步引擎当前音量；不改变暂停/timeScale 状态。
+        /// </summary>
+        private void OpenAudioSettings(bool fromSettings)
+        {
+            if (_audioModal == null) return;
+            if (fromSettings)
+            {
+                if (_started || !Active(_settingsModal) || Active(_helpModal) || Active(_audioModal)) return;
+            }
+            else
+            {
+                if (!_paused || !Active(_pauseMenu) || Active(_helpModal) || Active(_audioModal) || (_gachaStage != null && _gachaStage.IsOpen)) return;
+            }
+            _audioModal.SetActive(true);
+            SyncAudioFromEngine();
+            ProceduralAudioEngine.Instance?.PlayClick();
+            LockInputs();
+        }
+        /// <summary>关闭嵌套「音效设置」面板：返回打开它的设置面板或暂停菜单（下层保持原状）；ESC 优先调用它。</summary>
+        private void CloseAudioSettings()
+        {
+            if (_audioModal != null && _audioModal.activeSelf) _audioModal.SetActive(false);
+            LockInputs();
+        }
+        /// <summary>
+        /// 打开/关闭「操作说明」：可从暂停菜单（fromSettings=false）或开始页设置菜单（fromSettings=true）打开；
+        /// 关闭/ESC 后回到打开它的面板（暂停或设置），不自动恢复游戏/不关闭设置；暂停保持 timeScale=0。
+        /// </summary>
+        private void SetHelpOpen(bool open, bool fromSettings = false)
         {
             if (_helpModal == null) return;
             if (open)
             {
-                if (!_paused || (_gachaStage != null && _gachaStage.IsOpen) || Active(_boxShopModal) || Active(_collectionModal) || Active(_confirmModal)) return;
+                bool fromSettingsPanel = fromSettings && !_started && Active(_settingsModal);
+                bool fromPause = _paused && Active(_pauseMenu);
+                if (!fromSettingsPanel && !fromPause) return;
+                if ((_gachaStage != null && _gachaStage.IsOpen) || Active(_boxShopModal) || Active(_collectionModal) || Active(_confirmModal) || Active(_audioModal)) return;
                 if (_collectionDetail != null) _collectionDetail.Hide();
                 _helpModal.SetActive(true);
                 ProceduralAudioEngine.Instance?.PlayClick();
@@ -1390,28 +1394,48 @@ namespace CatchDoll.UI
             AddHelpCaption(keys, "Caption" + name.Replace("Key", string.Empty), caption, x + 29f, -24f, color);
         }
         /// <summary>
-        /// 开始页「设置」面板：盖在开始页上（MenuRoot 最上层）。内容只有 音效 0–100 滑条（默认 80、读当前引擎值、0=静音，
-        /// 与暂停同款：奶油底板/薄荷轨道/草莓填充/爱心圆钮；标签「音效 N」Noto 粗体）+ 底部「关闭」。
-        /// 打开时开始页按钮禁点、IsBlockingOverlayOpen/LockInputs 生效；关闭（按钮/ESC）回开始页，不进入暂停、不改 timeScale。
+        /// 开始页「设置」菜单：盖在开始页上（MenuRoot 内，位于 HelpModal/AudioSettingsModal 之下）。
+        /// 只放三个按钮：操作说明（SettingsHelp → HelpModal，关闭/ESC 回设置）、音效设置（SettingsAudio → 嵌套 AudioSettingsModal，关闭/ESC 回设置）、
+        /// 关闭（SettingsClose → 回开始页）；不再有内联音效滑条。打开时开始页按钮禁点/IsBlockingOverlayOpen/LockInputs 生效；不进入暂停、不改 timeScale。
         /// </summary>
         private void BuildSettings()
         {
             var sheet = Modal(_menuRoot, "SettingsModal", out _settingsModal, "设置", 0.32f, 0.31f, 0.68f, 0.69f);
-            _settingsVolumeLabel = GalleryUI.Number(sheet, "SettingsVolumeLabel", "音效 80", 24, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, false);
-            GalleryUI.Place(_settingsVolumeLabel.rectTransform, 0.13f, 0.52f, 0.87f, 0.63f);
-            var sliderRt = GalleryUI.Node(sheet, "SettingsVolume");
+            _settingsHelpButton = GalleryUI.Button(sheet, "SettingsHelp", "操作说明", false, 28, true);
+            StyleButton(_settingsHelpButton, GalleryUI.Sky, GalleryUI.Cocoa);
+            GalleryUI.Place((RectTransform)_settingsHelpButton.transform, 0.13f, 0.57f, 0.87f, 0.70f);
+            _settingsHelpButton.onClick.AddListener(() => SetHelpOpen(true, true));
+            _settingsAudioButton = GalleryUI.Button(sheet, "SettingsAudio", "音效设置", false, 28, true);
+            StyleButton(_settingsAudioButton, GalleryUI.Mint, GalleryUI.Cocoa);
+            GalleryUI.Place((RectTransform)_settingsAudioButton.transform, 0.13f, 0.40f, 0.87f, 0.53f);
+            _settingsAudioButton.onClick.AddListener(() => OpenAudioSettings(true));
+            var close = GalleryUI.Button(sheet, "SettingsClose", "关闭", true, 26, true);
+            GalleryUI.Place((RectTransform)close.transform, 0.13f, 0.14f, 0.87f, 0.27f);
+            close.onClick.AddListener(() => SetSettingsOpen(false));
+            _settingsModal.SetActive(false);
+        }
+        /// <summary>
+        /// 嵌套「音效设置」面板（AudioSettingsModal）：标题「音效设置」+「音效 N」Noto 粗体标签 + 0–100 滑条 + 底部「返回」。
+        /// 开始页设置 / 暂停菜单共用这一个模态（MenuRoot 最上层，盖在 Help/设置/暂停之上）与同一引擎音量（MasterVolume/SetMasterVolume，0=静音）。
+        /// </summary>
+        private void BuildAudioSettings()
+        {
+            var sheet = Modal(_menuRoot, "AudioSettingsModal", out _audioModal, "音效设置", 0.32f, 0.31f, 0.68f, 0.69f);
+            _audioVolumeLabel = GalleryUI.Number(sheet, "AudioVolumeLabel", "音效 80", 24, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, false);
+            GalleryUI.Place(_audioVolumeLabel.rectTransform, 0.13f, 0.52f, 0.87f, 0.63f);
+            var sliderRt = GalleryUI.Node(sheet, "AudioVolume");
             GalleryUI.Place(sliderRt, 0.13f, 0.34f, 0.87f, 0.50f);
-            // 与暂停音量滑条同款：奶油圆角底板（整段可点/可拖）+ 薄荷轨道 + 草莓填充 + 爱心圆钮。
+            // 奶油圆角底板（整段可点/可拖）+ 薄荷轨道 + 草莓填充 + 爱心圆钮（与旧暂停/设置滑条同款）。
             var sliderHit = sliderRt.gameObject.AddComponent<Image>();
             sliderHit.sprite = GachaVisualStyle.Pill; sliderHit.type = Image.Type.Sliced;
             sliderHit.color = GalleryUI.A(GalleryUI.CreamWarm, 0.95f); sliderHit.raycastTarget = true;
             RoundedSliceFitter.Ensure(sliderHit);
-            _settingsVolumeSlider = sliderRt.gameObject.AddComponent<Slider>();
-            _settingsVolumeSlider.transition = Selectable.Transition.None;
-            _settingsVolumeSlider.targetGraphic = sliderHit;
-            _settingsVolumeSlider.direction = Slider.Direction.LeftToRight;
-            _settingsVolumeSlider.wholeNumbers = true;
-            _settingsVolumeSlider.minValue = 0f; _settingsVolumeSlider.maxValue = 100f;
+            _audioVolumeSlider = sliderRt.gameObject.AddComponent<Slider>();
+            _audioVolumeSlider.transition = Selectable.Transition.None;
+            _audioVolumeSlider.targetGraphic = sliderHit;
+            _audioVolumeSlider.direction = Slider.Direction.LeftToRight;
+            _audioVolumeSlider.wholeNumbers = true;
+            _audioVolumeSlider.minValue = 0f; _audioVolumeSlider.maxValue = 100f;
             var track = GalleryUI.Panel(sliderRt, "Track", GalleryUI.A(GalleryUI.Mint, 0.60f));
             track.sprite = GachaVisualStyle.Pill; track.type = Image.Type.Sliced; track.raycastTarget = false;
             GalleryUI.Place(track.rectTransform, 0.012f, 0.33f, 0.988f, 0.67f);
@@ -1420,7 +1444,7 @@ namespace CatchDoll.UI
             var fill = GalleryUI.Panel(fillArea, "Fill", GalleryUI.Strawberry);
             fill.sprite = GachaVisualStyle.Pill; fill.type = Image.Type.Sliced; fill.raycastTarget = false;
             GalleryUI.Stretch(fill.rectTransform);
-            _settingsVolumeSlider.fillRect = fill.rectTransform;
+            _audioVolumeSlider.fillRect = fill.rectTransform;
             var handleArea = GalleryUI.Node(sliderRt, "HandleArea");
             GalleryUI.Stretch(handleArea, 20f, 0f, 20f, 0f);
             var handle = GalleryUI.Panel(handleArea, "Handle", GalleryUI.Strawberry);
@@ -1430,48 +1454,36 @@ namespace CatchDoll.UI
             knobInner.sprite = GachaVisualStyle.Circle; knobInner.type = Image.Type.Simple; knobInner.preserveAspect = true; knobInner.raycastTarget = false;
             GalleryUI.Stretch(knobInner.rectTransform, 3.5f, 3.5f, 3.5f, 3.5f);
             AddDecor(handle.transform, "KnobHeart", GachaVisualStyle.Heart, GalleryUI.Strawberry, 0.33f, 0.33f, 0.67f, 0.67f);
-            _settingsVolumeSlider.handleRect = hrt;
-            _settingsVolumeSlider.SetValueWithoutNotify(InitialVolume());
-            _settingsVolumeSlider.onValueChanged.AddListener(OnSettingsVolumeChanged);
-            SyncSettingsVolumeFromEngine();
-            var close = GalleryUI.Button(sheet, "Close", "关闭", true, 26, true);
-            GalleryUI.Place((RectTransform)close.transform, 0.31f, 0.10f, 0.69f, 0.22f);
-            close.onClick.AddListener(() => SetSettingsOpen(false));
-            _settingsModal.SetActive(false);
+            _audioVolumeSlider.handleRect = hrt;
+            _audioVolumeSlider.SetValueWithoutNotify(InitialVolume());
+            _audioVolumeSlider.onValueChanged.AddListener(OnAudioVolumeChanged);
+            SyncAudioFromEngine();
+            var back = GalleryUI.Button(sheet, "AudioClose", "返回", true, 26, true);
+            GalleryUI.Place((RectTransform)back.transform, 0.31f, 0.10f, 0.69f, 0.22f);
+            back.onClick.AddListener(CloseAudioSettings);
+            _audioModal.SetActive(false);
         }
-        /// <summary>开始页打开设置：仅开始页可用；打开时禁用开始页三按钮并同步滑条到引擎当前音量。</summary>
+        /// <summary>开始页打开设置：仅开始页可用；打开时禁用开始页三按钮；关闭（按钮/ESC）回开始页并恢复按钮。</summary>
         private void SetSettingsOpen(bool open)
         {
             if (_settingsModal == null) return;
             if (open)
             {
                 if (_started || _startMenu == null || !_startMenu.activeSelf || (_gachaStage != null && _gachaStage.IsOpen)) return;
-                if (Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_confirmModal) || Active(_victoryModal)) return;
+                if (Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_confirmModal) || Active(_victoryModal)) return;
                 _settingsModal.SetActive(true);
                 SetStartButtonsInteractable(false);
-                SyncSettingsVolumeFromEngine();
                 ProceduralAudioEngine.Instance?.PlayClick();
             }
             else
             {
+                // 关闭设置时一并收起其上层（ESC 顺序已保证先关；此处兜底），恢复开始页按钮。
+                if (_audioModal != null && _audioModal.activeSelf) _audioModal.SetActive(false);
+                if (_helpModal != null && _helpModal.activeSelf) _helpModal.SetActive(false);
                 if (_settingsModal.activeSelf) _settingsModal.SetActive(false);
                 SetStartButtonsInteractable(true);
             }
             LockInputs();
-        }
-        /// <summary>设置面板滑条同步到引擎当前音量（不回调、不写引擎）。</summary>
-        private void SyncSettingsVolumeFromEngine()
-        {
-            int volume = InitialVolume();
-            if (_settingsVolumeSlider != null) _settingsVolumeSlider.SetValueWithoutNotify(volume);
-            if (_settingsVolumeLabel != null) _settingsVolumeLabel.text = $"音效 {volume}";
-        }
-        /// <summary>设置面板拖动/点击：更新「音效 N」并把 0–100 写入引擎；0 即静音（与暂停滑条共用引擎音量）。</summary>
-        private void OnSettingsVolumeChanged(float value)
-        {
-            int volume = Mathf.Clamp(Mathf.RoundToInt(value), 0, 100);
-            if (_settingsVolumeLabel != null) _settingsVolumeLabel.text = $"音效 {volume}";
-            ProceduralAudioEngine.Instance?.SetMasterVolume(volume);
         }
         private void BuildHeader()
         {
@@ -1871,18 +1883,21 @@ namespace CatchDoll.UI
             lines.Add(_boxShopModal != null && _tabOpenButton != null && _tabShopButton != null && _openTabContent != null && _shopTabContent != null
                 ? $"PASS 双Tab面板 打开={Active(_boxShopModal)} 当前Tab={(_boxShopTab == 0 ? "开盒" : "商店")} 开盒按钮={(_open1 != null && _open10 != null && _open100 != null)} 品牌小字={(noBrand ? "无" : "残留")}"
                 : "FAIL 双Tab面板结构缺失");
-            int pauseVol = _volumeSlider != null ? Mathf.RoundToInt(_volumeSlider.value) : -1;
-            bool noPauseSound = _pauseMenu != null && !HasDescendant(_pauseMenu.transform, "PauseSound");
-            bool pauseUiOk = _pauseCollectionButton != null && _pauseHelpButton != null && _volumeSlider != null && _volumeLabel != null && _helpModal != null && noPauseSound
-                && Mathf.Approximately(_volumeSlider.minValue, 0f) && Mathf.Approximately(_volumeSlider.maxValue, 100f) && _volumeSlider.wholeNumbers;
+            int pauseVol = _audioVolumeSlider != null ? Mathf.RoundToInt(_audioVolumeSlider.value) : -1;
+            bool noPauseSound = _pauseMenu != null && !HasDescendant(_pauseMenu.transform, "PauseSound") && !HasDescendant(_pauseMenu.transform, "PauseVolume") && !HasDescendant(_pauseMenu.transform, "PauseVolumeLabel");
+            bool pauseUiOk = _pauseCollectionButton != null && _pauseHelpButton != null && _pauseAudioButton != null && _audioModal != null && _audioVolumeSlider != null && _audioVolumeLabel != null && _helpModal != null && _menuRoot != null && _pauseMenu != null
+                && _helpModal.transform.parent == _menuRoot && _audioModal.transform.parent == _menuRoot && noPauseSound
+                && Mathf.Approximately(_audioVolumeSlider.minValue, 0f) && Mathf.Approximately(_audioVolumeSlider.maxValue, 100f) && _audioVolumeSlider.wholeNumbers
+                && _helpModal.transform.GetSiblingIndex() > _pauseMenu.transform.GetSiblingIndex() && _audioModal.transform.GetSiblingIndex() > _helpModal.transform.GetSiblingIndex();
             lines.Add(pauseUiOk
-                ? $"PASS 暂停菜单：音效滑条 0–100（值={pauseVol} 标签={(_volumeLabel != null ? _volumeLabel.text : "?")}）+ 图鉴/操作说明（无 PauseSound 开关）"
-                : "FAIL 暂停菜单缺少音效滑条/图鉴/操作说明或残留 PauseSound");
-            bool helpLayerOk = _helpModal != null && _menuRoot != null && _helpModal.transform.parent == _menuRoot && _pauseMenu != null && _helpModal.transform.GetSiblingIndex() > _pauseMenu.transform.GetSiblingIndex();
-            lines.Add(helpLayerOk ? "PASS 操作说明挂在暂停菜单层（盖在暂停上，关闭回暂停）" : "FAIL 操作说明层级异常");
+                ? $"PASS 暂停菜单：音效设置按钮 PauseAudio（无内联滑条）+ 嵌套 AudioSettingsModal 0–100（值={pauseVol} 标签={(_audioVolumeLabel != null ? _audioVolumeLabel.text : "?")}）+ 图鉴/操作说明（无 PauseSound）"
+                : "FAIL 暂停菜单缺少音效设置按钮/嵌套面板/图鉴/操作说明或残留内联滑条");
+            bool helpLayerOk = _helpModal != null && _menuRoot != null && _helpModal.transform.parent == _menuRoot && _pauseMenu != null && _helpModal.transform.GetSiblingIndex() > _pauseMenu.transform.GetSiblingIndex()
+                && _settingsModal != null && _helpModal.transform.GetSiblingIndex() > _settingsModal.transform.GetSiblingIndex() && _audioModal != null && _audioModal.transform.GetSiblingIndex() > _helpModal.transform.GetSiblingIndex();
+            lines.Add(helpLayerOk ? "PASS 操作说明/音效设置层级：MenuRoot 下，设置<操作说明<音效设置；按来源返回暂停或设置" : "FAIL 操作说明/音效设置层级异常");
             // 金额/计数统一 Noto 粗体（快乐体的 0 是斜方框）：资金、目标(含百分比)、开盒大号数、徽标、商店余额、图鉴数量。
             System.Func<TMP_Text, bool> boldNumber = t => t != null && (t.fontStyle & FontStyles.Bold) != 0 && t.font != ArcadeFonts.Display;
-            bool numbersOk = boldNumber(_moneyText) && boldNumber(_escapePctText) && boldNumber(_stashCount) && boldNumber(_boxBadgeText) && boldNumber(_shopMoney) && boldNumber(_collectionCount) && boldNumber(_volumeLabel) && boldNumber(_settingsVolumeLabel);
+            bool numbersOk = boldNumber(_moneyText) && boldNumber(_escapePctText) && boldNumber(_stashCount) && boldNumber(_boxBadgeText) && boldNumber(_shopMoney) && boldNumber(_collectionCount) && boldNumber(_audioVolumeLabel);
             lines.Add(numbersOk ? "PASS 金额/计数使用 Noto 粗体（资金/目标/开盒数量/徽标/余额/图鉴数量/音效数值），中文标签仍快乐体" : "FAIL 金额/计数仍使用展示字体（快乐体 0 为斜方框）");
             lines.Add(_stashEmpty != null && _stashCount != null
                 ? $"PASS 开盒空态/数量切换（待开启={_pendingDolls} 数量={(_stashCount.gameObject.activeSelf ? "显示" : "隐藏")} 空态={(_stashEmpty.activeSelf ? "显示" : "隐藏")} 徽标={(_boxBadgeBg != null && _boxBadgeBg.gameObject.activeSelf ? _boxBadgeText.text : "隐藏")}）"
@@ -1904,12 +1919,16 @@ namespace CatchDoll.UI
                 && helpMouse != null && helpMouse.sprite == GachaVisualStyle.MouseIcon && helpDrag != null && helpDrag.sprite == GachaVisualStyle.DragIcon && helpWheel != null && helpWheel.sprite == GachaVisualStyle.WheelIcon
                 && !HasDescendant(_helpModal.transform, "BoxIcon") && !HasDescendant(_helpModal.transform, "ShopIcon");
             lines.Add(helpKeyOk ? "PASS 操作说明键位表：WASD/F/空格/C/ESC 键帽 + 鼠标/拖拽/滚轮图标 + 短描述（无开盒/商店项）" : "FAIL 操作说明键位表缺少键帽/图标或残留开盒/商店项");
-            // 开始页：无操作提示（无 ControlsBar/Controls），开始游戏/设置/退出游戏三按钮；设置面板盖在开始页上（音效滑条+关闭）。
+            // 开始页：无操作提示（无 ControlsBar/Controls），开始游戏/设置/退出游戏三按钮；设置菜单=操作说明/音效设置/关闭（无内联滑条）；
+            // 层级：开始页 < 设置 < 操作说明 < 音效设置（关闭/ESC 按层返回）。
             bool startUiOk = _startMenu != null && _startGameButton != null && _startSettingsButton != null && _startQuitButton != null
                 && _settingsModal != null && _menuRoot != null && _settingsModal.transform.parent == _menuRoot && _startMenu.transform.GetSiblingIndex() < _settingsModal.transform.GetSiblingIndex()
                 && !HasDescendant(_startMenu.transform, "ControlsBar") && !HasDescendant(_startMenu.transform, "Controls")
-                && _settingsVolumeSlider != null && _settingsVolumeLabel != null && HasDescendant(_settingsModal.transform, "SettingsVolume");
-            lines.Add(startUiOk ? "PASS 开始页：开始游戏/设置/退出游戏三按钮（无 ControlsBar/WASD 操作提示）+ 设置面板（音效滑条+关闭，盖在开始页上）" : "FAIL 开始页/设置结构异常");
+                && _settingsHelpButton != null && _settingsAudioButton != null && HasDescendant(_settingsModal.transform, "SettingsHelp") && HasDescendant(_settingsModal.transform, "SettingsAudio") && HasDescendant(_settingsModal.transform, "SettingsClose")
+                && !HasDescendant(_settingsModal.transform, "SettingsVolume") && !HasDescendant(_settingsModal.transform, "SettingsVolumeLabel")
+                && _helpModal != null && _audioModal != null && _helpModal.transform.parent == _menuRoot && _audioModal.transform.parent == _menuRoot
+                && _helpModal.transform.GetSiblingIndex() > _settingsModal.transform.GetSiblingIndex() && _audioModal.transform.GetSiblingIndex() > _helpModal.transform.GetSiblingIndex();
+            lines.Add(startUiOk ? "PASS 开始页：三按钮（无 ControlsBar/WASD 提示）+ 设置菜单（操作说明/音效设置/关闭，无内联滑条）+ Help/AudioSettingsModal 层级（设置<操作说明<音效设置）" : "FAIL 开始页/设置菜单结构异常");
             // 自由区 HUD/钥匙槽/商店图标：抓取控件仅在抓取区（进入自由区只隐藏摇杆/下爪）；KeyBadge 结构（KeyIcon+「大门钥匙」）；ShopIcon 为购物车（商店图标）。
             bool keyUiOk = _keyBadge != null && _keyIconImage != null && _keyBadgeLabel != null && _keyBadgeLabel.text == "大门钥匙" && _keyIconImage.sprite == GachaVisualStyle.KeyIcon
                 && _keyFlightLayer != null && _movementDock != null && _dropDock != null && _entryDock != null && GachaVisualStyle.KeyIcon != null && GachaVisualStyle.KeyIcon.name == "钥匙图标"
