@@ -36,13 +36,23 @@ namespace CatchDoll.Editor
             Check(room.IsInsideChuteCollectZone(GiantDollRoom.ChuteCenter + new Vector3(GiantDollRoom.ChuteWidth * 0.5f - 0.12f, GiantDollRoom.ChuteRimHeight + 0.2f, 0f)),
                 "停在出口边框/墙顶的娃娃也计入", checks, ref failures);
             Check(!room.IsInsideChuteCollectZone(GiantDollRoom.ChuteCenter + new Vector3(GiantDollRoom.ChuteWidth * 0.5f + 0.5f, 0.6f, 0f)),
-                "收货口右沿外（x=-13.1）的地板不计分", checks, ref failures);
-            // 收货口实物贴住左下角后的新语义（ChuteCenter=(-17.3,-13.3)、7.4m 见方 → 左沿 -21.0=左墙内表面、前沿 -17.0=前侧玻璃内表面、右沿 -13.6、后沿 -9.6）：
-            // 1) 贴边无缝隙：收货口左沿/前沿与墙内表面重合，收集区端点计入；
-            Check(Mathf.Abs((GiantDollRoom.ChuteCenter.x - GiantDollRoom.ChuteWidth * 0.5f) - GiantDollRoom.RoomLeftInnerX) < 0.001f,
-                "收货口左沿贴住左墙内表面（x=-21.0），左侧无缝", checks, ref failures);
-            Check(Mathf.Abs((GiantDollRoom.ChuteCenter.z - GiantDollRoom.ChuteDepth * 0.5f) - GiantDollRoom.RoomFrontInnerZ) < 0.001f,
-                "收货口前沿贴住前侧玻璃内表面（z=-17.0），前侧无缝", checks, ref failures);
+                "收货口半宽外 0.5m（x=-12.85，铜框外沿外 0.25m）的地板不计分", checks, ref failures);
+            // 收货口不穿模贴住左下角后的新语义（ChuteCenter=(-17.05,-13.05)；可见最外沿=铜框半宽 3.7+0.25=3.95：
+            // 左沿 -21.0=左墙内表面、前沿 -17.0=前侧玻璃内表面，恰好贴住不嵌入；挡板最外 3.9 留 0.05m 间隙；右沿/后沿=铜框最外沿 -13.1/-9.1）：
+            // 1) 不穿模/贴边无缝隙：铜框最外沿恰好等于墙/玻璃内表面（不嵌入、不外溢）；
+            Check(Mathf.Abs((GiantDollRoom.ChuteCenter.x - (GiantDollRoom.ChuteWidth * 0.5f + GiantDollRoom.ChuteOuterPad)) - GiantDollRoom.RoomLeftInnerX) < 0.001f,
+                "收货口铜框最外沿（x=-21.0）恰好贴住左墙内表面，不嵌入不外溢", checks, ref failures);
+            Check(Mathf.Abs((GiantDollRoom.ChuteCenter.z - (GiantDollRoom.ChuteDepth * 0.5f + GiantDollRoom.ChuteOuterPad)) - GiantDollRoom.RoomFrontInnerZ) < 0.001f,
+                "收货口铜框最外沿（z=-17.0）恰好贴住前侧玻璃内表面，不嵌入不外溢", checks, ref failures);
+            // 2) 右沿/后沿 = 铜框最外沿（-13.1 / -9.1），外沿点计入、再往外 0.01m 即不计（收集区不越出外沿）；
+            Check(Mathf.Abs(GiantDollRoom.ChuteRightX - (GiantDollRoom.ChuteCenter.x + GiantDollRoom.ChuteWidth * 0.5f + GiantDollRoom.ChuteOuterPad)) < 0.001f
+                  && Mathf.Abs(GiantDollRoom.ChuteBackZ - (GiantDollRoom.ChuteCenter.z + GiantDollRoom.ChuteDepth * 0.5f + GiantDollRoom.ChuteOuterPad)) < 0.001f,
+                "收货口右沿/后沿等于铜框最外沿（-13.1 / -9.1）", checks, ref failures);
+            Check(room.IsInsideChuteFootprint(GiantDollRoom.ChuteRightX, GiantDollRoom.ChuteCenter.z)
+                  && room.IsInsideChuteFootprint(GiantDollRoom.ChuteCenter.x, GiantDollRoom.ChuteBackZ)
+                  && !room.IsInsideChuteFootprint(GiantDollRoom.ChuteRightX + 0.01f, GiantDollRoom.ChuteCenter.z)
+                  && !room.IsInsideChuteFootprint(GiantDollRoom.ChuteCenter.x, GiantDollRoom.ChuteBackZ + 0.01f),
+                "收货口外沿方形（footprint）在右/后沿处精确收边，不外溢", checks, ref failures);
             Check(room.IsInsideChuteCollectZone(new Vector3(GiantDollRoom.RoomLeftInnerX, 0.6f, GiantDollRoom.ChuteCenter.z)),
                 "贴左墙端点（x=-21.0）计入", checks, ref failures);
             Check(room.IsInsideChuteCollectZone(new Vector3(GiantDollRoom.ChuteCenter.x, 0.6f, GiantDollRoom.RoomFrontInnerZ)),
@@ -58,13 +68,15 @@ namespace CatchDoll.Editor
             Check(!room.IsInsideChuteCollectZone(new Vector3(GiantDollRoom.ChuteCenter.x, 0.6f, GiantDollRoom.RoomFrontInnerZ - 0.5f)),
                 "前侧玻璃外（z=-17.5）不计分", checks, ref failures);
             Check(!room.IsInsideChuteCollectZone(new Vector3(GiantDollRoom.ChuteRightX + 0.8f, 0.6f, -16.0f)),
-                "收货口右沿外（x=-12.8，靠前侧）不计分", checks, ref failures);
+                "收货口右沿外（x=-12.3，靠前侧）不计分", checks, ref failures);
             Check(!room.IsInsideChuteCollectZone(new Vector3(GiantDollRoom.ChuteCenter.x, 0.6f, GiantDollRoom.ChuteBackZ + 0.8f)),
-                "收货口后沿外（z=-8.8）不计分", checks, ref failures);
+                "收货口后沿外（z=-8.3）不计分", checks, ref failures);
             Check(!room.IsInsideChuteCollectZone(new Vector3(-12.5f, 0.6f, GiantDollRoom.ChuteCenter.z)),
                 "原方形右部（x=-12.5）不再有隐形条带，不计分", checks, ref failures);
             Check(!room.IsInsideChuteCollectZone(new Vector3(-20.0f, 0.6f, -9.0f)),
-                "贴左墙位置但后沿外（z=-9.0）不计分", checks, ref failures);
+                "贴左墙位置但后沿外（z=-9.0，新后沿 -9.1）不计分", checks, ref failures);
+            Check(!room.IsInsideChuteCollectZone(new Vector3(-13.0f, 0.6f, GiantDollRoom.ChuteCenter.z)),
+                "右沿外 0.1m（x=-13.0，新右沿 -13.1）不计分", checks, ref failures);
             Check(!room.IsInsideChuteCollectZone(new Vector3(-20.0f, 8f, GiantDollRoom.ChuteCenter.z)),
                 "左下角上方悬空（y=8）不计分", checks, ref failures);
             Check(!room.IsInsideChuteCollectZone(new Vector3(-20.0f, -100f, GiantDollRoom.ChuteCenter.z)),

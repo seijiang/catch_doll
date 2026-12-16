@@ -12,19 +12,21 @@ namespace CatchDoll.World
     public class GiantDollRoom : MonoBehaviour
     {
         public const float RoomWidth = 42f, RoomDepth = 34f, RoomHeight = 22f, RailY = 19.6f;
-        // 收货口实物贴住左下角：中心 (-17.3, 0, -13.3)、7.4m 见方 → 左沿 x=-21.0（贴左墙内表面）、前沿 z=-17.0（贴前侧玻璃内表面），
-        // 右沿 x=-13.6（ChuteRightX）、后沿 z=-9.6（ChuteBackZ）；收货口挡板外沿嵌入墙/玻璃 0.2m（贴紧无缝隙）。
-        public static readonly Vector3 ChuteCenter = new Vector3(-17.3f, 0f, -13.3f);
+        // 收货口实物不穿模地贴住左下角：中心 (-17.05, 0, -13.05)、7.4m 见方；可见最外沿是铜框（半宽 3.7 + 铜框 0.25 = 3.95）：
+        //   左沿 x = -17.05 - 3.95 = -21.00 = 左墙内表面、前沿 z = -13.05 - 3.95 = -17.00 = 前侧玻璃内表面（恰好贴住，不嵌入、不重叠）；
+        //   挡板最外沿 ±3.9 → x=-20.95 / z=-16.95（与墙/玻璃留 0.05m 间隙）；右沿 x=-13.10（ChuteRightX）、后沿 z=-9.10（ChuteBackZ）均为铜框最外沿。
+        public static readonly Vector3 ChuteCenter = new Vector3(-17.05f, 0f, -13.05f);
         public const float ChuteWidth = 7.4f, ChuteDepth = 7.4f, ChuteRimHeight = 2.6f;
+        public const float ChuteOuterPad = 0.25f;   // 铜框最外沿超出收货口半宽 0.25m（3.7+0.25=3.95；挡板最外 3.9）
 
-        // 收集区几何常量（世界坐标，来自场景物理边界与收货口贴边位置）：
+        // 收集区几何常量（世界坐标，来自场景物理边界与收货口外沿）：
         // 主房间内空：左侧围墙内表面 x=-21.0（墙中心 -21.5、厚 1）、前侧玻璃幕墙内表面 z=-17.0（物理边界中心 -17.5、厚 1）。
-        // 收货口已贴住左下角（无左侧/前侧缝隙）：左沿 x=-21.0=RoomLeftInnerX、前沿 z=-17.0=RoomFrontInnerZ；
-        // 右沿/后沿由 ChuteCenter + ChuteWidth/Depth 的半宽/半深计算（-13.6 / -9.6）。
-        // 收集判定 = 收货口方形本身：x∈[-21.0, -13.6]、z∈[-17.0, -9.6]（不再有方形外的隐形条带）。
+        // 收货口铜框最外沿恰好贴住左墙内表面/前侧玻璃内表面（不穿模）：左沿 x=-21.0=RoomLeftInnerX、前沿 z=-17.0=RoomFrontInnerZ，
+        // 同时等于收货口外沿 ChuteCenter - (半宽/半深 + ChuteOuterPad)；右沿/后沿 = 铜框最外沿 ChuteCenter + (半宽/半深 + ChuteOuterPad) = -13.1 / -9.1。
+        // 收集判定 = 收货口完整外沿方形：x∈[-21.0, -13.1]、z∈[-17.0, -9.1]（含铜框；不再有方形外的隐形条带，也无墙内/缝内漏收）。
         public const float RoomLeftInnerX = -21f, RoomFrontInnerZ = -17f;
-        public static readonly float ChuteRightX = ChuteCenter.x + ChuteWidth * 0.5f;   // -13.6
-        public static readonly float ChuteBackZ = ChuteCenter.z + ChuteDepth * 0.5f;    // -9.6
+        public static readonly float ChuteRightX = ChuteCenter.x + ChuteWidth * 0.5f + ChuteOuterPad;   // -13.1
+        public static readonly float ChuteBackZ = ChuteCenter.z + ChuteDepth * 0.5f + ChuteOuterPad;    // -9.1
         public const int RestockWaveDollCount = 360; // 每批补货建议数量（由流程层传给 RestockWave）
         public int targetDollCount = 1800;
         public float dollBaseRadius = 0.62f;
@@ -299,14 +301,14 @@ namespace CatchDoll.World
 
         public bool IsInsideChuteExclusion(float x, float z, float margin)
         {
-            // 爪禁夹/初始与补货堆槽位排除：仍以 ChuteCenter 为中心的收货口方形 + margin（center 已随贴边改为 (-17.3,-13.3)；不额外扩大）。
+            // 爪禁夹/初始与补货堆槽位排除：仍以 ChuteCenter 为中心的收货口方形 + margin（center 已随不穿模贴边改为 (-17.05,-13.05)；不额外扩大）。
             return Mathf.Abs(x - ChuteCenter.x) < ChuteWidth * 0.5f + margin && Mathf.Abs(z - ChuteCenter.z) < ChuteDepth * 0.5f + margin;
         }
 
         /// <summary>
-        /// 收集区的水平投影（收货口方形本身，已贴住左下角）：左端 = 主房间左墙内表面 x=-21.0，右端 = 收货口右沿 x=-13.6（-17.3+3.7）；
-        /// 前端 = 前侧玻璃内表面 z=-17.0，后端 = 收货口后沿 z=-9.6（-13.3+3.7）。边界含端点；不含墙外/玻璃外/右沿外/后沿外。
-        /// 收货口实物已贴边（挡板外沿嵌墙 0.2m），不再有左侧/前侧缝隙，也没有方形外的隐形条带。
+        /// 收集区的水平投影（收货口完整外沿方形，不穿模贴住左下角）：左端 = 主房间左墙内表面 x=-21.0（= 铜框最外沿），右端 = 铜框右外沿 x=-13.1（-17.05+3.95）；
+        /// 前端 = 前侧玻璃内表面 z=-17.0（= 铜框最外沿），后端 = 铜框后外沿 z=-9.1（-13.05+3.95）。边界含端点；不含墙外/玻璃外/右沿外/后沿外。
+        /// 收货口铜框最外沿 3.95m 恰好贴住墙/玻璃内表面（不嵌入、不重叠；挡板最外 3.9m 留 0.05m 间隙），无左侧/前侧缝隙、也无隐形条带。
         /// 爪禁夹与堆槽位仍用 IsInsideChuteExclusion（ChuteCenter 方形 + margin）。
         /// </summary>
         public bool IsInsideChuteFootprint(float x, float z)
@@ -316,9 +318,9 @@ namespace CatchDoll.World
 
         public bool IsInsideChuteCollectZone(Vector3 p)
         {
-            // 收货口实物已贴住左墙（x=-21.0）与前侧玻璃（z=-17.0），旧左侧/前侧 1.8m 缝隙不再存在；
-            // 收集判定就是收货口方形本身（见 IsInsideChuteFootprint）：x∈[-21.0,-13.6]、z∈[-17.0,-9.6]，含四周边框/墙顶；
-            // 右沿/后沿之外、左墙外、前侧玻璃外不计分。
+            // 收货口铜框最外沿恰好贴住左墙（x=-21.0）与前侧玻璃（z=-17.0），不穿模、无缝隙；
+            // 收集判定 = 收货口完整外沿方形（见 IsInsideChuteFootprint）：x∈[-21.0,-13.1]、z∈[-17.0,-9.1]（含铜框/边框/墙顶）；
+            // 右沿/后沿之外、左墙外、前侧玻璃外不计分；也不再有方形外的隐形条带。
             // 高度从 y=0.05 到墙顶上方一个娃娃半径（ChuteRimHeight+0.65=3.25）：房内中央/悬空/掉出世界不计。
             return p.y >= 0.05f && p.y <= ChuteRimHeight + 0.65f && IsInsideChuteFootprint(p.x, p.z);
         }

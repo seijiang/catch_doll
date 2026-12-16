@@ -472,9 +472,12 @@ namespace CatchDoll.Editor
                 Cloud(root, "侧墙云朵" + sign, new Vector3(sign * 20.72f, 8.3f, -1.0f), 1.7f, p.cloud, sign > 0 ? 90f : -90f);
                 for (int z = -16; z <= 16; z += 32)
                 {
-                    Box(root, "结构柱" + sign + z, new Vector3(sign * 20.6f, 9.8f, z), new Vector3(0.65f, 19.6f, 0.65f), p.white, false);
-                    Box(root, "柱脚镶边" + sign + z, new Vector3(sign * 20.6f, 1.2f, z), new Vector3(0.72f, 0.06f, 0.72f), p.pink, false);
-                    Box(root, "柱头镶边" + sign + z, new Vector3(sign * 20.6f, 18.4f, z), new Vector3(0.74f, 0.10f, 0.74f), p.pink, false);
+                    // 左前柱原在 z=-16：收货口贴住左墙/前玻璃后，该柱会穿过收货口左挡板/铜框并凸入内部；
+                    // 仅把左前柱（结构柱/柱脚/柱头）沿左墙后移到 z=-6.6（在收货口后沿 -9.1 之后 2.1m），对象名仍沿用 -1-16 保持兼容。
+                    float columnZ = (sign < 0 && z == -16) ? -6.6f : z;
+                    Box(root, "结构柱" + sign + z, new Vector3(sign * 20.6f, 9.8f, columnZ), new Vector3(0.65f, 19.6f, 0.65f), p.white, false);
+                    Box(root, "柱脚镶边" + sign + z, new Vector3(sign * 20.6f, 1.2f, columnZ), new Vector3(0.72f, 0.06f, 0.72f), p.pink, false);
+                    Box(root, "柱头镶边" + sign + z, new Vector3(sign * 20.6f, 18.4f, columnZ), new Vector3(0.74f, 0.10f, 0.74f), p.pink, false);
                     if (z > 0)
                     {
                         Box(root, "立柱铜饰条" + sign, new Vector3(sign * 20.27f, 10.4f, 15.64f), new Vector3(0.06f, 16.0f, 0.07f), p.pinkSoft, false);

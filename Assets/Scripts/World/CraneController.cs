@@ -58,7 +58,7 @@ namespace CatchDoll.World
         public void SetExternalMoveInput(Vector2 move) { _externalMoveInput = Vector2.ClampMagnitude(move, 1f); }
         public void SetInputLocked(bool locked) { _inputLocked = locked; if (locked) _externalMoveInput = _keyboardInput = Vector2.zero; }
 
-        /// <summary>爪是否悬停在收货口上方（收货口方形+1.0m 内禁夹/禁下爪）；收货口已贴左下角，中心 (-17.3,-13.3) 在移动 clamp 内。</summary>
+        /// <summary>爪是否悬停在收货口上方（收货口方形+1.0m 内禁夹/禁下爪）；收货口不穿模贴左下角，中心 (-17.05,-13.05) 在移动 clamp（x≥-18.4、z≥-14.4）内，余 1.35m。</summary>
         public bool IsOverChute => room != null && room.IsInsideChuteExclusion(_posX, _posZ, 1.0f);
         public bool TryStartDrop()
         {
@@ -261,7 +261,7 @@ namespace CatchDoll.World
         private bool AnyDollAboveChute()
         {
             if (room == null) return false;
-            // 等待整块收集区（收货口方形本身，已贴左墙/前侧玻璃：x∈[-21.0,-13.6]、z∈[-17.0,-9.6]，见 GiantDollRoom.IsInsideChuteFootprint）内下落的娃娃：
+            // 等待整块收集区（收货口完整外沿方形：x∈[-21.0,-13.1]、z∈[-17.0,-9.1]；铜框最外沿 3.95m 贴左墙/前侧玻璃，不穿模），见 GiantDollRoom.IsInsideChuteFootprint：
             // 与 CollectAtExit 用的 IsInsideChuteCollectZone 水平范围同步；否则娃娃落在收货口边缘时松爪状态会提前结束、漏等本轮入仓。
             var dolls = room.ActiveDolls;
             for (int i = 0; i < dolls.Count; i++)
