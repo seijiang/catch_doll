@@ -1,5 +1,7 @@
 Shader "CatchDoll/PlushFabric"
 {
+    // 附加灯循环按 URP 14 Forward 路径编写（当前 HighFidelity/Balanced/Performant 渲染器均为 m_RenderingMode=0）。
+    // 如要切到 Forward+，需补 _FORWARD_PLUS 变体并构造 InputData；BuildDelivery 会在渲染器非 Forward 时拒绝构建。
     Properties
     {
         _BaseColor ("织物色调", Color) = (1,1,1,1)

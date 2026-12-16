@@ -16,6 +16,9 @@ namespace CatchDoll.Editor
         public static string StartWindows()
         {
             if (EditorApplication.isPlaying || EditorApplication.isCompiling) return "拒绝构建：请先退出Play并等待编译完成。";
+            // PlushFabric 的附加灯循环按当前 Forward 管线编写；如改到 Forward+/Deferred，先补 shader 再允许构建。
+            foreach (var renderer in new[]{"Assets/Settings/URP-HighFidelity-Renderer.asset","Assets/Settings/URP-Balanced-Renderer.asset","Assets/Settings/URP-Performant-Renderer.asset"})
+                if (File.Exists(renderer) && !File.ReadAllText(renderer).Contains("m_RenderingMode: 0")) return "拒绝构建：PlushFabric 仅支持 Forward，渲染器不是 Forward：" + renderer;
             if (SessionState.GetBool(RunningKey,false) || BuildPipeline.isBuildingPlayer) return "已有构建任务，读取结果文件，不要重复发起。";
             foreach(var name in new[]{"CatchDoll/PlushFabric","CatchDoll/UIHoloFoil"})
             {
@@ -47,6 +50,7 @@ namespace CatchDoll.Editor
                     Directory.CreateDirectory("Builds/Windows/ThirdPartyNotices");
                     File.Copy("Assets/Fonts/Licensed/OFL.txt","Builds/Windows/ThirdPartyNotices/Noto-Sans-OFL.txt",true);
                     if(File.Exists("Assets/Fonts/Licensed/OFL-ZCOOLKuaiLe.txt")) File.Copy("Assets/Fonts/Licensed/OFL-ZCOOLKuaiLe.txt","Builds/Windows/ThirdPartyNotices/ZCOOLKuaiLe-OFL.txt",true);
+                    if(File.Exists("docs/第三方资源与字体许可.md")) File.Copy("docs/第三方资源与字体许可.md","Builds/Windows/ThirdPartyNotices/资源与字体许可.md",true);
                     if(File.Exists("docs/交付说明.md")) File.Copy("docs/交付说明.md","Builds/Windows/使用说明.md",true);
                 }
                 File.WriteAllText(ReportPath,text);Debug.Log(text);

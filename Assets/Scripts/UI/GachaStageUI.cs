@@ -268,7 +268,9 @@ namespace CatchDoll.UI
         private void OnRevealed(HoloCardItem card)
         {
             if (_revealingAll) return;
-            if (!_rareCelebrated && card != null && card.Result != null) CelebrateRare(card);
+            // 只有本批最高品质的稀有卡才占用唯一出货横幅；先翻出的5★不能挡住后续6★。
+            if (!_rareCelebrated && card != null && card.Result != null && card.Result.rarity >= RarityTier.Legend5 && card.Result.rarity >= _max)
+                CelebrateRare(card);
             RefreshFooter();
         }
         public void RevealAllCards()

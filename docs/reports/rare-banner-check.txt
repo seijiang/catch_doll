@@ -1,0 +1,5 @@
+稀有出货横幅修正回归（Play 隔离 HUD，真实 GachaStageUI.OnRevealed via reflection，测试 Result 为合成稀有卡；不改正式存档）
+最高6★时先翻5★不抢横幅=True,随后6★出货=True,再翻5★仍保持6★=True
+最高5★时5★出货=True,同品质不重复=True
+PASS=True
+说明：同时验证了100连全量/排序/一次结算/TMP溢出0回归通过；随后以反射注入的合成结果验证“最高品质优先”分支，属于逻辑回归，不是运行画面审美判断。
