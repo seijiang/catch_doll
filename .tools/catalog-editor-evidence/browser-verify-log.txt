@@ -1,17 +1,21 @@
-﻿通过 本地服务器（临时副本）启动成功：http://127.0.0.1:56447/
+﻿通过 本地服务器（临时副本）启动成功：http://127.0.0.1:49425/
 
 == file:// 离线文件模式 ==
 通过 徽标显示离线文件模式
 通过 离线模式「保存回工程」禁用
 通过 初始校验状态=通过
-通过 ExpectedFullClearBase 显示 ¥166,153,232
+通过 ExpectedFullClearBase 显示 ¥166,153,129
 通过 1亿+全升级成本 显示 ¥139,504,887
 通过 1.15× 需求显示 160,430,620.05
-通过 余量显示 +¥5,722,612
+通过 余量显示 +¥5,722,509
 通过 比值 1.1910 且提示满足
 通过 表格渲染 48 行
-通过 价格带表 4 行
+通过 编辑表 10 列且已移除「档内位置」列（固定价值）
+通过 固定价值区间表 4 行
 通过 升级成本表 6 行
+通过 固定价值区间显示 3★[4,660,10,204] / 4★[25,250,51,738] / 5★[141,423,290,803] / 6★[1,049,348,2,419,948]
+通过 严格星级区间缝隙校验显示通过
+通过 价格带说明已改为固定价值口径（不再提成色/抖动）
 通过 三形态（普通/优质/稀有）期望与占比展示
 通过 编辑表格展示 i301 完整描述
 
@@ -26,17 +30,17 @@
 通过 错误列表包含「缺少描述 desc」
 通过 问题字段标红（invalid）
 通过 恢复描述后校验重新通过
-通过 i301 涨价到 20000 触发价格带重叠
-通过 价格带表标出重叠
-通过 把 3★ 最低价改为档顶后校验通过且档内位置=100.0%
-通过 恢复 i301 基础价后档内位置=0.0%
+通过 i301 固定价值改为 30000 触发价格带重叠
+通过 固定价值区间表标出重叠
+通过 把 i301 固定价值改为 3★ 上限后校验通过且区间实时更新为 [5,045, 10,204]
+通过 恢复 i301 固定价值后区间回到 [4,660, 10,204]
 
 == 导出 JSON / CSV 下载 ==
 通过 页面恢复后的目录与工程 catalog.json 逐字一致
 通过 导出 JSON 下载内容与工程 catalog.json 逐字一致
 通过 导出 JSON 有 toast 反馈
 通过 导出 CSV：UTF-8 BOM、表头正确、49 行（表头+48 件）
-通过 导出 CSV 首行包含 i301 与完整描述
+通过 导出 CSV 首行包含 i301 固定价值 4660 与完整描述
 通过 修改名称后导出 JSON 反映当前编辑内容
 通过 编辑后显示「有未保存修改」
 
@@ -49,13 +53,13 @@
 == 本地服务器模式：保存回工程（临时副本）==
 通过 徽标显示本地服务器模式
 通过 服务器模式且校验通过时「保存回工程」可用
-通过 服务器模式载入的目录经济值一致
+通过 服务器模式载入的目录经济值一致（¥166,153,129）
 通过 修改后出现未保存标记
 通过 写回成功后未保存标记消失
 通过 写回的工程 catalog.json（临时副本）内容与格式正确（逐字）
 通过 写回同时同步 tools/catalog-editor/catalog.json 镜像
 通过 写回同时同步离线内嵌 catalog-data.js
-服务器日志（片段）：已从 C:\Users\xuchaijun\AppData\Local\Temp\catalog-editor-verify-v49bjO\project-catalog.json 同步 catalog.json / catalog-data.js | 午夜玻璃珍品店 · 藏品配表工坊：http://127.0.0.1:56447/ | 写回目标：C:\Users\xuchaijun\AppData\Local\Temp\catalog-editor-verify-v49bjO\project-catalog.json 
+服务器日志（片段）：已从 C:\Users\xuchaijun\AppData\Local\Temp\catalog-editor-verify-TGnSWo\project-catalog.json 同步 catalog.json / catalog-data.js | 午夜玻璃珍品店 · 藏品配表工坊：http://127.0.0.1:49425/ | 写回目标：C:\Users\xuchaijun\AppData\Local\Temp\catalog-editor-verify-TGnSWo\project-catalog.json 
 通过 刷新页面后服务器返回的 catalog.json 保留写回内容
 通过 写回并刷新后校验仍通过
 通过 服务端拒绝非法目录（400 + 错误列表）
@@ -66,4 +70,4 @@
 通过 验证过程未改动真实工程 Assets/Resources/Catalog/catalog.json
 通过 验证过程未改动 tools/catalog-editor/catalog.json 镜像
 
-汇总：通过 54，失败 0；截图目录：D:\Own\unity_project\catch_doll\.tools\catalog-editor-evidence\screenshots
+汇总：通过 58，失败 0；截图目录：D:\Own\unity_project\catch_doll\.tools\catalog-editor-evidence\screenshots

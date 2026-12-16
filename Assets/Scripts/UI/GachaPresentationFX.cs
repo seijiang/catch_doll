@@ -8,6 +8,7 @@ namespace CatchDoll.UI
     /// <summary>
     /// 可爱简约·奶油草莓的抽卡动效层：开启光柱（beam ~0.70s）、爆娃冲击波、出货柔光/圆环、
     /// 翻牌星屑/彩纸与花瓣雨。只负责显示，不参与结算，也不消耗抽卡随机序列。
+    /// 所有强度/颜色/圆环/粒子/花瓣/轻震都只按星级（3★–6★）决定；dollTier 参数仅为兼容保留并忽略（形态不再影响表现）。
     /// 色板：草莓红/蜜桃/薄荷/奶黄/奶油白，去掉墨绿/黄铜/酒红。
     /// </summary>
     public class GachaPresentationFX : MonoBehaviour
@@ -39,31 +40,29 @@ namespace CatchDoll.UI
             _layer = GalleryUI.Node(root, "BurstFeedback"); GalleryUI.Stretch(_layer);
         }
 
-        /// <summary>爆娃拆启：大冲击波 + 星屑彩纸。</summary>
-        public void Burst(RarityTier rarity) { Emit(rarity, 0, 0, new Vector2(0f, 20f)); }
-        public void Burst(RarityTier rarity, int dollTier) { Emit(rarity, Mathf.Clamp(dollTier, 0, 2), 0, new Vector2(0f, 20f)); }
+        /// <summary>爆娃拆启：大冲击波 + 星屑彩纸（只按星级；dollTier 兼容保留、忽略）。</summary>
+        public void Burst(RarityTier rarity) { Emit(rarity, 0, new Vector2(0f, 20f)); }
+        public void Burst(RarityTier rarity, int dollTier) { Emit(rarity, 0, new Vector2(0f, 20f)); }
 
-        /// <summary>稀有出货庆祝：柔和闪光 + 圆环 + 星屑 + 花瓣雨（默认从屏幕中部散开）。</summary>
-        public void Celebrate(RarityTier rarity) { Emit(rarity, 0, 2, new Vector2(0f, 20f)); }
-        public void Celebrate(RarityTier rarity, int dollTier) { Emit(rarity, Mathf.Clamp(dollTier, 0, 2), 2, new Vector2(0f, 20f)); }
+        /// <summary>稀有出货庆祝：柔和闪光 + 圆环 + 星屑 + 花瓣雨（默认从屏幕中部散开）；只按星级。</summary>
+        public void Celebrate(RarityTier rarity) { Emit(rarity, 2, new Vector2(0f, 20f)); }
+        public void Celebrate(RarityTier rarity, int dollTier) { Emit(rarity, 2, new Vector2(0f, 20f)); }
         /// <summary>在指定舞台坐标（卡片位置）庆祝。</summary>
-        public void Celebrate(RarityTier rarity, int dollTier, Vector2 origin) { Emit(rarity, Mathf.Clamp(dollTier, 0, 2), 2, origin); }
+        public void Celebrate(RarityTier rarity, int dollTier, Vector2 origin) { Emit(rarity, 2, origin); }
 
-        /// <summary>单张翻牌落定：按星级 + 形态给一小簇星屑/光环；5★/6★ 与高形态附带轻震。</summary>
-        public void Reveal(RarityTier rarity, int dollTier) { Emit(rarity, Mathf.Clamp(dollTier, 0, 2), 1, new Vector2(0f, 20f)); }
+        /// <summary>单张翻牌落定：只按星级给星屑/光环；5★/6★ 附带轻震（形态不再加成）。</summary>
+        public void Reveal(RarityTier rarity, int dollTier) { Emit(rarity, 1, new Vector2(0f, 20f)); }
         /// <summary>在指定舞台坐标（卡片位置）翻牌爆破。</summary>
-        public void Reveal(RarityTier rarity, int dollTier, Vector2 origin) { Emit(rarity, Mathf.Clamp(dollTier, 0, 2), 1, origin); }
+        public void Reveal(RarityTier rarity, int dollTier, Vector2 origin) { Emit(rarity, 1, origin); }
 
-        /// <summary>十连/百连进入结果前：中心竖向光柱 + 光晕 + 星屑上升（约 0.70s），随后卡片从中心飞入。</summary>
+        /// <summary>十连/百连进入结果前：中心竖向光柱 + 光晕 + 星屑上升（约 0.70s），随后卡片从中心飞入；只按星级。</summary>
         public void PlayBeam(RarityTier rarity, int dollTier)
         {
             if (_layer == null) return;
             float power = Mathf.Clamp01(((int)rarity - 2) / 4f); // 3★→0.25 … 6★→1
-            float form = dollTier == 2 ? 1f : dollTier == 1 ? 0.45f : 0f;
             Color accent = GachaVisualStyle.Accent(rarity);
-            Color formGlow = GachaVisualStyle.FormGlow(dollTier);
             _beamMain = Color.Lerp(accent, GachaVisualStyle.StrawberryLight, 0.25f);
-            _beamAccent = Color.Lerp(formGlow, GachaVisualStyle.Butter, 0.35f);
+            _beamAccent = Color.Lerp(accent, GachaVisualStyle.Butter, 0.35f);
             _beamTime = BeamDuration;
             _beamEmitTimer = 0f;
 
@@ -85,8 +84,8 @@ namespace CatchDoll.UI
             var ring = Make("BeamRing", GachaVisualStyle.Ring, GachaVisualStyle.A(_beamAccent, 0.85f), new Vector2(0f, burstY));
             ring.kind = 1; ring.life = 0.62f; ring.delay = 0.40f; ring.startSize = 60f; ring.endSize = 560f + power * 160f;
 
-            // 初始星屑。
-            for (int i = 0; i < 12 + Mathf.RoundToInt(power * 6f + form * 4f); i++)
+            // 初始星屑（只按星级）。
+            for (int i = 0; i < 12 + Mathf.RoundToInt(power * 6f); i++)
             {
                 float x = Range(-220f, 220f), y = Range(-520f, -360f);
                 SpawnRisingSpark(new Vector2(x, y), false);
@@ -109,40 +108,39 @@ namespace CatchDoll.UI
 
         private float Range(float a, float b) { return Mathf.Lerp(a, b, (float)_random.NextDouble()); }
 
-        private void Emit(RarityTier rarity, int dollTier, int mode, Vector2 origin)
+        /// <summary>只按星级出特效：mode 0 爆娃 / 1 翻牌落定 / 2 稀有庆祝。形态不参与任何强度/颜色/粒子/轻震计算。</summary>
+        private void Emit(RarityTier rarity, int mode, Vector2 origin)
         {
             if (_layer == null) return;
             if (_bits.Count > 260) return; // 百连错峰翻牌时兜底，避免瞬间叠太多图元。
             Color accent = GachaVisualStyle.Accent(rarity);
-            Color formAccent = GachaVisualStyle.FormAccent(dollTier);
-            Color formGlow = GachaVisualStyle.FormGlow(dollTier);
             float power = Mathf.Clamp01(((int)rarity - 2) / 4f); // 3★→0.25 … 6★→1
-            float form = dollTier == 2 ? 1f : dollTier == 1 ? 0.5f : 0f;
             bool burst = mode == 0, celebrate = mode == 2;
+            bool topTier = rarity >= RarityTier.Legend5;
 
             float flashStart = burst ? 170f : celebrate ? 130f : 90f;
-            float flashEnd = burst ? 560f + power * 160f : celebrate ? 420f + power * 120f : 250f + power * 120f + form * 60f;
+            float flashEnd = burst ? 560f + power * 160f : celebrate ? 420f + power * 120f : 250f + power * 120f;
             var flash = Make("Flash", GachaVisualStyle.Disc, GachaVisualStyle.A(Color.Lerp(accent, GachaVisualStyle.Butter, 0.25f), burst ? 0.34f : 0.24f), origin);
             flash.kind = 2; flash.life = burst ? 0.36f : celebrate ? 0.28f : 0.2f; flash.startSize = flashStart; flash.endSize = flashEnd;
 
             int rings;
-            if (burst) rings = Mathf.Clamp((int)rarity - 2, 1, 4) + (dollTier == 2 ? 1 : 0);
-            else if (celebrate) rings = Mathf.Clamp((int)rarity - 3, 1, 3) + (dollTier == 2 ? 1 : 0);
-            else rings = (rarity >= RarityTier.Legend5 ? 2 : (dollTier >= 1 ? 1 : 0)) + (dollTier == 2 ? 1 : 0);
+            if (burst) rings = Mathf.Clamp((int)rarity - 2, 1, 4);
+            else if (celebrate) rings = Mathf.Clamp((int)rarity - 3, 1, 3);
+            else rings = rarity == RarityTier.Mythic6 ? 3 : (rarity >= RarityTier.Legend5 ? 2 : 0);
             for (int i = 0; i < rings; i++)
             {
-                Color ringColor = i == 0 ? accent : (dollTier >= 1 ? formGlow : GachaVisualStyle.Butter);
+                Color ringColor = i == 0 ? accent : (i % 2 == 1 ? GachaVisualStyle.Butter : GachaVisualStyle.StrawberryLight);
                 var bit = Make("Shockwave", GachaVisualStyle.Ring, ringColor, origin);
-                bit.kind = 1; bit.life = 0.4f + i * 0.07f + form * 0.05f;
+                bit.kind = 1; bit.life = 0.4f + i * 0.07f;
                 bit.startSize = burst ? 44f : 36f;
-                bit.endSize = burst ? 600f + power * 120f + i * 90f + form * 60f : celebrate ? 420f + power * 120f + i * 70f : 150f + power * 120f + form * 60f + i * 50f;
+                bit.endSize = burst ? 600f + power * 120f + i * 90f : celebrate ? 420f + power * 120f + i * 70f : 150f + power * 120f + i * 50f;
             }
 
-            // 星屑 + 彩纸条 + 花瓣：紫/粉/奶黄/薄荷/奶油。
+            // 星屑 + 彩纸条 + 花瓣：紫/粉/奶黄/薄荷/奶油（密度只按星级）。
             int count;
-            if (burst) count = 20 + Mathf.Clamp((int)rarity - 3, 0, 3) * 5 + (dollTier >= 2 ? 8 : dollTier == 1 ? 4 : 0);
-            else if (celebrate) count = 36 + Mathf.Clamp((int)rarity - 3, 0, 3) * 10 + (dollTier >= 1 ? 10 : 0);
-            else count = 5 + Mathf.Clamp((int)rarity - 3, 0, 3) * 3 + (dollTier >= 2 ? 5 : dollTier == 1 ? 2 : 0);
+            if (burst) count = 20 + Mathf.Clamp((int)rarity - 3, 0, 3) * 5;
+            else if (celebrate) count = 36 + Mathf.Clamp((int)rarity - 3, 0, 3) * 10;
+            else count = 5 + Mathf.Clamp((int)rarity - 3, 0, 3) * 3;
             for (int i = 0; i < count; i++)
             {
                 bool star = i % 3 != 1;
@@ -152,15 +150,15 @@ namespace CatchDoll.UI
                     case 0: tint = accent; break;
                     case 1: tint = GachaVisualStyle.Peach; break;
                     case 2: tint = GachaVisualStyle.Butter; break;
-                    case 3: tint = dollTier >= 1 ? formGlow : GachaVisualStyle.StrawberryLight; break;
+                    case 3: tint = GachaVisualStyle.StrawberryLight; break;
                     case 4: tint = GachaVisualStyle.CreamWhite; break;
                     case 5: tint = accent; break;
-                    default: tint = dollTier >= 2 ? GachaVisualStyle.Strawberry : GachaVisualStyle.Mint; break;
+                    default: tint = GachaVisualStyle.Mint; break;
                 }
                 var bit = Make(star ? "StarDust" : "Confetti", star ? GachaVisualStyle.Star : GachaVisualStyle.Capsule, tint, origin);
                 bit.kind = 0;
                 float angle = Range(0f, Mathf.PI * 2f);
-                float speed = burst ? Range(150f, 520f) : celebrate ? Range(110f, 420f) : Range(60f, 260f + form * 70f);
+                float speed = burst ? Range(150f, 520f) : celebrate ? Range(110f, 420f) : Range(60f, 260f + power * 60f);
                 bit.velocity = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * speed + Vector2.up * (burst ? 80f : 50f);
                 bit.rotation = Range(0f, 360f); bit.spin = Range(-260f, 260f);
                 bit.life = burst ? Range(0.45f, 0.85f) : celebrate ? Range(0.5f, 1.0f) : Range(0.3f, 0.55f);
@@ -171,44 +169,35 @@ namespace CatchDoll.UI
                 else bit.image.rectTransform.sizeDelta = new Vector2(Range(5f, 8f) * scale, Range(10f, 16f) * scale);
             }
 
-            // 花瓣雨：高星/高形态更密；庆祝时从屏幕顶部飘落。
+            // 花瓣雨：高星更密；庆祝时从屏幕顶部飘落（只按星级）。
             if (celebrate)
             {
-                int petals = 10 + Mathf.Clamp((int)rarity - 3, 0, 3) * 4 + (dollTier >= 1 ? 6 : 0);
+                int petals = 10 + Mathf.Clamp((int)rarity - 3, 0, 3) * 4;
                 PetalRain(petals);
             }
-            else if (burst && (rarity >= RarityTier.Legend5 || dollTier >= 1))
+            else if (burst && topTier)
             {
-                PetalRain(6 + (dollTier >= 2 ? 4 : 2));
+                PetalRain(6 + (rarity == RarityTier.Mythic6 ? 4 : 2));
             }
 
-            // 轻震：5★/6★ 最强；高形态略加强；2★ 形态单独也有轻微震感。
+            // 轻震只按星级：6★ 最强、5★ 次之；3★/4★ 不震（形态不再加成）。
             float shakeTime = 0f, shakeStrength = 0f;
             if (burst)
             {
                 if (rarity == RarityTier.Mythic6) { shakeTime = 0.22f; shakeStrength = 4.2f; }
                 else if (rarity == RarityTier.Legend5) { shakeTime = 0.16f; shakeStrength = 2.8f; }
-                else if (dollTier == 2) { shakeTime = 0.12f; shakeStrength = 2.0f; }
-                else if (dollTier == 1) { shakeTime = 0.08f; shakeStrength = 1.3f; }
             }
             else if (celebrate)
             {
                 if (rarity == RarityTier.Mythic6) { shakeTime = 0.14f; shakeStrength = 2.4f; }
                 else if (rarity == RarityTier.Legend5) { shakeTime = 0.10f; shakeStrength = 1.7f; }
-                else if (dollTier == 2) { shakeTime = 0.10f; shakeStrength = 1.5f; }
             }
             else
             {
                 if (rarity == RarityTier.Mythic6) { shakeTime = 0.16f; shakeStrength = 3.0f; }
                 else if (rarity == RarityTier.Legend5) { shakeTime = 0.10f; shakeStrength = 1.9f; }
-                else if (dollTier == 2) { shakeTime = 0.08f; shakeStrength = 1.4f; }
             }
-            if (shakeTime > 0f)
-            {
-                if (dollTier == 2) { shakeTime *= 1.15f; shakeStrength *= 1.15f; }
-                else if (dollTier == 1) { shakeStrength *= 1.07f; }
-                StartShake(shakeTime, shakeStrength);
-            }
+            if (shakeTime > 0f) StartShake(shakeTime, shakeStrength);
         }
 
         private void PetalRain(int count)

@@ -14,7 +14,7 @@
     <div class="brand-mark" aria-hidden="true">珍</div>
     <div class="brand-text">
       <h1>午夜玻璃珍品店 · 藏品配表工坊</h1>
-      <p class="brand-sub">Assets/Resources/Catalog/catalog.json · 48 件藏品 · 三形态 / 严格星级价格带 / 期望全抓完校验</p>
+      <p class="brand-sub">Assets/Resources/Catalog/catalog.json · 48 件藏品 · 固定物品价值 / 三形态星数下限 / 期望全抓完校验</p>
     </div>
   </div>
   <div class="top-actions">
@@ -56,12 +56,12 @@
     <article class="panel">
       <header class="panel-head">
         <h2>价格带与形态期望</h2>
-        <span class="panel-note">带内位置 = 0.55×物品档内位置 + 0.35×成色归一 + 0.10×行情抖动归一；valueMult 在带外整体相乘</span>
+        <span class="panel-note">固定价值：同一物品在任何形态/批次/开卡下同价；卡片面价 = round(basePrice × valueMult)；成色/行情抖动已移除</span>
       </header>
       <div class="table-scroll">
         <table class="mini-table" id="bandTable">
           <thead>
-            <tr><th scope="col">星级</th><th scope="col">物品数</th><th scope="col">价格带（basePrice 最小–最大）</th><th scope="col">期望单件面价</th><th scope="col">缝隙校验</th></tr>
+            <tr><th scope="col">星级</th><th scope="col">物品数</th><th scope="col">固定价值区间（basePrice 最小–最大）</th><th scope="col">期望单件面价</th><th scope="col">缝隙校验</th></tr>
           </thead>
           <tbody id="bandBody"><tr><td colspan="5">—</td></tr></tbody>
         </table>
@@ -119,12 +119,11 @@
             <th scope="col">星级</th>
             <th scope="col">名称</th>
             <th scope="col">类别</th>
-            <th scope="col">基础价</th>
+            <th scope="col">固定价值 basePrice</th>
             <th scope="col">描述（desc）</th>
             <th scope="col">Glyph</th>
             <th scope="col">主色 accent</th>
             <th scope="col">副色 sub</th>
-            <th scope="col">档内位置</th>
           </tr>
         </thead>
         <tbody id="itemRows"></tbody>

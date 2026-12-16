@@ -514,7 +514,7 @@ namespace CatchDoll.Data
             foreach (var r in results)
             {
                 critApplied |= r.isCrit;
-                // 暴击改为「整批加价」：卡片面价保持严格价格带值，触发时只在本批总额外再加一份等同面价的金额。
+                // 暴击改为「整批加价」：卡片面价保持固定价值（round(basePrice × valueMult)），触发时只在本批总额外再加一份等同面价的金额。
                 r.finalPrice = r.baseRolledPrice;
                 r.critBonus = r.isCrit ? r.finalPrice : 0L;
                 earned = AddMoney(earned, r.finalPrice);

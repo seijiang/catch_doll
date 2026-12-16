@@ -94,17 +94,20 @@ class Program
             Check(CollectibleDatabase.ValidateCatalogJson(noDesc).Contains("缺少描述 desc"),"未发现空描述");
             Check(CollectibleDatabase.ValidateCatalogJson(baseline.Replace("\"glyph\": \"cassette\"","\"glyph\": \"\"")).Contains("缺少 glyph"),"未发现缺字");
             Check(CollectibleDatabase.ValidateCatalogJson(baseline.Replace("\"rarity\": 3","\"rarity\": 7")).Contains("星级 7 越界"),"未发现星级越界");
-            Check(CollectibleDatabase.ValidateCatalogJson(baseline.Replace("\"basePrice\": 3360","\"basePrice\": 20000")).Contains("价格带重叠"),"未发现价格带重叠");
+            Check(CollectibleDatabase.ValidateCatalogJson(baseline.Replace("\"basePrice\": 4660","\"basePrice\": 25250")).Contains("价格带重叠"),"未发现价格带重叠");
             Check(CollectibleDatabase.ValidateCatalogJson(baseline.Replace("\"accent\": \"#6FA8A0\"","\"accent\": \"不是颜色\"")).Contains("无法解析"),"未发现非法颜色");
             Check(CollectibleDatabase.ValidateCatalogJson("{}").Length>0,"缺少 items 应报错");
             Check(CollectibleDatabase.ValidateCatalogJson("{bad json").Contains("解析失败"),"坏 JSON 应报错");
         });
-        Test("严格星级价格带互不重叠且任何售价倍率下不越档",()=> {
+        Test("固定价值严格星级价格带不重叠且任意售价倍率不越档",()=> {
             long[] lo=new long[7],hi=new long[7];
+            long[] expectLo={0,0,0,4660,25250,141423,1049348};
+            long[] expectHi={0,0,0,10204,51738,290803,2419948};
             for(int r=3;r<=6;r++)
             {
                 CollectibleDatabase.GetPriceBand((RarityTier)r,out lo[r],out hi[r]);
-                Check(lo[r]>0 && hi[r]>=lo[r],$"{r}★ 价格带无效");
+                Check(lo[r]>0 && hi[r]>=lo[r],$"{r}★ 固定价值区间无效");
+                Check(lo[r]==expectLo[r]&&hi[r]==expectHi[r],$"{r}★ 固定价值区间应为 [{expectLo[r]},{expectHi[r]}]，实际 [{lo[r]},{hi[r]}]");
                 if(r<6) { CollectibleDatabase.GetPriceBand((RarityTier)(r+1),out long nlo,out _); Check(hi[r]<nlo,$"{r}★ 上限 {hi[r]} 应严格小于 {r+1}★ 下限 {nlo}"); }
             }
             double[] mults={0.01,0.5,1.0,1.26,2.0,4.9,100.0};
@@ -114,15 +117,65 @@ class Program
                     long a=(long)Math.Round(hi[r]*vm), b=(long)Math.Round(lo[r+1]*vm);
                     Check(a<b,$"valueMult={vm} 时 {r}★ 最高价 {a} 应小于 {r+1}★ 最低价 {b}");
                 }
-            // 极值组合枚举：每个物品 × 成色 × 抖动端点，价格必须在本档带内且不越档。
+            // 固定价值语义：每个物品的旧签名 ComputeBandPrice 不再受成色/抖动影响；面价 = round(basePrice × valueMult)。
+            Check(CollectibleDatabase.NeutralCondition!=null&&CollectibleDatabase.NeutralCondition.id=="fixed"&&CollectibleDatabase.NeutralCondition.label=="","成色应为中性占位（id=fixed、label 为空）");
             foreach(var it in CollectibleDatabase.AllItems)
-                foreach(var c in CollectibleDatabase.Conditions)
-                    foreach(float j in new[]{(float)CollectibleDatabase.JitterMin,(float)CollectibleDatabase.JitterMax})
-                        foreach(float vm in new[]{1f,1.26f,4.9f})
-                        {
-                            long p=(long)Math.Round(CollectibleDatabase.ComputeBandPrice(it,c,j,vm));
-                            Check(p>=(long)Math.Round(lo[(int)it.rarity]*vm)&&p<=(long)Math.Round(hi[(int)it.rarity]*vm),$"{it.id} 价格 {p} 越出 {it.rarity} 价格带");
-                        }
+                foreach(float j in new[]{0.92f,1.12f})
+                    foreach(float vm in new[]{1f,1.26f,4.9f})
+                    {
+                        long expected=(long)Math.Round(it.basePrice*(double)vm);
+                        double p=CollectibleDatabase.ComputeBandPrice(it,CollectibleDatabase.NeutralCondition,j,vm);
+                        long roundedP=(long)Math.Round(p);
+                        Check(roundedP==expected,$"{it.id} 固定价错误：{p} 应为 {expected}");
+                        long loP=(long)Math.Round(lo[(int)it.rarity]*(double)vm), hiP=(long)Math.Round(hi[(int)it.rarity]*(double)vm);
+                        Check(roundedP>=loP&&roundedP<=hiP,$"{it.id} 价格 {roundedP} 越出 {it.rarity} 区间 [{loP},{hiP}]");
+                        Check((long)Math.Round(CollectibleDatabase.ComputeFixedPrice(it,vm))==expected,$"{it.id} ComputeFixedPrice 不一致");
+                    }
+        });
+        Test("同物品固定价值：重复 RollItem 价格恒定（含 valueMult、形态、批次）",()=> {
+            float[] mults={1f,1.26f,2.5f,4.9f};
+            for(int i=0;i<60;i++)
+            {
+                int tier=i%3;
+                URandom.InitState(700+i);
+                var a=CollectibleDatabase.RollItem(0f,1f,null,tier);
+                URandom.InitState(700+i);
+                var b=CollectibleDatabase.RollItem(0f,1f,null,tier);
+                Check(a.item.id==b.item.id&&a.baseRolledPrice==b.baseRolledPrice,"同种子重抽应完全一致");
+                Check(a.condition==CollectibleDatabase.NeutralCondition&&a.critBonus==0,"RollItem 应返回中性成色占位且不预先加价");
+                Check(a.finalPrice==(long)Math.Round(a.item.basePrice*(double)1f),$"{a.item.id} 面价应等于固定价值");
+            }
+            var seen=new Dictionary<string,HashSet<long>>();
+            var condIds=new HashSet<string>();
+            foreach(float vm in mults)
+            {
+                URandom.InitState(1000+(int)(vm*100));
+                for(int i=0;i<60*400;i++)
+                {
+                    int tier=i%3;
+                    var p=CollectibleDatabase.RollItem(0f,vm,null,tier);
+                    long expected=(long)Math.Round(p.item.basePrice*(double)vm);
+                    Check(p.finalPrice==expected&&p.baseRolledPrice==expected,$"{p.item.id} vm={vm} 抽卡价 {p.finalPrice} 应为固定 {expected}");
+                    Check(p.critBonus==0,"RollItem 不应产生加价");
+                    Check(p.condition!=null&&p.condition.id=="fixed"&&p.condition.label=="","成色应为中性占位且不随抽卡变化");
+                    Check((int)p.rarity>=3+tier,$"tier {tier} 抽到低于下限的 {p.rarity}");
+                    condIds.Add(p.condition.id);
+                    string key=p.item.id+"@"+vm;
+                    if(!seen.TryGetValue(key,out var set)){set=new HashSet<long>();seen[key]=set;}
+                    set.Add(p.finalPrice);
+                }
+            }
+            Check(condIds.Count==1&&condIds.Contains("fixed"),"成色随机已移除，应只有中性占位一种 id");
+            Check(seen.Count==CollectibleDatabase.AllItems.Count*mults.Length,$"固定价值样本应覆盖全部 48 件 × 4 个倍率，实际 {seen.Count} 组");
+            foreach(var kv in seen)Check(kv.Value.Count==1,$"{kv.Key} 出现多个价格：{string.Join(",",kv.Value)}");
+            // 直接验证：同一物品在所有倍率下只对应唯一固定面价。
+            foreach(var it in CollectibleDatabase.AllItems)
+                foreach(float vm in mults)
+                {
+                    long expected=(long)Math.Round(it.basePrice*(double)vm);
+                    string key=it.id+"@"+vm;
+                    Check(seen.ContainsKey(key)&&seen[key].Contains(expected),$"{it.id}@{vm} 未观测到固定价 {expected}");
+                }
         });
         Test("抽卡定价落在本档且同倍率下高星必高于低星",()=> {
             long[] minSeen=new long[7],maxSeen=new long[7];
@@ -160,16 +213,18 @@ class Program
             }
             Check(max3<min4&&max5<min6,$"4.9 倍率下分档被破坏：3★max={max3},4★min={min4},5★max={max5},6★min={min6}");
         });
-        Test("形态只决定星级下限，不改变价格/成色/权重",()=> {
+        Test("形态只决定星级下限，不改变固定价值/权重/成色占位",()=> {
             for(int seed=1;seed<=60;seed++)
             {
                 URandom.InitState(seed); var a=CollectibleDatabase.RollItem(1.3f,1.5f,RarityTier.Legend5,0);
                 URandom.InitState(seed); var b=CollectibleDatabase.RollItem(1.3f,1.5f,RarityTier.Legend5,2);
                 Check(a.rarity==b.rarity&&a.item.id==b.item.id&&a.condition.id==b.condition.id&&a.baseRolledPrice==b.baseRolledPrice,$"seed {seed} 形态改变了价格/成色/物品");
+                Check(a.baseRolledPrice==(long)Math.Round(a.item.basePrice*1.5),$"seed {seed} 形态影响了固定价值倍率结果");
+                Check(a.condition==CollectibleDatabase.NeutralCondition&&b.condition==CollectibleDatabase.NeutralCondition,"RollItem 成色应恒为中性占位");
                 Check(a.dollTier==0&&b.dollTier==2,"dollTier 未保留");
                 URandom.InitState(seed); var c=CollectibleDatabase.RollItem(0.7f,1.2f,RarityTier.Epic4,0);
                 URandom.InitState(seed); var d=CollectibleDatabase.RollItem(0.7f,1.2f,RarityTier.Epic4,1);
-                Check(c.rarity==d.rarity&&c.item.id==d.item.id&&c.baseRolledPrice==d.baseRolledPrice,$"seed {seed} 优质形态改变了价格/成色/物品");
+                Check(c.rarity==d.rarity&&c.item.id==d.item.id&&c.baseRolledPrice==d.baseRolledPrice,$"seed {seed} 优质形态改变了价格/物品");
             }
             URandom.InitState(11);
             for(int i=0;i<600;i++)
@@ -179,19 +234,19 @@ class Program
                 var r2=CollectibleDatabase.RollItem(0f,1f,null,2); Check((int)r2.rarity>=5,"稀有形态星级低于 5");
             }
         });
-        Test("期望全抓完与全升级成本满足 1.15 余量（独立公式复核）",()=> {
+        Test("期望全抓完与全升级成本满足 1.15 余量（固定价值口径独立复核）",()=> {
             string err=GameStore.ValidateEconomy();
             Check(err=="",err);
             long efc=CollectibleDatabase.ExpectedFullClearBase();
             double exact=CollectibleDatabase.ExpectedFullClearValue();
             long cost=GameStore.TotalUpgradeCost();
             Check(cost==39504887L,"升级总成本固定值应为 39,504,887，实际 "+cost);
+            Check(efc==166153129L,"ExpectedFullClearBase 固定价值口径应为 166,153,129，实际 "+efc);
             Check(efc==(long)Math.Round(exact),"ExpectedFullClearBase 取整不一致");
             Check(efc>=1.15*(CollectibleDatabase.GoalMoney+cost)-1e-6,$"余量不足：{efc} < 1.15×({CollectibleDatabase.GoalMoney}+{cost})");
+            Check(Math.Abs(GameStore.FullClearCoverageRatio()-1.19102)<0.00001,$"覆盖比值应约 1.19102，实际 {GameStore.FullClearCoverageRatio():F6}");
             Check(Math.Abs(GameStore.FullClearCoverageRatio()-exact/(CollectibleDatabase.GoalMoney+cost))<1e-12,"覆盖比值计算不一致");
-            // 用公开数据独立重算期望，不复用 Expected* 方法。
-            double cmin=CollectibleDatabase.Conditions.Min(c=>c.multiplier),cmax=CollectibleDatabase.Conditions.Max(c=>c.multiplier);
-            double ecn=CollectibleDatabase.Conditions.Sum(c=>(double)c.weight*(c.multiplier-cmin)/(cmax-cmin))/CollectibleDatabase.Conditions.Sum(c=>c.weight);
+            // 用公开数据独立重算固定价值期望，不复用 Expected* 方法：EFC = 1800 × Σ(形态占比 × 形态内星级权重池的固定价值均值)。
             double perDoll=0,formWeights=0;
             for(int f=0;f<CollectibleDatabase.Forms.Length;f++)
             {
@@ -202,16 +257,19 @@ class Program
                     if(r<floor)continue;
                     double w=CollectibleDatabase.Rarities[(RarityTier)r].baseWeight;
                     var list=CollectibleDatabase.AllItems.Where(it=>(int)it.rarity==r).ToList();
-                    double blo=list.Min(it=>it.basePrice),bhi=list.Max(it=>it.basePrice);
-                    double epos=bhi>blo?list.Average(it=>(it.basePrice-blo)/(bhi-blo)):0.5;
-                    double price=blo+(bhi-blo)*(0.55*epos+0.35*ecn+0.10*0.5);
-                    num+=w*price;den+=w;
+                    double avg=list.Average(it=>(double)it.basePrice);
+                    num+=w*avg;den+=w;
                 }
                 perDoll+=fw*(num/den);formWeights+=fw;
             }
             double refValue=perDoll/formWeights*CollectibleDatabase.InitialDollCount;
-            Check(Math.Abs(refValue-exact)<1.0,$"EFC 与独立重算差异过大：{exact:F4} vs {refValue:F4}");
+            Check(Math.Abs(refValue-exact)<1e-6,$"EFC 与独立重算差异过大：{exact:F4} vs {refValue:F4}");
+            // 每星固定价值均值（供报告与回归固定）。
+            double[] meanExpect={0,0,0,7252.333333333333,38019.166666666664,213674.66666666666,1686523.0};
+            for(int r=3;r<=6;r++)
+                Check(Math.Abs(CollectibleDatabase.ExpectedBasePriceForRarity((RarityTier)r)-meanExpect[r])<0.0001,$"{r}★ 固定价值均值应为 {meanExpect[r]}");
             Console.WriteLine($"经济数值：ExpectedFullClearBase={efc:N0}（精确 {exact:F2}）｜全升级成本={cost:N0}｜1亿+成本={CollectibleDatabase.GoalMoney+cost:N0}｜1.15×={1.15*(CollectibleDatabase.GoalMoney+cost):N2}｜比值={GameStore.FullClearCoverageRatio():F4}");
+            Console.WriteLine($"固定价值区间：3★[{4660:N0},{10204:N0}] 4★[{25250:N0},{51738:N0}] 5★[{141423:N0},{290803:N0}] 6★[{1049348:N0},{2419948:N0}]；形态单件期望 普通={CollectibleDatabase.ExpectedBasePriceForForm(0):F2} 优质={CollectibleDatabase.ExpectedBasePriceForForm(1):F2} 稀有={CollectibleDatabase.ExpectedBasePriceForForm(2):F2}");
         });
         Test("暴击改为整批加价：面价不变、earned 含加价、bestPrice 记面价",()=> {
             var s=Fresh(44);s.State.money=100000000;for(int i=0;i<6;i++)Check(s.TryBuyUpgrade("critSell"),"购买竞价等级失败");
@@ -223,11 +281,15 @@ class Program
             foreach(var r in p.results)
             {
                 Check(r.finalPrice==r.baseRolledPrice,"暴击不得改变卡片面价");
+                Check(r.finalPrice==(long)Math.Round(r.item.basePrice*1f),"面价应等于物品固定价值");
+                Check(r.condition!=null&&r.condition.id=="fixed"&&r.condition.label=="","结算结果成色应为中性占位");
                 Check(r.critBonus==(r.isCrit?r.finalPrice:0L),"critBonus 应等于面价或 0");
                 CollectibleDatabase.GetPriceBand(r.rarity,out long lo,out long hi);
-                Check(r.finalPrice>=lo&&r.finalPrice<=hi,"面价越出价格带");
+                Check(r.finalPrice>=lo&&r.finalPrice<=hi,"面价越出固定价值区间");
                 sumFace+=r.finalPrice;sumBonus+=r.critBonus;
             }
+            foreach(var grp in p.results.GroupBy(r=>r.item.id))
+                Check(grp.Select(r=>r.finalPrice).Distinct().Count()==1,$"{grp.Key} 同批多次出现时面价不一致");
             Check(sumBonus>0,"样本未产生加价金额");
             Check(p.totalEarned==sumFace+sumBonus,"totalEarned 应等于面价合计+加价合计");
             Check(p.totalEarned>sumFace,"整批加价未计入总额");
@@ -256,9 +318,11 @@ class Program
         Test("零资金不能标记通关",()=>{var s=Fresh();s.State.money=0;s.MarkEscaped();Check(!s.State.escaped,"通关必须检查净资金而非累计收益");});
         Test("负数/非有限游戏时间不污染存档",()=>{var s=Fresh();s.AddPlayTime(-2);s.AddPlayTime(float.NaN);Check(s.State.playTimeSeconds==0,"非法dt污染计时");});
         Test("所有最高神话单件面价也不足直接通关",()=>{
-            CollectibleDatabase.GetPriceBand(RarityTier.Mythic6,out _,out long hi);
+            CollectibleDatabase.GetPriceBand(RarityTier.Mythic6,out long lo,out long hi);
+            Check(lo==1049348&&hi==2419948,$"6★ 固定价值区间应为 [1,049,348,2,419,948]，实际 [{lo},{hi}]");
             double maxFace=hi*(1f+15*0.26f);
             Check(maxFace<CollectibleDatabase.GoalMoney,$"最高神话面价 {maxFace} 不应直接达标");
+            Check(hi*1.5*(1f+15*0.26f)<CollectibleDatabase.GoalMoney,"单件神话在高倍率下仍不应直接通关");
         });
         Test("隔离构造不读取也不写正式存档",()=> {PlayerPrefs.Clear();PlayerPrefs.SetString(SaveKey,"正式玩家数据");var ctor=typeof(GameStore).GetConstructor(new[]{typeof(string),typeof(bool)});Check(ctor!=null,"缺少隔离构造接口");var s=(GameStore)ctor.Invoke(new object[]{"economy.isolated",false});s.AddCaughtDolls(Dolls(2));s.ExecuteGachaPull(2);s.ResetSave();Check(PlayerPrefs.GetString(SaveKey)=="正式玩家数据" && !PlayerPrefs.HasKey("economy.isolated") && PlayerPrefs.Saves==0,"隔离运行触碰PlayerPrefs");});
         Test("稳定凭据跨重载只结算一次",()=> {var s=Fresh();var field=typeof(StashedDoll).GetField("collectionId");Check(field!=null,"缺少稳定凭据接口");var d=Dolls(1)[0];field.SetValue(d,"room1:3");s.AddCaughtDolls(new List<StashedDoll>{d});s.ExecuteGachaPull(1);s=new GameStore();var another=Dolls(1)[0];field.SetValue(another,"room1:3");s.AddCaughtDolls(new List<StashedDoll>{another});Check(s.State.dollStash.Count==0 && s.State.totalCaught==1,"跨重载重入重复领娃娃");});
@@ -393,7 +457,8 @@ class Program
                     ratio=GameStore.FullClearCoverageRatio(),
                     validateCatalog=CollectibleDatabase.ValidateCatalog(),
                     validateEconomy=GameStore.ValidateEconomy(),
-                    conditionNorm=CollectibleDatabase.ExpectedConditionNorm(),
+                    fixedValueMode=true,
+                    neutralConditionId=CollectibleDatabase.NeutralCondition.id,
                     forms=CollectibleDatabase.Forms.Select(f=>new {tier=f.tier,name=f.name,minRarity=(int)f.minRarity,tag=f.tag,accent=CollectibleDatabase.ToHex(f.accent),glow=CollectibleDatabase.ToHex(f.glow),expectedBasePrice=CollectibleDatabase.ExpectedBasePriceForForm(f.tier)}).ToArray(),
                     bands=Enumerable.Range(3,4).Select(r=>{CollectibleDatabase.GetPriceBand((RarityTier)r,out long lo,out long hi);return new {rarity=r,min=lo,max=hi};}).ToArray(),
                     upgradeDefs=GameStore.UpgradeDefs.Select(d=>new {id=d.id,name=d.name,baseCost=d.baseCost,costScale=d.costScale,maxLevel=d.maxLevel,totalCost=Enumerable.Range(0,d.maxLevel).Sum(lv=>d.GetCost(lv))}).ToArray()

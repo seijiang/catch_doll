@@ -1,0 +1,245 @@
+# -*- coding: utf-8 -*-
+"""把 check.csx（可读源，约 68KB）压缩为 check-run.csx（可直接 execute_code 的紧凑版，<=47,000 字符）。
+只做机械变换，不改任何断言逻辑：
+  1) 去注释/空白（等价 .tools/minify-csx.py 的规则，字符串/字符字面量原样保留）；
+  2) 局部变量短名化（仅重命名脚本内局部变量/委托/lambda 参数；成员访问、字符串、类型名、关键字不动）；
+  3) UnityEngine.Canvas.ForceUpdateCanvases() -> FC() 小helper。
+用法: python .tools/ui-boutique/make-check-run.py
+生成物: .tools/ui-boutique/check-run.csx
+修改 check.csx 后重新运行本脚本即可。
+"""
+import re, sys, os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(HERE, "check.csx")
+DST = os.path.join(HERE, "check-run.csx")
+
+KEYWORDS = set("""var bool string int float double long void object byte char if else for foreach in out ref new as is return true false null this base
+public private protected static class struct readonly const using namespace switch case default break continue while do try catch finally throw
+await async yield get set value lock checked unchecked fixed unsafe sizeof typeof nameof when where select from let orderby ascending descending
+group into join on equals by partial sealed abstract virtual override internal enum interface delegate event operator explicit implicit extern volatile
+params stackalloc goto add remove alias global""".split())
+
+
+def minify(s):
+    out = []
+    pending_space = False
+    i, n = 0, len(s)
+    ident = lambda ch: ch.isalnum() or ch == '_' or ch == '.'
+
+    def emit(ch):
+        nonlocal pending_space
+        if pending_space and out and ident(out[-1]) and ident(ch):
+            out.append(' ')
+        out.append(ch)
+        pending_space = False
+
+    while i < n:
+        c = s[i]
+        if c == '/' and i + 1 < n and s[i + 1] == '/':
+            while i < n and s[i] != '\n':
+                i += 1
+            pending_space = True
+            continue
+        if c == '/' and i + 1 < n and s[i + 1] == '*':
+            i += 2
+            while i + 1 < n and not (s[i] == '*' and s[i + 1] == '/'):
+                i += 1
+            i += 2
+            pending_space = True
+            continue
+        if c == '@' and i + 1 < n and s[i + 1] == '"':
+            emit('@'); emit('"')
+            i += 2
+            while i < n:
+                ch = s[i]; out.append(ch); i += 1
+                if ch == '"':
+                    if i < n and s[i] == '"':
+                        out.append('"'); i += 1
+                    else:
+                        break
+            pending_space = False
+            continue
+        if c == '"' or c == "'":
+            quote = c
+            emit(c); i += 1
+            while i < n:
+                ch = s[i]; out.append(ch); i += 1
+                if ch == '\\' and i < n:
+                    out.append(s[i]); i += 1
+                elif ch == quote:
+                    break
+            pending_space = False
+            continue
+        if c.isspace():
+            pending_space = True
+            i += 1
+            continue
+        emit(c)
+        i += 1
+    return ''.join(out)
+
+
+def mask_literals(code):
+    """把字符串/字符字面量替换为同长度空格，便于用正则找代码标识符；同时返回 [($ 插值内出现的标识符)]。"""
+    out = list(code)
+    interp = set()
+    i, n = 0, len(code)
+    while i < n:
+        c = code[i]
+        if c == '@' and i + 1 < n and code[i + 1] == '"':
+            j = i + 2
+            while j < n:
+                if code[j] == '"':
+                    if j + 1 < n and code[j + 1] == '"':
+                        j += 2; continue
+                    j += 1; break
+                j += 1
+            for k in range(i, min(j, n)):
+                out[k] = ' '
+            i = j; continue
+        if c == '"' or c == "'":
+            is_interp = c == '"' and i > 0 and code[i - 1] == '$'
+            j = i + 1
+            while j < n:
+                if code[j] == '\\':
+                    j += 2; continue
+                if code[j] == c:
+                    j += 1; break
+                j += 1
+            if is_interp:
+                body = code[i + 1:j - 1]
+                for m in re.finditer(r'\{([^{}]*)\}', body):
+                    for w in re.findall(r'[A-Za-z_]\w*', m.group(1)):
+                        interp.add(w)
+            for k in range(i, min(j, n)):
+                out[k] = ' '
+            i = j; continue
+        i += 1
+    return ''.join(out), interp
+
+
+def collect_locals(masked):
+    names = set()
+    for m in re.finditer(r'\bvar\s+([a-z_]\w*)', masked):
+        names.add(m.group(1))
+    for m in re.finditer(r'\bforeach\s*\(\s*(?:[A-Za-z_][\w\.<>\[\]]*)\s+([a-z_]\w*)\s+in\b', masked):
+        names.add(m.group(1))
+    for m in re.finditer(r'\(([^()]*)\)\s*=>', masked):
+        for p in m.group(1).split(','):
+            p = p.strip().split('=')[0].strip()
+            if re.fullmatch(r'[a-z_]\w*', p):
+                names.add(p)
+    for m in re.finditer(r'(?<![\w\.\)])([a-z_]\w*)\s*=>', masked):
+        names.add(m.group(1))
+    for m in re.finditer(r'(?<![.\w])([a-z_]\w*)\s*(?:\+|-|\*|/)?=(?!=)', masked):
+        names.add(m.group(1))
+    for m in re.finditer(r'\bout\s+(?:var|[A-Za-z_][\w\.<>\[\]]*)\s+([a-z_]\w*)', masked):
+        names.add(m.group(1))
+    return {w for w in names if w not in KEYWORDS}
+
+
+def collect_protected(masked):
+    """对象初始化器里的成员名（如 new StashedDoll { tier = 0, name = "..." }）不是局部变量，禁止重命名。"""
+    prot = set()
+    for m in re.finditer(r'new\s+[A-Za-z_][\w\.<>\[\]]*\s*\{([^{}]*)\}', masked):
+        for a in re.finditer(r'([a-z_]\w*)\s*=', m.group(1)):
+            prot.add(a.group(1))
+    return prot
+
+
+def rename_locals(code, masked, interp):
+    candidates = collect_locals(masked)
+    all_idents = set(re.findall(r'[A-Za-z_]\w*', masked))
+    # 出现在插值字符串里的名字不动（z.B. origVol）；对象初始化器成员名不动。
+    candidates -= interp
+    candidates -= collect_protected(masked)
+    counts = {}
+    for w in candidates:
+        if len(w) <= 2:
+            continue
+        counts[w] = len(re.findall(r'(?<![.\w])' + re.escape(w) + r'(?!\w)', masked))
+    counts = {w: c for w, c in counts.items() if c > 0}
+    kept = (all_idents - set(counts)) | KEYWORDS
+    # 单字符（跳过 kept/关键字）→ 双字符池。
+    pool = []
+    for a in 'abcdefghijklmnopqrstuvwxyz':
+        if a not in kept:
+            pool.append(a)
+    for a in 'abcdefghijklmnopqrstuvwxyz':
+        for b in 'abcdefghijklmnopqrstuvwxyz':
+            w = a + b
+            if w not in kept and w not in KEYWORDS:
+                pool.append(w)
+    order = sorted(counts.items(), key=lambda kv: (-(len(kv[0]) - 1) * kv[1], kv[0]))
+    mapping = {}
+    pi = 0
+    for w, c in order:
+        if pi >= len(pool):
+            break
+        mapping[w] = pool[pi]
+        pi += 1
+    # token 级替换（跳过字符串/字符/数字；仅替换非成员访问的裸标识符）。
+    out = []
+    i, n = 0, len(code)
+    while i < n:
+        c = code[i]
+        if c == '@' and i + 1 < n and code[i + 1] == '"':
+            j = i + 2
+            while j < n:
+                if code[j] == '"':
+                    if j + 1 < n and code[j + 1] == '"':
+                        j += 2; continue
+                    j += 1; break
+                j += 1
+            out.append(code[i:j]); i = j; continue
+        if c == '"' or c == "'":
+            q = c; j = i + 1
+            while j < n:
+                if code[j] == '\\':
+                    j += 2; continue
+                if code[j] == q:
+                    j += 1; break
+                j += 1
+            out.append(code[i:j]); i = j; continue
+        if c.isdigit():
+            j = i + 1
+            while j < n and (code[j].isalnum() or code[j] in '._'):
+                j += 1
+            out.append(code[i:j]); i = j; continue
+        if c.isalpha() or c == '_':
+            j = i
+            while j < n and (code[j].isalnum() or code[j] == '_'):
+                j += 1
+            w = code[i:j]
+            prev = code[i - 1] if i > 0 else ''
+            if w in mapping and prev != '.':
+                out.append(mapping[w])
+            else:
+                out.append(w)
+            i = j; continue
+        out.append(c); i += 1
+    return ''.join(out), mapping
+
+
+def main():
+    src = open(SRC, encoding='utf-8').read()
+    m = minify(src)
+    masked, interp = mask_literals(m)
+    renamed, mapping = rename_locals(m, masked, interp)
+    # 安全 helper：UnityEngine.Canvas.ForceUpdateCanvases() 出现 30+ 次，换成 FC()。
+    needle = 'UnityEngine.Canvas.ForceUpdateCanvases()'
+    cnt = renamed.count(needle)
+    if cnt > 1:
+        renamed = 'System.Action FC=()=>UnityEngine.Canvas.ForceUpdateCanvases();' + renamed.replace(needle, 'FC()')
+    open(DST, 'w', encoding='utf-8', newline='\n').write(renamed)
+    print('src chars:', len(src), 'minified:', len(m), 'renamed:', len(renamed), 'FC count:', cnt, 'renamed locals:', len(mapping))
+    print('output chars:', len(renamed), 'output bytes:', len(renamed.encode('utf-8')))
+    # 简单一致性：断言行数 / PASS 字样数量与原脚本一致（仅大小写相关字面量不变）。
+    def count(pat, s): return len(re.findall(pat, s))
+    print('lines.Add:', count(r'\.Add\(', renamed), '| PASS literals:', count(r'"PASS', renamed), '| FAIL literals:', count(r'"FAIL', renamed), '| WARN literals:', count(r'"WARN', renamed))
+    print('src lines.Add:', count(r'lines\.Add\(', src), '| src PASS literals:', count(r'"PASS', src), '| src FAIL literals:', count(r'"FAIL', src), '| src WARN literals:', count(r'"WARN', src))
+
+
+if __name__ == '__main__':
+    main()

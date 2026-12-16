@@ -1,15 +1,16 @@
 ﻿{
-  "expectedFullClearBase": 166153232,
-  "expectedFullClearExact": 166153231.66816083,
+  "expectedFullClearBase": 166153129,
+  "expectedFullClearExact": 166153129.1772727,
   "goal": 100000000,
   "initialDollCount": 1800,
   "totalUpgradeCost": 39504887,
   "requiredBase": 139504887,
   "required115": 160430620.04999998,
-  "ratio": 1.1910208684528796,
+  "ratio": 1.19102013377691,
   "validateCatalog": "",
   "validateEconomy": "",
-  "conditionNorm": 0.22557692307692306,
+  "fixedValueMode": true,
+  "neutralConditionId": "fixed",
   "forms": [
     {
       "tier": 0,
@@ -18,7 +19,7 @@
       "tag": "STANDARD",
       "accent": "#A99E8A",
       "glow": "#4F9C88",
-      "expectedBasePrice": 67107.47545384616
+      "expectedBasePrice": 67107.465
     },
     {
       "tier": 1,
@@ -27,7 +28,7 @@
       "tag": "PREMIUM",
       "accent": "#C9A35B",
       "glow": "#E4C47E",
-      "expectedBasePrice": 173516.90965099714
+      "expectedBasePrice": 173516.58796296295
     },
     {
       "tier": 2,
@@ -36,29 +37,29 @@
       "tag": "RARE",
       "accent": "#C24C58",
       "glow": "#E4C47E",
-      "expectedBasePrice": 481465.58776223776
+      "expectedBasePrice": 481465.2727272727
     }
   ],
   "bands": [
     {
       "rarity": 3,
-      "min": 3360,
-      "max": 13440
+      "min": 4660,
+      "max": 10204
     },
     {
       "rarity": 4,
-      "min": 19040,
-      "max": 67200
+      "min": 25250,
+      "max": 51738
     },
     {
       "rarity": 5,
-      "min": 106400,
-      "max": 378000
+      "min": 141423,
+      "max": 290803
     },
     {
       "rarity": 6,
-      "min": 728000,
-      "max": 3220000
+      "min": 1049348,
+      "max": 2419948
     }
   ],
   "upgradeDefs": [

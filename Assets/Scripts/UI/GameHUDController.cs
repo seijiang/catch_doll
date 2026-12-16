@@ -1042,9 +1042,10 @@ namespace CatchDoll.UI
         }
         private void BuildHelp()
         {
-            // 操作说明：键帽/图标 + 一句短描述（2 列 × 4 行），键字与描述 ≥20，无长句/小字；关闭/ESC 回暂停。
+            // 操作说明：键位/图标 + 一句短描述（2 列 × 4 行），描述 21、键字/标签 ≥20，无长句/小字；关闭/ESC/层级行为不变。
+            // 左列：WASD→移动、鼠标图标→环视、拖拽图标→转动视角、滚轮图标→缩放；右列：F→接管/退出操控台、空格→下爪/停止、C→切换视角、ESC→暂停/继续。
+            // 「开盒/商店」整项已去掉（入口图标常驻右下角 HUD，帮助只讲操作键位）。
             var sheet = Modal(_menuRoot, "HelpModal", out _helpModal, "操作说明"); ModalClose(sheet, () => SetHelpOpen(false));
-            // 两列：[0.045..0.485] / [0.515..0.955]；四行（从下到上）：.093-.248 / .281-.436 / .469-.624 / .657-.812。
             float[] colX0 = { 0.045f, 0.515f };
             float[] rowTop = { 0.812f, 0.624f, 0.436f, 0.248f };
             const float rowH = 0.155f, colW = 0.44f;
@@ -1060,42 +1061,41 @@ namespace CatchDoll.UI
                 string desc;
                 switch (index)
                 {
-                    case 0: // WASD → 移动（自由区 / 天车）
-                        AddKeycap(keys, "KeyW", "W", 44f, 46f, 0f, 26f, GalleryUI.Cocoa);
-                        AddKeycap(keys, "KeyA", "A", 44f, 46f, 50f, 26f, GalleryUI.Cocoa);
-                        AddKeycap(keys, "KeyS", "S", 44f, 46f, 100f, 26f, GalleryUI.Cocoa);
-                        AddKeycap(keys, "KeyD", "D", 44f, 46f, 150f, 26f, GalleryUI.Cocoa);
+                    case 0: // WASD → 移动（自由区 / 天车）；四个独立键帽 + 下方 WASD 标签
+                        AddKeycap(keys, "KeyW", "W", 44f, 46f, 0f, 26f, GalleryUI.Cocoa, 12f);
+                        AddKeycap(keys, "KeyA", "A", 44f, 46f, 50f, 26f, GalleryUI.Cocoa, 12f);
+                        AddKeycap(keys, "KeyS", "S", 44f, 46f, 100f, 26f, GalleryUI.Cocoa, 12f);
+                        AddKeycap(keys, "KeyD", "D", 44f, 46f, 150f, 26f, GalleryUI.Cocoa, 12f);
+                        AddHelpCaption(keys, "CaptionWASD", "WASD", 97f, -29f, GalleryUI.Cocoa);
                         desc = "移动（自由区 / 天车）";
                         break;
-                    case 1: // 鼠标 → 环视
-                        AddKeycap(keys, "KeyMouse", "鼠标", 68f, 46f, 0f, 20f, GalleryUI.Cocoa);
-                        desc = "环视";
-                        break;
-                    case 2: // F → 接管 / 退出操控台
+                    case 1: // F → 接管 / 退出操控台
                         AddKeycap(keys, "KeyF", "F", 46f, 46f, 0f, 26f, GalleryUI.StrawberryDeep);
                         desc = "接管 / 退出操控台";
+                        break;
+                    case 2: // 鼠标图标 → 环视
+                        AddHelpGlyph(keys, "KeyMouse", GachaVisualStyle.MouseIcon, "鼠标", 0f, GalleryUI.Cocoa);
+                        desc = "环视";
                         break;
                     case 3: // 空格 → 下爪 / 停止
                         AddKeycap(keys, "KeySpace", "空格", 68f, 46f, 0f, 20f, GalleryUI.StrawberryDeep);
                         desc = "下爪 / 停止";
                         break;
-                    case 4: // C → 切换视角
+                    case 4: // 拖拽图标 → 转动视角
+                        AddHelpGlyph(keys, "KeyDrag", GachaVisualStyle.DragIcon, "拖拽", 0f, GalleryUI.Cocoa);
+                        desc = "转动视角";
+                        break;
+                    case 5: // C → 切换视角
                         AddKeycap(keys, "KeyC", "C", 46f, 46f, 0f, 26f, GalleryUI.Cocoa);
                         desc = "切换视角";
                         break;
-                    case 5: // 拖拽 / 滚轮 → 转动 / 缩放
-                        AddKeycap(keys, "KeyDrag", "拖拽", 68f, 46f, 0f, 20f, GalleryUI.Cocoa);
-                        AddKeycap(keys, "KeyWheel", "滚轮", 68f, 46f, 74f, 20f, GalleryUI.Cocoa);
-                        desc = "转动 / 缩放";
+                    case 6: // 滚轮图标 → 缩放
+                        AddHelpGlyph(keys, "KeyWheel", GachaVisualStyle.WheelIcon, "滚轮", 0f, GalleryUI.Cocoa);
+                        desc = "缩放";
                         break;
-                    case 6: // ESC → 暂停 / 继续
+                    default: // ESC → 暂停 / 继续
                         AddKeycap(keys, "KeyEsc", "ESC", 72f, 46f, 0f, 20f, GalleryUI.StrawberryDeep);
                         desc = "暂停 / 继续";
-                        break;
-                    default: // 开盒 / 商店图标 → 拆娃娃 / 买强化
-                        AddHelpIcon(keys, "BoxIcon", GachaVisualStyle.BoxIcon, 0f, "开盒", GalleryUI.StrawberryDeep);
-                        AddHelpIcon(keys, "ShopIcon", GachaVisualStyle.ShopIcon, 56f, "商店", GalleryUI.Cocoa);
-                        desc = "拆娃娃 / 买强化";
                         break;
                 }
                 var descText = GalleryUI.Text(cell.transform, "Desc_" + index, desc, 21, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, false, false);
@@ -1104,11 +1104,11 @@ namespace CatchDoll.UI
             _helpModal.SetActive(false);
         }
         /// <summary>帮助键位表的键帽：奶油白键面 + 蜜桃键身 + 底部浅阴影 + 可可/草莓键字；圆角走 RoundedSliceFitter。</summary>
-        private static void AddKeycap(Transform keys, string name, string legend, float width, float height, float x, float fontSize, Color legendColor)
+        private static void AddKeycap(Transform keys, string name, string legend, float width, float height, float x, float fontSize, Color legendColor, float y = 0f)
         {
             var root = GalleryUI.Node(keys, name);
             var rt = root; rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f); rt.pivot = new Vector2(0f, 0.5f);
-            rt.sizeDelta = new Vector2(width, height); rt.anchoredPosition = new Vector2(x, 0f);
+            rt.sizeDelta = new Vector2(width, height); rt.anchoredPosition = new Vector2(x, y);
             var shadow = GalleryUI.Panel(root, "Shadow", GalleryUI.A(GalleryUI.Cocoa, 0.16f));
             shadow.sprite = GachaVisualStyle.Keycap; shadow.type = Image.Type.Sliced;
             GalleryUI.Place(shadow.rectTransform, 0.05f, 0.00f, 0.95f, 0.82f); shadow.raycastTarget = false;
@@ -1121,16 +1121,21 @@ namespace CatchDoll.UI
             var text = GalleryUI.Text(face.transform, "Legend", legend, fontSize, legendColor, TextAlignmentOptions.Center, true, false);
             GalleryUI.Stretch(text.rectTransform, 2, 0, 2, 1);
         }
-        private static void AddHelpIcon(Transform keys, string name, Sprite sprite, float x, string label, Color labelColor)
+        /// <summary>键帽/图标下方的短标签（KuaiLe 20，居中于图标或 WASD 四键下方）。</summary>
+        private static void AddHelpCaption(Transform keys, string name, string text, float centerX, float y, Color color)
+        {
+            var t = GalleryUI.Text(keys, name, text, 20f, color, TextAlignmentOptions.Center, true, false);
+            var rt = t.rectTransform; rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f); rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(84f, 24f); rt.anchoredPosition = new Vector2(centerX, y);
+        }
+        /// <summary>鼠标/拖拽/滚轮：图形图标（58×58，含奶油/蜜桃键帽底，比 46px 键帽更大）+ 下方 20px 短标签；图标 Simple+preserveAspect。</summary>
+        private static void AddHelpGlyph(Transform keys, string name, Sprite sprite, string caption, float x, Color color)
         {
             var image = GalleryUI.Panel(keys, name, Color.white);
             image.sprite = sprite; image.type = Image.Type.Simple; image.preserveAspect = true; image.raycastTarget = false;
             var rt = image.rectTransform; rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f); rt.pivot = new Vector2(0f, 0.5f);
-            rt.sizeDelta = new Vector2(40f, 40f); rt.anchoredPosition = new Vector2(x + 2f, 13f);
-            // 图标下方短标签（开盒 / 商店，20px 快乐体），让玩家把键位表和右下角入口对应起来。
-            var text = GalleryUI.Text(keys, name + "Label", label, 20f, labelColor, TextAlignmentOptions.Center, true, false);
-            var trt = text.rectTransform; trt.anchorMin = trt.anchorMax = new Vector2(0f, 0.5f); trt.pivot = new Vector2(0f, 0.5f);
-            trt.sizeDelta = new Vector2(44f, 24f); trt.anchoredPosition = new Vector2(x, -20f);
+            rt.sizeDelta = new Vector2(58f, 58f); rt.anchoredPosition = new Vector2(x, 14f);
+            AddHelpCaption(keys, "Caption" + name.Replace("Key", string.Empty), caption, x + 29f, -24f, color);
         }
         private void BuildHeader()
         {
@@ -1434,7 +1439,7 @@ namespace CatchDoll.UI
             _gachaStage.btnRevealAll = GachaButton(footer.transform, "RevealAll", "一键全翻", GalleryUI.Peach, GalleryUI.Cocoa, 23, true); GalleryUI.Place((RectTransform)_gachaStage.btnRevealAll.transform, 0.36f, 0.14f, 0.55f, 0.75f);
             _gachaStage.btnOpenAgain = GachaButton(footer.transform, "OpenAgain", "再拆", GalleryUI.Butter, GalleryUI.Cocoa, 23, true); GalleryUI.Place((RectTransform)_gachaStage.btnOpenAgain.transform, 0.57f, 0.14f, 0.76f, 0.75f);
             _gachaStage.btnOpenAgainText = _gachaStage.btnOpenAgain.GetComponentInChildren<TMP_Text>();
-            // 「再拆」按钮：中文动作快乐体 + 数量（10 件）Noto 粗体；数量为 0 时只显示「仓库空了」。
+            // 「再拆」按钮：中文动作快乐体 + 数量（N 件）Noto 粗体；仓库为空时整个按钮隐藏（不再显示「仓库空了」），收钱离场加宽补位。
             if (_gachaStage.btnOpenAgainText != null) { _gachaStage.btnOpenAgainText.alignment = TextAlignmentOptions.MidlineRight; GalleryUI.Place(_gachaStage.btnOpenAgainText.rectTransform, 0.06f, 0.12f, 0.46f, 0.88f); }
             _gachaStage.btnOpenAgainCount = GalleryUI.Number(_gachaStage.btnOpenAgain.transform, "OpenAgainCount", "", 22, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, false);
             GalleryUI.Place(_gachaStage.btnOpenAgainCount.rectTransform, 0.48f, 0.12f, 0.94f, 0.88f);
@@ -1513,10 +1518,19 @@ namespace CatchDoll.UI
             bool noReset = _collectionModal != null && !HasDescendant(_collectionModal.transform, "Reset");
             lines.Add(_topRoot != null && _menuRoot != null && _collectionModal != null && _collectionModal.transform.parent == _menuRoot && noReset ? "PASS 图鉴挂在暂停菜单层（关闭回暂停；无重新开始按钮）" : "FAIL 图鉴层级/按钮异常");
             lines.Add(_helpModal != null && !HasDescendant(_helpModal.transform, "Reset") ? "PASS 操作说明面板无冗余重置入口" : "FAIL 操作说明面板结构异常");
+            Image helpMouse = null, helpDrag = null, helpWheel = null;
+            if (_helpModal != null)
+                foreach (var img in _helpModal.GetComponentsInChildren<Image>(true))
+                {
+                    if (img.name == "KeyMouse") helpMouse = img;
+                    else if (img.name == "KeyDrag") helpDrag = img;
+                    else if (img.name == "KeyWheel") helpWheel = img;
+                }
             bool helpKeyOk = _helpModal != null && HasDescendant(_helpModal.transform, "KeyW") && HasDescendant(_helpModal.transform, "KeyA") && HasDescendant(_helpModal.transform, "KeyS") && HasDescendant(_helpModal.transform, "KeyD")
-                && HasDescendant(_helpModal.transform, "KeyMouse") && HasDescendant(_helpModal.transform, "KeyF") && HasDescendant(_helpModal.transform, "KeySpace") && HasDescendant(_helpModal.transform, "KeyC")
-                && HasDescendant(_helpModal.transform, "KeyDrag") && HasDescendant(_helpModal.transform, "KeyWheel") && HasDescendant(_helpModal.transform, "KeyEsc") && HasDescendant(_helpModal.transform, "BoxIcon") && HasDescendant(_helpModal.transform, "ShopIcon");
-            lines.Add(helpKeyOk ? "PASS 操作说明键位表：WASD/鼠标/F/空格/C/拖拽/滚轮/ESC/开盒·商店图标 + 短描述" : "FAIL 操作说明键位表缺少键帽/图标");
+                && HasDescendant(_helpModal.transform, "KeyF") && HasDescendant(_helpModal.transform, "KeySpace") && HasDescendant(_helpModal.transform, "KeyC") && HasDescendant(_helpModal.transform, "KeyEsc")
+                && helpMouse != null && helpMouse.sprite == GachaVisualStyle.MouseIcon && helpDrag != null && helpDrag.sprite == GachaVisualStyle.DragIcon && helpWheel != null && helpWheel.sprite == GachaVisualStyle.WheelIcon
+                && !HasDescendant(_helpModal.transform, "BoxIcon") && !HasDescendant(_helpModal.transform, "ShopIcon");
+            lines.Add(helpKeyOk ? "PASS 操作说明键位表：WASD/F/空格/C/ESC 键帽 + 鼠标/拖拽/滚轮图标 + 短描述（无开盒/商店项）" : "FAIL 操作说明键位表缺少键帽/图标或残留开盒/商店项");
             bool noKickers = (_startMenu != null && !HasDescendant(_startMenu.transform, "Kicker")) && (_pauseMenu != null && !HasDescendant(_pauseMenu.transform, "PauseKicker"));
             lines.Add(noKickers ? "PASS 开始页/暂停已删除「午夜玻璃珍品店」小字" : "FAIL 开始页或暂停仍有品牌小字");
             foreach (var scroll in new[] { _shopScroll, _collectionScroll })

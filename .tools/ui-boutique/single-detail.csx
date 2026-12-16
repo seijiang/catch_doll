@@ -7,4 +7,6 @@ if (g.Cards.Count == 0) return "没有卡片，先运行 single.csx";
 var card = g.Cards[0];
 if (card.onDetailsRequested != null) card.onDetailsRequested(card);
 var detail = UnityEngine.GameObject.Find("CardDetailOverlay");
-return "详情打开=" + (detail != null) + " 卡片描述=" + (card.descText != null ? card.descText.text : "<null>") + " 形态=" + (card.formText != null ? card.formText.text : "<null>");
+// 形态/品相已移除：只回报类别；形态节点应为不存在。
+var formNode = card.transform.Find("CardVisual/FrontEdge/FormPill");
+return "详情打开=" + (detail != null) + " 卡片描述=" + (card.descText != null ? card.descText.text : "<null>") + " 类别=" + (card.conditionText != null ? card.conditionText.text : "<null>") + " 形态节点=" + (formNode != null);

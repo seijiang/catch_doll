@@ -306,7 +306,8 @@ namespace CatchDoll.World
             if (cableTransform != null)
             {
                 Vector3 head = ClawWorldPosition + Vector3.up * 0.6f;
-                Vector3 top = new Vector3(_posX, GiantDollRoom.RailY - 0.08f, _posZ);
+                // 最长横梁已移除；小车保留，吊索顶端挂在小车底部附近（RailY-0.7≈18.9）。
+                Vector3 top = new Vector3(_posX, GiantDollRoom.RailY - 0.7f, _posZ);
                 cableTransform.position = (head + top) * 0.5f;
                 cableTransform.rotation = Quaternion.FromToRotation(Vector3.up, top - head);
                 cableTransform.localScale = new Vector3(0.06f, Vector3.Distance(top, head) * 0.5f, 0.06f);

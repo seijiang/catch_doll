@@ -101,11 +101,23 @@ namespace CatchDoll.Editor
             var data = cameraGo.AddComponent<UniversalAdditionalCameraData>(); data.renderPostProcessing = true;
             data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
             var orbit = cameraGo.AddComponent<OrbitCameraController>(); orbit.crane = crane;
-            // 初始机位与 OrbitCameraController 全景预设一致（运行时由它接管并平滑保持）。
-            Vector3 overviewFocus = OrbitCameraController.OverviewFocus;
-            Quaternion overviewRot = Quaternion.Euler(OrbitCameraController.OverviewPitch, OrbitCameraController.OverviewYaw, 0f);
-            cameraGo.transform.position = overviewFocus - overviewRot * Vector3.forward * OrbitCameraController.OverviewDistance;
-            cameraGo.transform.rotation = Quaternion.LookRotation(overviewFocus - cameraGo.transform.position, Vector3.up);
+            // 机位预设写入 OrbitCameraController 的 Inspector 可编辑字段（默认值来自其 static 常量）。
+            // 注意：重新执行「CatchDoll/重建真实抓取主场景」会按这里的默认值覆盖字段；手工调好的机位请直接保存场景、不要重建。
+            orbit.overviewFocus = OrbitCameraController.OverviewFocus;
+            orbit.overviewYaw = OrbitCameraController.OverviewYaw;
+            orbit.overviewPitch = OrbitCameraController.OverviewPitch;
+            orbit.overviewDistance = OrbitCameraController.OverviewDistance;
+            orbit.clawFollowPitch = OrbitCameraController.ClawFollowPitch;
+            orbit.clawFollowDistance = OrbitCameraController.ClawFollowDistance;
+            orbit.topDownPitch = OrbitCameraController.TopDownPitch;
+            orbit.topDownDistance = OrbitCameraController.TopDownDistance;
+            // 初始机位按这组 overview 字段摆放（与运行时 LateUpdate 的 Overview 机位一致，方便编辑模式预览/保存）。
+            Vector3 overviewFocus = orbit.overviewFocus;
+            Quaternion overviewRot = Quaternion.Euler(orbit.overviewPitch, orbit.overviewYaw, 0f);
+            Vector3 overviewPos = overviewFocus - overviewRot * Vector3.forward * orbit.overviewDistance;
+            overviewPos.y = Mathf.Max(2.8f, overviewPos.y);
+            cameraGo.transform.position = overviewPos;
+            cameraGo.transform.rotation = Quaternion.LookRotation(overviewFocus - overviewPos, Vector3.up);
 
             var bootstrap = new GameObject("GameBootstrap").AddComponent<GameBootstrap>();
             bootstrap.dollRoom = room; bootstrap.craneController = crane; bootstrap.cameraController = orbit;
@@ -518,13 +530,19 @@ namespace CatchDoll.Editor
             var crane = craneGo.AddComponent<CraneController>();
             // 玩具感抓爪：粉蓝金属 + 草莓粉机身 + 奶黄饰带 + 奶白爪尖；物理爪仍由运行时受力装配。
             crane.metalMaterial = p.clawMetal; crane.darkMaterial = p.clawPink; crane.accentMaterial = p.butter; crane.tipMaterial = p.white;
-            // 天车改为「夹爪直接悬挂」：不再生成可见的长横梁（横梁主结构/饰带/灯带）和小车车体（机身/金边/格栅/编号/车灯）。
-            // 仍保留 `移动横梁`/`轨道电动小车` 两个空 Transform 并挂到 CraneController 字段上：SyncCarriage 照常写它们的坐标，避免空引用/逻辑变化。
+            // 用户确认只去掉「最长的横梁」：`移动横梁` 不再生成可见长条（主结构/饰带/灯带），只保留空 Transform 引用（SyncCarriage 照常写坐标，CraneController 不空引用）。
             var bridge = new GameObject("移动横梁").transform; bridge.SetParent(craneGo.transform, false); crane.bridgeTransform = bridge;
+            // 恢复夹爪挂着的「小长方体」：`轨道电动小车` 可见车体（机身/金边/散热格栅/编号 01/车灯 L、R），可爱配色不变。
             var trolley = new GameObject("轨道电动小车").transform; trolley.SetParent(craneGo.transform, false); crane.trolleyTransform = trolley;
-            // 卷扬钢索是唯一可见的悬挂件：从夹爪上方直通玻璃顶/天车高度（与 CraneController.SyncCarriage 静止位一致：夹爪 (9,16.6,0)、索头 17.2、索顶 19.52，中点 18.36、半长 1.16）。
-            // 运行时 SyncCarriage 每帧接管其位置/旋转/缩放（当前 top = RailY - 0.08 = 19.52，贴近玻璃顶 19.55；如需更明显可让 Lead 把 top 抬到 RailY 或稍加粗 0.06→0.09）。
-            var cable = Primitive(craneGo.transform, "卷扬钢索", PrimitiveType.Cylinder, new Vector3(9f, 18.36f, 0f), new Vector3(0.06f, 1.16f, 0.06f), p.white, false);
+            Box(trolley, "小车机身", Vector3.zero, new Vector3(2.2f, 0.65f, 1.5f), p.pinkSoft, false);
+            Box(trolley, "小车金边", new Vector3(0, 0.27f, 0), new Vector3(2.24f, 0.07f, 1.54f), p.white, false);
+            Box(trolley, "小车散热格栅", new Vector3(0, -0.1f, -0.76f), new Vector3(1.5f, 0.28f, 0.04f), p.mintDeep, false);
+            WorldText(trolley, "小车编号", "01", new Vector3(0, 0.12f, -0.80f), 0.22f, Hex(CocoaTextHex), new Vector2(1.2f, 0.4f), true);
+            NeonSphere(trolley, "小车车灯L", new Vector3(-0.82f, 0.05f, -0.80f), 0.15f, p.glowButter);
+            NeonSphere(trolley, "小车车灯R", new Vector3(0.82f, 0.05f, -0.80f), 0.15f, p.glowButter);
+            // 卷扬钢索挂在小车下方：静止夹爪 (9,16.6,0) → 索头 17.2；top = RailY-0.7 = 18.9（小车底部附近）→ 中点 18.05、半长 0.85。
+            // 运行时 SyncCarriage 每帧按实际位置接管（top 见 CraneController）；保存态与静止位一致，避免场景里吊索停在原点。
+            var cable = Primitive(craneGo.transform, "卷扬钢索", PrimitiveType.Cylinder, new Vector3(9f, 18.05f, 0f), new Vector3(0.06f, 0.85f, 0.06f), p.white, false);
             crane.cableTransform = cable.transform;
             return crane;
         }

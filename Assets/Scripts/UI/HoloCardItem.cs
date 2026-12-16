@@ -10,21 +10,22 @@ using CatchDoll.Data;
 namespace CatchDoll.UI
 {
     /// <summary>
-    /// 可重绑的奶油草莓卡片：奶油白纸面 + 可可莓图窗 + 粉彩星/形态标签；卡背草莓粉渐变。
-    /// 十连/百连只展示 星级/形态/名称/价格（描述与品相在详情浮层看），单开保留完整描述；
+    /// 可重绑的奶油草莓卡片：奶油白纸面 + 可可莓图窗 + 星级药丸；卡背草莓粉渐变。
+    /// 十连/百连只展示 星级/名称/价格（描述与类别在详情浮层看），单开保留完整描述与类别；
+    /// 形态/品相不再展示：翻牌时长、配色/光环/轻震只按星级（同物品同价、无随机成色）。
     /// 支持光柱后从中心飞入（PlayEnter）与逐张翻牌；落定后点击查看完整详情。
     /// </summary>
     public class HoloCardItem : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerMoveHandler, IPointerClickHandler
     {
         public RectTransform cardRoot;
         public Image backFaceImage, backGlowBorder, frontFrameImage, holoFoilOverlay, itemIconImage, rarityBadgeBg;
-        public Image formBadgeBg, formAuraImage, artFrameImage;
+        public Image artFrameImage;
         public GameObject frontContainer;
-        public TMP_Text rarityText, newTagText, nameText, conditionText, priceText, formText, descText;
+        public TMP_Text rarityText, newTagText, nameText, conditionText, priceText, descText;
         public GameObject newTagRoot;
         /// <summary>落定后的卡片被点击时回调（由舞台打开详情）；翻牌由卡片自己处理。</summary>
         public Action<HoloCardItem> onDetailsRequested;
-        /// <summary>单开大卡：保留完整描述与品相，字号更大。</summary>
+        /// <summary>单开大卡：保留完整描述与类别，字号更大。</summary>
         public bool featureCard;
 
         public PullResult Result { get; private set; }
@@ -41,7 +42,7 @@ namespace CatchDoll.UI
         private CanvasGroup _group;
         private Image _frontBody, _frontGradient, _artWindow, _artGlow, _backHalo, _backDoll;
         private TMP_Text _backStars, _backLabel;
-        private Color _accent, _formAccent, _formGlow, _backHaloColor;
+        private Color _accent, _backHaloColor;
         private float _backHaloAlpha;
 
         public void Bind(PullResult result, Shader holoShader, bool startRevealed, Action<HoloCardItem> onRevealed)
@@ -52,52 +53,37 @@ namespace CatchDoll.UI
             _hovering = false; _tilt = _targetTilt = Vector2.zero; _lastWidth = -1f;
             ResetPose();
             if (_group != null) _group.alpha = 1f;
-            int tier = Mathf.Clamp(result.dollTier, 0, 2);
             var cfg = CollectibleDatabase.Rarities[result.rarity];
             _accent = GachaVisualStyle.Accent(result.rarity);
-            _formAccent = GachaVisualStyle.FormAccent(tier);
-            _formGlow = GachaVisualStyle.FormGlow(tier);
-            bool strongForm = tier >= 1;
+            bool highTier = result.rarity >= RarityTier.Legend5;
 
-            // 卡背：草莓粉渐变 + 奶油光晕/公仔 + 奶油星与「点击翻开」。
+            // 卡背：草莓粉渐变（只按星级）+ 奶油光晕/公仔 + 奶油星与「点击翻开」。
             if (backFaceImage != null) { backFaceImage.sprite = GachaVisualStyle.SealedGradient(result.rarity); backFaceImage.type = Image.Type.Sliced; backFaceImage.color = Color.white; }
-            if (backGlowBorder != null) backGlowBorder.color = strongForm ? _formAccent : _accent;
-            _backHaloAlpha = tier == 2 ? 0.44f : tier == 1 ? 0.36f : 0.30f;
-            _backHaloColor = Color.Lerp(GachaVisualStyle.CreamWhite, _formGlow, tier == 0 ? 0.15f : 0.35f);
+            if (backGlowBorder != null) backGlowBorder.color = _accent;
+            _backHaloAlpha = highTier ? 0.40f : 0.32f;
+            _backHaloColor = Color.Lerp(GachaVisualStyle.CreamWhite, _accent, 0.25f);
             if (_backHalo != null) _backHalo.color = new Color(_backHaloColor.r, _backHaloColor.g, _backHaloColor.b, _backHaloAlpha);
             if (_backDoll != null) _backDoll.color = Color.white;
             if (_backStars != null) { _backStars.text = new string('★', (int)result.rarity); _backStars.color = GachaVisualStyle.CreamWhite; }
             if (_backLabel != null) { _backLabel.text = "点击翻开"; _backLabel.color = GachaVisualStyle.A(GachaVisualStyle.CreamWhite, 0.96f); }
-            if (formAuraImage != null)
-            {
-                bool showAura = tier >= 1;
-                formAuraImage.gameObject.SetActive(showAura);
-                if (showAura) formAuraImage.color = new Color(_formGlow.r, _formGlow.g, _formGlow.b, tier == 2 ? 0.55f : 0.40f);
-            }
 
-            // 卡面：浅粉/星色/形态色描边 + 奶油白纸面 + 可可莓图窗。
-            if (frontFrameImage != null) frontFrameImage.color = strongForm ? _formAccent : _accent;
+            // 卡面：星色描边 + 奶油白纸面 + 可可莓图窗（配色/光晕只按星级，无形态加成）。
+            if (frontFrameImage != null) frontFrameImage.color = _accent;
             if (_frontBody != null) _frontBody.color = GachaVisualStyle.Cream;
             if (_frontGradient != null) { _frontGradient.sprite = GachaVisualStyle.CardGradient(result.rarity); _frontGradient.color = Color.white; }
             if (_artWindow != null) _artWindow.color = GachaVisualStyle.CocoaWindow;
-            if (_artGlow != null) _artGlow.color = GachaVisualStyle.A(Color.Lerp(_formGlow, GachaVisualStyle.Butter, 0.25f), tier == 0 ? 0.26f : 0.36f);
+            if (_artGlow != null) _artGlow.color = GachaVisualStyle.A(Color.Lerp(_accent, GachaVisualStyle.Butter, 0.25f), highTier ? 0.34f : 0.24f);
 
             if (rarityBadgeBg != null) rarityBadgeBg.color = GachaVisualStyle.AccentSoft(result.rarity);
             if (rarityText != null) { rarityText.text = CompactLabel(cfg); rarityText.color = GachaVisualStyle.AccentText(result.rarity); }
-            if (formBadgeBg != null) formBadgeBg.color = GachaVisualStyle.FormSoft(tier);
-            if (formText != null)
-            {
-                formText.text = GachaVisualStyle.FormLabel(result.dollTier);
-                formText.color = GachaVisualStyle.FormText(tier);
-            }
             if (newTagRoot != null) newTagRoot.SetActive(false);
             if (holoFoilOverlay != null) holoFoilOverlay.gameObject.SetActive(false);
             if (itemIconImage != null) { itemIconImage.sprite = CollectibleIconFactory.GetIcon(result.item); itemIconImage.color = Color.white; }
             if (nameText != null) { nameText.text = result.item.name; nameText.color = GachaVisualStyle.CardInk; }
-            string condition = result.condition != null ? result.condition.label : string.Empty;
+            // 货架/卡面不再读 PullResult.condition；单开下方只显示类别（item.category），无品相/成色字样。
             if (conditionText != null)
             {
-                conditionText.text = string.IsNullOrEmpty(condition) ? result.item.category : condition + " · " + result.item.category;
+                conditionText.text = result.item.category;
                 conditionText.color = GachaVisualStyle.CardInkSoft;
             }
             if (descText != null)
@@ -124,12 +110,12 @@ namespace CatchDoll.UI
             return (int)cfg.tier + "★ " + name;
         }
 
-        /// <summary>布局：单开保留 品相 + 完整描述；十连/百连只留 星级/形态/名称/价格（更大图窗与价格）。</summary>
+        /// <summary>布局：单开保留 类别 + 完整描述；十连/百连只留 星级/名称/价格（更大图窗与价格）。</summary>
         private void ApplyLayout()
         {
             bool feature = featureCard;
-            if (rarityBadgeBg != null) GalleryUI.Place(rarityBadgeBg.rectTransform, 0.045f, 0.893f, 0.53f, 0.972f);
-            if (formBadgeBg != null) GalleryUI.Place(formBadgeBg.rectTransform, 0.545f, 0.893f, 0.945f, 0.972f);
+            // 形态药丸已移除：星级药丸加宽占满卡面顶部一行。
+            if (rarityBadgeBg != null) GalleryUI.Place(rarityBadgeBg.rectTransform, 0.045f, 0.893f, 0.945f, 0.972f);
             if (_artWindow != null) GalleryUI.Place(_artWindow.rectTransform, 0.06f, feature ? 0.445f : 0.405f, 0.94f, feature ? 0.882f : 0.878f);
             if (nameText != null) GalleryUI.Place(nameText.rectTransform, 0.062f, feature ? 0.335f : 0.255f, 0.938f, feature ? 0.432f : 0.375f);
             if (conditionText != null) { GalleryUI.Place(conditionText.rectTransform, 0.062f, 0.282f, 0.938f, 0.330f); conditionText.gameObject.SetActive(feature); }
@@ -218,19 +204,17 @@ namespace CatchDoll.UI
             if (_group != null) _group.alpha = 1f;
         }
 
-        /// <summary>星级 + 形态决定翻牌时长：3★ 0.30s / 4★ 0.44s / 5★ 0.62s / 6★ 0.82s；优质 +0.08s，稀有 +0.16s。</summary>
+        /// <summary>翻牌时长只按星级：3★ 0.30s / 4★ 0.44s / 5★ 0.62s / 6★ 0.82s（形态不再加成）。</summary>
         public float FlipDuration()
         {
             if (Result == null) return 0.30f;
-            float duration;
             switch (Result.rarity)
             {
-                case RarityTier.Epic4: duration = 0.44f; break;
-                case RarityTier.Legend5: duration = 0.62f; break;
-                case RarityTier.Mythic6: duration = 0.82f; break;
-                default: duration = 0.30f; break;
+                case RarityTier.Epic4: return 0.44f;
+                case RarityTier.Legend5: return 0.62f;
+                case RarityTier.Mythic6: return 0.82f;
+                default: return 0.30f;
             }
-            return duration + Mathf.Clamp(Result.dollTier, 0, 2) * 0.08f;
         }
 
         public void TriggerFlip(bool playSfx = true)
@@ -244,12 +228,11 @@ namespace CatchDoll.UI
         {
             if (sound) ProceduralAudioEngine.Instance?.PlayFlip((int)Result.rarity);
             float duration = FlipDuration();
-            int tier = Mathf.Clamp(Result.dollTier, 0, 2);
             bool special = Result.rarity >= RarityTier.Legend5;
-            // 翻牌视觉随星级 + 形态增强：抬升更高、弹起更大、落定带轻微回摆。
-            float popAmp = (special ? 0.085f : 0.055f) + (Result.rarity == RarityTier.Mythic6 ? 0.02f : 0f) + tier * 0.018f;
-            float lift = (special ? 14f : 8f) + tier * 4f;
-            float settleBase = (special ? 0.05f : 0.026f) + tier * 0.012f;
+            // 翻牌视觉只按星级增强（无形态加成）：高星抬升更高、弹起更大、落定回摆更明显。
+            float popAmp = (special ? 0.085f : 0.055f) + (Result.rarity == RarityTier.Mythic6 ? 0.02f : 0f);
+            float lift = special ? 14f : 8f;
+            float settleBase = special ? 0.05f : 0.026f;
             for (float t = 0; t < duration; t += Time.unscaledDeltaTime)
             {
                 float u = Mathf.Clamp01(t / duration);
@@ -271,9 +254,9 @@ namespace CatchDoll.UI
                 yield return null;
             }
             IsRevealed = true; ApplyFaceVisibility(true); NotifyOnce();
-            // 落定轻弹只作用于卡片内部视觉层，不改外层网格尺寸。
-            float settle = 0.07f + (special ? 0.06f : 0f) + tier * 0.025f;
-            float settleRoll = (special ? 2.4f : 1.0f) + tier * 0.8f;
+            // 落定轻弹只作用于卡片内部视觉层，不改外层网格尺寸（只按星级）。
+            float settle = 0.07f + (special ? 0.06f : 0f);
+            float settleRoll = special ? 2.4f : 1.0f;
             for (float t = 0; t < settle; t += Time.unscaledDeltaTime)
             {
                 float u = Mathf.Clamp01(t / settle);
@@ -294,7 +277,7 @@ namespace CatchDoll.UI
             if (IsFlipping || IsEntering || cardRoot == null) return;
             if (!IsRevealed)
             {
-                if (_backHalo != null && Result != null && (Result.rarity >= RarityTier.Legend5 || Result.dollTier >= 1))
+                if (_backHalo != null && Result != null && Result.rarity >= RarityTier.Legend5)
                     _backHalo.color = new Color(_backHaloColor.r, _backHaloColor.g, _backHaloColor.b, _backHaloAlpha + Mathf.Sin(Time.unscaledTime * 2.2f) * 0.08f);
                 return;
             }
@@ -312,9 +295,8 @@ namespace CatchDoll.UI
             bool feature = featureCard;
             float s = Mathf.Clamp(_lastWidth / 230f, 0.98f, 1.4f);
             float ss = Mathf.Clamp(_lastWidth / 360f, 0.9f, 1.25f);
-            // 药丸字号加一档：十连/百连 星级≈17.6/21.4、形态≈16.2/19.6（100 连也不低于 15）；单开 星级≈24、形态≈21.8。
+            // 药丸字号：十连/百连 星级≈17.6/21.4；单开 星级≈24（形态药丸已移除）。
             SizeLabel(rarityText, (feature ? 22f : 18f) * (feature ? ss : s));
-            SizeLabel(formText, (feature ? 20f : 16.5f) * (feature ? ss : s));
             SizeLabel(nameText, (feature ? 38f : 27f) * (feature ? ss : s));
             SizeLabel(conditionText, 18f * ss);
             SizeLabel(priceText, (feature ? 46f : 36f) * (feature ? ss : s));
@@ -396,13 +378,7 @@ namespace CatchDoll.UI
             var shadow = GalleryUI.Shadow(card.cardRoot, "CardShadow", GachaVisualStyle.A(GachaVisualStyle.Cocoa, 0.22f));
             GalleryUI.Stretch(shadow.rectTransform, -7, -11, -7, -3);
 
-            // 形态光晕（优质/稀有才显示）。
-            card.formAuraImage = Panel(card.cardRoot, "FormAura", Color.white);
-            card.formAuraImage.sprite = GachaVisualStyle.Disc; card.formAuraImage.type = Image.Type.Simple; card.formAuraImage.raycastTarget = false;
-            GalleryUI.Stretch(card.formAuraImage.rectTransform, -14, -14, -14, -14);
-            card.formAuraImage.gameObject.SetActive(false);
-
-            // 未翻开：星色/形态色边 + 草莓粉渐变背板 + 奶油公仔/星/爱心。
+            // 未翻开：星色边 + 草莓粉渐变背板 + 奶油公仔/星/爱心（无形态光环）。
             card.backGlowBorder = Panel(card.cardRoot, "BackEdge", GachaVisualStyle.Accent(RarityTier.Rare3)); GalleryUI.Stretch(card.backGlowBorder.rectTransform);
             card.backFaceImage = Panel(card.backGlowBorder.transform, "SealedBack", Color.white, true);
             card.backFaceImage.sprite = GachaVisualStyle.SealedGradient(RarityTier.Rare3); card.backFaceImage.type = Image.Type.Sliced;
@@ -425,7 +401,7 @@ namespace CatchDoll.UI
                 else GalleryUI.Place(heart.rectTransform, 0.80f, 0.63f, 0.90f, 0.74f);
             }
 
-            // 正面：星色/形态色描边 → 奶油白纸面 → 奶油渐变纸 → 可可莓图窗。
+            // 正面：星色描边 → 奶油白纸面 → 奶油渐变纸 → 可可莓图窗（无形态标签/光环）。
             card.frontFrameImage = Panel(card.cardRoot, "FrontEdge", GachaVisualStyle.Accent(RarityTier.Rare3), true); GalleryUI.Stretch(card.frontFrameImage.rectTransform);
             card.frontContainer = card.frontFrameImage.gameObject;
             card._frontBody = Panel(card.frontContainer.transform, "FrontFace", GachaVisualStyle.CreamWhite);
@@ -442,17 +418,14 @@ namespace CatchDoll.UI
             card.itemIconImage.type = Image.Type.Simple; card.itemIconImage.preserveAspect = true;
             GalleryUI.Stretch(card.itemIconImage.rectTransform, 8, 6, 8, 6);
 
-            // 星级药丸（左上）+ 形态药丸（右上）：粉彩底 + 深色字。
+            // 星级药丸（顶部整行，已无形态药丸）：粉彩底 + 深色字。
             card.rarityBadgeBg = Panel(card.frontContainer.transform, "RarityPill", GachaVisualStyle.AccentSoft(RarityTier.Rare3), false, true);
             card.rarityText = GalleryUI.Text(card.rarityBadgeBg.transform, "Rarity", "", 18f, GachaVisualStyle.AccentText(RarityTier.Rare3), TextAlignmentOptions.Center, true, false);
             GalleryUI.Stretch(card.rarityText.rectTransform, 6, 0, 6, 0);
 
-            card.formBadgeBg = Panel(card.frontContainer.transform, "FormPill", GachaVisualStyle.FormSoft(0), false, true);
-            card.formText = GalleryUI.Text(card.formBadgeBg.transform, "FormLabel", "", 16.5f, GachaVisualStyle.FormText(0), TextAlignmentOptions.Center, true, false);
-            GalleryUI.Stretch(card.formText.rectTransform, 6, 0, 6, 0);
-
             card.nameText = GalleryUI.Text(card.frontContainer.transform, "Name", "", 27f, GachaVisualStyle.CardInk, TextAlignmentOptions.MidlineLeft, true, false);
-            card.conditionText = GalleryUI.Text(card.frontContainer.transform, "Condition", "", 17f, GachaVisualStyle.CardInkSoft, TextAlignmentOptions.MidlineLeft, false, false);
+            // 单开类别（沿用旧字段名 conditionText 兼容外部脚本；只显示 item.category，不读 PullResult.condition）。
+            card.conditionText = GalleryUI.Text(card.frontContainer.transform, "Category", "", 17f, GachaVisualStyle.CardInkSoft, TextAlignmentOptions.MidlineLeft, false, false);
             card.descText = GalleryUI.Text(card.frontContainer.transform, "Description", "", 18f, GachaVisualStyle.CardInkSoft, TextAlignmentOptions.TopLeft, false, true);
             // 卡面价格（金额）用 Noto 粗体：快乐体的 0 是斜方框，不能用于价格数字。
             card.priceText = GalleryUI.Number(card.frontContainer.transform, "Value", "", 36f, GachaVisualStyle.CardPrice, TextAlignmentOptions.MidlineLeft, false);

@@ -123,12 +123,11 @@
       '<td class="col-rarity"><select class="cell-input" data-index="' + index + '" data-field="rarity" aria-label="第' + (index + 1) + '项 星级">' + rarityOptions + '</select></td>' +
       '<td class="col-name"><input class="cell-input" data-index="' + index + '" data-field="name" value="' + esc(it.name) + '" aria-label="第' + (index + 1) + '项 名称"></td>' +
       '<td class="col-category"><input class="cell-input" data-index="' + index + '" data-field="category" value="' + esc(it.category) + '" aria-label="第' + (index + 1) + '项 类别"></td>' +
-      '<td class="col-price"><input class="cell-input number" type="number" min="1" step="1" data-index="' + index + '" data-field="basePrice" value="' + priceValue + '" aria-label="第' + (index + 1) + '项 基础价"></td>' +
+      '<td class="col-price"><input class="cell-input number" type="number" min="1" step="1" data-index="' + index + '" data-field="basePrice" value="' + priceValue + '" aria-label="第' + (index + 1) + '项 固定价值"></td>' +
       '<td class="col-desc"><textarea class="cell-input desc" rows="2" data-index="' + index + '" data-field="desc" aria-label="第' + (index + 1) + '项 描述">' + esc(it.desc) + '</textarea></td>' +
       '<td class="col-glyph"><input class="cell-input mono" data-index="' + index + '" data-field="glyph" value="' + esc(it.glyph) + '" aria-label="第' + (index + 1) + '项 Glyph" spellcheck="false"></td>' +
       '<td class="col-color"><div class="color-cell"><input type="color" data-index="' + index + '" data-field="accent" data-kind="color" value="' + accentHex.toLowerCase() + '" aria-label="第' + (index + 1) + '项 主色取色"><input class="cell-input mono hex" data-index="' + index + '" data-field="accent" data-kind="hex" value="' + esc(it.accent) + '" aria-label="第' + (index + 1) + '项 主色值" spellcheck="false"></div></td>' +
       '<td class="col-color"><div class="color-cell"><input type="color" data-index="' + index + '" data-field="sub" data-kind="color" value="' + subHex.toLowerCase() + '" aria-label="第' + (index + 1) + '项 副色取色"><input class="cell-input mono hex" data-index="' + index + '" data-field="sub" data-kind="hex" value="' + esc(it.sub) + '" aria-label="第' + (index + 1) + '项 副色值" spellcheck="false"></div></td>' +
-      '<td class="col-position"><span class="position-pill" data-position="' + index + '">—</span><span class="position-band" data-band="' + index + '"></span></td>' +
       '</tr>';
   }
 
@@ -139,7 +138,7 @@
     });
     $('itemRows').innerHTML = parts.length
       ? parts.join('')
-      : '<tr class="empty-row"><td colspan="11">没有匹配的藏品，试试清除搜索或切换星级筛选。</td></tr>';
+      : '<tr class="empty-row"><td colspan="10">没有匹配的藏品，试试清除搜索或切换星级筛选。</td></tr>';
     $('visibleCount').textContent = '显示 ' + parts.length + ' / ' + state.items.length + ' 件';
   }
 
@@ -219,7 +218,6 @@
     }
 
     updateEconomy();
-    updatePositionCells(result);
     updateSaveButton(result);
   }
 
@@ -237,22 +235,22 @@
 
     if (!eco.validBands) {
       efcEl.textContent = '—';
-      efcExactEl.textContent = '价格带数据不完整（3–6★ 每档至少需要 1 件有效价格）';
+      efcExactEl.textContent = '固定价值数据不完整（3–6★ 每档至少需要 1 件有效价格）';
       marginEl.textContent = '—';
       marginEl.dataset.state = 'fail';
-      ratioEl.textContent = '无法计算：请先修复价格与星级';
+      ratioEl.textContent = '无法计算：请先修复固定价值与星级';
       renderBandTable(eco);
       return;
     }
 
     efcEl.textContent = '¥' + Core.formatInt(eco.rounded);
-    efcExactEl.textContent = '精确值 ' + Core.formatFixed(eco.exact, 2) + ' · ' + Core.INITIAL_DOLL_COUNT + ' 只 × 形态 85/12/3% 星数池';
+    efcExactEl.textContent = '精确值 ' + Core.formatFixed(eco.exact, 2) + ' · ' + Core.INITIAL_DOLL_COUNT + ' 只 × 形态 85/12/3% 星数池（固定价值）';
     var marginRounded = Math.round(eco.margin);
     marginEl.textContent = (marginRounded >= 0 ? '+' : '−') + '¥' + Core.formatInt(Math.abs(marginRounded));
     marginEl.dataset.state = eco.passes ? 'pass' : 'fail';
     ratioEl.textContent = '比值 ' + eco.ratio.toFixed(4) + ' · ' + (eco.passes
       ? '满足 ExpectedFullClearBase ≥ 1.15 × (1 亿 + 全升级成本)'
-      : '未满足 ≥ 1.15× 余量：请提高价格带或降低升级成本');
+      : '未满足 ≥ 1.15× 余量：请调整固定价值或降低升级成本');
     renderBandTable(eco);
   }
 
@@ -283,7 +281,7 @@
     }).join('');
     $('bandBody').innerHTML = rows;
 
-    $('bandSummary').textContent = '期望单件面价 = 价格带内平均位置（物品 55% + 成色 35% + 抖动 10%）；形态期望单件见下方；ExpectedFullClearBase 再按 85% / 12% / 3% 形态占比加权 × ' + Core.INITIAL_DOLL_COUNT + ' 只。';
+    $('bandSummary').textContent = '期望单件面价 = 该星级固定价值（basePrice）算术平均值（同物品同价）；形态期望单件见下方；ExpectedFullClearBase 再按 85% / 12% / 3% 形态占比加权 × ' + Core.INITIAL_DOLL_COUNT + ' 只。';
 
     var formHtml = Core.FORMS.map(function (f) {
       var exp = '—';
@@ -295,23 +293,6 @@
         esc(f.name) + ' ' + f.minRarity + '★+ <span class="muted">' + Math.round(f.weight * 100) + '% · 期望单件 ' + exp + '</span></span>';
     }).join('');
     $('formSummary').innerHTML = formHtml;
-  }
-
-  function updatePositionCells(result) {
-    state.items.forEach(function (it, index) {
-      var pill = document.querySelector('[data-position="' + index + '"]');
-      if (!pill) return;
-      var bandEl = document.querySelector('[data-band="' + index + '"]');
-      var b = result.bands[it.rarity];
-      if (b && b.min !== null && b.max !== null && Number.isFinite(it.basePrice) && it.basePrice > 0) {
-        var pct = b.max > b.min ? ((it.basePrice - b.min) / (b.max - b.min) * 100) : 0;
-        pill.textContent = b.max > b.min ? pct.toFixed(1) + '%' : '唯一定价';
-        if (bandEl) bandEl.textContent = Core.formatInt(b.min) + '–' + Core.formatInt(b.max);
-      } else {
-        pill.textContent = '—';
-        if (bandEl) bandEl.textContent = '';
-      }
-    });
   }
 
   // ---------- 保存 / 导入 / 导出 ----------

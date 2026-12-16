@@ -6,15 +6,16 @@ using CatchDoll.Data;
 namespace CatchDoll.UI
 {
     /// <summary>
-    /// 藏品详情浮层（抽卡卡片与图鉴共用）：只读展示完整描述/形态/加价明细。
+    /// 藏品详情浮层（抽卡卡片与图鉴共用）：只读展示完整描述/类别/价格与整批加价明细。
+    /// 不再显示形态/品相（PullResult.condition 不读取）；星级药丸加宽占满标题下方一行。
     /// 右上角「关闭」按钮收起；点击空白不关闭（ESC 由 GachaStageUI / GameHUDController 处理）。
     /// </summary>
     public class CardDetailOverlay : MonoBehaviour
     {
         public bool IsOpen => gameObject.activeSelf;
 
-        private TMP_Text _title, _rarityText, _formText, _metaText, _descText, _priceText;
-        private Image _rarityPill, _formPill, _icon, _artWindow, _artGlow;
+        private TMP_Text _title, _rarityText, _metaText, _descText, _priceText;
+        private Image _rarityPill, _icon, _artWindow, _artGlow;
 
         public static CardDetailOverlay Create(Transform parent)
         {
@@ -48,15 +49,11 @@ namespace CatchDoll.UI
 
             GalleryUI.RuleBetween(sheet.transform, "TitleRule", 0.055f, 0.876f, 0.945f, GalleryUI.Line, 2f);
 
+            // 星级药丸加宽（原形态药丸位置已并入）：整行居中。
             _rarityPill = GalleryUI.Panel(sheet.transform, "RarityPill", GachaVisualStyle.AccentSoft(RarityTier.Rare3), false, true);
-            GalleryUI.Place(_rarityPill.rectTransform, 0.055f, 0.788f, 0.48f, 0.86f);
+            GalleryUI.Place(_rarityPill.rectTransform, 0.055f, 0.788f, 0.945f, 0.86f);
             _rarityText = GalleryUI.Text(_rarityPill.transform, "Rarity", "", 20, GachaVisualStyle.AccentText(RarityTier.Rare3), TextAlignmentOptions.Center, true, false);
             GalleryUI.Stretch(_rarityText.rectTransform, 8, 0, 8, 0);
-
-            _formPill = GalleryUI.Panel(sheet.transform, "FormPill", GachaVisualStyle.FormSoft(0), false, true);
-            GalleryUI.Place(_formPill.rectTransform, 0.51f, 0.788f, 0.82f, 0.86f);
-            _formText = GalleryUI.Text(_formPill.transform, "FormLabel", "", 19, GachaVisualStyle.FormText(0), TextAlignmentOptions.Center, true, false);
-            GalleryUI.Stretch(_formText.rectTransform, 8, 0, 8, 0);
 
             _artWindow = GalleryUI.Panel(sheet.transform, "ArtworkWindow", GachaVisualStyle.CocoaWindow);
             GalleryUI.Place(_artWindow.rectTransform, 0.055f, 0.49f, 0.945f, 0.775f);
@@ -86,34 +83,27 @@ namespace CatchDoll.UI
             return new string('★', (int)cfg.tier) + " " + name;
         }
 
-        private void ApplyHeader(RarityTier rarity, int tier, bool showForm)
+        /// <summary>标题区只按星级：星级药丸 + 星色柔光；不再有形态药丸/标签。</summary>
+        private void ApplyHeader(RarityTier rarity)
         {
             _rarityPill.color = GachaVisualStyle.AccentSoft(rarity);
             _rarityText.text = StarLabel(CollectibleDatabase.Rarities[rarity]);
             _rarityText.color = GachaVisualStyle.AccentText(rarity);
-            _formPill.gameObject.SetActive(showForm);
-            if (showForm)
-            {
-                _formPill.color = GachaVisualStyle.FormSoft(tier);
-                _formText.text = GachaVisualStyle.FormLabel(tier);
-                _formText.color = GachaVisualStyle.FormText(tier);
-            }
-            Color glow = GachaVisualStyle.FormGlow(tier);
+            Color glow = Color.Lerp(GachaVisualStyle.Accent(rarity), GachaVisualStyle.Butter, 0.25f);
             _artGlow.color = new Color(glow.r, glow.g, glow.b, 0.30f);
         }
 
-        /// <summary>抽卡卡片详情：展示面价、形态、完整描述与整批加价归属。</summary>
+        /// <summary>抽卡卡片详情：展示面价、类别、完整描述与整批加价归属（不读 condition/形态）。</summary>
         public void ShowPull(PullResult result)
         {
             if (result == null || result.item == null) return;
-            int tier = Mathf.Clamp(result.dollTier, 0, 2);
-            ApplyHeader(result.rarity, tier, true);
+            ApplyHeader(result.rarity);
             _title.text = result.item.name;
             _title.color = GalleryUI.Cocoa;
             _icon.sprite = CollectibleIconFactory.GetIcon(result.item);
             _icon.color = Color.white;
-            string condition = result.condition != null ? result.condition.label : string.Empty;
-            _metaText.text = (string.IsNullOrEmpty(condition) ? string.Empty : condition + " · ") + result.item.category;
+            // Meta 仅显示类别 item.category，不再拼 condition/品相。
+            _metaText.text = result.item.category;
             _descText.text = string.IsNullOrEmpty(result.item.desc) ? "暂无描述" : result.item.desc;
             string priceLine = "成交价 " + CollectibleDatabase.FormatMoney(result.finalPrice, true);
             if (result.isCrit && result.critBonus > 0)
@@ -127,7 +117,7 @@ namespace CatchDoll.UI
         public void ShowCollectible(CollectibleDef item, bool unlocked, CollectionRecord record)
         {
             if (item == null) return;
-            ApplyHeader(item.rarity, 0, false);
+            ApplyHeader(item.rarity);
             _title.text = unlocked ? item.name : "未发现 · " + item.category;
             _title.color = unlocked ? GalleryUI.Cocoa : GalleryUI.CocoaSoft;
             _icon.sprite = CollectibleIconFactory.GetIcon(item);

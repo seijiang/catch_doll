@@ -1,5 +1,7 @@
 // 藏品配表工坊 · 纯逻辑核心（浏览器与 Node 共用；不依赖任何第三方库、不发网络请求）
-// 与 Assets/Scripts/Data/CollectibleDatabase.cs / GameStore.cs 中的校验、价格带、期望经济口径保持一致。
+// 与 Assets/Scripts/Data/CollectibleDatabase.cs / GameStore.cs 的校验、固定价值、期望经济口径保持一致。
+// 固定价值（2026-12-16 改版）：同一物品在任何形态/批次/开卡下价值固定，目录 basePrice 即固定价值；
+// 卡片面价 = round(basePrice × valueMult)；成色（condition）与行情抖动（jitter）随机/定价均已移除。
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.CatalogCore = factory();
@@ -11,11 +13,6 @@
   var MARGIN_FACTOR = 1.15;
   var ITEM_COUNT = 48;
 
-  // 严格星级价格带映射权重：物品档内位置 0.55 + 成色归一 0.35 + 行情抖动归一 0.10
-  var ITEM_POSITION_WEIGHT = 0.55;
-  var CONDITION_WEIGHT = 0.35;
-  var JITTER_WEIGHT = 0.10;
-
   var RARITY_KEYS = [3, 4, 5, 6];
   var RARITY_WEIGHTS = { 3: 64, 4: 25, 5: 9, 6: 2 };
   var RARITY_META = {
@@ -25,15 +22,6 @@
     6: { label: '6★ 神话', short: '6★', color: '#C24C58' }
   };
 
-  // 成色分级（与 CollectibleDatabase.Conditions 一致；multiplier 归一后参与价格带映射）
-  var CONDITIONS = [
-    { id: 'worn', label: '微瑕品', multiplier: 0.86, weight: 16 },
-    { id: 'fine', label: '良品', multiplier: 1.00, weight: 46 },
-    { id: 'mint', label: '全新品', multiplier: 1.18, weight: 25 },
-    { id: 'gem', label: '完美十品', multiplier: 1.45, weight: 10 },
-    { id: 'first', label: '初版编号', multiplier: 1.90, weight: 3 }
-  ];
-
   // 三形态：只决定星数下限；weight 为世界生成占比（普通/优质/稀有 = 85%/12%/3%）
   var FORMS = [
     { tier: 0, name: '普通', minRarity: 3, tag: 'STANDARD', weight: 0.85, accent: '#A99E8A' },
@@ -42,7 +30,7 @@
   ];
 
   // 升级项常量：必须与 Assets/Scripts/Data/GameStore.cs 的 UpgradeDefs 保持同步（verify-logic 会核对总成本）。
-  // valueMult 文案/效果未列出，仅用于成本校验；经济口径为「无售价升级、无暴击」。
+  // 经济口径为「无售价升级、无幸运升级、无暴击」的固定价值期望。
   var UPGRADE_DEFS = [
     { id: 'clawSize', name: '巨型钛金爪', baseCost: 4000, costScale: 1.80, maxLevel: 12 },
     { id: 'valueMult', name: '顶级拍卖行渠道', baseCost: 3500, costScale: 1.72, maxLevel: 15 },
@@ -159,7 +147,7 @@
       if (!it.desc.trim()) add(label + '：缺少描述 desc', i, 'desc');
       if (!it.glyph.trim()) add(label + '：缺少 glyph（缺字）', i, 'glyph');
       if (!RARITY_KEYS.includes(it.rarity)) add(label + '：星级必须为 3–6 的整数', i, 'rarity');
-      if (!Number.isInteger(it.basePrice) || it.basePrice <= 0) add(label + '：basePrice 必须为正整数', i, 'basePrice');
+      if (!Number.isInteger(it.basePrice) || it.basePrice <= 0) add(label + '：basePrice 必须为正整数（固定价值）', i, 'basePrice');
       if (!HEX_COLOR_RE.test(it.accent)) add(label + '：accent 颜色应为 #RRGGBB', i, 'accent');
       if (!HEX_COLOR_RE.test(it.sub)) add(label + '：sub 颜色应为 #RRGGBB', i, 'sub');
       if (RARITY_KEYS.includes(it.rarity) && Number.isInteger(it.basePrice) && it.basePrice > 0) {
@@ -189,48 +177,27 @@
     if (field) bad[index][field] = true;
   }
 
-  function expectedConditionNorm() {
-    var min = Math.min.apply(null, CONDITIONS.map(function (c) { return c.multiplier; }));
-    var max = Math.max.apply(null, CONDITIONS.map(function (c) { return c.multiplier; }));
-    var weightSum = CONDITIONS.reduce(function (a, c) { return a + c.weight; }, 0);
-    if (!(weightSum > 0) || !(max > min)) return 0.5;
-    var acc = CONDITIONS.reduce(function (a, c) { return a + c.weight * ((c.multiplier - min) / (max - min)); }, 0);
-    return Math.min(1, Math.max(0, acc / weightSum));
-  }
+  // ================= 固定价值与期望经济 =================
+  // 同一物品在任何形态/批次/开卡下价值固定：目录 basePrice 即固定价值；面价 = round(basePrice × valueMult)。
+  // 无暴击、valueMult=1 时单件期望 = 该星级物品固定价值的算术平均值；EFC = 1800 只 × 形态占比加权。
 
-  function expectedItemPosition(rarity, items) {
-    var prices = (items || []).filter(function (raw) {
+  function expectedBasePriceForRarity(rarity, items) {
+    var list = (items || []).filter(function (raw) {
       var it = normalizeItem(raw);
       return it.rarity === rarity && Number.isInteger(it.basePrice) && it.basePrice > 0;
-    }).map(function (it) { return it.basePrice; });
-    if (prices.length === 0) return 0.5;
-    var lo = Math.min.apply(null, prices);
-    var hi = Math.max.apply(null, prices);
-    if (hi <= lo) return 0.5;
-    var sum = prices.reduce(function (a, p) { return a + (p - lo) / (hi - lo); }, 0);
-    return Math.min(1, Math.max(0, sum / prices.length));
+    });
+    if (list.length === 0) return null;
+    var sum = list.reduce(function (a, it) { return a + it.basePrice; }, 0);
+    return sum / list.length;
   }
 
-  function expectedBasePriceForRarity(rarity, items, bands, condNorm) {
-    var b = bands[rarity];
-    if (!b || b.min === null || b.max === null) return null;
-    var lo = b.min;
-    var hi = b.max;
-    if (hi <= lo) return lo;
-    var t = ITEM_POSITION_WEIGHT * expectedItemPosition(rarity, items)
-      + CONDITION_WEIGHT * condNorm
-      + JITTER_WEIGHT * 0.5;
-    t = Math.min(1, Math.max(0, t));
-    return lo + (hi - lo) * t;
-  }
-
-  function expectedBasePriceForForm(form, items, bands, condNorm) {
+  function expectedBasePriceForForm(form, items, perRarity) {
     var num = 0;
     var den = 0;
     RARITY_KEYS.forEach(function (r) {
       if (r < form.minRarity) return;
       var w = RARITY_WEIGHTS[r];
-      var price = expectedBasePriceForRarity(r, items, bands, condNorm);
+      var price = perRarity[r];
       if (price === null) return;
       num += w * price;
       den += w;
@@ -238,15 +205,13 @@
     return den > 0 ? num / den : 0;
   }
 
-  function expectedFullClear(items, bands) {
-    bands = bands || computeBands(items);
-    var condNorm = expectedConditionNorm();
+  function expectedFullClear(items) {
     var perRarity = {};
-    RARITY_KEYS.forEach(function (r) { perRarity[r] = expectedBasePriceForRarity(r, items, bands, condNorm); });
+    RARITY_KEYS.forEach(function (r) { perRarity[r] = expectedBasePriceForRarity(r, items); });
     var perForm = FORMS.map(function (f) {
       return {
         tier: f.tier, name: f.name, minRarity: f.minRarity, tag: f.tag, weight: f.weight,
-        expected: expectedBasePriceForForm(f, items, bands, condNorm)
+        expected: expectedBasePriceForForm(f, items, perRarity)
       };
     });
     var num = 0;
@@ -254,10 +219,7 @@
     perForm.forEach(function (f) { num += f.weight * f.expected; weightSum += f.weight; });
     var perDoll = weightSum > 0 ? num / weightSum : 0;
     var exact = perDoll * INITIAL_DOLL_COUNT;
-    return {
-      perDoll: perDoll, perRarity: perRarity, perForm: perForm, condNorm: condNorm,
-      exact: exact, rounded: Math.round(exact)
-    };
+    return { perDoll: perDoll, perRarity: perRarity, perForm: perForm, exact: exact, rounded: Math.round(exact) };
   }
 
   // C# Math.Round(double) 使用银行家舍入（ToEven）；升级成本与 C# 保持同一舍入。
@@ -302,7 +264,7 @@
         perForm: [], perRarity: {}
       };
     }
-    var efc = expectedFullClear(items, bands);
+    var efc = expectedFullClear(items);
     var ratio = requiredBase > 0 ? efc.exact / requiredBase : 0;
     return {
       validBands: true,
@@ -317,7 +279,6 @@
       perRarity: efc.perRarity,
       perForm: efc.perForm,
       perDoll: efc.perDoll,
-      condNorm: efc.condNorm,
       exact: efc.exact,
       rounded: efc.rounded,
       ratio: ratio,
@@ -375,13 +336,9 @@
     INITIAL_DOLL_COUNT: INITIAL_DOLL_COUNT,
     MARGIN_FACTOR: MARGIN_FACTOR,
     ITEM_COUNT: ITEM_COUNT,
-    ITEM_POSITION_WEIGHT: ITEM_POSITION_WEIGHT,
-    CONDITION_WEIGHT: CONDITION_WEIGHT,
-    JITTER_WEIGHT: JITTER_WEIGHT,
     RARITY_KEYS: RARITY_KEYS,
     RARITY_WEIGHTS: RARITY_WEIGHTS,
     RARITY_META: RARITY_META,
-    CONDITIONS: CONDITIONS,
     FORMS: FORMS,
     UPGRADE_DEFS: UPGRADE_DEFS,
     FIELDS: FIELDS,
@@ -392,8 +349,6 @@
     formatFixed: formatFixed,
     computeBands: computeBands,
     validateItems: validateItems,
-    expectedConditionNorm: expectedConditionNorm,
-    expectedItemPosition: expectedItemPosition,
     expectedBasePriceForRarity: expectedBasePriceForRarity,
     expectedBasePriceForForm: expectedBasePriceForForm,
     expectedFullClear: expectedFullClear,

@@ -52,7 +52,7 @@ namespace CatchDoll.UI
         public static readonly Color Gold = Strawberry;
 
         private static Sprite _roundedPanel, _pill, _keycap, _capsule, _circle, _disc, _ring, _innerGlow, _frame, _shadow;
-        private static Sprite _star, _petal, _heart, _beam, _boxIcon, _shopIcon, _strawberryIcon;
+        private static Sprite _star, _petal, _heart, _beam, _boxIcon, _shopIcon, _strawberryIcon, _mouseIcon, _dragIcon, _wheelIcon;
         private static readonly Sprite[] _cardGradients = new Sprite[4];
         private static readonly Sprite[] _sealedGradients = new Sprite[4];
 
@@ -98,6 +98,12 @@ namespace CatchDoll.UI
         public static Sprite ShopIcon { get { if (_shopIcon == null) _shopIcon = CreateShopIcon(); return _shopIcon; } }
         /// <summary>空仓空态的小草莓图标（草莓红果身 + 奶油籽 + 薄荷叶，96×96）。</summary>
         public static Sprite StrawberryIcon { get { if (_strawberryIcon == null) _strawberryIcon = CreateStrawberryIcon(); return _strawberryIcon; } }
+        /// <summary>操作说明「鼠标」图标（奶油/蜜桃键帽底 + 可可描边 + 草莓滚轮/按键，96×96）。</summary>
+        public static Sprite MouseIcon { get { if (_mouseIcon == null) _mouseIcon = CreateMouseIcon(); return _mouseIcon; } }
+        /// <summary>操作说明「拖拽」图标（奶油/蜜桃键帽底 + 可可描边 + 草莓四向箭头，96×96）。</summary>
+        public static Sprite DragIcon { get { if (_dragIcon == null) _dragIcon = CreateDragIcon(); return _dragIcon; } }
+        /// <summary>操作说明「滚轮」图标（奶油/蜜桃键帽底 + 可可描边 + 草莓滚轮/上下箭头，96×96）。</summary>
+        public static Sprite WheelIcon { get { if (_wheelIcon == null) _wheelIcon = CreateWheelIcon(); return _wheelIcon; } }
 
         /// <summary>星级主色：3★ 薄荷、4★ 葡萄紫、5★ 奶黄金、6★ 草莓红。</summary>
         public static Color Accent(RarityTier rarity)
@@ -118,42 +124,6 @@ namespace CatchDoll.UI
         }
 
         public static Color DeepAccent(RarityTier rarity) { return AccentSoft(rarity); }
-
-        /// <summary>形态主色（UI 主题色：普通可可灰 / 优质奶黄金 / 稀有草莓红）。</summary>
-        public static Color FormAccent(int dollTier)
-        {
-            int tier = Mathf.Clamp(dollTier, 0, 2);
-            return tier <= 0 ? CocoaSoft : tier == 1 ? H("#F2B33D") : Strawberry;
-        }
-
-        /// <summary>形态光晕色（薄荷 / 奶黄 / 浅草莓）。</summary>
-        public static Color FormGlow(int dollTier)
-        {
-            int tier = Mathf.Clamp(dollTier, 0, 2);
-            return tier <= 0 ? Mint : tier == 1 ? Butter : StrawberryLight;
-        }
-
-        /// <summary>形态文字色（浅底上可读）。</summary>
-        public static Color FormText(int dollTier)
-        {
-            int tier = Mathf.Clamp(dollTier, 0, 2);
-            return tier <= 0 ? CocoaSoft : tier == 1 ? H("#B57A12") : H("#C92F48");
-        }
-
-        /// <summary>形态药丸底色（粉彩）。</summary>
-        public static Color FormSoft(int dollTier)
-        {
-            int tier = Mathf.Clamp(dollTier, 0, 2);
-            return tier <= 0 ? H("#F4E8E2") : tier == 1 ? H("#FFF0CF") : H("#FFE0E4");
-        }
-
-        /// <summary>形态标签文案：如「普通形态」「优质形态」「稀有形态」。</summary>
-        public static string FormLabel(int dollTier)
-        {
-            string name = CollectibleDatabase.GetFormName(dollTier);
-            if (string.IsNullOrEmpty(name)) name = dollTier >= 2 ? "稀有" : dollTier == 1 ? "优质" : "普通";
-            return name.EndsWith("形态", System.StringComparison.Ordinal) ? name : name + "形态";
-        }
 
         /// <summary>卡面（奶油白纸 + 星色轻染 + 细纸纹）竖向渐变，9 宫格圆角 20。</summary>
         public static Sprite CardGradient(RarityTier rarity)
@@ -561,6 +531,151 @@ namespace CatchDoll.UI
             float ly = dx * Mathf.Sin(rad) + dy * Mathf.Cos(rad);
             float e = Mathf.Sqrt((lx / rx) * (lx / rx) + (ly / ry) * (ly / ry));
             Over(ref dst, color, Mathf.Clamp01((1f - e) * 6f));
+        }
+
+        // ===== 操作说明的鼠标/拖拽/滚轮图标（96×96，和奶油键帽同风格：奶油/蜜桃底 + 可可描边 + 草莓强调） =====
+
+        /// <summary>图标公共键帽底：底部浅阴影 + 蜜桃键身（可可描边）+ 奶油白键面（圆角固定 17/20）。</summary>
+        private static void HelpKeycapPlate(float px, float py, ref Color dst)
+        {
+            Color outline = H("#B5655E");
+            // 底部浅阴影（向下偏移，作为贴纸投影）。
+            Over(ref dst, new Color(0.294f, 0.212f, 0.188f, 0.16f), 0.5f - RoundedSd(px, py, 48f, 43f, 38f, 33f, 20f));
+            // 蜜桃键身：可可描边 + 蜜桃渐变。
+            Over(ref dst, outline, 0.5f - RoundedSd(px, py, 48f, 46f, 37f, 35f, 20f));
+            float rimT = Mathf.InverseLerp(12f, 52f, py);
+            Over(ref dst, Color.Lerp(H("#FFC4A6"), H("#FFE3D2"), rimT), 0.5f - RoundedSd(px, py, 48f, 46f, 35f, 33f, 18f));
+            // 奶油白键面。
+            float faceT = Mathf.InverseLerp(18f, 80f, py);
+            Over(ref dst, Color.Lerp(H("#FFF4E8"), H("#FFFCF8"), faceT), 0.5f - RoundedSd(px, py, 48f, 49f, 33.5f, 30f, 16f));
+            // 键面顶部柔光。
+            Over(ref dst, new Color(1f, 1f, 1f, 0.34f), 0.5f - RoundedSd(px, py, 48f, 72f, 22f, 2.6f, 2.6f));
+        }
+
+        /// <summary>四向箭头覆盖率（dir：0 上 / 1 下 / 2 左 / 3 右；中心 cx,cy；baseDist 箭头底到中心距离，tipDist 箭头尖到中心距离）。</summary>
+        private static float ArrowCoverage(float px, float py, float cx, float cy, int dir, float baseDist, float tipDist, float halfW)
+        {
+            float u, v;
+            if (dir == 0) { u = py - cy; v = px - cx; }
+            else if (dir == 1) { u = cy - py; v = px - cx; }
+            else if (dir == 2) { u = cx - px; v = py - cy; }
+            else { u = px - cx; v = py - cy; }
+            if (u <= baseDist || u >= tipDist) return 0f;
+            float t = (u - baseDist) / Mathf.Max(0.01f, tipDist - baseDist);
+            float half = halfW * (1f - t);
+            return Mathf.Clamp01(0.5f + half - Mathf.Abs(v));
+        }
+
+        private static Color32 PackColor(Color dst)
+        {
+            return new Color32(
+                (byte)Mathf.RoundToInt(Mathf.Clamp01(dst.r) * 255f),
+                (byte)Mathf.RoundToInt(Mathf.Clamp01(dst.g) * 255f),
+                (byte)Mathf.RoundToInt(Mathf.Clamp01(dst.b) * 255f),
+                (byte)Mathf.RoundToInt(Mathf.Clamp01(dst.a) * 255f));
+        }
+
+        /// <summary>「鼠标」图标：奶油白鼠标 + 草莓粉左右键 + 草莓红滚轮 + 掌心小爱心。</summary>
+        private static Sprite CreateMouseIcon()
+        {
+            const int w = 96, h = 96;
+            var pixels = new Color32[w * h];
+            Color cocoa = H("#4B3630"), cream = H("#FFFCF8"), pink = H("#FFD3D8"), berry = H("#F25D6E");
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float px = x + 0.5f, py = y + 0.5f;
+                Color dst = new Color(0f, 0f, 0f, 0f);
+                HelpKeycapPlate(px, py, ref dst);
+
+                // 鼠标主体：竖向圆角胶囊，可可描边 + 奶油白填充。
+                Over(ref dst, cocoa, 0.5f - RoundedSd(px, py, 48f, 49f, 14.2f, 21.8f, 12f));
+                Over(ref dst, cream, 0.5f - RoundedSd(px, py, 48f, 49f, 11.8f, 19.4f, 9.8f));
+                // 上半左右按键：浅草莓粉。
+                float inBody = Mathf.Clamp01(0.5f - RoundedSd(px, py, 48f, 49f, 11.0f, 18.6f, 9.0f));
+                Over(ref dst, pink, inBody * Mathf.Clamp01(py - 55.5f));
+                // 按键分隔线：横线（y=55.5）+ 中间竖缝（上段）。
+                float hLine = Mathf.Clamp01(1.5f - Mathf.Abs(py - 55.5f)) * Mathf.Clamp01(11.2f - Mathf.Abs(px - 48f) + 0.5f) * inBody;
+                float vLine = Mathf.Clamp01(1.3f - Mathf.Abs(px - 48f)) * Mathf.Clamp01(py - 55.5f) * Mathf.Clamp01(67.5f - py);
+                Over(ref dst, cocoa, Mathf.Max(hLine, vLine));
+                // 滚轮：草莓红小胶囊（可可描边 + 高光）。
+                Over(ref dst, cocoa, 0.5f - RoundedSd(px, py, 48f, 60.5f, 4.1f, 7.2f, 3.8f));
+                Over(ref dst, berry, 0.5f - RoundedSd(px, py, 48f, 60.5f, 2.7f, 5.8f, 2.6f));
+                Over(ref dst, Color.Lerp(berry, cream, 0.55f), 0.5f - RoundedSd(px, py, 47.3f, 63.6f, 0.9f, 1.5f, 0.9f));
+                // 掌心小草莓爱心（强调）。
+                float hx = (px - 48f) / 5.4f, hy = (py - 38.5f) / 4.9f;
+                float f = Mathf.Pow(hx * hx + hy * hy - 1f, 3f) - hx * hx * hy * hy * hy;
+                Over(ref dst, berry, Mathf.Clamp01(-f * 16f));
+
+                pixels[y * w + x] = PackColor(dst);
+            }
+            return Finish(pixels, w, h, "鼠标图标", Vector4.zero);
+        }
+
+        /// <summary>「拖拽」图标：四向箭头（可可描边 + 草莓渐变）+ 中心奶油把手圆点，表示拖动/转动视角。</summary>
+        private static Sprite CreateDragIcon()
+        {
+            const int w = 96, h = 96;
+            var pixels = new Color32[w * h];
+            Color cocoa = H("#4B3630"), cream = H("#FFFCF8"), berry = H("#F25D6E");
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float px = x + 0.5f, py = y + 0.5f;
+                Color dst = new Color(0f, 0f, 0f, 0f);
+                HelpKeycapPlate(px, py, ref dst);
+
+                // 描边层：十字箭杆 + 四向箭头。
+                Over(ref dst, cocoa, 0.5f - RoundedSd(px, py, 48f, 49f, 21.5f, 4.4f, 4.4f));
+                Over(ref dst, cocoa, 0.5f - RoundedSd(px, py, 48f, 49f, 4.4f, 21.5f, 4.4f));
+                for (int dir = 0; dir < 4; dir++) Over(ref dst, cocoa, ArrowCoverage(px, py, 48f, 49f, dir, 15f, 31f, 8.6f));
+
+                // 填充层：草莓红渐变，沿上下有深浅变化。
+                Color fill = Color.Lerp(H("#E8505F"), H("#FF9AA8"), Mathf.InverseLerp(20f, 78f, py));
+                Over(ref dst, fill, 0.5f - RoundedSd(px, py, 48f, 49f, 19.4f, 2.4f, 2.4f));
+                Over(ref dst, fill, 0.5f - RoundedSd(px, py, 48f, 49f, 2.4f, 19.4f, 2.4f));
+                for (int dir = 0; dir < 4; dir++) Over(ref dst, fill, ArrowCoverage(px, py, 48f, 49f, dir, 16.5f, 28.0f, 5.6f));
+
+                // 中心奶油圆点把手（可可描边 + 草莓芯）。
+                Over(ref dst, cocoa, 0.5f - CircleSd(px, py, 48f, 49f, 7.2f));
+                Over(ref dst, cream, 0.5f - CircleSd(px, py, 48f, 49f, 5.8f));
+                Over(ref dst, berry, 0.5f - CircleSd(px, py, 48f, 49f, 2.4f));
+
+                pixels[y * w + x] = PackColor(dst);
+            }
+            return Finish(pixels, w, h, "拖拽图标", Vector4.zero);
+        }
+
+        /// <summary>「滚轮」图标：奶油白滚轮胶囊（草莓防滑纹）+ 上下箭头（可可描边 + 草莓填充）。</summary>
+        private static Sprite CreateWheelIcon()
+        {
+            const int w = 96, h = 96;
+            var pixels = new Color32[w * h];
+            Color cocoa = H("#4B3630"), cream = H("#FFFCF8"), berry = H("#F25D6E"), peachLight = H("#FFE3D2");
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float px = x + 0.5f, py = y + 0.5f;
+                Color dst = new Color(0f, 0f, 0f, 0f);
+                HelpKeycapPlate(px, py, ref dst);
+
+                // 上下箭头（描边层 + 草莓渐变填充层）。
+                Over(ref dst, cocoa, ArrowCoverage(px, py, 48f, 49f, 0, 17f, 30f, 7.6f));
+                Over(ref dst, cocoa, ArrowCoverage(px, py, 48f, 49f, 1, 17f, 30f, 7.6f));
+                Color fill = Color.Lerp(H("#E8505F"), H("#FF9AA8"), Mathf.InverseLerp(20f, 78f, py));
+                Over(ref dst, fill, ArrowCoverage(px, py, 48f, 49f, 0, 18.5f, 27.5f, 4.8f));
+                Over(ref dst, fill, ArrowCoverage(px, py, 48f, 49f, 1, 18.5f, 27.5f, 4.8f));
+
+                // 滚轮本体：居中竖向胶囊（可可描边 + 蜜桃圈 + 奶油内芯 + 草莓防滑纹）。
+                Over(ref dst, cocoa, 0.5f - RoundedSd(px, py, 48f, 49f, 10.8f, 14.2f, 10.4f));
+                Over(ref dst, peachLight, 0.5f - RoundedSd(px, py, 48f, 49f, 8.7f, 12.1f, 8.4f));
+                Over(ref dst, cream, 0.5f - RoundedSd(px, py, 48f, 49f, 6.0f, 9.8f, 5.8f));
+                for (int k = -1; k <= 1; k++) Over(ref dst, berry, 0.5f - RoundedSd(px, py, 48f, 49f + k * 4.5f, 4.3f, 1.5f, 1.5f));
+                Over(ref dst, H("#FFE08A"), 0.5f - CircleSd(px, py, 44.6f, 56.6f, 1.7f));
+
+                pixels[y * w + x] = PackColor(dst);
+            }
+            return Finish(pixels, w, h, "滚轮图标", Vector4.zero);
         }
 
         private static Sprite Finish(Color32[] pixels, int w, int h, string label, Vector4 border)

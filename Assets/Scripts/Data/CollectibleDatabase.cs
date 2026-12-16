@@ -43,6 +43,7 @@ namespace CatchDoll.Data
         public RarityTier rarity;
         public string name;
         public string category;
+        /// <summary>固定价值：同一物品在任何形态/批次/开卡下都是这个价值；卡片面价 = round(basePrice × valueMult)。</summary>
         public long basePrice;
         public string desc;
         public string glyph;
@@ -50,7 +51,7 @@ namespace CatchDoll.Data
         public Color sub;
     }
 
-    /// <summary>娃娃形态：只决定出货星数下限与外观强调，不参与定价、成色或暴击。</summary>
+    /// <summary>娃娃形态：只决定出货星数下限与外观强调，不参与定价或暴击。</summary>
     [Serializable]
     public class DollFormDef
     {
@@ -67,9 +68,9 @@ namespace CatchDoll.Data
     {
         public CollectibleDef item;
         public RarityTier rarity;
-        public ConditionGrade condition;
+        public ConditionGrade condition; // 兼容占位：恒为 NeutralCondition（成色随机与定价已取消，UI 不再展示）
         public long baseRolledPrice;
-        public long finalPrice;   // 卡片面价（严格星级价格带内，不含整批加价）
+        public long finalPrice;   // 卡片面价（= round(固定价值 × valueMult)，不含整批加价）
         public long critBonus;    // 富豪竞价整批加价额：触发时 = finalPrice，否则 0
         public bool isNew;
         public bool isCrit;
@@ -98,23 +99,17 @@ namespace CatchDoll.Data
     }
 
     /// <summary>
-    /// 48 件藏品目录、形态定义、稀有度配色、成色分级、严格星级价格带与随机抽卡定价逻辑。
+    /// 48 件藏品目录、形态定义、稀有度配色、固定物品价值与严格星级价格带。
+    /// 定价规则（2026-12-16 固定价值改版）：同一物品在任何形态/批次/开卡下价值固定，
+    /// 卡片面价 = round(basePrice × valueMult)；成色（condition）与行情抖动（jitter）随机已移除。
     /// 运行时优先从 Resources/Catalog/catalog.json 加载，缺省或校验失败时回退内置列表。
-    /// 经济口径：星级价格带与期望全抓完价值见 ExpectedFullClearBase / ExpectedFullClearValue。
+    /// 经济口径：ExpectedFullClearBase = 1800 只 × 形态占比加权的固定价值期望。
     /// </summary>
     public static class CollectibleDatabase
     {
         public const long GoalMoney = 100_000_000L; // 1 个亿目标
         public const int InitialDollCount = 1800;    // 与 GiantDollRoom.targetDollCount 初始值保持一致
         public const double FullClearMarginFactor = 1.15; // 期望全抓完相对（目标 + 全升级成本）的最低余量
-
-        // 严格星级价格带映射权重：物品档内位置 0.55 + 成色归一 0.35 + 行情抖动归一 0.10
-        public const double ItemPositionWeight = 0.55;
-        public const double ConditionWeight = 0.35;
-        public const double JitterWeight = 0.10;
-        // 行情抖动范围（归一后再乘以 JitterWeight）
-        public const double JitterMin = 0.92;
-        public const double JitterMax = 1.12;
 
         public const int CatalogItemCount = 48;
         public const string CatalogResourcePath = "Catalog/catalog";
@@ -191,13 +186,13 @@ namespace CatchDoll.Data
             }
         };
 
-        public static readonly ConditionGrade[] Conditions =
+        /// <summary>
+        /// 兼容占位：成色随机与成色定价已取消（固定价值改版），PullResult.condition 恒指向该中性占位，
+        /// label 为空、不参与任何定价；旧 UI 读取 label 时会自然回退为只显示类别。
+        /// </summary>
+        public static readonly ConditionGrade NeutralCondition = new ConditionGrade
         {
-            new ConditionGrade { id = "worn",  label = "微瑕品",   multiplier = 0.86, weight = 16f, color = Hex("#A99E8A") },
-            new ConditionGrade { id = "fine",  label = "良品",     multiplier = 1.00, weight = 46f, color = Hex("#E4DCCB") },
-            new ConditionGrade { id = "mint",  label = "全新品",   multiplier = 1.18, weight = 25f, color = Hex("#8FBF9A") },
-            new ConditionGrade { id = "gem",   label = "完美十品", multiplier = 1.45, weight = 10f, color = Hex("#D8B25C") },
-            new ConditionGrade { id = "first", label = "初版编号", multiplier = 1.90, weight = 3f,  color = Hex("#C24C58") }
+            id = "fixed", label = "", multiplier = 1.0, weight = 1f, color = new Color(1f, 1f, 1f, 0f)
         };
 
         /// <summary>当前生效的 48 件藏品目录；由静态构造函数从内置默认列表与 catalog.json 中择一填充。</summary>
@@ -303,47 +298,18 @@ namespace CatchDoll.Data
             }
         }
 
-        /// <summary>抽到该星级的物品时，物品档内位置的期望值（物品等概率；按目录 basePrice 在价格带内归一）。</summary>
-        public static double ExpectedItemPosition(RarityTier rarity)
-        {
-            EnsureIndex();
-            GetPriceBand(rarity, out long lo, out long hi);
-            if (hi <= lo) return 0.5;
-            var list = _byRarity[rarity];
-            if (list.Count == 0) return 0.5;
-            double sum = 0;
-            foreach (var it in list) sum += (it.basePrice - lo) / (double)(hi - lo);
-            return Clamp01(sum / list.Count);
-        }
-
-        /// <summary>成色归一值的期望（按成色权重加权，multiplier 映射到最小/最大成色之间的 [0,1]）。</summary>
-        public static double ExpectedConditionNorm()
-        {
-            double min = double.MaxValue, max = double.MinValue, weightSum = 0, acc = 0;
-            foreach (var c in Conditions)
-            {
-                min = Math.Min(min, c.multiplier);
-                max = Math.Max(max, c.multiplier);
-                weightSum += c.weight;
-            }
-            if (weightSum <= 0 || max <= min) return 0.5;
-            foreach (var c in Conditions) acc += c.weight * ((c.multiplier - min) / (max - min));
-            return Clamp01(acc / weightSum);
-        }
-
-        /// <summary>无暴击、valueMult=1 时，某星级单件的期望面价（含平均物品位置/成色/抖动）。</summary>
+        /// <summary>固定价值口径：某星级单件期望面价 = 该星级物品固定价值 basePrice 的算术平均值（物品等概率）。</summary>
         public static double ExpectedBasePriceForRarity(RarityTier rarity)
         {
             EnsureIndex();
-            GetPriceBand(rarity, out long lo, out long hi);
-            if (hi <= lo) return lo;
-            double t = ItemPositionWeight * ExpectedItemPosition(rarity)
-                       + ConditionWeight * ExpectedConditionNorm()
-                       + JitterWeight * 0.5; // 抖动在 [JitterMin, JitterMax] 均匀分布，归一后均值为 0.5
-            return lo + (hi - lo) * Clamp01(t);
+            var list = _byRarity[rarity];
+            if (list.Count == 0) return 0;
+            double sum = 0;
+            foreach (var it in list) sum += it.basePrice;
+            return sum / list.Count;
         }
 
-        /// <summary>无暴击、valueMult=1、无幸运加成时，某形态单件的期望面价（星数池按该形态下限过滤）。</summary>
+        /// <summary>无暴击、valueMult=1、无幸运加成时，某形态单件的期望面价（固定价值；星数池按该形态下限过滤）。</summary>
         public static double ExpectedBasePriceForForm(int formTier)
         {
             EnsureIndex();
@@ -361,8 +327,8 @@ namespace CatchDoll.Data
         }
 
         /// <summary>
-        /// 期望全抓完基础总值（无售价升级、无幸运升级、无暴击，按平均成色/抖动/形态星数池）。
-        /// 口径：InitialDollCount 只娃娃，形态占比 FormSpawnWeights。
+        /// 期望全抓完基础总值（无售价升级、无幸运升级、无暴击；固定价值口径）。
+        /// 口径：InitialDollCount 只娃娃，形态占比 FormSpawnWeights，每个形态按星级权重池取固定价值均值。
         /// </summary>
         public static double ExpectedFullClearValue()
         {
@@ -384,56 +350,33 @@ namespace CatchDoll.Data
             return (long)Math.Round(ExpectedFullClearValue());
         }
 
-        // ================= 抽卡定价 =================
+        // ================= 抽卡定价（固定价值） =================
 
-        private static double Clamp01(double v)
+        /// <summary>
+        /// 固定价值定价：面价 = 物品固定价值 basePrice × valueMult（非有限或非正倍率按 1 处理）。
+        /// 同一物品在同一 valueMult 下永远得到同一个价格；与形态、批次、开卡顺序无关。
+        /// </summary>
+        public static double ComputeFixedPrice(CollectibleDef item, float valueMult)
         {
-            return v < 0 ? 0 : (v > 1 ? 1 : v);
+            if (item == null) return 0;
+            if (float.IsNaN(valueMult) || float.IsInfinity(valueMult) || valueMult <= 0) valueMult = 1f;
+            double price = item.basePrice * (double)valueMult;
+            return price < 0 ? 0 : price;
         }
 
-        private static double NormalizeCondition(ConditionGrade cond)
-        {
-            double min = double.MaxValue, max = double.MinValue;
-            foreach (var c in Conditions)
-            {
-                min = Math.Min(min, c.multiplier);
-                max = Math.Max(max, c.multiplier);
-            }
-            if (max <= min) return 0.5;
-            return Clamp01((cond.multiplier - min) / (max - min));
-        }
-
-        private static double NormalizeJitter(float jitter)
-        {
-            return Clamp01((jitter - JitterMin) / (JitterMax - JitterMin));
-        }
-
-        /// <summary>严格星级价格带定价：带内位置 = 0.55*物品档内位置 + 0.35*成色归一 + 0.10*抖动归一，再整体乘 valueMult。</summary>
+        /// <summary>
+        /// 兼容旧调用签名：固定价值语义下成色 cond 与抖动 jitter 不再参与定价，等价于 ComputeFixedPrice(item, valueMult)。
+        /// 保留签名仅避免外部旧调用点编译中断；新代码请使用 ComputeFixedPrice。
+        /// </summary>
         public static double ComputeBandPrice(CollectibleDef item, ConditionGrade cond, float jitter, float valueMult)
         {
-            if (item == null || cond == null) return 0;
-            if (float.IsNaN(valueMult) || float.IsInfinity(valueMult) || valueMult <= 0) valueMult = 1f;
-            GetPriceBand(item.rarity, out long lo, out long hi);
-            double basePart;
-            if (hi <= lo)
-            {
-                basePart = lo;
-            }
-            else
-            {
-                double pos = Clamp01((item.basePrice - lo) / (double)(hi - lo));
-                double t = ItemPositionWeight * pos
-                           + ConditionWeight * NormalizeCondition(cond)
-                           + JitterWeight * NormalizeJitter(jitter);
-                basePart = lo + (hi - lo) * Clamp01(t);
-            }
-            return basePart * valueMult;
+            return ComputeFixedPrice(item, valueMult);
         }
 
-        /// <param name="luckBonus">幸运权重输入（升级 + 狂热券）。</param>
-        /// <param name="valueMult">售价倍率，在价格带之后整体相乘。</param>
+        /// <param name="luckBonus">幸运权重输入（升级 + 狂热券）；只影响星级/物品抽取概率，不影响物品价值。</param>
+        /// <param name="valueMult">售价倍率；面价 = round(固定价值 × valueMult)。</param>
         /// <param name="minRarity">保底等额外星级下限。</param>
-        /// <param name="dollTier">娃娃形态 0/1/2，只决定星级下限，不改变价格/成色/权重。</param>
+        /// <param name="dollTier">娃娃形态 0/1/2，只决定星级下限，不改变价格/权重。</param>
         public static PullResult RollItem(float luckBonus, float valueMult, RarityTier? minRarity, int dollTier)
         {
             EnsureIndex();
@@ -487,31 +430,15 @@ namespace CatchDoll.Data
             var items = _byRarity[rarity];
             var chosenItem = items[UnityEngine.Random.Range(0, items.Count)];
 
-            // 抽成色评级
-            float totalCondW = 0f;
-            foreach (var c in Conditions) totalCondW += c.weight;
-            float cPick = UnityEngine.Random.Range(0f, totalCondW);
-            ConditionGrade cond = Conditions[1];
-            foreach (var c in Conditions)
-            {
-                cPick -= c.weight;
-                if (cPick <= 0f)
-                {
-                    cond = c;
-                    break;
-                }
-            }
-
-            // 市场行情微小抖动 (0.92 ~ 1.12)，归一后作为价格带内 10% 权重。
-            float jitter = UnityEngine.Random.Range((float)JitterMin, (float)JitterMax);
-            long price = (long)Math.Round(ComputeBandPrice(chosenItem, cond, jitter, valueMult));
+            // 固定价值：同一物品任何形态/批次/开卡下同价；成色与行情抖动的随机抽取已移除。
+            long price = (long)Math.Round(ComputeFixedPrice(chosenItem, valueMult));
             if (price < 0) price = 0;
 
             return new PullResult
             {
                 item = chosenItem,
                 rarity = rarity,
-                condition = cond,
+                condition = NeutralCondition,
                 baseRolledPrice = price,
                 finalPrice = price,
                 critBonus = 0,
@@ -730,64 +657,66 @@ namespace CatchDoll.Data
 
         private static List<CollectibleDef> BuildDefaultCatalog()
         {
-            // 基准价已包含 2.8 目录校准系数；价格带规则由 RebuildIndex 按各星级 min/max 自动生成。
+            // 固定价值目录（2026-12-16 改版）：basePrice 即同一物品的固定价值/卡片面价（valueMult=1）。
+            // 由旧随机定价的期望重算而来：newBase = round(lo + (hi-lo) * (0.55*oldPos + 0.35*E[成色归一] + 0.10*0.5))，
+            // 旧目录 E[成色归一]=0.22557692307692306；结果保留旧 EFC≈1.66 亿与 3★<4★<5★<6★ 严格价格带。
             return new List<CollectibleDef>
             {
-                // ================= 3★ 精良：价格带 3,360 ~ 13,440 =================
-                Item("i301", RarityTier.Rare3, "复古游戏卡带", "怀旧潮玩", 3360, "八位机时代的绝版金卡，外壳磨得发亮，仍能读出像素小人的呼吸。据说这是某间午夜游戏厅最后一盘未开封的存货。", "cassette", "#6FA8A0", "#3F6F68"),
-                Item("i302", RarityTier.Rare3, "蓝釉招财猫", "工艺摆件", 4060, "老窑烧出的蓝釉小猫高举左手，铃铛里塞着一枚旧铜钱。据说把它放在收银台边，深夜也会替主人招来一点好运。", "cat", "#6FA8A0", "#3F6F68"),
-                Item("i303", RarityTier.Rare3, "海盐汽水盲盒", "潮流手办", 4760, "透明瓶身里浮着细小的气泡，摇晃时会发出海浪退潮般的沙沙声。打开盲盒的人总会先闻到一股咸咸的夏日海风。", "bottle", "#6FA8A0", "#3F6F68"),
-                Item("i304", RarityTier.Rare3, "发条铁皮机器人", "复古玩具", 5600, "拧紧发条后，它会迈着僵硬的方步前进，胸口偶尔迸出几点橙色火星。旧货摊主说，它的出厂年份比微波炉还早。", "robot", "#6FA8A0", "#3F6F68"),
-                Item("i305", RarityTier.Rare3, "极光玻璃弹珠", "奇珍异宝", 6440, "球心封着一缕翠绿与紫罗兰交织的极光，转动时像有小型星云在玻璃里流动。孩子们曾用它赢下整条巷子的玻璃珠。", "orb", "#6FA8A0", "#3F6F68"),
-                Item("i306", RarityTier.Rare3, "霓虹唱片黑胶", "影音典藏", 7420, "千禧年夜店限量发行的彩胶唱片，沟槽里压着一段从未公开的混音。夜深时放到唱机上，封套边缘会映出淡淡的虹光。", "vinyl", "#6FA8A0", "#3F6F68"),
-                Item("i307", RarityTier.Rare3, "银壳拍立得", "经典器械", 8400, "银色金属机身带着细密划痕，快门声却依旧清脆利落。每张吐出的相纸都会慢慢浮出一点旧街区的暖色。", "camera", "#6FA8A0", "#3F6F68"),
-                Item("i308", RarityTier.Rare3, "冰晶雪花八音盒", "机械艺品", 9380, "打开盒盖，一枚六角冰晶会缓缓旋转，奏出冬夜圆舞曲。雪花是用真正的冰洲石薄片打磨而成。", "musicbox", "#6FA8A0", "#3F6F68"),
-                Item("i309", RarityTier.Rare3, "青花瓷茶宠", "东方器物", 10360, "青花小兽盘在茶盘一角，浇上热茶便会从釉色里泛出一层浅浅的绯色。老茶客说它喝过的茶比人还多。", "vase", "#6FA8A0", "#3F6F68"),
-                Item("i310", RarityTier.Rare3, "深海蓝托帕石", "天然原矿", 11340, "从深海矿脉切出的冰蓝裸石，切割面干净得像一汪不会起风的水。对光时可见内部细如游丝的天然冰裂。", "gem", "#6FA8A0", "#3F6F68"),
-                Item("i311", RarityTier.Rare3, "航天员徽章套装", "纪念徽章", 12320, "三枚纯银珐琅徽章纪念同一艘飞船的入轨、对接与返航，背面的编号各不相同。收藏者常把它们并排摆在绒布盒里。", "badge", "#6FA8A0", "#3F6F68"),
-                Item("i312", RarityTier.Rare3, "镀铬赛博耳机", "潮流数码", 13440, "镜面镀铬外壳反射着桌灯，耳罩内衬却柔软得像旧沙发。它是某位调音师离职时带走的限量监听款。", "headset", "#6FA8A0", "#3F6F68"),
+                // ================= 3★ 精良：固定价值区间 4,660 ~ 10,204 =================
+                Item("i301", RarityTier.Rare3, "复古游戏卡带", "怀旧潮玩", 4660, "八位机时代的绝版金卡，外壳磨得发亮，仍能读出像素小人的呼吸。据说这是某间午夜游戏厅最后一盘未开封的存货。", "cassette", "#6FA8A0", "#3F6F68"),
+                Item("i302", RarityTier.Rare3, "蓝釉招财猫", "工艺摆件", 5045, "老窑烧出的蓝釉小猫高举左手，铃铛里塞着一枚旧铜钱。据说把它放在收银台边，深夜也会替主人招来一点好运。", "cat", "#6FA8A0", "#3F6F68"),
+                Item("i303", RarityTier.Rare3, "海盐汽水盲盒", "潮流手办", 5430, "透明瓶身里浮着细小的气泡，摇晃时会发出海浪退潮般的沙沙声。打开盲盒的人总会先闻到一股咸咸的夏日海风。", "bottle", "#6FA8A0", "#3F6F68"),
+                Item("i304", RarityTier.Rare3, "发条铁皮机器人", "复古玩具", 5892, "拧紧发条后，它会迈着僵硬的方步前进，胸口偶尔迸出几点橙色火星。旧货摊主说，它的出厂年份比微波炉还早。", "robot", "#6FA8A0", "#3F6F68"),
+                Item("i305", RarityTier.Rare3, "极光玻璃弹珠", "奇珍异宝", 6354, "球心封着一缕翠绿与紫罗兰交织的极光，转动时像有小型星云在玻璃里流动。孩子们曾用它赢下整条巷子的玻璃珠。", "orb", "#6FA8A0", "#3F6F68"),
+                Item("i306", RarityTier.Rare3, "霓虹唱片黑胶", "影音典藏", 6893, "千禧年夜店限量发行的彩胶唱片，沟槽里压着一段从未公开的混音。夜深时放到唱机上，封套边缘会映出淡淡的虹光。", "vinyl", "#6FA8A0", "#3F6F68"),
+                Item("i307", RarityTier.Rare3, "银壳拍立得", "经典器械", 7432, "银色金属机身带着细密划痕，快门声却依旧清脆利落。每张吐出的相纸都会慢慢浮出一点旧街区的暖色。", "camera", "#6FA8A0", "#3F6F68"),
+                Item("i308", RarityTier.Rare3, "冰晶雪花八音盒", "机械艺品", 7971, "打开盒盖，一枚六角冰晶会缓缓旋转，奏出冬夜圆舞曲。雪花是用真正的冰洲石薄片打磨而成。", "musicbox", "#6FA8A0", "#3F6F68"),
+                Item("i309", RarityTier.Rare3, "青花瓷茶宠", "东方器物", 8510, "青花小兽盘在茶盘一角，浇上热茶便会从釉色里泛出一层浅浅的绯色。老茶客说它喝过的茶比人还多。", "vase", "#6FA8A0", "#3F6F68"),
+                Item("i310", RarityTier.Rare3, "深海蓝托帕石", "天然原矿", 9049, "从深海矿脉切出的冰蓝裸石，切割面干净得像一汪不会起风的水。对光时可见内部细如游丝的天然冰裂。", "gem", "#6FA8A0", "#3F6F68"),
+                Item("i311", RarityTier.Rare3, "航天员徽章套装", "纪念徽章", 9588, "三枚纯银珐琅徽章纪念同一艘飞船的入轨、对接与返航，背面的编号各不相同。收藏者常把它们并排摆在绒布盒里。", "badge", "#6FA8A0", "#3F6F68"),
+                Item("i312", RarityTier.Rare3, "镀铬赛博耳机", "潮流数码", 10204, "镜面镀铬外壳反射着桌灯，耳罩内衬却柔软得像旧沙发。它是某位调音师离职时带走的限量监听款。", "headset", "#6FA8A0", "#3F6F68"),
 
-                // ================= 4★ 史诗：价格带 19,040 ~ 67,200 =================
-                Item("i401", RarityTier.Epic4, "紫晶占星怀表", "机械表具", 19040, "表盖内嵌一片紫晶，月相盘随着发条缓慢运行，能显示当夜的潮汐与星座。每到整点，表芯会发出极轻的一声钟响。", "watch", "#9A82B8", "#5E4A78"),
-                Item("i402", RarityTier.Epic4, "暗夜机甲手办", "潮流手办", 22400, "电镀紫与枪灰相间的限量涂装，关节可动，指节处刻着细密的装甲编号。底座背面印着一位已退休原型师的签名。", "mecha", "#9A82B8", "#5E4A78"),
-                Item("i403", RarityTier.Epic4, "薰衣草琉璃香水", "宫廷奢品", 26320, "百年工坊吹制的水晶瓶身，盛着琥珀色的薰衣草香精，瓶塞是手工打磨的琉璃珠。开瓶时先是花香，随后是一缕冷冽的松木。", "perfume", "#9A82B8", "#5E4A78"),
-                Item("i404", RarityTier.Epic4, "电音全息合成器", "传奇乐器", 30800, "琴键上方悬浮着会随音高流动的全息波形，面板上有传奇制作人的亲笔签名。它的模拟滤波器据说是用旧电台零件改的。", "synth", "#9A82B8", "#5E4A78"),
-                Item("i405", RarityTier.Epic4, "星云魔方密匣", "神秘古玩", 35280, "钛合金盒面刻着星图，转动每一面都会听到极轻的机括声。传说只有按正确星序拼合，暗格才会弹出一枚银色钥匙。", "cube", "#9A82B8", "#5E4A78"),
-                Item("i406", RarityTier.Epic4, "幻蝶标本油画", "当代艺术", 39760, "画框里封着一只完整的蓝闪蝶，磷粉在暗处会泛出幽紫微光。画家在翅膀下藏了一行极小的拉丁文题记。", "butterfly", "#9A82B8", "#5E4A78"),
-                Item("i407", RarityTier.Epic4, "夜光紫玉扳指", "东方古玉", 44240, "春带彩紫玉打磨的扳指，白天温润如脂，入夜后会透出一层朦胧的紫光。内壁留着上一位主人的指温弧度。", "ring", "#9A82B8", "#5E4A78"),
-                Item("i408", RarityTier.Epic4, "浮空磁悬地球仪", "黑科技品", 48720, "球体悬在黄铜底座上方缓缓自转，星图经纬是用极细的银线蚀刻而成。底座里藏着一枚老式罗盘。", "globe", "#9A82B8", "#5E4A78"),
-                Item("i409", RarityTier.Epic4, "黑曜石武士面具", "民俗珍品", 53200, "匠人用整块黑曜石打磨出眉骨与颧线，边缘以紫金描出云纹。面具内侧还留着淡淡的松烟香。", "mask", "#9A82B8", "#5E4A78"),
-                Item("i410", RarityTier.Epic4, "紫罗兰星光蓝宝", "顶级珠宝", 57680, "六射星线在紫罗兰底色上流动，转动角度时像有一朵小花在宝石里开合。它来自一座早已封矿的老坑。", "gem2", "#9A82B8", "#5E4A78"),
-                Item("i411", RarityTier.Epic4, "限量联名潮流鞋", "球鞋藏品", 62440, "全球仅三百双的联名配色，鞋盒里附着一张手写数字卡和原厂缎带。鞋底的紫罗兰色胶边仍带着未下地的光泽。", "sneaker", "#9A82B8", "#5E4A78"),
-                Item("i412", RarityTier.Epic4, "秘银炼金术天平", "奇珍古玩", 67200, "黄铜与秘银打造的古老天平，托盘灵敏度至今能称出一粒灰尘的重量。底座刻着炼金术士的箴言：轻与重皆是幻象。", "scale", "#9A82B8", "#5E4A78"),
+                // ================= 4★ 史诗：固定价值区间 25,250 ~ 51,738 =================
+                Item("i401", RarityTier.Epic4, "紫晶占星怀表", "机械表具", 25250, "表盖内嵌一片紫晶，月相盘随着发条缓慢运行，能显示当夜的潮汐与星座。每到整点，表芯会发出极轻的一声钟响。", "watch", "#9A82B8", "#5E4A78"),
+                Item("i402", RarityTier.Epic4, "暗夜机甲手办", "潮流手办", 27098, "电镀紫与枪灰相间的限量涂装，关节可动，指节处刻着细密的装甲编号。底座背面印着一位已退休原型师的签名。", "mecha", "#9A82B8", "#5E4A78"),
+                Item("i403", RarityTier.Epic4, "薰衣草琉璃香水", "宫廷奢品", 29254, "百年工坊吹制的水晶瓶身，盛着琥珀色的薰衣草香精，瓶塞是手工打磨的琉璃珠。开瓶时先是花香，随后是一缕冷冽的松木。", "perfume", "#9A82B8", "#5E4A78"),
+                Item("i404", RarityTier.Epic4, "电音全息合成器", "传奇乐器", 31718, "琴键上方悬浮着会随音高流动的全息波形，面板上有传奇制作人的亲笔签名。它的模拟滤波器据说是用旧电台零件改的。", "synth", "#9A82B8", "#5E4A78"),
+                Item("i405", RarityTier.Epic4, "星云魔方密匣", "神秘古玩", 34182, "钛合金盒面刻着星图，转动每一面都会听到极轻的机括声。传说只有按正确星序拼合，暗格才会弹出一枚银色钥匙。", "cube", "#9A82B8", "#5E4A78"),
+                Item("i406", RarityTier.Epic4, "幻蝶标本油画", "当代艺术", 36646, "画框里封着一只完整的蓝闪蝶，磷粉在暗处会泛出幽紫微光。画家在翅膀下藏了一行极小的拉丁文题记。", "butterfly", "#9A82B8", "#5E4A78"),
+                Item("i407", RarityTier.Epic4, "夜光紫玉扳指", "东方古玉", 39110, "春带彩紫玉打磨的扳指，白天温润如脂，入夜后会透出一层朦胧的紫光。内壁留着上一位主人的指温弧度。", "ring", "#9A82B8", "#5E4A78"),
+                Item("i408", RarityTier.Epic4, "浮空磁悬地球仪", "黑科技品", 41574, "球体悬在黄铜底座上方缓缓自转，星图经纬是用极细的银线蚀刻而成。底座里藏着一枚老式罗盘。", "globe", "#9A82B8", "#5E4A78"),
+                Item("i409", RarityTier.Epic4, "黑曜石武士面具", "民俗珍品", 44038, "匠人用整块黑曜石打磨出眉骨与颧线，边缘以紫金描出云纹。面具内侧还留着淡淡的松烟香。", "mask", "#9A82B8", "#5E4A78"),
+                Item("i410", RarityTier.Epic4, "紫罗兰星光蓝宝", "顶级珠宝", 46502, "六射星线在紫罗兰底色上流动，转动角度时像有一朵小花在宝石里开合。它来自一座早已封矿的老坑。", "gem2", "#9A82B8", "#5E4A78"),
+                Item("i411", RarityTier.Epic4, "限量联名潮流鞋", "球鞋藏品", 49120, "全球仅三百双的联名配色，鞋盒里附着一张手写数字卡和原厂缎带。鞋底的紫罗兰色胶边仍带着未下地的光泽。", "sneaker", "#9A82B8", "#5E4A78"),
+                Item("i412", RarityTier.Epic4, "秘银炼金术天平", "奇珍古玩", 51738, "黄铜与秘银打造的古老天平，托盘灵敏度至今能称出一粒灰尘的重量。底座刻着炼金术士的箴言：轻与重皆是幻象。", "scale", "#9A82B8", "#5E4A78"),
 
-                // ================= 5★ 传说：价格带 106,400 ~ 378,000 =================
-                Item("i501", RarityTier.Legend5, "24K黄金招财熊", "潮玩之王", 106400, "千足金箔满覆的联名金熊，掌心托着一枚可转动的玉璧。出窑时金箔在灯光下会泛起近乎液态的暖光。", "bear", "#D8B25C", "#8A6A2E"),
-                Item("i502", RarityTier.Legend5, "陀飞轮镂空金表", "高定腕表", 126000, "玫瑰金表壳内悬浮着每分钟旋转一周的陀飞轮，夹板手工倒角并饰以日内瓦纹。表背刻着制表师的编号与签名。", "tourbillon", "#D8B25C", "#8A6A2E"),
-                Item("i503", RarityTier.Legend5, "法老黄金圣甲虫", "文明瑰宝", 148400, "古埃及圣甲虫以纯金铸成，背甲嵌着青金石与绿松石拼接的尼罗河星图。底部滚痕显示它曾被某位祭司握在手心。", "scarab", "#D8B25C", "#8A6A2E"),
-                Item("i504", RarityTier.Legend5, "皇家金丝珐琅蛋", "沙皇遗珍", 173600, "皇家工坊以金丝掐出藤蔓纹样，蛋壳覆以酒红珐琅釉，内藏一只会扇动翅膀的微型发条凤凰。转动底部旋钮，蛋内会响起八音盒。", "egg", "#D8B25C", "#8A6A2E"),
-                Item("i505", RarityTier.Legend5, "纯金初代游戏机", "极客圣杯", 198800, "电子娱乐史上唯一一台纯金机壳的家用游戏机，手柄与卡带槽同样镀金。据说它开机时散热风扇的声音被录进了博物馆档案。", "console", "#D8B25C", "#8A6A2E"),
-                Item("i506", RarityTier.Legend5, "太阳神黄金面具", "失落遗物", 224000, "印加祭司的炽阳礼冠以整块黄金锤揲成形，额心镶着一枚红宝石。灯光下眉眼的金箔会随角度明灭，像正午的日轮。", "sunmask", "#D8B25C", "#8A6A2E"),
-                Item("i507", RarityTier.Legend5, "天外来客铁陨石", "宇宙奇珍", 249200, "切面上布满维斯台登纹，那是太空里花了百万年才缓慢结晶的纹路。入手冰凉沉重，仿佛握住一小块沉默的星核。", "meteor", "#D8B25C", "#8A6A2E"),
-                Item("i508", RarityTier.Legend5, "鎏金青铜飞马尊", "国宝重器", 274400, "青铜铸马昂首欲飞，鬃毛与羽翼间错金银丝，纹路细过发丝。底座内壁有工匠留下的年号与一个模糊的指印。", "pegasus", "#D8B25C", "#8A6A2E"),
-                Item("i509", RarityTier.Legend5, "金钻皇冠权杖", "王室御用", 299600, "权杖顶端镶着一百零八颗黄钻，围绕一颗主石排成星芒。杖身以黑檀木为芯，外覆镂空金套，握在手里却意外地轻。", "scepter", "#D8B25C", "#8A6A2E"),
-                Item("i510", RarityTier.Legend5, "百克拉艳彩黄钻", "绝世名钻", 324800, "百克拉的艳彩黄钻，内部纯净得几乎看不见瑕疵，转动时火彩像被点燃的蜂蜜。附带一份古老的欧洲拍卖行证书。", "diamond", "#D8B25C", "#8A6A2E"),
-                Item("i511", RarityTier.Legend5, "金龙盘玉传国印", "御制玺印", 350000, "羊脂白玉方印，印钮是一条盘踞的赤金游龙，龙鳞以微雕层层刻出。印面只刻着两个字，却无人能辨认其篆体。", "seal", "#D8B25C", "#8A6A2E"),
-                Item("i512", RarityTier.Legend5, "黄金超跑车模", "殿堂模型", 378000, "1:8 比例的孤品车模，车身覆以纯金箔，引擎盖与尾翼使用真实碳纤维。每一扇车门都能以接近实车的方式开启。", "car", "#D8B25C", "#8A6A2E"),
+                // ================= 5★ 传说：固定价值区间 141,423 ~ 290,803 =================
+                Item("i501", RarityTier.Legend5, "24K黄金招财熊", "潮玩之王", 141423, "千足金箔满覆的联名金熊，掌心托着一枚可转动的玉璧。出窑时金箔在灯光下会泛起近乎液态的暖光。", "bear", "#D8B25C", "#8A6A2E"),
+                Item("i502", RarityTier.Legend5, "陀飞轮镂空金表", "高定腕表", 152203, "玫瑰金表壳内悬浮着每分钟旋转一周的陀飞轮，夹板手工倒角并饰以日内瓦纹。表背刻着制表师的编号与签名。", "tourbillon", "#D8B25C", "#8A6A2E"),
+                Item("i503", RarityTier.Legend5, "法老黄金圣甲虫", "文明瑰宝", 164523, "古埃及圣甲虫以纯金铸成，背甲嵌着青金石与绿松石拼接的尼罗河星图。底部滚痕显示它曾被某位祭司握在手心。", "scarab", "#D8B25C", "#8A6A2E"),
+                Item("i504", RarityTier.Legend5, "皇家金丝珐琅蛋", "沙皇遗珍", 178383, "皇家工坊以金丝掐出藤蔓纹样，蛋壳覆以酒红珐琅釉，内藏一只会扇动翅膀的微型发条凤凰。转动底部旋钮，蛋内会响起八音盒。", "egg", "#D8B25C", "#8A6A2E"),
+                Item("i505", RarityTier.Legend5, "纯金初代游戏机", "极客圣杯", 192243, "电子娱乐史上唯一一台纯金机壳的家用游戏机，手柄与卡带槽同样镀金。据说它开机时散热风扇的声音被录进了博物馆档案。", "console", "#D8B25C", "#8A6A2E"),
+                Item("i506", RarityTier.Legend5, "太阳神黄金面具", "失落遗物", 206103, "印加祭司的炽阳礼冠以整块黄金锤揲成形，额心镶着一枚红宝石。灯光下眉眼的金箔会随角度明灭，像正午的日轮。", "sunmask", "#D8B25C", "#8A6A2E"),
+                Item("i507", RarityTier.Legend5, "天外来客铁陨石", "宇宙奇珍", 219963, "切面上布满维斯台登纹，那是太空里花了百万年才缓慢结晶的纹路。入手冰凉沉重，仿佛握住一小块沉默的星核。", "meteor", "#D8B25C", "#8A6A2E"),
+                Item("i508", RarityTier.Legend5, "鎏金青铜飞马尊", "国宝重器", 233823, "青铜铸马昂首欲飞，鬃毛与羽翼间错金银丝，纹路细过发丝。底座内壁有工匠留下的年号与一个模糊的指印。", "pegasus", "#D8B25C", "#8A6A2E"),
+                Item("i509", RarityTier.Legend5, "金钻皇冠权杖", "王室御用", 247683, "权杖顶端镶着一百零八颗黄钻，围绕一颗主石排成星芒。杖身以黑檀木为芯，外覆镂空金套，握在手里却意外地轻。", "scepter", "#D8B25C", "#8A6A2E"),
+                Item("i510", RarityTier.Legend5, "百克拉艳彩黄钻", "绝世名钻", 261543, "百克拉的艳彩黄钻，内部纯净得几乎看不见瑕疵，转动时火彩像被点燃的蜂蜜。附带一份古老的欧洲拍卖行证书。", "diamond", "#D8B25C", "#8A6A2E"),
+                Item("i511", RarityTier.Legend5, "金龙盘玉传国印", "御制玺印", 275403, "羊脂白玉方印，印钮是一条盘踞的赤金游龙，龙鳞以微雕层层刻出。印面只刻着两个字，却无人能辨认其篆体。", "seal", "#D8B25C", "#8A6A2E"),
+                Item("i512", RarityTier.Legend5, "黄金超跑车模", "殿堂模型", 290803, "1:8 比例的孤品车模，车身覆以纯金箔，引擎盖与尾翼使用真实碳纤维。每一扇车门都能以接近实车的方式开启。", "car", "#D8B25C", "#8A6A2E"),
 
-                // ================= 6★ 神话：价格带 728,000 ~ 3,220,000 =================
-                Item("i601", RarityTier.Mythic6, "绯红星核红宝石", "镇馆之宝", 728000, "抹谷无烧鸽血红，内部仿佛囚着一团静止的星云火焰。转动时红色火彩层层翻涌，像一颗仍在呼吸的恒星核心。", "ruby", "#C24C58", "#7E2A34"),
-                Item("i602", RarityTier.Mythic6, "赤焰龙皇翡翠雕", "东方神品", 896000, "极罕的红翡原石雕成腾龙，龙身鳞片借着玉色由赤转橙，龙眼嵌两颗极小的火欧珀。匠人用了整整三年才顺着玉纹刻完最后一爪。", "dragon", "#C24C58", "#7E2A34"),
-                Item("i603", RarityTier.Mythic6, "女皇红钻加冕冠", "传世王冠", 1078000, "九枚红钻拱卫中央主钻，冠圈以酒红丝绒衬里，金丝掐出皇室百合纹。传说每位戴上它的人都会听见遥远的加冕钟声。", "crown", "#C24C58", "#7E2A34"),
-                Item("i604", RarityTier.Mythic6, "涅槃火凤琉璃灯", "神话奇物", 1274000, "琉璃灯芯裹着一缕永不熄灭的绯红神焰，灯罩上的火凤在光影中展翅盘旋。据说它曾在一场大火里独自燃烧了三天三夜。", "phoenix", "#C24C58", "#7E2A34"),
-                Item("i605", RarityTier.Mythic6, "红魔限量超跑钥", "终极藏品", 1484000, "一枚红宝石压制的超跑钥匙，附带一份可转让的限量超跑所有权证书。钥匙背面刻着编号 001 与引擎的签名拓印。", "key", "#C24C58", "#7E2A34"),
-                Item("i606", RarityTier.Mythic6, "时间奇点红金仪", "禁忌造物", 1708000, "由齿轮、水晶与赤金环组成的复杂仪器，据说能推演宇宙纪元的起落。当所有环同时对齐，中心会凝出一粒微小的红光。", "orrery", "#C24C58", "#7E2A34"),
-                Item("i607", RarityTier.Mythic6, "创世盲盒初代娃", "潮玩神迹", 1946000, "全球仅存的一号初代盲盒娃娃，漆面如新，连出厂纸盒与编号卡都完好无损。它是整个潮玩世界的起点，也是无数藏家梦中的圣杯。", "god_doll", "#C24C58", "#7E2A34"),
-                Item("i608", RarityTier.Mythic6, "猩红新星反物质", "星际奇观", 2198000, "磁约束力场中跃动的红矮星碎片，被封装在双层水晶球里。靠近时能感到细微的静电让汗毛轻轻竖起。", "starcore", "#C24C58", "#7E2A34"),
-                Item("i609", RarityTier.Mythic6, "赤霄名剑陨铁锻", "绝代神兵", 2450000, "以天外陨铁反复折叠锻打的古剑，剑刃上流淌着熔岩般的赤纹，剑格镶着一颗暗红宝石。出鞘时空气里会留下一丝铁锈与雪松的味道。", "sword", "#C24C58", "#7E2A34"),
-                Item("i610", RarityTier.Mythic6, "黑金无限黑钻卡", "财富图腾", 2702000, "一张没有任何额度上限的黑金卡片，象征顶级拍卖行的永久席位。卡面在灯下只隐约浮出一行烫金编号，其余全是沉默的黑色。", "blackcard", "#C24C58", "#7E2A34"),
-                Item("i611", RarityTier.Mythic6, "命运之轮红圣杯", "神话圣遗", 2954000, "百年拍卖行的压轴圣杯，杯身以红玛瑙与鎏金交错镶嵌，杯沿刻着无法破译的古老铭文。据说用它盛过的酒会映出饮者最渴望的未来。", "chalice", "#C24C58", "#7E2A34"),
-                Item("i612", RarityTier.Mythic6, "亿万密室逃生钥", "终极秘宝", 3220000, "巨型娃娃屋的传说钥匙，以红金双色金属锻造，钥匙柄上嵌着整间珍品店的微缩浮雕。只有集齐满室珍品的人，才有资格听见它转动时的轻响。", "escape_key", "#C24C58", "#7E2A34")
+                // ================= 6★ 神话：固定价值区间 1,049,348 ~ 2,419,948 =================
+                Item("i601", RarityTier.Mythic6, "绯红星核红宝石", "镇馆之宝", 1049348, "抹谷无烧鸽血红，内部仿佛囚着一团静止的星云火焰。转动时红色火彩层层翻涌，像一颗仍在呼吸的恒星核心。", "ruby", "#C24C58", "#7E2A34"),
+                Item("i602", RarityTier.Mythic6, "赤焰龙皇翡翠雕", "东方神品", 1141748, "极罕的红翡原石雕成腾龙，龙身鳞片借着玉色由赤转橙，龙眼嵌两颗极小的火欧珀。匠人用了整整三年才顺着玉纹刻完最后一爪。", "dragon", "#C24C58", "#7E2A34"),
+                Item("i603", RarityTier.Mythic6, "女皇红钻加冕冠", "传世王冠", 1241848, "九枚红钻拱卫中央主钻，冠圈以酒红丝绒衬里，金丝掐出皇室百合纹。传说每位戴上它的人都会听见遥远的加冕钟声。", "crown", "#C24C58", "#7E2A34"),
+                Item("i604", RarityTier.Mythic6, "涅槃火凤琉璃灯", "神话奇物", 1349648, "琉璃灯芯裹着一缕永不熄灭的绯红神焰，灯罩上的火凤在光影中展翅盘旋。据说它曾在一场大火里独自燃烧了三天三夜。", "phoenix", "#C24C58", "#7E2A34"),
+                Item("i605", RarityTier.Mythic6, "红魔限量超跑钥", "终极藏品", 1465148, "一枚红宝石压制的超跑钥匙，附带一份可转让的限量超跑所有权证书。钥匙背面刻着编号 001 与引擎的签名拓印。", "key", "#C24C58", "#7E2A34"),
+                Item("i606", RarityTier.Mythic6, "时间奇点红金仪", "禁忌造物", 1588348, "由齿轮、水晶与赤金环组成的复杂仪器，据说能推演宇宙纪元的起落。当所有环同时对齐，中心会凝出一粒微小的红光。", "orrery", "#C24C58", "#7E2A34"),
+                Item("i607", RarityTier.Mythic6, "创世盲盒初代娃", "潮玩神迹", 1719248, "全球仅存的一号初代盲盒娃娃，漆面如新，连出厂纸盒与编号卡都完好无损。它是整个潮玩世界的起点，也是无数藏家梦中的圣杯。", "god_doll", "#C24C58", "#7E2A34"),
+                Item("i608", RarityTier.Mythic6, "猩红新星反物质", "星际奇观", 1857848, "磁约束力场中跃动的红矮星碎片，被封装在双层水晶球里。靠近时能感到细微的静电让汗毛轻轻竖起。", "starcore", "#C24C58", "#7E2A34"),
+                Item("i609", RarityTier.Mythic6, "赤霄名剑陨铁锻", "绝代神兵", 1996448, "以天外陨铁反复折叠锻打的古剑，剑刃上流淌着熔岩般的赤纹，剑格镶着一颗暗红宝石。出鞘时空气里会留下一丝铁锈与雪松的味道。", "sword", "#C24C58", "#7E2A34"),
+                Item("i610", RarityTier.Mythic6, "黑金无限黑钻卡", "财富图腾", 2135048, "一张没有任何额度上限的黑金卡片，象征顶级拍卖行的永久席位。卡面在灯下只隐约浮出一行烫金编号，其余全是沉默的黑色。", "blackcard", "#C24C58", "#7E2A34"),
+                Item("i611", RarityTier.Mythic6, "命运之轮红圣杯", "神话圣遗", 2273648, "百年拍卖行的压轴圣杯，杯身以红玛瑙与鎏金交错镶嵌，杯沿刻着无法破译的古老铭文。据说用它盛过的酒会映出饮者最渴望的未来。", "chalice", "#C24C58", "#7E2A34"),
+                Item("i612", RarityTier.Mythic6, "亿万密室逃生钥", "终极秘宝", 2419948, "巨型娃娃屋的传说钥匙，以红金双色金属锻造，钥匙柄上嵌着整间珍品店的微缩浮雕。只有集齐满室珍品的人，才有资格听见它转动时的轻响。", "escape_key", "#C24C58", "#7E2A34")
             };
         }
 

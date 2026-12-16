@@ -12,6 +12,8 @@ namespace CatchDoll.World
 
     /// <summary>
     /// 观察窗侧的受限轨道机位：全景、夹持跟随与顶视瞄准，避免绕到不透明墙后。
+    /// 机位预设（全景/爪尖/顶视）是 Inspector 可编辑的序列化字段：编辑模式改 overview 字段时 OnValidate 立刻把相机摆到预览机位；
+    /// Play 中改字段在全景模式下即时同步目标，爪尖/顶视字段在下次按 C 切换/重置时生效。
     /// 机位自身只做帧率无关的平滑；夹紧/入仓等事件通过短促冲量叠加，衰减后回到玩家留下的机位。
     /// </summary>
     public class OrbitCameraController : MonoBehaviour
@@ -19,13 +21,40 @@ namespace CatchDoll.World
         public CraneController crane;
         public CameraViewMode CurrentMode { get; private set; } = CameraViewMode.Overview;
 
-        // 默认全景（俯瞰抓取）机位：略微下俯并后拉，让玻璃前的操控台/操作员和摇杆按钮也能进入画面底部；
-        // 娃娃堆与金库招牌仍保持在画面主体。焦点向右偏一点，使操控台落在画面左下（避开抓取 HUD 底部中央的下爪按钮）。
-        // v7 按要求把默认机位整体下移一点：pitch 35→32、focusY 4.8→4.4、distance 47→45 → 相机高度约 31.8m→28.2m，更平视；
-        // 招牌/金额/锁轮/娃娃堆/左下操作员/操控台仍全部可见（标题仍在顶栏下方约 0.19 NDC，操作员仍在左下空档）。
-        // 场景初始 Main Camera 由 GiantDollSceneBuilder 读取这组常量同步生成。
+        // ---- 默认机位常量（对外兼容；也是 Inspector 字段初始值与场景构建器写入值的来源）----
+        // 默认全景（俯瞰抓取）机位：焦点向右偏一点，使操控台/操作员落在画面左下空档（避开底部中央的下爪按钮）；
+        // pitch 32 / focusY 4.4 / distance 45 → 相机高度约 28.2m，比 35/4.8/47 的 31.8m 更低更平视，
+        // 同时仍看全招牌/金额/锁轮/娃娃堆/左下操作员/操控台。
         public static readonly Vector3 OverviewFocus = new Vector3(4.5f, 4.4f, -0.5f);
         public const float OverviewYaw = -14f, OverviewPitch = 32f, OverviewDistance = 45f;
+        public const float ClawFollowPitch = 48f, ClawFollowDistance = 26f;
+        public const float TopDownPitch = 82f, TopDownDistance = 31f;
+
+        [Header("默认全景（俯瞰抓取）机位 · 可在 Inspector 直接调")]
+        [Tooltip("俯瞰机位焦点（世界坐标）。X 越大镜头越偏右、操控台越靠画面左下；Y 越小越看底部/越平视。默认 (4.5, 4.4, -0.5)。")]
+        public Vector3 overviewFocus = OverviewFocus;
+        [Tooltip("俯瞰机位水平环绕角（度）。默认 -14（相机在右前方俯视）。")]
+        public float overviewYaw = OverviewYaw;
+        [Tooltip("俯瞰机位俯仰角（度）。越小相机越低、越平视；默认 32。")]
+        public float overviewPitch = OverviewPitch;
+        [Tooltip("俯瞰机位距离（米）。越大画面越小越远；默认 45。")]
+        public float overviewDistance = OverviewDistance;
+
+        [Header("爪尖跟随机位（按 C 切到「爪尖」时生效）")]
+        [Tooltip("爪尖跟随俯仰角（度）。默认 48。")]
+        public float clawFollowPitch = ClawFollowPitch;
+        [Tooltip("爪尖跟随距离（米）。默认 26。")]
+        public float clawFollowDistance = ClawFollowDistance;
+
+        [Header("顶视瞄准机位（按 C 切到「俯瞰」时生效）")]
+        [Tooltip("顶视俯仰角（度）。默认 82。")]
+        public float topDownPitch = TopDownPitch;
+        [Tooltip("顶视距离（米）。默认 31。")]
+        public float topDownDistance = TopDownDistance;
+
+        private const float MinDragPitch = 28f;
+        private const float MaxDragPitch = 84f;
+        private const float MinCameraHeight = 2.8f;
 
         private float _yaw = OverviewYaw;
         private float _pitch = OverviewPitch;
@@ -44,6 +73,10 @@ namespace CatchDoll.World
         private float _trauma;
         private float _fovKick;
 
+        // Play 中检测 Inspector/脚本改动的字段快照（只在真的变化时同步目标，避免覆盖玩家拖拽）。
+        private Vector3 _seenOverviewFocus = OverviewFocus;
+        private float _seenOverviewYaw = OverviewYaw, _seenOverviewPitch = OverviewPitch, _seenOverviewDistance = OverviewDistance;
+
         public float Trauma => _trauma;
         public float FovKick => _fovKick;
         public float CurrentFov => _camera != null ? _camera.fieldOfView : _baseFov;
@@ -52,6 +85,99 @@ namespace CatchDoll.World
         {
             _camera = GetComponent<Camera>();
             if (_camera != null) _baseFov = _camera.fieldOfView;
+            // Play 启动时按 Inspector 字段初始化当前机位（场景里序列化的值可能已被用户在编辑器改过）。
+            InitFromFields();
+        }
+
+        /// <summary>Inspector 组件齿轮 → Reset 时恢复默认机位（编辑器里用）。</summary>
+        private void Reset()
+        {
+            overviewFocus = OverviewFocus;
+            overviewYaw = OverviewYaw;
+            overviewPitch = OverviewPitch;
+            overviewDistance = OverviewDistance;
+            clawFollowPitch = ClawFollowPitch;
+            clawFollowDistance = ClawFollowDistance;
+            topDownPitch = TopDownPitch;
+            topDownDistance = TopDownDistance;
+        }
+
+        private void InitFromFields()
+        {
+            _yaw = _targetYaw = overviewYaw;
+            _pitch = _targetPitch = overviewPitch;
+            _distance = _targetDistance = overviewDistance;
+            _lookTarget = overviewFocus;
+            RememberFields();
+        }
+
+        private void RememberFields()
+        {
+            _seenOverviewFocus = overviewFocus;
+            _seenOverviewYaw = overviewYaw;
+            _seenOverviewPitch = overviewPitch;
+            _seenOverviewDistance = overviewDistance;
+        }
+
+        private bool FieldsChanged()
+        {
+            return overviewFocus != _seenOverviewFocus
+                || !Mathf.Approximately(overviewYaw, _seenOverviewYaw)
+                || !Mathf.Approximately(overviewPitch, _seenOverviewPitch)
+                || !Mathf.Approximately(overviewDistance, _seenOverviewDistance);
+        }
+
+        /// <summary>编辑模式预览：直接按 overview 字段把相机 transform 摆到对应机位（与运行时 LateUpdate 的公式一致）。</summary>
+        private void ApplyOverviewPreview()
+        {
+            _yaw = _targetYaw = overviewYaw;
+            _pitch = _targetPitch = overviewPitch;
+            _distance = _targetDistance = overviewDistance;
+            _lookTarget = overviewFocus;
+            ApplyCameraPose(overviewFocus, overviewYaw, overviewPitch, overviewDistance);
+        }
+
+        private void ApplyCameraPose(Vector3 focus, float yaw, float pitch, float distance)
+        {
+            Quaternion rot = Quaternion.Euler(pitch, yaw, 0f);
+            Vector3 pos = focus - rot * Vector3.forward * distance;
+            pos.y = Mathf.Max(MinCameraHeight, pos.y);
+            transform.position = pos;
+            transform.rotation = Quaternion.LookRotation(focus - pos, Vector3.up);
+        }
+
+        private void OnValidate()
+        {
+            if (Application.isPlaying)
+            {
+                // Play 中改字段：全景模式下立即把目标同步到字段（之后仍可拖拽临时改变，再改字段会再次同步）；
+                // 爪尖/顶视字段在下次按 C 切换或 SetMode/重置时由 ApplyModePreset 读取生效。
+                if (CurrentMode == CameraViewMode.Overview)
+                {
+                    _targetYaw = overviewYaw;
+                    _targetPitch = overviewPitch;
+                    _targetDistance = overviewDistance;
+                    _lookTarget = overviewFocus;
+                }
+                RememberFields();
+                return;
+            }
+            // 非 Play：改 Inspector 字段立刻在 Scene 视图预览相机机位。
+            ApplyOverviewPreview();
+            RememberFields();
+        }
+
+        private void SyncChangedFieldsInPlay()
+        {
+            if (!FieldsChanged()) return;
+            RememberFields();
+            if (CurrentMode == CameraViewMode.Overview)
+            {
+                _targetYaw = overviewYaw;
+                _targetPitch = overviewPitch;
+                _targetDistance = overviewDistance;
+                _lookTarget = overviewFocus;
+            }
         }
 
         public void SetInputLocked(bool locked)
@@ -95,23 +221,24 @@ namespace CatchDoll.World
             switch (CurrentMode)
             {
                 case CameraViewMode.Overview:
-                    _targetYaw = OverviewYaw;
-                    _targetPitch = OverviewPitch;
-                    _targetDistance = OverviewDistance;
+                    _targetYaw = overviewYaw;
+                    _targetPitch = overviewPitch;
+                    _targetDistance = overviewDistance;
                     break;
                 case CameraViewMode.ClawFollow:
-                    _targetPitch = 48f;
-                    _targetDistance = 26f;
+                    _targetPitch = clawFollowPitch;
+                    _targetDistance = clawFollowDistance;
                     break;
                 case CameraViewMode.TopDown:
-                    _targetPitch = 82f;
-                    _targetDistance = 31f;
+                    _targetPitch = topDownPitch;
+                    _targetDistance = topDownDistance;
                     break;
             }
         }
 
         private void LateUpdate()
         {
+            SyncChangedFieldsInPlay();
             if (!_locked)
             {
                 if (Input.GetKeyDown(KeyCode.C))
@@ -135,7 +262,8 @@ namespace CatchDoll.World
                     Vector3 delta = Input.mousePosition - _lastMousePos;
                     _lastMousePos = Input.mousePosition;
                     _targetYaw = Mathf.Clamp(_targetYaw + delta.x * 0.2f, -48f, 48f);
-                    _targetPitch = Mathf.Clamp(_targetPitch - delta.y * 0.18f, 28f, 84f);
+                    // 俯仰下限默认 28；若在 Inspector 把 overviewPitch 设得更小，则下限跟着降，保证默认机位不被打回。
+                    _targetPitch = Mathf.Clamp(_targetPitch - delta.y * 0.18f, Mathf.Min(MinDragPitch, overviewPitch), MaxDragPitch);
                 }
 
                 if (!overUI)
@@ -161,7 +289,7 @@ namespace CatchDoll.World
             }
             else
             {
-                desiredFocus = OverviewFocus;
+                desiredFocus = overviewFocus;
             }
 
             // 指数阻尼与帧率无关；固定比例 Lerp 在30/144Hz会变成两种手感。
@@ -173,7 +301,7 @@ namespace CatchDoll.World
 
             Quaternion rot = Quaternion.Euler(_pitch, _yaw, 0f);
             Vector3 basePosition = _lookTarget - rot * Vector3.forward * _distance;
-            basePosition.y = Mathf.Max(2.8f, basePosition.y);
+            basePosition.y = Mathf.Max(MinCameraHeight, basePosition.y);
 
             // 事件反馈只叠加视觉偏移，使用不受暂停影响的实际时间衰减，最终精确回到玩家机位。
             _trauma = Mathf.Max(0f, _trauma - (2.4f + _trauma * 2.2f) * dt);

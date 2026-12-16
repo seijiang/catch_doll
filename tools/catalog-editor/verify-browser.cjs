@@ -203,14 +203,20 @@ async function main() {
     check((await text('#modeBadge')).indexOf('离线文件模式') !== -1, '徽标显示离线文件模式', await text('#modeBadge'));
     check(await page.$eval('#btnSave', (el) => el.disabled), '离线模式「保存回工程」禁用');
     check((await text('#validationStatus')) === '通过', '初始校验状态=通过', await text('#validationStatus'));
-    check((await text('#efcValue')) === '¥166,153,232', 'ExpectedFullClearBase 显示 ¥166,153,232', await text('#efcValue'));
+    check((await text('#efcValue')) === '¥166,153,129', 'ExpectedFullClearBase 显示 ¥166,153,129', await text('#efcValue'));
     check((await text('#requiredBaseValue')) === '¥139,504,887', '1亿+全升级成本 显示 ¥139,504,887', await text('#requiredBaseValue'));
     check((await text('#required115Value')).indexOf('160,430,620.05') !== -1, '1.15× 需求显示 160,430,620.05', await text('#required115Value'));
-    check((await text('#marginValue')).indexOf('5,722,612') !== -1 && (await text('#marginValue')).indexOf('+') !== -1, '余量显示 +¥5,722,612', await text('#marginValue'));
+    check((await text('#marginValue')).indexOf('5,722,509') !== -1 && (await text('#marginValue')).indexOf('+') !== -1, '余量显示 +¥5,722,509', await text('#marginValue'));
     check((await text('#ratioValue')).indexOf('1.1910') !== -1 && (await text('#ratioValue')).indexOf('满足') !== -1, '比值 1.1910 且提示满足', await text('#ratioValue'));
     check((await page.$$eval('#itemRows tr', (rows) => rows.length)) === 48, '表格渲染 48 行');
-    check((await page.$$eval('#bandBody tr', (rows) => rows.length)) === 4, '价格带表 4 行');
+    check((await page.$$eval('#itemTable thead th', (ths) => ths.length)) === 10 && (await text('#itemTable thead')).indexOf('档内位置') === -1, '编辑表 10 列且已移除「档内位置」列（固定价值）');
+    check((await page.$$eval('#bandBody tr', (rows) => rows.length)) === 4, '固定价值区间表 4 行');
     check((await page.$$eval('#upgradeBody tr', (rows) => rows.length)) === 6, '升级成本表 6 行');
+    const bandText = await text('#bandBody');
+    check(bandText.indexOf('¥4,660 – ¥10,204') !== -1 && bandText.indexOf('¥25,250 – ¥51,738') !== -1 && bandText.indexOf('¥141,423 – ¥290,803') !== -1 && bandText.indexOf('¥1,049,348 – ¥2,419,948') !== -1, '固定价值区间显示 3★[4,660,10,204] / 4★[25,250,51,738] / 5★[141,423,290,803] / 6★[1,049,348,2,419,948]', bandText.replace(/\s+/g, ' '));
+    check(bandText.indexOf('✓ 10,204 < 25,250') !== -1 && bandText.indexOf('✓ 51,738 < 141,423') !== -1 && bandText.indexOf('✓ 290,803 < 1,049,348') !== -1, '严格星级区间缝隙校验显示通过', bandText.replace(/\s+/g, ' '));
+    const bandSummaryText = await text('#bandSummary');
+    check(bandSummaryText.indexOf('固定价值') !== -1 && bandSummaryText.indexOf('成色') === -1 && bandSummaryText.indexOf('抖动') === -1, '价格带说明已改为固定价值口径（不再提成色/抖动）', bandSummaryText);
     const formSummaryText = await text('#formSummary');
     check(formSummaryText.indexOf('普通 3★+') !== -1 && formSummaryText.indexOf('优质 4★+') !== -1 && formSummaryText.indexOf('稀有 5★+') !== -1 && formSummaryText.indexOf('67,107') !== -1, '三形态（普通/优质/稀有）期望与占比展示', formSummaryText);
     const firstDesc = await page.$eval('#itemRows textarea[data-index="0"][data-field="desc"]', (el) => el.value);
@@ -242,15 +248,15 @@ async function main() {
     await setInput('#itemRows textarea[data-index="0"][data-field="desc"]', originalItems[0].desc);
     check((await text('#validationStatus')) === '通过' && await page.$eval('#errorPanel', (el) => el.hidden), '恢复描述后校验重新通过');
 
-    await setInput('#itemRows input[data-index="0"][data-field="basePrice"]', '20000');
-    check((await text('#errorList')).indexOf('价格带重叠') !== -1, 'i301 涨价到 20000 触发价格带重叠');
-    check((await text('#bandBody')).indexOf('重叠') !== -1, '价格带表标出重叠');
+    await setInput('#itemRows input[data-index="0"][data-field="basePrice"]', '30000');
+    check((await text('#errorList')).indexOf('价格带重叠') !== -1, 'i301 固定价值改为 30000 触发价格带重叠');
+    check((await text('#bandBody')).indexOf('重叠') !== -1, '固定价值区间表标出重叠');
     await page.screenshot({ path: path.join(SHOTS, '04-band-overlap.png') });
 
-    await setInput('#itemRows input[data-index="0"][data-field="basePrice"]', '13440');
-    check((await text('#validationStatus')) === '通过' && (await text('#itemRows [data-position="0"]')) === '100.0%', '把 3★ 最低价改为档顶后校验通过且档内位置=100.0%', await text('#itemRows [data-position="0"]'));
+    await setInput('#itemRows input[data-index="0"][data-field="basePrice"]', '10204');
+    check((await text('#validationStatus')) === '通过' && (await text('#bandBody')).indexOf('¥5,045 – ¥10,204') !== -1, '把 i301 固定价值改为 3★ 上限后校验通过且区间实时更新为 [5,045, 10,204]', await text('#bandBody'));
     await setInput('#itemRows input[data-index="0"][data-field="basePrice"]', String(originalItems[0].basePrice));
-    check((await text('#validationStatus')) === '通过' && (await text('#itemRows [data-position="0"]')) === '0.0%', '恢复 i301 基础价后档内位置=0.0%');
+    check((await text('#validationStatus')) === '通过' && (await text('#bandBody')).indexOf('¥4,660 – ¥10,204') !== -1, '恢复 i301 固定价值后区间回到 [4,660, 10,204]');
 
     console.log('\n== 导出 JSON / CSV 下载 ==');
     // 确保恢复为原始目录（与工程一致）。
@@ -266,7 +272,7 @@ async function main() {
     const csvText = fs.readFileSync(exportedCsv, 'utf8');
     const csvRows = parseCsv(csvText);
     check(csvText.charCodeAt(0) === 0xFEFF && csvRows.length === 49 && csvRows[0].join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub', '导出 CSV：UTF-8 BOM、表头正确、49 行（表头+48 件）', 'rows=' + csvRows.length);
-    check(csvRows[1][0] === 'i301' && csvRows[1][2] === '复古游戏卡带' && csvRows[1][4] === '3360' && csvRows[1][5].length > 20, '导出 CSV 首行包含 i301 与完整描述');
+    check(csvRows[1][0] === 'i301' && csvRows[1][2] === '复古游戏卡带' && csvRows[1][4] === '4660' && csvRows[1][5].length > 20, '导出 CSV 首行包含 i301 固定价值 4660 与完整描述');
 
     // 修改后再导出，验证导出的是当前编辑内容。
     await setInput('#itemRows input[data-index="0"][data-field="name"]', '复古游戏卡带·导出验证');
@@ -303,7 +309,7 @@ async function main() {
     await page.waitForFunction('window.__editorReady === true', { timeout: 12000 });
     check((await text('#modeBadge')).indexOf('本地服务器模式') !== -1, '徽标显示本地服务器模式', await text('#modeBadge'));
     check(!(await page.$eval('#btnSave', (el) => el.disabled)), '服务器模式且校验通过时「保存回工程」可用');
-    check((await text('#efcValue')) === '¥166,153,232', '服务器模式载入的目录经济值一致');
+    check((await text('#efcValue')) === '¥166,153,129', '服务器模式载入的目录经济值一致（¥166,153,129）');
 
     const savedName = '复古游戏卡带·网页保存验证';
     await setInput('#itemRows input[data-index="0"][data-field="name"]', savedName);

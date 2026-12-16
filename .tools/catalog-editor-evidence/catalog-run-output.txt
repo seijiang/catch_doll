@@ -1,6 +1,6 @@
 ﻿[1/6] 构建 .NET 纯逻辑测试
 [2/6] C# 回归（CollectibleDatabase / GameStore）
-通过 强化参数与真实机械域一致且爪瓣按等级 3/6/9
+通过 强化参数与真实机械域一致且爪瓣按等级 3/6（9瓣已因不稳定弃用）
 通过 竞价加价逐件独立而非整批同涨且文案已改整批加价
 通过 带竞价等级的单抽和百连随机序列一致
 [3/6] catalog.json 与代码默认目录一致性 + 运行时加载/回退证明
@@ -15,8 +15,8 @@
 [4/6] 导出 C# 经济数值 JSON
 [5/6] 网站纯逻辑验证（Node，与 C# 交叉比对）
 
-汇总：通过 85，失败 0
+汇总：通过 99，失败 0
 [6/6] 无头浏览器验证（临时副本，不改工程 catalog.json）
 
-汇总：通过 54，失败 0；截图目录：D:\Own\unity_project\catch_doll\.tools\catalog-editor-evidence\screenshots
+汇总：通过 58，失败 0；截图目录：D:\Own\unity_project\catch_doll\.tools\catalog-editor-evidence\screenshots
 全部数据/配表验证通过（结果不代表 Unity 编译、Play 或实机验收）。

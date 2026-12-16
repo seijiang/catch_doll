@@ -1,6 +1,9 @@
 // HUD/抽卡 UI 逻辑检查（隔离 HUD，不改正式存档）。前置：setup-100.csx。
-// 覆盖：奶油草莓改版 —— 100连开卡顺序/描述隐藏但数据完整/形态/无统计条/无NEW/文字溢出/滚到底；
-// 操作说明=键帽/图标+短描述键位表（2列×4行）；圆角九宫格自适应（Sliced+fillCenter、有效border≤min边/2、Track/Fill/按钮/面板改尺寸自动更新）；
+// 运行方式：本文件为可读源；execute_code 请运行同目录 check-run.csx（由 make-check-run.py 生成的紧凑版，约 39.5K 字符 / 43KB，
+// 只做去注释/空白 + 局部变量短名化 + ForceUpdateCanvases→FC()，字符串与断言逻辑逐字不变，可直接跑、再压缩也仍是 39.5K 字符）。
+// 其它脚本（check-run.csx / single-detail.csx 等）不需要一起跑；生成器：python .tools/ui-boutique/make-check-run.py。
+// 覆盖：奶油草莓改版 —— 100连开卡顺序/描述隐藏但数据完整/无形态品相/无统计条/无NEW/文字溢出/滚到底；
+// 操作说明=键帽+鼠标/拖拽/滚轮图标+短描述键位表（2列×4行，无开盒/商店项）；圆角九宫格自适应（Sliced+fillCenter、有效border≤min边/2、Track/Fill/按钮/面板改尺寸自动更新）；
 // 目标进度条=Sliced胶囊+锚点（非Filled，0/1/50/100%圆角自然）；
 // 单开居中+完整描述；详情浮层只留右上角关闭（无空白关闭/无提示）；顶栏精简（无副题/旧按钮）；
 // 右下角双入口 BoxEntry/ShopEntry 标签/徽标/互不重叠且不挡摇杆下爪；两入口各开共享双Tab并定位对应Tab；
@@ -73,38 +76,64 @@ System.Func<UnityEngine.Transform, string, string> scanRounded = (root, tag) =>
 };
 UnityEngine.Canvas.ForceUpdateCanvases();
 
-// 1) 100 连：开卡顺序、描述数据、形态、精简后卡面、无统计条/NEW、诊断、文字溢出、滚到底
+// 1) 100 连：开卡顺序、描述数据、无形态/品相、精简后卡面、无统计条/NEW、横幅/提示只按星级、诊断、文字溢出、滚到底
 bool orderOk = g.Cards.Count == g.Batch.Count && g.Cards.Count > 0;
 for (int i = 0; i < g.Cards.Count && orderOk; i++)
     if (!object.ReferenceEquals(g.Cards[i].Result, g.Batch[i])) orderOk = false;
 lines.Add((orderOk ? "PASS" : "FAIL") + " 100连卡片顺序==ExecuteGachaPull开卡顺序（非价值排序）");
-bool descOk = true, formOk = true, compactOk = true; string compactBad = "";
-for (int i = 0; i < g.Cards.Count; i++)
+bool descOk = true, noFormOk = true, compactOk = true; string compactBad = "", formBad = "";
+bool gachaTextNoForm = true;
+foreach (var c in g.Cards)
 {
-    var c = g.Cards[i];
     if (c.Result.item == null || string.IsNullOrEmpty(c.Result.item.desc) || c.descText == null || c.descText.text != c.Result.item.desc) descOk = false;
-    if (c.formText == null || string.IsNullOrEmpty(c.formText.text)) formOk = false;
+    // 形态/品相展示已移除：卡面不得有 FormPill/FormLabel/FormAura；类别节点只显示 item.category（不读 condition）。
+    if (c.transform.Find("CardVisual/FrontEdge/FormPill") != null || c.transform.Find("CardVisual/FrontEdge/FormLabel") != null || c.transform.Find("CardVisual/FormAura") != null)
+    { noFormOk = false; if (formBad.Length < 60) formBad += " [形态节点" + c.nameText?.text + "]"; }
+    if (c.conditionText == null || c.conditionText.text != c.Result.item.category)
+    { noFormOk = false; if (formBad.Length < 60) formBad += " [类别=" + (c.conditionText != null ? c.conditionText.text : "?") + "]"; }
     bool ok = c.descText != null && !c.descText.gameObject.activeSelf
         && c.conditionText != null && !c.conditionText.gameObject.activeSelf
         && c.newTagRoot == null
         && c.nameText != null && c.nameText.gameObject.activeSelf && !string.IsNullOrEmpty(c.nameText.text) && c.nameText.text == c.Result.item.name
         && c.priceText != null && c.priceText.gameObject.activeSelf && !string.IsNullOrEmpty(c.priceText.text)
         && c.rarityText != null && c.rarityText.gameObject.activeSelf && c.rarityText.text.Contains("★") && c.rarityText.text.Length <= 8
-        && c.formText != null && c.formText.gameObject.activeSelf && !string.IsNullOrEmpty(c.formText.text);
-    if (!ok) { compactOk = false; if (compactBad.Length < 60) compactBad += " [#" + i + " " + (c.nameText != null ? c.nameText.text : "?") + "]"; }
+        && c.rarityBadgeBg != null && c.rarityBadgeBg.rectTransform.anchorMax.x - c.rarityBadgeBg.rectTransform.anchorMin.x > 0.8f;
+    if (!ok) { compactOk = false; if (compactBad.Length < 60) compactBad += " [" + (c.nameText != null ? c.nameText.text : "?") + "]"; }
+}
+foreach (var tx in g.cardsPanel.GetComponentsInChildren<TMPro.TMP_Text>(true))
+{
+    string s = tx.text ?? "";
+    if (s.Contains("形态") || s.Contains("品相") || s.Contains("成色") || s.Contains("全新品")) { gachaTextNoForm = false; if (formBad.Length < 80) formBad += " [" + tx.name + ":" + s.Substring(0, UnityEngine.Mathf.Min(10, s.Length)) + "]"; }
 }
 lines.Add((descOk ? "PASS" : "FAIL") + " 100张卡片描述数据与 item.desc 一致（隐藏但可进详情）");
-lines.Add((formOk ? "PASS" : "FAIL") + " 100张卡片均有形态标签");
-lines.Add((compactOk ? "PASS" : "FAIL") + " 十连/百连卡面只留 星级/形态/名称/价格（描述与品相隐藏、无NEW标签）" + compactBad);
-float minPillR = 999f, minPillF = 999f, minCardName = 999f;
-foreach (var c in g.Cards) { minPillR = UnityEngine.Mathf.Min(minPillR, c.rarityText.fontSizeMax); minPillF = UnityEngine.Mathf.Min(minPillF, c.formText.fontSizeMax); minCardName = UnityEngine.Mathf.Min(minCardName, c.nameText.fontSizeMax); }
-lines.Add((minPillR >= 16f && minPillF >= 15f && minCardName >= 25f ? "PASS" : "FAIL") + " 100连药丸/名称字号：星级≥16 形态≥15 名称≥25（实测 " + minPillR.ToString("F1") + "/" + minPillF.ToString("F1") + "/" + minCardName.ToString("F1") + "）");
+lines.Add((noFormOk && gachaTextNoForm ? "PASS" : "FAIL") + " 100张卡片无形态/品相：无 FormPill/FormLabel/FormAura、无形态/品相/成色/全新品文案，类别=item.category" + formBad);
+lines.Add((compactOk ? "PASS" : "FAIL") + " 十连/百连卡面只留 星级/名称/价格（类别与描述隐藏、无NEW标签、星级药丸加宽占满顶部）" + compactBad);
+float minPillR = 999f, minCardName = 999f;
+foreach (var c in g.Cards) { minPillR = UnityEngine.Mathf.Min(minPillR, c.rarityText.fontSizeMax); minCardName = UnityEngine.Mathf.Min(minCardName, c.nameText.fontSizeMax); }
+lines.Add((minPillR >= 16f && minCardName >= 25f ? "PASS" : "FAIL") + " 100连药丸/名称字号：星级≥16 名称≥25（实测 " + minPillR.ToString("F1") + "/" + minCardName.ToString("F1") + "）");
 bool gachaNumOk = true;
 foreach (var c in g.Cards) if (!isBoldNum(c.priceText) || !isKuaiLe(c.nameText)) gachaNumOk = false;
 if (!isBoldNum(g.totalMoneyText) || !isBoldNum(g.critBadgeText) || !isBoldNum(g.bannerTitleText) || !isBoldNum(g.burstBadgeText) || !isBoldNum(g.scrollProgressText) || !isBoldNum(g.btnOpenAgainCount) || string.IsNullOrEmpty(g.btnOpenAgainCount.text)) gachaNumOk = false;
 lines.Add((gachaNumOk ? "PASS" : "FAIL") + " 抽卡金额/计数 Noto 粗体：卡片价/总额/整批加价/横幅/拆封数/可见范围/再拆数量（" + (g.btnOpenAgainCount != null ? g.btnOpenAgainCount.text : "?") + "）；卡片名称仍快乐体");
 bool noCounts = g.summaryCountsText == null && findDeep(g.cardsPanel.transform, "Counts") == null;
 lines.Add((noCounts ? "PASS" : "FAIL") + " 抽卡顶部无稀有度统计条（无 summaryCountsText / Counts 节点）");
+// 出货横幅/爪机提示：只按星级（如「6★ 神话出货！」），不拼形态；不含形态/品相文案。
+string bannerNow = g.bannerTitleText != null ? g.bannerTitleText.text : "";
+bool bannerHasRare = bannerNow.Contains("出货！");
+bool bannerRarityHead = false;
+if (bannerHasRare) foreach (var rc in CatchDoll.Data.CollectibleDatabase.Rarities.Values) if (bannerNow.Contains(rc.displayName + "出货！")) bannerRarityHead = true;
+bool bannerNoForm = !bannerNow.Contains("形态") && !bannerNow.Contains("品相") && (!bannerHasRare || bannerRarityHead);
+string burstHintNow = g.burstHintText != null ? g.burstHintText.text : "";
+bool burstNoForm = !burstHintNow.Contains("形态") && !burstHintNow.Contains("品相") && !string.IsNullOrEmpty(burstHintNow);
+lines.Add((bannerNoForm && burstNoForm ? "PASS" : "FAIL") + " 出货横幅/爪机提示只按星级无形态：横幅=" + bannerNow.Replace("\n", " / ").Substring(0, UnityEngine.Mathf.Min(46, bannerNow.Replace("\n", " / ").Length)) + "… 含星级头=" + bannerRarityHead + " 提示无形态=" + burstNoForm);
+// 翻牌时长只按星级：3★ 0.30 / 4★ 0.44 / 5★ 0.62 / 6★ 0.82（同星级不同形态/娃娃应一致）。
+bool flipDurationOk = true; string flipBad = "";
+foreach (var c in g.Cards)
+{
+    float want = c.Result.rarity == CatchDoll.Data.RarityTier.Epic4 ? 0.44f : c.Result.rarity == CatchDoll.Data.RarityTier.Legend5 ? 0.62f : c.Result.rarity == CatchDoll.Data.RarityTier.Mythic6 ? 0.82f : 0.30f;
+    if (UnityEngine.Mathf.Abs(c.FlipDuration() - want) > 0.001f) { flipDurationOk = false; if (flipBad.Length < 40) flipBad += " [★" + (int)c.Result.rarity + "=" + c.FlipDuration().ToString("F2") + "]"; }
+}
+lines.Add((flipDurationOk ? "PASS" : "FAIL") + " 翻牌时长只按星级 0.30/0.44/0.62/0.82（无形态加成）" + flipBad);
 bool displayFont = CatchDoll.UI.ArcadeFonts.Display != null;
 lines.Add((displayFont ? "PASS" : "FAIL") + " 展示字体站酷快乐体已加载" + (displayFont && g.Cards.Count > 0 && g.Cards[0].nameText.font == CatchDoll.UI.ArcadeFonts.Display ? "（卡片名称用 KuaiLe）" : "（卡片名称字体未对齐）"));
 lines.Add(g.Diagnostic());
@@ -155,14 +184,15 @@ var single = g.Cards[0];
 var srt = single.transform as UnityEngine.RectTransform;
 var center = g.cardsScrollRect.viewport.InverseTransformPoint(srt.TransformPoint(srt.rect.center));
 lines.Add((UnityEngine.Mathf.Abs(center.y) < 1f ? "PASS" : "FAIL") + " 单开卡在视口垂直居中 偏移=" + center.y.ToString("F2"));
+bool singleNoForm = single.transform.Find("CardVisual/FrontEdge/FormPill") == null && single.transform.Find("CardVisual/FrontEdge/FormLabel") == null && single.transform.Find("CardVisual/FormAura") == null;
 bool singleFull = single.descText != null && single.descText.gameObject.activeSelf && single.descText.text == single.Result.item.desc
-    && single.conditionText != null && single.conditionText.gameObject.activeSelf;
-lines.Add((singleFull ? "PASS" : "FAIL") + " 单开卡保留完整描述与品相=" + single.descText.text.Length + "字");
+    && single.conditionText != null && single.conditionText.gameObject.activeSelf && single.conditionText.text == single.Result.item.category && singleNoForm;
+lines.Add((singleFull ? "PASS" : "FAIL") + " 单开卡保留完整描述与类别（=item.category，无形态/品相）=" + single.descText.text.Length + "字/" + (single.conditionText != null ? single.conditionText.text : "?"));
 var lateMethod = typeof(CatchDoll.UI.HoloCardItem).GetMethod("LateUpdate", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 if (lateMethod != null) lateMethod.Invoke(single, null);
-float sR = single.rarityText.fontSizeMax, sF = single.formText.fontSizeMax, sN = single.nameText.fontSizeMax, sP = single.priceText.fontSizeMax;
-bool singleFontOk = sR >= 20f && sF >= 18f && sN >= 36f && sP >= 42f && single.descText.fontSizeMax >= 18f && single.descText.fontSizeMin >= 14f && single.conditionText.fontSizeMax >= 16f;
-lines.Add((singleFontOk ? "PASS" : "FAIL") + " 单开字号：星级/形态/名/价/描述 " + sR.ToString("F1") + "/" + sF.ToString("F1") + "/" + sN.ToString("F1") + "/" + sP.ToString("F1") + "/" + single.descText.fontSizeMax.ToString("F1") + "（min " + single.descText.fontSizeMin.ToString("F1") + "）");
+float sR = single.rarityText.fontSizeMax, sN = single.nameText.fontSizeMax, sP = single.priceText.fontSizeMax;
+bool singleFontOk = sR >= 20f && sN >= 36f && sP >= 42f && single.descText.fontSizeMax >= 18f && single.descText.fontSizeMin >= 14f && single.conditionText.fontSizeMax >= 16f;
+lines.Add((singleFontOk ? "PASS" : "FAIL") + " 单开字号：星级/名/价/描述/类别 " + sR.ToString("F1") + "/" + sN.ToString("F1") + "/" + sP.ToString("F1") + "/" + single.descText.fontSizeMax.ToString("F1") + "（min " + single.descText.fontSizeMin.ToString("F1") + "）/" + single.conditionText.fontSizeMax.ToString("F1"));
 if (single.onDetailsRequested != null) single.onDetailsRequested(single);
 var detail = UnityEngine.GameObject.Find("CardDetailOverlay");
 lines.Add((detail != null ? "PASS" : "FAIL") + " 点击已翻开卡片打开详情浮层");
@@ -185,10 +215,20 @@ if (detail != null)
     lines.Add((topRight ? "PASS" : "FAIL") + " 详情关闭按钮位于面板右上角");
     var dCloseLabel = close != null ? close.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
     var dDesc = findText(detail.transform, "Description"); var dPrice = findText(detail.transform, "Price");
-    var dRarity = findText(detail.transform, "Rarity"); var dForm = findText(detail.transform, "FormLabel"); var dMeta = findText(detail.transform, "Meta");
+    var dRarity = findText(detail.transform, "Rarity"); var dMeta = findText(detail.transform, "Meta");
+    // 详情去形态/品相：无 FormPill/FormLabel，无形态/品相文案；Meta 仅 item.category；星级药丸加宽。
+    bool detailClean = findDeep(detail.transform, "FormPill") == null && findDeep(detail.transform, "FormLabel") == null;
+    foreach (var tx in detail.transform.GetComponentsInChildren<TMPro.TMP_Text>(true))
+    {
+        string s = tx.text ?? "";
+        if (s.Contains("形态") || s.Contains("品相") || s.Contains("成色") || s.Contains("全新品")) detailClean = false;
+    }
+    bool detailMetaOk = dMeta != null && dMeta.text == single.Result.item.category;
+    var rarityPillTf = findDeep(detail.transform, "RarityPill") as UnityEngine.RectTransform;
+    bool rarityPillWide = rarityPillTf != null && sheetTf != null && rarityPillTf.rect.width > 0.5f * ((UnityEngine.RectTransform)sheetTf).rect.width;
     bool detailFontOk = dCloseLabel != null && dCloseLabel.fontSizeMax >= 18f && isKuaiLe(dCloseLabel) && dDesc != null && dDesc.fontSizeMax >= 20f && dDesc.fontSizeMin >= 15f
-        && dPrice != null && dPrice.fontSizeMax >= 30f && isBoldNum(dPrice) && dRarity != null && dRarity.fontSizeMax >= 18f && dForm != null && dForm.fontSizeMax >= 17f && dMeta != null && dMeta.fontSizeMax >= 17f;
-    lines.Add((detailFontOk ? "PASS" : "FAIL") + " 详情字号/字体：关闭快乐体、成交价 Noto 粗体；关闭/描述/价格/星级/形态/品相 ≥18/20/30/18/17/17（实测 " + (dCloseLabel != null ? dCloseLabel.fontSizeMax.ToString("F0") : "?") + "/" + (dDesc != null ? dDesc.fontSizeMax.ToString("F0") + "(min" + dDesc.fontSizeMin.ToString("F0") + ")" : "?") + "/" + (dPrice != null ? dPrice.fontSizeMax.ToString("F0") : "?") + "/" + (dRarity != null ? dRarity.fontSizeMax.ToString("F0") : "?") + "/" + (dForm != null ? dForm.fontSizeMax.ToString("F0") : "?") + "/" + (dMeta != null ? dMeta.fontSizeMax.ToString("F0") : "?") + "）");
+        && dPrice != null && dPrice.fontSizeMax >= 30f && isBoldNum(dPrice) && dRarity != null && dRarity.fontSizeMax >= 18f && dMeta != null && dMeta.fontSizeMax >= 17f;
+    lines.Add((detailFontOk && detailClean && detailMetaOk && rarityPillWide ? "PASS" : "FAIL") + " 详情无形态/品相、Meta=item.category、星级药丸加宽；字号/字体：关闭快乐体、成交价 Noto 粗体；关闭/描述/价格/星级/Meta ≥18/20/30/18/17（实测 " + (dCloseLabel != null ? dCloseLabel.fontSizeMax.ToString("F0") : "?") + "/" + (dDesc != null ? dDesc.fontSizeMax.ToString("F0") + "(min" + dDesc.fontSizeMin.ToString("F0") + ")" : "?") + "/" + (dPrice != null ? dPrice.fontSizeMax.ToString("F0") : "?") + "/" + (dRarity != null ? dRarity.fontSizeMax.ToString("F0") : "?") + "/" + (dMeta != null ? dMeta.fontSizeMax.ToString("F0") : "?") + " 无形态=" + detailClean + " Meta=" + (dMeta != null ? dMeta.text : "?") + " 药丸加宽=" + rarityPillWide + "）");
     if (close != null) close.onClick.Invoke();
     lines.Add((UnityEngine.GameObject.Find("CardDetailOverlay") == null ? "PASS" : "FAIL") + " 详情关闭后收起");
 }
@@ -366,7 +406,7 @@ lines.Add((hud.IsBoxShopOpen && hud.BoxShopTab == 1 && shopTabTf != null && shop
 if (hud.IsBoxShopOpen && boxClose != null) boxClose.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
 
-// 6) 开盒 Tab 的「十连」按钮：面板收起 → 打开全屏抽卡舞台（10 张）
+// 6) 开盒 Tab 的「十连」按钮：面板收起 → 打开全屏抽卡舞台（10 张）；仓库还有娃娃 → 显示「再拆 N 件」+ 收钱离场在右侧
 if (boxEntry != null) boxEntry.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
 bool reopened = hud.IsBoxShopOpen && hud.BoxShopTab == 0;
@@ -374,8 +414,37 @@ int stashBeforeTen = store.State.dollStash.Count;
 if (reopened && openTen != null && openTen.interactable) openTen.onClick.Invoke();
 bool stageOpened = g.IsOpen;
 int cardsAfterTen = 0;
-if (stageOpened) { g.TriggerDollBurst(); cardsAfterTen = g.Cards.Count; g.SkipPresentation(); g.Close(); }
+bool tenOpenAgainShown = false, tenClaimRight = false, tenClaimUsable = false;
+if (stageOpened)
+{
+    g.TriggerDollBurst(); cardsAfterTen = g.Cards.Count; g.SkipPresentation(); UnityEngine.Canvas.ForceUpdateCanvases();
+    int remainTen = store.State.dollStash.Count;
+    tenOpenAgainShown = g.btnOpenAgain != null && g.btnOpenAgain.gameObject.activeSelf && g.btnOpenAgain.interactable
+        && g.btnOpenAgainCount != null && g.btnOpenAgainCount.gameObject.activeSelf && g.btnOpenAgainCount.text == UnityEngine.Mathf.Min(10, remainTen) + " 件";
+    var c10 = g.btnClaimClose != null ? (UnityEngine.RectTransform)g.btnClaimClose.transform : null;
+    tenClaimUsable = g.btnClaimClose != null && g.btnClaimClose.gameObject.activeSelf && g.btnClaimClose.interactable;
+    tenClaimRight = c10 != null && UnityEngine.Mathf.Abs(c10.anchorMin.x - 0.78f) < 0.01f && UnityEngine.Mathf.Abs(c10.anchorMax.x - 0.975f) < 0.01f;
+    g.Close();
+}
 lines.Add((reopened && stageOpened && !hud.IsBoxShopOpen && cardsAfterTen == UnityEngine.Mathf.Min(10, stashBeforeTen) ? "PASS" : "FAIL") + " 开盒Tab十连：面板收起并打开全屏抽卡舞台 卡片=" + cardsAfterTen + " 面板=" + hud.IsBoxShopOpen);
+lines.Add((tenOpenAgainShown && tenClaimRight && tenClaimUsable ? "PASS" : "FAIL") + " 仓库有娃娃：再拆显示「" + (g.btnOpenAgainCount != null ? g.btnOpenAgainCount.text : "?") + "」且可用、收钱离场在右侧(.78–.975)可用（再拆=" + tenOpenAgainShown + " 收钱=" + tenClaimRight + "/" + tenClaimUsable + "）");
+UnityEngine.Canvas.ForceUpdateCanvases();
+
+// 6b) 仓库空：再拆按钮直接隐藏（不再显示「仓库空了」），收钱离场补位加宽（.57–.975）且可点关闭
+int stashLeft = store.State.dollStash.Count;
+bool openedEmpty = stashLeft > 0 && g.OpenBatch(stashLeft);
+bool emptyOpenAgainHidden = false, emptyClaimWide = false, emptyClaimUsable = false, closedByClaim = false;
+if (openedEmpty)
+{
+    g.TriggerDollBurst(); g.SkipPresentation(); UnityEngine.Canvas.ForceUpdateCanvases();
+    emptyOpenAgainHidden = g.btnOpenAgain != null && !g.btnOpenAgain.gameObject.activeSelf
+        && (g.btnOpenAgainCount == null || !g.btnOpenAgainCount.gameObject.activeSelf);
+    var cE = g.btnClaimClose != null ? (UnityEngine.RectTransform)g.btnClaimClose.transform : null;
+    emptyClaimUsable = g.btnClaimClose != null && g.btnClaimClose.gameObject.activeSelf && g.btnClaimClose.interactable;
+    emptyClaimWide = cE != null && UnityEngine.Mathf.Abs(cE.anchorMin.x - 0.57f) < 0.01f && UnityEngine.Mathf.Abs(cE.anchorMax.x - 0.975f) < 0.01f;
+    if (emptyClaimUsable) { g.btnClaimClose.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases(); closedByClaim = !g.IsOpen; }
+}
+lines.Add((openedEmpty && emptyOpenAgainHidden && emptyClaimWide && emptyClaimUsable && closedByClaim ? "PASS" : "FAIL") + " 仓库空：再拆按钮隐藏（无「仓库空了」）、收钱离场补位加宽(.57–.975)且可点关闭（剩余=" + stashLeft + " 隐藏=" + emptyOpenAgainHidden + " 加宽=" + emptyClaimWide + " 可用=" + emptyClaimUsable + " 已关闭=" + closedByClaim + "）");
 UnityEngine.Canvas.ForceUpdateCanvases();
 
 // 7) 入仓：反射触发 OnDollsCollected → token 生成 + 徽标更新 + 脉冲
@@ -513,7 +582,7 @@ if (pauseHelp != null) pauseHelp.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
 bool helpOpen = helpModalTf != null && helpModalTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy;
 lines.Add((helpOpen ? "PASS" : "FAIL") + " 操作说明打开：盖在暂停菜单上、暂停保持 timeScale=" + UnityEngine.Time.timeScale);
-string helpAll = ""; float minHelpFont = 999f, minDescFont = 999f, minLegendFont = 999f; int helpTexts = 0, descCount = 0, legendCount = 0, maxDescLen = 0; bool helpOverflow = false;
+string helpAll = ""; float minHelpFont = 999f, minDescFont = 999f, minLegendFont = 999f; int helpTexts = 0, descCount = 0, legendCount = 0, captionCount = 0, maxDescLen = 0; bool helpOverflow = false;
 UnityEngine.UI.Button helpClose = null;
 if (helpModalTf != null)
 {
@@ -522,24 +591,41 @@ if (helpModalTf != null)
         if (!tx.gameObject.activeInHierarchy) continue;
         helpTexts++; helpAll += tx.text + "\n"; minHelpFont = UnityEngine.Mathf.Min(minHelpFont, tx.fontSizeMax);
         if (tx.name == "Legend") { legendCount++; minLegendFont = UnityEngine.Mathf.Min(minLegendFont, tx.fontSizeMax); }
+        if (tx.name.StartsWith("Caption")) { captionCount++; minLegendFont = UnityEngine.Mathf.Min(minLegendFont, tx.fontSizeMax); }
         if (tx.name.StartsWith("Desc_")) { descCount++; maxDescLen = UnityEngine.Mathf.Max(maxDescLen, tx.text.Length); minDescFont = UnityEngine.Mathf.Min(minDescFont, tx.fontSizeMax); }
         tx.ForceMeshUpdate(); if (tx.isTextOverflowing) helpOverflow = true;
     }
     foreach (var b in helpModalTf.GetComponentsInChildren<UnityEngine.UI.Button>(true)) if (b.name == "Close") helpClose = b;
 }
-string[] keyNames = { "KeyW", "KeyA", "KeyS", "KeyD", "KeyMouse", "KeyF", "KeySpace", "KeyC", "KeyDrag", "KeyWheel", "KeyEsc", "BoxIcon", "ShopIcon" };
+string[] keyNames = { "KeyW", "KeyA", "KeyS", "KeyD", "KeyMouse", "KeyDrag", "KeyWheel", "KeyF", "KeySpace", "KeyC", "KeyEsc" };
 string keyMissing = ""; int cellCount = 0;
 if (helpModalTf != null)
 {
     foreach (var kn in keyNames) if (findDeep(helpModalTf, kn) == null) keyMissing += " " + kn;
     foreach (var t in helpModalTf.GetComponentsInChildren<UnityEngine.Transform>(true)) if (t.name.StartsWith("HelpCell_")) cellCount++;
 }
-string[] helpKw = { "鼠标", "接管", "退出操控台", "下爪", "停止", "视角", "拖拽", "滚轮", "缩放", "ESC", "暂停", "继续", "开盒", "商店", "拆娃娃", "买强化", "移动", "环视", "空格", "F", "C" };
+// 鼠标/拖拽/滚轮：必须是图形图标（MouseIcon/DragIcon/WheelIcon，Simple+preserveAspect、≥键帽 46px），且不再有开盒/商店图标。
+var hmTf = helpModalTf != null ? findDeep(helpModalTf, "KeyMouse") : null;
+var hdTf = helpModalTf != null ? findDeep(helpModalTf, "KeyDrag") : null;
+var hwTf = helpModalTf != null ? findDeep(helpModalTf, "KeyWheel") : null;
+var hmImg = hmTf != null ? hmTf.GetComponent<UnityEngine.UI.Image>() : null;
+var hdImg = hdTf != null ? hdTf.GetComponent<UnityEngine.UI.Image>() : null;
+var hwImg = hwTf != null ? hwTf.GetComponent<UnityEngine.UI.Image>() : null;
+bool glyphOk = hmImg != null && hdImg != null && hwImg != null
+    && hmImg.sprite == CatchDoll.UI.GachaVisualStyle.MouseIcon && hdImg.sprite == CatchDoll.UI.GachaVisualStyle.DragIcon && hwImg.sprite == CatchDoll.UI.GachaVisualStyle.WheelIcon
+    && hmImg.type == UnityEngine.UI.Image.Type.Simple && hdImg.type == UnityEngine.UI.Image.Type.Simple && hwImg.type == UnityEngine.UI.Image.Type.Simple
+    && hmImg.preserveAspect && hdImg.preserveAspect && hwImg.preserveAspect
+    && hmImg.rectTransform.rect.height >= 46f && hdImg.rectTransform.rect.height >= 46f && hwImg.rectTransform.rect.height >= 46f;
+bool noBoxShopInHelp = helpModalTf != null && findDeep(helpModalTf, "BoxIcon") == null && findDeep(helpModalTf, "ShopIcon") == null;
+string[] helpKw = { "WASD", "鼠标", "拖拽", "滚轮", "移动", "环视", "转动视角", "缩放", "F", "空格", "C", "ESC", "接管", "退出操控台", "下爪", "停止", "暂停", "继续" };
 string helpMissing = "";
 foreach (var kw in helpKw) if (!helpAll.Contains(kw)) helpMissing += " " + kw;
-bool helpContentOk = helpOpen && helpMissing.Length == 0 && !helpOverflow && helpClose != null && keyMissing.Length == 0 && cellCount == 8 && descCount == 8 && legendCount == 11 && maxDescLen <= 12
-    && minHelpFont >= 20f && minDescFont >= 20f && minLegendFont >= 20f;
-lines.Add((helpContentOk ? "PASS" : "FAIL") + " 操作说明键位表：键帽/图标=13 格子=" + cellCount + "/8 短描述=" + descCount + " 最长=" + maxDescLen + " 字 键字/描述最小字号=" + minLegendFont.ToString("F0") + "/" + minDescFont.ToString("F0") + " 无溢出=" + (!helpOverflow) + " 缺关键词=" + (helpMissing.Length > 0 ? helpMissing : "无") + " 缺键帽=" + (keyMissing.Length > 0 ? keyMissing : "无"));
+string[] helpForbidden = { "开盒", "商店", "拆娃娃", "买强化", "形态", "品相" };
+string helpBad = "";
+foreach (var kw in helpForbidden) if (helpAll.Contains(kw)) helpBad += " " + kw;
+bool helpContentOk = helpOpen && helpMissing.Length == 0 && helpBad.Length == 0 && !helpOverflow && helpClose != null && keyMissing.Length == 0 && noBoxShopInHelp && glyphOk
+    && cellCount == 8 && descCount == 8 && legendCount == 8 && captionCount == 4 && maxDescLen <= 12 && minHelpFont >= 20f && minDescFont >= 20f && minLegendFont >= 20f;
+lines.Add((helpContentOk ? "PASS" : "FAIL") + " 操作说明键位表：键帽 8(WASD/F/空格/C/ESC)+图标 3(鼠标/拖拽/滚轮) 格子=" + cellCount + "/8 短描述=" + descCount + " 最长=" + maxDescLen + " 字 标签=" + captionCount + " 最小字号=" + minLegendFont.ToString("F0") + "/" + minDescFont.ToString("F0") + " 无溢出=" + (!helpOverflow) + " 图标正确=" + glyphOk + " 无开盒/商店=" + (noBoxShopInHelp && helpBad.Length == 0) + " 缺关键词=" + (helpMissing.Length > 0 ? helpMissing : "无") + " 缺键帽=" + (keyMissing.Length > 0 ? keyMissing : "无"));
 lines.Add(scanRounded(go.transform, "操作说明键位表"));
 // 面板尺寸变化：把 HelpCell_0（圆角面板 RoundedPanel）临时缩到 24px 高 → multiplier 自动变大、圆角=12；恢复后还原。
 var helpCellTf = helpModalTf != null ? findDeep(helpModalTf, "HelpCell_0") as UnityEngine.RectTransform : null;
@@ -633,9 +719,16 @@ if (colDetail != null)
     UnityEngine.UI.Button dc = null; string names = "";
     foreach (var b in dbtns) { names += b.name + ","; if (b.name == "Close") dc = b; }
     bool colDetailOnlyClose = dbtns.Length == 1 && dc != null;
+    // 图鉴详情同样无形态/品相（无 FormPill/FormLabel，无形态/品相/成色/全新品文案）。
+    bool colDetailClean = findDeep(colDetail.transform, "FormPill") == null && findDeep(colDetail.transform, "FormLabel") == null;
+    foreach (var tx in colDetail.GetComponentsInChildren<TMPro.TMP_Text>(true))
+    {
+        string s = tx.text ?? "";
+        if (s.Contains("形态") || s.Contains("品相") || s.Contains("成色") || s.Contains("全新品")) colDetailClean = false;
+    }
     if (dc != null) dc.onClick.Invoke();
     bool colDetailClosed = UnityEngine.GameObject.Find("CardDetailOverlay") == null;
-    lines.Add((colCardClicked && colDetailOnlyClose && colDetailClosed && colModalTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f ? "PASS" : "FAIL") + " 图鉴详情只保留关闭按钮（buttons=" + names + "），关闭后回图鉴、暂停保持");
+    lines.Add((colCardClicked && colDetailOnlyClose && colDetailClosed && colDetailClean && colModalTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f ? "PASS" : "FAIL") + " 图鉴详情只保留关闭按钮且无形态/品相（buttons=" + names + " 无形态=" + colDetailClean + "），关闭后回图鉴、暂停保持");
 }
 else lines.Add((colCardClicked ? "FAIL" : "WARN") + " 图鉴内未找到可点开的已解锁藏品（colCardClicked=" + colCardClicked + "）");
 if (colClose != null) colClose.onClick.Invoke();
