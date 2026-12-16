@@ -27,9 +27,14 @@ namespace CatchDoll.Audio
         private readonly Dictionary<string, AudioClip> _clipCache = new Dictionary<string, AudioClip>();
         private AudioSource _loopSource;
         private System.Random _variationRng;
-        private bool _muted;
+        /// <summary>音效主音量 0–100；默认 80，可通过 ESC 菜单滑条调整并保存在本地。</summary>
+        public const int DefaultMasterVolume = 80;
+        public const string MasterVolumePrefKey = "CatchDoll_SfxVolume";
+        private int _masterVolume = DefaultMasterVolume;
+        private int _volumeBeforeMute = DefaultMasterVolume;
 
-        public bool IsMuted => _muted;
+        public int MasterVolume => _masterVolume;
+        public bool IsMuted => _masterVolume <= 0;
 
         private void Awake()
         {
@@ -39,7 +44,9 @@ namespace CatchDoll.Audio
                 return;
             }
             Instance = this;
-            _muted = PlayerPrefs.GetInt("CatchDoll_Muted", 0) == 1;
+            _masterVolume = Mathf.Clamp(PlayerPrefs.GetInt(MasterVolumePrefKey, DefaultMasterVolume), 0, 100);
+            if (_masterVolume > 0) _volumeBeforeMute = _masterVolume;
+            AudioListener.volume = _masterVolume / 100f;
             _variationRng = new System.Random(20261216);
 
             for (int i = 0; i < _sfxVoices.Length; i++)
@@ -60,19 +67,30 @@ namespace CatchDoll.Audio
             PrewarmClips();
         }
 
-        public void ToggleMute()
+        /// <summary>设置音效主音量 0–100（0 为静音），立即生效并写入本地；默认 80。</summary>
+        public void SetMasterVolume(int value)
         {
-            _muted = !_muted;
-            PlayerPrefs.SetInt("CatchDoll_Muted", _muted ? 1 : 0);
+            int clamped = Mathf.Clamp(value, 0, 100);
+            if (clamped > 0) _volumeBeforeMute = clamped;
+            if (_masterVolume == clamped) { AudioListener.volume = clamped / 100f; return; }
+            _masterVolume = clamped;
+            PlayerPrefs.SetInt(MasterVolumePrefKey, _masterVolume);
             PlayerPrefs.Save();
-            if (_muted)
+            AudioListener.volume = _masterVolume / 100f;
+            if (_masterVolume <= 0)
             {
                 if (_loopSource != null) _loopSource.volume = 0f;
                 // 立即静音正在播放的一次性音效：只把音量归零、不硬停，避免截断产生爆音；声部会在各自时长后自然释放。
                 for (int i = 0; i < _sfxVoices.Length; i++)
                     if (_sfxVoices[i] != null) _sfxVoices[i].volume = 0f;
             }
-            else PlayClick();
+        }
+
+        /// <summary>兼容旧的静音开关：在 0 与上次非零音量（默认 80）之间切换。</summary>
+        public void ToggleMute()
+        {
+            if (_masterVolume > 0) SetMasterVolume(0);
+            else SetMasterVolume(_volumeBeforeMute > 0 ? _volumeBeforeMute : DefaultMasterVolume);
         }
 
         private void PrewarmClips()
@@ -107,7 +125,7 @@ namespace CatchDoll.Audio
         {
             if (_loopSource == null) return;
             float clamped = Mathf.Clamp01(intensity);
-            float target = _muted ? 0f : clamped * 0.24f;
+            float target = _masterVolume <= 0 ? 0f : clamped * 0.24f;
             _loopSource.volume = Mathf.Lerp(_loopSource.volume, target, Time.unscaledDeltaTime * 12f);
             _loopSource.pitch = Mathf.Lerp(0.85f, 1.32f, clamped);
         }
@@ -137,7 +155,7 @@ namespace CatchDoll.Audio
 
         private void PlayClip(string key, float volume, float pitch)
         {
-            if (_muted) return;
+            if (_masterVolume <= 0) return;
             if (!_clipCache.TryGetValue(key, out var clip) || clip == null) return;
 
             float now = Time.unscaledTime;

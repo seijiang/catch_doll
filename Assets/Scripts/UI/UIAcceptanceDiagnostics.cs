@@ -33,12 +33,16 @@ namespace CatchDoll.UI
                 var missing = new HashSet<char>();
                 int scanned = 0, textCount = 0;
                 bool hasFHint = false, hasEscHint = false;
+                // 操作说明面板按用户要求明确列出「ESC 暂停」，是帮助正文，不属于界面上的 ESC 按键提示；
+                // 其它 UI 文本仍不得出现 ESC 提示。
+                var helpRoot = hud.transform.Find("GalleryHUDCanvas/MenuRoot/HelpModal");
                 foreach (var text in hud.GetComponentsInChildren<TMP_Text>(true))
                 {
                     if (text == null || text.font == null) continue;
                     string raw = text.text ?? string.Empty;
+                    bool inHelp = helpRoot != null && text.transform.IsChildOf(helpRoot);
                     if (raw.Contains("接管") && raw.Contains("F")) hasFHint = true;
-                    if (raw.IndexOf("ESC", System.StringComparison.OrdinalIgnoreCase) >= 0) hasEscHint = true;
+                    if (!inHelp && raw.IndexOf("ESC", System.StringComparison.OrdinalIgnoreCase) >= 0) hasEscHint = true;
                     string parsed = text.GetParsedText();
                     if (string.IsNullOrEmpty(parsed)) continue;
                     textCount++;
@@ -53,7 +57,7 @@ namespace CatchDoll.UI
                     ? $"PASS UI文本字形可解析（文本{textCount} 字符{scanned}）"
                     : $"FAIL UI文本缺字[{string.Join("", missing)}]（文本{textCount} 字符{scanned}）");
                 lines.Add(hasFHint ? "PASS 开始页含第一人称/F接管提示" : "FAIL 开始页缺少 F 接管提示");
-                lines.Add(!hasEscHint ? "PASS UI无ESC文案提示" : "FAIL UI仍含ESC提示文案");
+                lines.Add(!hasEscHint ? "PASS UI无ESC文案提示（操作说明面板内的 ESC 说明除外）" : "FAIL UI仍含ESC提示文案");
                 lines.Add(hud.IsStartScreenVisible ? "INFO 当前在开始页" : "INFO 当前不在开始页");
             }
             lines.Add($"INFO 图标分辨率={CollectibleIconFactory.IconResolution} 缓存={CollectibleIconFactory.CachedIconCount} 分辨率={Screen.width}×{Screen.height}");

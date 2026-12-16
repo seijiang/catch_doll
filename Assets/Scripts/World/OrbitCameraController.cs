@@ -21,8 +21,11 @@ namespace CatchDoll.World
 
         // 默认全景（俯瞰抓取）机位：略微下俯并后拉，让玻璃前的操控台/操作员和摇杆按钮也能进入画面底部；
         // 娃娃堆与金库招牌仍保持在画面主体。焦点向右偏一点，使操控台落在画面左下（避开抓取 HUD 底部中央的下爪按钮）。
-        public static readonly Vector3 OverviewFocus = new Vector3(4.5f, 4.8f, -0.5f);
-        public const float OverviewYaw = -14f, OverviewPitch = 35f, OverviewDistance = 47f;
+        // v7 按要求把默认机位整体下移一点：pitch 35→32、focusY 4.8→4.4、distance 47→45 → 相机高度约 31.8m→28.2m，更平视；
+        // 招牌/金额/锁轮/娃娃堆/左下操作员/操控台仍全部可见（标题仍在顶栏下方约 0.19 NDC，操作员仍在左下空档）。
+        // 场景初始 Main Camera 由 GiantDollSceneBuilder 读取这组常量同步生成。
+        public static readonly Vector3 OverviewFocus = new Vector3(4.5f, 4.4f, -0.5f);
+        public const float OverviewYaw = -14f, OverviewPitch = 32f, OverviewDistance = 45f;
 
         private float _yaw = OverviewYaw;
         private float _pitch = OverviewPitch;
@@ -132,7 +135,7 @@ namespace CatchDoll.World
                     Vector3 delta = Input.mousePosition - _lastMousePos;
                     _lastMousePos = Input.mousePosition;
                     _targetYaw = Mathf.Clamp(_targetYaw + delta.x * 0.2f, -48f, 48f);
-                    _targetPitch = Mathf.Clamp(_targetPitch - delta.y * 0.18f, 32f, 84f);
+                    _targetPitch = Mathf.Clamp(_targetPitch - delta.y * 0.18f, 28f, 84f);
                 }
 
                 if (!overUI)

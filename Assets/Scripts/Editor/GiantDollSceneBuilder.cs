@@ -518,18 +518,13 @@ namespace CatchDoll.Editor
             var crane = craneGo.AddComponent<CraneController>();
             // 玩具感抓爪：粉蓝金属 + 草莓粉机身 + 奶黄饰带 + 奶白爪尖；物理爪仍由运行时受力装配。
             crane.metalMaterial = p.clawMetal; crane.darkMaterial = p.clawPink; crane.accentMaterial = p.butter; crane.tipMaterial = p.white;
+            // 天车改为「夹爪直接悬挂」：不再生成可见的长横梁（横梁主结构/饰带/灯带）和小车车体（机身/金边/格栅/编号/车灯）。
+            // 仍保留 `移动横梁`/`轨道电动小车` 两个空 Transform 并挂到 CraneController 字段上：SyncCarriage 照常写它们的坐标，避免空引用/逻辑变化。
             var bridge = new GameObject("移动横梁").transform; bridge.SetParent(craneGo.transform, false); crane.bridgeTransform = bridge;
-            Box(bridge, "横梁主结构", Vector3.zero, new Vector3(40.5f, 0.48f, 0.85f), p.white, false);
-            Box(bridge, "横梁饰带", new Vector3(0, 0.27f, 0), new Vector3(40.4f, 0.06f, 0.88f), p.pink, false);
-            NeonBox(bridge, "横梁暖金灯带", new Vector3(0f, -0.02f, -0.44f), new Vector3(40.2f, 0.045f, 0.04f), p.glowButter);
             var trolley = new GameObject("轨道电动小车").transform; trolley.SetParent(craneGo.transform, false); crane.trolleyTransform = trolley;
-            Box(trolley, "小车机身", Vector3.zero, new Vector3(2.2f, 0.65f, 1.5f), p.pinkSoft, false);
-            Box(trolley, "小车金边", new Vector3(0, 0.27f, 0), new Vector3(2.24f, 0.07f, 1.54f), p.white, false);
-            Box(trolley, "小车散热格栅", new Vector3(0, -0.1f, -0.76f), new Vector3(1.5f, 0.28f, 0.04f), p.mintDeep, false);
-            WorldText(trolley, "小车编号", "01", new Vector3(0, 0.12f, -0.80f), 0.22f, Hex(CocoaTextHex), new Vector2(1.2f, 0.4f), true);
-            NeonSphere(trolley, "小车车灯L", new Vector3(-0.82f, 0.05f, -0.80f), 0.15f, p.glowButter);
-            NeonSphere(trolley, "小车车灯R", new Vector3(0.82f, 0.05f, -0.80f), 0.15f, p.glowButter);
-            var cable = Primitive(craneGo.transform, "卷扬钢索", PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.06f, 1, 0.06f), p.white, false);
+            // 卷扬钢索是唯一可见的悬挂件：从夹爪上方直通玻璃顶/天车高度（与 CraneController.SyncCarriage 静止位一致：夹爪 (9,16.6,0)、索头 17.2、索顶 19.52，中点 18.36、半长 1.16）。
+            // 运行时 SyncCarriage 每帧接管其位置/旋转/缩放（当前 top = RailY - 0.08 = 19.52，贴近玻璃顶 19.55；如需更明显可让 Lead 把 top 抬到 RailY 或稍加粗 0.06→0.09）。
+            var cable = Primitive(craneGo.transform, "卷扬钢索", PrimitiveType.Cylinder, new Vector3(9f, 18.36f, 0f), new Vector3(0.06f, 1.16f, 0.06f), p.white, false);
             crane.cableTransform = cable.transform;
             return crane;
         }
