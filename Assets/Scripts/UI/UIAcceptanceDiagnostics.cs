@@ -8,7 +8,7 @@ namespace CatchDoll.UI
 {
     /// <summary>
     /// 由Lead在execute_code调用的只读入口。不抽卡、不购买、不生成测试存档。
-    /// 覆盖：EventSystem、HUD 结构、开卡顺序/整批加价诊断、展示字体与缺字、开始页提示。
+    /// 覆盖：EventSystem、HUD 结构、开卡顺序/整批加价诊断、展示字体与缺字、开始页三按钮/无操作提示、设置面板结构。
     /// </summary>
     public static class UIAcceptanceDiagnostics
     {
@@ -32,7 +32,7 @@ namespace CatchDoll.UI
             {
                 var missing = new HashSet<char>();
                 int scanned = 0, textCount = 0;
-                bool hasFHint = false, hasEscHint = false;
+                bool hasEscHint = false;
                 // 操作说明面板按用户要求明确列出「ESC 暂停」，是帮助正文，不属于界面上的 ESC 按键提示；
                 // 其它 UI 文本仍不得出现 ESC 提示。
                 var helpRoot = hud.transform.Find("GalleryHUDCanvas/MenuRoot/HelpModal");
@@ -41,7 +41,6 @@ namespace CatchDoll.UI
                     if (text == null || text.font == null) continue;
                     string raw = text.text ?? string.Empty;
                     bool inHelp = helpRoot != null && text.transform.IsChildOf(helpRoot);
-                    if (raw.Contains("接管") && raw.Contains("F")) hasFHint = true;
                     if (!inHelp && raw.IndexOf("ESC", System.StringComparison.OrdinalIgnoreCase) >= 0) hasEscHint = true;
                     string parsed = text.GetParsedText();
                     if (string.IsNullOrEmpty(parsed)) continue;
@@ -56,13 +55,51 @@ namespace CatchDoll.UI
                 lines.Add(missing.Count == 0
                     ? $"PASS UI文本字形可解析（文本{textCount} 字符{scanned}）"
                     : $"FAIL UI文本缺字[{string.Join("", missing)}]（文本{textCount} 字符{scanned}）");
-                lines.Add(hasFHint ? "PASS 开始页含第一人称/F接管提示" : "FAIL 开始页缺少 F 接管提示");
+                // 开始页改版：去掉 ControlsBar/Controls（WASD/鼠标/F 接管）与任何操作提示；保留品牌+tagline；
+                // 三按钮 开始游戏/设置/退出游戏；设置面板（SettingsModal）含音效滑条+关闭、无操作提示/保底。
+                var menuRoot = hud.transform.Find("GalleryHUDCanvas/MenuRoot");
+                var startRoot = menuRoot != null ? menuRoot.Find("StartMenu") : null;
+                var settingsRoot = menuRoot != null ? menuRoot.Find("SettingsModal") : null;
+                string startText = CollectTexts(startRoot);
+                string settingsText = CollectTexts(settingsRoot);
+                bool noControls = FindDeep(hud.transform, "ControlsBar") == null && FindDeep(hud.transform, "Controls") == null;
+                bool startClean = noControls && startRoot != null && startText.Contains("亿万娃娃屋") && startText.Contains("抓空娃娃山，凑齐一亿就逃跑")
+                    && !startText.Contains("WASD") && !startText.Contains("鼠标") && !startText.Contains("接管") && !startText.Contains("保底") && !startText.Contains("环视");
+                bool startButtons = startRoot != null && FindDeep(startRoot, "StartGame") != null && FindDeep(startRoot, "StartSettings") != null && FindDeep(startRoot, "StartQuit") != null;
+                bool settingsOk = settingsRoot != null && FindDeep(settingsRoot, "SettingsVolume") != null && FindDeep(settingsRoot, "SettingsVolumeLabel") != null && FindDeep(settingsRoot, "Close") != null
+                    && settingsText.Contains("设置") && settingsText.Contains("音效") && settingsText.Contains("关闭")
+                    && !settingsText.Contains("WASD") && !settingsText.Contains("鼠标") && !settingsText.Contains("接管") && !settingsText.Contains("保底");
+                lines.Add(startClean && startButtons && settingsOk
+                    ? "PASS 开始页：无 ControlsBar/Controls/WASD/鼠标/接管/保底提示，品牌+tagline+三按钮(StartGame/StartSettings/StartQuit)，设置面板含音效滑条+关闭"
+                    : "FAIL 开始页/设置结构：无Controls=" + noControls + " 文案OK=" + startClean + " 三按钮=" + startButtons + " 设置=" + settingsOk);
+                // 开盒票面去保底：无 Pity 节点、无「保底」文案（机制保留但不可见）。
+                var openTabRoot = hud.transform.Find("GalleryHUDCanvas/SafeArea/BoxShopModal/Sheet/SheetBody/OpenTabContent");
+                bool openNoPity = openTabRoot != null && FindDeep(openTabRoot, "Pity") == null && !CollectTexts(openTabRoot).Contains("保底");
+                lines.Add(openNoPity ? "PASS 开盒票面无保底提示（无 Pity 节点/无「保底」文案）" : "FAIL 开盒票面仍含保底提示");
                 lines.Add(!hasEscHint ? "PASS UI无ESC文案提示（操作说明面板内的 ESC 说明除外）" : "FAIL UI仍含ESC提示文案");
                 lines.Add(hud.IsStartScreenVisible ? "INFO 当前在开始页" : "INFO 当前不在开始页");
             }
             lines.Add($"INFO 图标分辨率={CollectibleIconFactory.IconResolution} 缓存={CollectibleIconFactory.CachedIconCount} 分辨率={Screen.width}×{Screen.height}");
             lines.Add("INFO 这是结构诊断，不代表视觉质量或交互实测通过。");
             return string.Join("\n", lines);
+        }
+        private static Transform FindDeep(Transform root, string name)
+        {
+            if (root == null) return null;
+            if (root.name == name) return root;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                var hit = FindDeep(root.GetChild(i), name);
+                if (hit != null) return hit;
+            }
+            return null;
+        }
+        private static string CollectTexts(Transform root)
+        {
+            if (root == null) return string.Empty;
+            var sb = new System.Text.StringBuilder();
+            foreach (var t in root.GetComponentsInChildren<TMP_Text>(true)) sb.Append(t.text).Append('\n');
+            return sb.ToString();
         }
     }
 }

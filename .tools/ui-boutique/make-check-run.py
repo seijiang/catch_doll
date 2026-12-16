@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""把 check.csx（可读源，约 68KB）压缩为 check-run.csx（可直接 execute_code 的紧凑版，<=47,000 字符）。
+"""把 check.csx（可读源，约 77KB）压缩为 check-run.csx（可直接 execute_code 的紧凑版，<=47,000 字符）。
 只做机械变换，不改任何断言逻辑：
   1) 去注释/空白（等价 .tools/minify-csx.py 的规则，字符串/字符字面量原样保留）；
-  2) 局部变量短名化（仅重命名脚本内局部变量/委托/lambda 参数；成员访问、字符串、类型名、关键字不动）；
-  3) UnityEngine.Canvas.ForceUpdateCanvases() -> FC() 小helper。
+  2) 高频长前缀换短调用：ForceUpdateCanvases→FC()、Time.timeScale→TS()、Mathf.Min/Max/Abs/RoundToInt/Approximately→MN/MX/AB/RI/AP
+     （Min/Max 的 int 结果调用点单独走 IN/IX；全部是脚本顶部 Func 委托，不改语义）；
+  3) 局部变量短名化（仅重命名脚本内局部变量/委托/lambda 参数；成员访问、字符串、类型名、关键字不动）。
 用法: python .tools/ui-boutique/make-check-run.py
 生成物: .tools/ui-boutique/check-run.csx
 修改 check.csx 后重新运行本脚本即可。
@@ -222,18 +223,62 @@ def rename_locals(code, masked, interp):
     return ''.join(out), mapping
 
 
+def apply_helpers(code):
+    """高频长前缀换成短调用（在局部变量重命名之前执行，按原始名字匹配）：
+    ForceUpdateCanvases→FC()；Time.timeScale→TS()；Mathf.Min/Max/Abs/RoundToInt/Approximately→MN/MX/AB/RI/AP。
+    无重载的用本地函数；Min/Max 的 int 结果调用点单独走 IN/IX（本地函数不能在方法内重载）。
+    返回 (替换后的代码, 前置声明)。"""
+    body = code
+    pre = []
+    # 先处理需要 int 结果的 Min/Max 调用点（其余 Min/Max 均为 float 结果）。
+    int_sites = [
+        ('UnityEngine.Mathf.Min(10,s.Length)', 'IN(10,s.Length)'),
+        ('UnityEngine.Mathf.Min(46,bannerNow.Replace("\\n"," / ").Length)', 'IN(46,bannerNow.Replace("\\n"," / ").Length)'),
+        ('UnityEngine.Mathf.Min(12,text.text.Length)', 'IN(12,text.text.Length)'),
+        ('UnityEngine.Mathf.Min(10,remainTen)', 'IN(10,remainTen)'),
+        ('UnityEngine.Mathf.Min(10,stashBeforeTen)', 'IN(10,stashBeforeTen)'),
+        ('UnityEngine.Mathf.Max(maxDescLen,tx.text.Length)', 'IX(maxDescLen,tx.text.Length)'),
+    ]
+    for old, new in int_sites:
+        if body.count(old) != 1:
+            raise SystemExit('int-site mismatch: ' + old + ' x' + str(body.count(old)))
+        body = body.replace(old, new)
+    counts = {'IN': len(int_sites) - 1, 'IX': 1}
+    specs = [
+        ('UnityEngine.Mathf.Min(', 'MN', ['System.Func<float,float,float> MN=(_a,_b)=>UnityEngine.Mathf.Min(_a,_b);']),
+        ('UnityEngine.Mathf.Max(', 'MX', ['System.Func<float,float,float> MX=(_a,_b)=>UnityEngine.Mathf.Max(_a,_b);']),
+        ('UnityEngine.Mathf.Abs(', 'AB', ['System.Func<float,float> AB=_a=>UnityEngine.Mathf.Abs(_a);']),
+        ('UnityEngine.Mathf.RoundToInt(', 'RI', ['System.Func<float,int> RI=_a=>UnityEngine.Mathf.RoundToInt(_a);']),
+        ('UnityEngine.Mathf.Approximately(', 'AP', ['System.Func<float,float,bool> AP=(_a,_b)=>UnityEngine.Mathf.Approximately(_a,_b);']),
+        ('UnityEngine.Time.timeScale', 'TS', ['System.Func<float> TS=()=>UnityEngine.Time.timeScale;']),
+    ]
+    for full, short, decls in specs:
+        c = body.count(full)
+        if c > 0:
+            counts[short] = c
+            if short == 'TS':
+                body = body.replace(full, 'TS()')
+            else:
+                body = body.replace(full, short + '(')
+            pre.extend(decls)
+    needle = 'UnityEngine.Canvas.ForceUpdateCanvases()'
+    if body.count(needle) > 0:
+        body = body.replace(needle, 'FC()')
+        pre.insert(0, 'System.Action FC=()=>UnityEngine.Canvas.ForceUpdateCanvases();')
+        counts['FC'] = 1
+    pre.insert(0, 'System.Func<int,int,int> IN=(_a,_b)=>UnityEngine.Mathf.Min(_a,_b);System.Func<int,int,int> IX=(_a,_b)=>UnityEngine.Mathf.Max(_a,_b);')
+    return body, ''.join(pre), counts
+
+
 def main():
     src = open(SRC, encoding='utf-8').read()
     m = minify(src)
-    masked, interp = mask_literals(m)
-    renamed, mapping = rename_locals(m, masked, interp)
-    # 安全 helper：UnityEngine.Canvas.ForceUpdateCanvases() 出现 30+ 次，换成 FC()。
-    needle = 'UnityEngine.Canvas.ForceUpdateCanvases()'
-    cnt = renamed.count(needle)
-    if cnt > 1:
-        renamed = 'System.Action FC=()=>UnityEngine.Canvas.ForceUpdateCanvases();' + renamed.replace(needle, 'FC()')
+    body, pre, helper_counts = apply_helpers(m)
+    masked, interp = mask_literals(body)
+    renamed, mapping = rename_locals(body, masked, interp)
+    renamed = pre + renamed
     open(DST, 'w', encoding='utf-8', newline='\n').write(renamed)
-    print('src chars:', len(src), 'minified:', len(m), 'renamed:', len(renamed), 'FC count:', cnt, 'renamed locals:', len(mapping))
+    print('src chars:', len(src), 'minified:', len(m), 'renamed+helpers:', len(renamed), 'helpers:', helper_counts, 'renamed locals:', len(mapping))
     print('output chars:', len(renamed), 'output bytes:', len(renamed.encode('utf-8')))
     # 简单一致性：断言行数 / PASS 字样数量与原脚本一致（仅大小写相关字面量不变）。
     def count(pat, s): return len(re.findall(pat, s))
