@@ -102,13 +102,17 @@ namespace CatchDoll.UI
             if (_artWindow != null) _artWindow.color = GachaVisualStyle.CocoaWindow;
             if (_artGlow != null) _artGlow.color = GachaVisualStyle.A(Color.Lerp(_accent, GalleryUI.Butter, 0.25f), highTier ? (result.rarity == RarityTier.Mythic6 ? 0.52f : 0.40f) : 0.24f);
             // 5★ 金色全发光 / 6★ 红金+虹彩更强；3★/4★ 一律隐藏（不发光，一眼分级）。
-            bool haloOn = highTier;
+            // 光环统一：4★ 紫（轻 aura）/ 5★ 金 / 6★ 彩虹（更强）；3★ 无光环；星屑仅 5★/6★。
+            bool haloOn = result.rarity >= RarityTier.Epic4;
             bool sixStar = result.rarity == RarityTier.Mythic6;
-            Color haloCol = sixStar ? Color.Lerp(GalleryUI.Strawberry, GalleryUI.Butter, 0.42f) : Color.Lerp(GalleryUI.Butter, GalleryUI.CreamWhite, 0.25f);
-            if (_artHalo != null) { if (_artHalo.gameObject.activeSelf != haloOn) _artHalo.gameObject.SetActive(haloOn); _artHalo.color = GachaVisualStyle.A(haloCol, haloOn ? (sixStar ? 0.64f : 0.46f) : 0f); _artHalo.rectTransform.localScale = Vector3.one; }
-            if (_artHaloGlow != null) { if (_artHaloGlow.gameObject.activeSelf != haloOn) _artHaloGlow.gameObject.SetActive(haloOn); _artHaloGlow.color = GachaVisualStyle.A(Color.Lerp(haloCol, GalleryUI.CreamWhite, 0.40f), haloOn ? (sixStar ? 0.52f : 0.34f) : 0f); _artHaloGlow.rectTransform.localScale = Vector3.one; }
-            if (_artSparkA != null) { if (_artSparkA.gameObject.activeSelf != haloOn) _artSparkA.gameObject.SetActive(haloOn); _artSparkA.color = GachaVisualStyle.A(Color.Lerp(GalleryUI.Butter, GalleryUI.CreamWhite, 0.30f), 0.9f); _artSparkA.rectTransform.localRotation = Quaternion.identity; _artSparkA.rectTransform.localScale = Vector3.one; }
-            if (_artSparkB != null) { if (_artSparkB.gameObject.activeSelf != haloOn) _artSparkB.gameObject.SetActive(haloOn); _artSparkB.color = GachaVisualStyle.A(GalleryUI.CreamWhite, 0.9f); _artSparkB.rectTransform.localRotation = Quaternion.identity; _artSparkB.rectTransform.localScale = Vector3.one; }
+            bool fiveStar = result.rarity == RarityTier.Legend5;
+            bool fourStar = result.rarity == RarityTier.Epic4;
+            bool sparkOn = highTier;
+            Color haloCol = sixStar ? new Color(1f, 0.66f, 0.86f) : (fiveStar ? Color.Lerp(GalleryUI.Butter, GalleryUI.CreamWhite, 0.25f) : new Color(0.70f, 0.55f, 0.95f));
+            if (_artHalo != null) { if (_artHalo.gameObject.activeSelf != haloOn) _artHalo.gameObject.SetActive(haloOn); _artHalo.color = GachaVisualStyle.A(haloCol, haloOn ? (sixStar ? 0.64f : fiveStar ? 0.46f : 0.30f) : 0f); _artHalo.rectTransform.localScale = Vector3.one; }
+            if (_artHaloGlow != null) { if (_artHaloGlow.gameObject.activeSelf != haloOn) _artHaloGlow.gameObject.SetActive(haloOn); _artHaloGlow.color = GachaVisualStyle.A(Color.Lerp(haloCol, GalleryUI.CreamWhite, 0.40f), haloOn ? (sixStar ? 0.52f : fiveStar ? 0.34f : 0.20f) : 0f); _artHaloGlow.rectTransform.localScale = Vector3.one; }
+            if (_artSparkA != null) { if (_artSparkA.gameObject.activeSelf != sparkOn) _artSparkA.gameObject.SetActive(sparkOn); _artSparkA.color = GachaVisualStyle.A(Color.Lerp(GalleryUI.Butter, GalleryUI.CreamWhite, 0.30f), 0.9f); _artSparkA.rectTransform.localRotation = Quaternion.identity; _artSparkA.rectTransform.localScale = Vector3.one; }
+            if (_artSparkB != null) { if (_artSparkB.gameObject.activeSelf != sparkOn) _artSparkB.gameObject.SetActive(sparkOn); _artSparkB.color = GachaVisualStyle.A(GalleryUI.CreamWhite, 0.9f); _artSparkB.rectTransform.localRotation = Quaternion.identity; _artSparkB.rectTransform.localScale = Vector3.one; }
             if (_artRim != null) _artRim.color = GachaVisualStyle.A(highTier ? Color.Lerp(_accent, GalleryUI.CreamWhite, 0.45f) : Color.Lerp(_accent, GalleryUI.Butter, 0.35f), highTier ? 0.95f : 0.62f);
             if (_cardRainbowGlow != null)
             {
@@ -270,22 +274,25 @@ namespace CatchDoll.UI
         }
 
         /// <summary>翻牌时长只按星级：3★ 0.18s 快带过 / 4★ 0.30s 略停 / 5★ 0.44s 长停+聚光 / 6★ 0.54s 压轴慢镜（与 GachaRevealPacing 统一）。</summary>
-        public float FlipDuration()
+        public float FlipDuration() { return FlipDuration(false); }
+        /// <summary>quick=true 用于百连第 13 张起的加速逐张（仍可见的翻牌动画，时长约 55–63%）；check/正常仍用 FlipDuration()。</summary>
+        public float FlipDuration(bool quick)
         {
-            return Result != null ? GachaRevealPacing.Flip(Result.rarity) : GachaRevealPacing.FlipRare3;
+            if (Result == null) return GachaRevealPacing.FlipRare3;
+            return quick ? GachaRevealPacing.QuickFlip(Result.rarity) : GachaRevealPacing.Flip(Result.rarity);
         }
 
-        public void TriggerFlip(bool playSfx = true)
+        public void TriggerFlip(bool playSfx = true, float durationOverride = 0f)
         {
             if (Result == null || IsRevealed || IsFlipping || IsEntering || !isActiveAndEnabled) return;
             IsFlipping = true;
-            _flip = StartCoroutine(FlipRoutine(playSfx));
+            _flip = StartCoroutine(FlipRoutine(playSfx, durationOverride));
         }
 
-        private IEnumerator FlipRoutine(bool sound)
+        private IEnumerator FlipRoutine(bool sound, float durationOverride = 0f)
         {
             if (sound) ProceduralAudioEngine.Instance?.PlayFlip((int)Result.rarity);
-            float duration = FlipDuration();
+            float duration = durationOverride > 0f ? durationOverride : FlipDuration();
             bool special = Result.rarity >= RarityTier.Legend5;
             // 翻牌视觉只按星级增强（无形态加成）：高星抬升更高、弹起更大、落定回摆更明显。
             float popAmp = (special ? 0.085f : 0.055f) + (Result.rarity == RarityTier.Mythic6 ? 0.02f : 0f);
@@ -351,19 +358,20 @@ namespace CatchDoll.UI
                 _aura.color = ac;
             }
             // 5★/6★ 物品全发光呼吸：光晕/亮芯/星屑脉冲（6★ 更亮更大；CandyMotion.Reduced 时静止常亮）。
-            if (IsRevealed && Result != null && Result.rarity >= RarityTier.Legend5 && _artHalo != null)
+            if (IsRevealed && Result != null && Result.rarity >= RarityTier.Epic4 && _artHalo != null)
             {
                 bool sixG = Result.rarity == RarityTier.Mythic6;
-                float gp = CandyMotion.Reduced ? 0.70f : (0.5f + 0.5f * Mathf.Sin(now * (sixG ? 4.2f : 3.0f) + _auraPhase));
+                bool fourG = Result.rarity == RarityTier.Epic4;
+                float gp = CandyMotion.Reduced ? 0.70f : (0.5f + 0.5f * Mathf.Sin(now * (sixG ? 4.2f : fourG ? 2.0f : 3.0f) + _auraPhase));
                 Color rbH = sixG ? Color.HSVToRGB(Mathf.Repeat(now * 0.30f + _auraPhase, 1f), 0.58f, 1f) : Color.white;
-                var hc = _artHalo.color; if (sixG) { hc.r = rbH.r; hc.g = rbH.g; hc.b = rbH.b; } hc.a = (sixG ? 0.74f : 0.48f) * (0.70f + 0.30f * gp); _artHalo.color = hc;
-                _artHalo.rectTransform.localScale = Vector3.one * (1f + (sixG ? 0.13f : 0.06f) * gp);
+                var hc = _artHalo.color; if (sixG) { hc.r = rbH.r; hc.g = rbH.g; hc.b = rbH.b; } hc.a = (sixG ? 0.74f : fourG ? 0.32f : 0.48f) * (0.70f + 0.30f * gp); _artHalo.color = hc;
+                _artHalo.rectTransform.localScale = Vector3.one * (1f + (sixG ? 0.13f : fourG ? 0.04f : 0.06f) * gp);
                 if (_artHaloGlow != null)
                 {
                     var gc = _artHaloGlow.color;
                     if (sixG) { var rbG = Color.Lerp(rbH, GalleryUI.CreamWhite, 0.45f); gc.r = rbG.r; gc.g = rbG.g; gc.b = rbG.b; }
-                    gc.a = (sixG ? 0.62f : 0.36f) * (0.62f + 0.38f * (1f - gp)); _artHaloGlow.color = gc;
-                    _artHaloGlow.rectTransform.localScale = Vector3.one * (1f + (sixG ? 0.16f : 0.08f) * (1f - gp));
+                    gc.a = (sixG ? 0.62f : fourG ? 0.22f : 0.36f) * (0.62f + 0.38f * (1f - gp)); _artHaloGlow.color = gc;
+                    _artHaloGlow.rectTransform.localScale = Vector3.one * (1f + (sixG ? 0.16f : fourG ? 0.05f : 0.08f) * (1f - gp));
                 }
                 if (_artSparkA != null)
                 {

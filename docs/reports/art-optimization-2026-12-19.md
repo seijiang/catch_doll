@@ -247,3 +247,37 @@
 - 编译 0 错；6 份 **170 PASS / 0 FAIL**（base 97、menu 23、collect 11 含 Butter 新样式断言、shop 12、roam 17、art 10；run：art 26,173 / menu 26,325 / base 46,976 / collect 17,933 / shop 21,339 / roam 19,675，均 <47K）；物理 26/26、世界 7/7；存档恢复 3,038,867/42/42/0；落点预览仍关闭、镜头无侧倾；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
 - 构建 **0 错误 0 警告 / 115,524,824 字节**；新包 `Builds/PlushReserve-Windows-GachaFeel-20261219.zip`（覆盖，**58,684,629 字节**，SHA256 `404C0D2D70E7FC10EE9C3B096A7D29B4F338B5CD549204A5AD10052CBF8F440E`）；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 19292、工作集 342MB）。
 - 本轮文件：`GachaVisualStyle.cs`（RainbowRing/RainbowBand/PlushDollIcon Resources）、`GachaStageUI.cs`（RareFocus 彩虹环/滚动/震动/横幅）、`HoloCardItem.cs`（CardRainbowGlow/RainbowBand）、`GameHUDController.cs`（按钮/hover/双红/入仓 Toast/3D 角色关联）、`CraneController.cs` + `OrbitCameraController.cs`（入仓震动加强）、`Assets/Resources/PlushDollIcon.png`、`check-*.csx`（+run）。
+
+## 十四、第七轮：全部卡片逐张翻开 / 票面稀有·珍品计数与 hover / 4-6★ 光环 / 爪升级夹取中延后生效（2026-12-19 晚）
+
+用户反馈：「翻卡的时候最后一排没有被翻开的过程，一直是直接显示的，比如我现在有15个，前12个总共占两行，都是逐个翻开，13-15是第三行，我发现13-15是早就被翻开了，也没动画，这个需要修改。还有我其实有个问题，这个钩爪的升级强化是什么时候能生效，如果我当前正在夹的话或者夹着娃娃的情况下升级是不是不太好？...虽然我更倾向于不置暗，而是如果还在夹娃娃流程中，等这一次夹娃娃流程结束再升级。不过我感觉打开娃娃界面这个娃娃X N下面可以加一行稀有娃娃X几，珍品娃娃X几，然后hover稀有娃娃和珍品娃娃字体（稀有娃娃、珍品娃娃的文字颜色需要不一样，就紫色和黄色吧），可以给出hover解释。不过我发现我似乎只能看到有黄色光环的娃娃，这个是4-6星的吗？5-6星的样式是什么样的？」。
+
+### 14.1 所有卡片逐张翻开（取消 13+ 预展示）
+
+- `GachaStageUI.Populate` 全部 `Bind(..., startRevealed=false)`；`PresentCards` 按原始顺序遍历**全部卡片**（不再只翻前 12 张、不再预展示任何卡）。前 12 张维持原星级节奏（翻牌 .18/.30/.44/.54 + 停 .035/.22/.90/1.42）；**第 13 张起加速但仍逐张可见翻牌**（`GachaRevealPacing.QuickFlip/QuickHold`：3★ .10/.015、4★ .15/.04、5★ .24/.30、6★ .34/.55；仍每张有音效，5/6★ 仍有聚光/粒子/闪光；尾部 RareFocus 停留 5★ .55s/6★ .75s；Skip/RevealAll 仍立即全翻并回顶，`_rareFocusHold` 检查不变）。100 张全逐张约 18–22s（Skip 可跳）。
+- 自动滚动对第 3 行起真正生效：**15 张实拍 `w_seq_01..90` @0.12s**：`w_seq_60` 前 12 张翻、第 3 行还是背面；`w_seq_88` 自动滚到第 2–3 行、第 13–15 张（霓虹唱片黑胶/限量联名潮流鞋/电音全息合成器）依次翻开（最后一张仍粉背翻牌中）；`w_result15.png` 全部 15 张已翻开。运行核验：2.2s 时 `revealed=1/15`、flags=`R..............`（13–15 未预展示）；最终 `revealed=15/15`。`check-art` 的 Skip 后 `RevealedCardCount==100` 仍真；170 PASS。
+- 说明：`check-art` 里“百连第 13 张起初始展示”注释已过期（无断言）；100 张完整逐张未全程守候，只验证了 15 张与 Skip/全翻路径。
+
+### 14.2 票面计数行 + hover 解释
+
+- 开盒票面 ×N 下方新增：**`稀有娃娃 × a`（紫 `RareInk #7B4FC7`）** 与 **`珍品娃娃 × b`（深金 `TreasureInk #B87F10`，23px 粗体大字 3.4:1）**；a=stash tier2（稀有，开卡保底 5★+）、b=tier1（优质/珍品，开卡保底 4★+）；0 也显示 ×0；Noto 粗体 23px。`rare/tier` 数据由 `RefreshHUD` 实时计算。
+- 真实鼠标 hover（`TipHover` + raycastTarget）：`RareTip`「稀有品相：开卡 5★ 起，高星珍品概率更高」；`TreasureTip`「优质品相：开卡 4★ 起」；默认隐藏、移出/互斥隐藏、气泡在计数行上方票面内；不含「保底」字样（保留旧“票面无保底提示”约束，用“5★ 起/4★ 起”表达品质下限）。实拍 `w_00_open_counts.png`（×15 + 稀有×2/珍品×3）、`w_01_hover_rare.png`、`w_02_hover_treasure.png`。`check-art`/`check.csx` 已断言计数/颜色/字号/真实 OnPointerEnter/Exit。
+- 说明：「珍品娃娃」按品相 = 优质（开卡 4★ 起）；若你这里的“珍品”想指 5–6★ 藏品，请说一声，我再改成藏品命名/口径。
+
+### 14.3 4–6★ 光环统一（回答“黄光环=4-6星吗？5-6星什么样？”）
+
+- 开卡/结果/图鉴（已解锁）/详情统一：**3★ 无光环；4★ 淡紫光环**（`#B48CF2` 系，ArtHalo α.30/Glow α.20，轻呼吸；无星屑）；**5★ 金色光环**；**6★ 彩虹多色环 + 彩虹扫光 + 星冠**（CardRainbowGlow/FocusRainbowRing/RainbowRing）。`check-art` 断言同步（4★ 紫/5★ 金/6★ 虹彩/3★ 无光）。证据：`v_seq_48/52`（6★ 大彩虹环）、`v_result100`、`u_seq_15`（5★ 金）、`w_seq_60`（4★ 紫边/轻光环）；本轮未专门拍 4★ 图鉴筛选特写（已由 check-art 断言）。
+- **关于“只能看到黄光环娃娃”**：房间 3D 娃娃的黄色/金色光环是**品相**（优质/稀有高形态，`PlushDoll` tier1/2）不是 4–6★；优质开卡 4★ 起、稀有开卡 5★ 起。4–6★ 是开卡/图鉴里的藏品光环：4★ 紫、5★ 金、6★ 彩虹（见上）；3★ 无。
+
+### 14.4 钩爪升级：夹取中购买 → 入账但延后到本轮结束生效（不置暗）
+
+- Lead 改 `CraneController`：新增 `_cycleStats` 快照 + `_cycleActive`；`TryStartDrop` 开始时锁定当前属性快照，整个 Descending→Closing→Ascending→ReturningToChute→Releasing 流程都用快照（`GetStats()`）；回到 Idle 解除快照，Idle 逻辑 `EnsureRig(最新属性)` 应用升级；新增 `IsCycleInProgress`。夹取中升级只扣款/升级等级入账，不动当前爪尺寸/夹力/速度。
+- ui-gacha 改 HUD：夹取中购买 `clawSize/clawGrip/clawSpeed` 时 Toast 改「已强化 · {name}（本次夹取结束后生效）」；商店余额行右侧新增 `ShopGrabHint`「夹取中：爪类强化将在本次夹取结束后生效」（仅夹取流程中显示，不置暗按钮、不遮行）。实拍 `w_04_shop_grabhint.png`（夹取中：提示可见、余额 4,203,344、按钮未置暗）。
+- 运行验证：在 `ReturningToChute` 时点击购买 `clawGrip`（等级 9→10，余额 5,095,961→4,203,344），Toast=「已强化 · 超导液压锁扣（本次夹取结束后生效）」，当时 `_appliedGrip` 仍 1.72；回到 Idle 后 `_appliedGrip=1.8`（与等级 10 对应），`IsCycleInProgress=false`。即：**延后生效已验证**。`check-shop` Idle 下提示默认隐藏/Toast 原样，`ShopGrabHint` 无 hover 说明（可选）。
+- 说明：本轮商店购买验证改动了测试存档，已恢复 `.tools/round14-*`（当前 3,038,867/42/42/0）。未置暗任何按钮；若你更希望“夹取中直接置灰 + hover 说明”，可再切换。
+
+### 14.5 验收/交付（第七轮）
+
+- 编译 0 错；6 份 **170 PASS / 0 FAIL**（base 97、menu 23、collect 11、shop 12、roam 17、art 10；run：art 27,419 / menu 26,325 / base 46,993 / collect 17,933 / shop 21,339 / roam 19,675，均 <47K）；物理 26/26、世界 7/7；存档恢复 3,038,867/42/42/0；落点预览仍关闭、镜头无侧倾；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
+- 构建 **0 错误 0 警告 / 115,527,896 字节**（首轮 0 错 1 警，复建即 0/0）；新包 `Builds/PlushReserve-Windows-GachaFeel-20261219.zip`（覆盖，**58,687,197 字节**，SHA256 `DBD88EC063C21E82342C44A37FFF0ACA0138ABE5894492A0B8E3785FFD800BE4`）；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 47460、工作集 346.7MB）。
+- 相关文件：`GachaStageUI.cs`（全卡逐张/Quick 节奏/自动滚动/尾部 RareFocus）、`GachaRevealPacing`（QuickFlip/QuickHold）、`HoloCardItem.cs`（FlipDuration(bool)/TriggerFlip 覆盖、4★ 紫光环）、`GameHUDController.cs`（计数行/气泡/4★ 光环/ShopGrabHint/延后 Toast/提示文案去掉“保底”）、`CraneController.cs`（周期快照延后生效）、`check-art.csx`/`check.csx`（+run）。

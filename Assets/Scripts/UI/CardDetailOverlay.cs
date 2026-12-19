@@ -114,8 +114,19 @@ namespace CatchDoll.UI
         {
             if (_artHalo == null) return;
             bool six = rarity == RarityTier.Mythic6;
-            Color col = six ? Color.Lerp(GalleryUI.Strawberry, GalleryUI.Butter, 0.42f) : Color.Lerp(GalleryUI.Butter, GalleryUI.CreamWhite, 0.25f);
-            _artHalo.color = GachaVisualStyle.A(col, show ? (six ? 0.64f : 0.46f) : 0f);
+            bool five = rarity == RarityTier.Legend5;
+            bool four = rarity == RarityTier.Epic4;
+            // 统一：4★ 紫（轻 aura）/ 5★ 金 / 6★ 彩虹多色环（旋转+呼吸）；3★/未解锁关闭。
+            _artHalo.sprite = six ? GachaVisualStyle.RainbowRing : GachaVisualStyle.Disc;
+            _artHalo.preserveAspect = true;
+            Color col = six ? Color.white : (five ? Color.Lerp(GalleryUI.Butter, GalleryUI.CreamWhite, 0.25f) : new Color(0.70f, 0.55f, 0.95f));
+            _artHalo.color = GachaVisualStyle.A(col, show ? (six ? 0.88f : five ? 0.46f : 0.30f) : 0f);
+            if (_artHaloPulse != null)
+            {
+                _artHaloPulse.rotate = six; _artHaloPulse.rotateSpeed = 16f;
+                _artHaloPulse.scaleAmp = six ? 0.06f : five ? 0.05f : 0.03f;
+                _artHaloPulse.alphaAmp = six ? 0.12f : 0.14f;
+            }
             if (_artHalo.gameObject.activeSelf != show) _artHalo.gameObject.SetActive(show);
             if (_artHaloPulse != null) _artHaloPulse.RefreshBase();
         }
@@ -125,7 +136,7 @@ namespace CatchDoll.UI
         {
             if (result == null || result.item == null) return;
             ApplyHeader(result.rarity);
-            ApplyHalo(result.rarity, result.rarity >= RarityTier.Legend5);
+            ApplyHalo(result.rarity, result.rarity >= RarityTier.Epic4);
             _title.text = result.item.name;
             _title.color = GalleryUI.Cocoa;
             _icon.sprite = CollectibleIconFactory.GetIcon(result.item);
@@ -146,7 +157,7 @@ namespace CatchDoll.UI
         {
             if (item == null) return;
             ApplyHeader(item.rarity);
-            ApplyHalo(item.rarity, unlocked && item.rarity >= RarityTier.Legend5);
+            ApplyHalo(item.rarity, unlocked && item.rarity >= RarityTier.Epic4);
             _title.text = unlocked ? item.name : "未发现 · " + item.category;
             _title.color = unlocked ? GalleryUI.Cocoa : GalleryUI.CocoaSoft;
             _icon.sprite = CollectibleIconFactory.GetIcon(item);

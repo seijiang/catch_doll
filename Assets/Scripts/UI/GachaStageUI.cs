@@ -44,6 +44,31 @@ namespace CatchDoll.UI
                 default: return HoldRare3;
             }
         }
+        // 百连第 13 张起：加速但仍可见的逐张翻牌（约 55–63% 时长 + 更短停顿；5/6★ 仍聚光/粒子/闪光）。
+        public const float QuickFlipRare3 = 0.10f, QuickHoldRare3 = 0.015f;
+        public const float QuickFlipEpic4 = 0.15f, QuickHoldEpic4 = 0.04f;
+        public const float QuickFlipLegend5 = 0.24f, QuickHoldLegend5 = 0.30f;
+        public const float QuickFlipMythic6 = 0.34f, QuickHoldMythic6 = 0.55f;
+        public static float QuickFlip(RarityTier rarity)
+        {
+            switch (rarity)
+            {
+                case RarityTier.Epic4: return QuickFlipEpic4;
+                case RarityTier.Legend5: return QuickFlipLegend5;
+                case RarityTier.Mythic6: return QuickFlipMythic6;
+                default: return QuickFlipRare3;
+            }
+        }
+        public static float QuickHold(RarityTier rarity)
+        {
+            switch (rarity)
+            {
+                case RarityTier.Epic4: return QuickHoldEpic4;
+                case RarityTier.Legend5: return QuickHoldLegend5;
+                case RarityTier.Mythic6: return QuickHoldMythic6;
+                default: return QuickHoldRare3;
+            }
+        }
     }
 
     public class GachaStageUI : MonoBehaviour
@@ -319,10 +344,11 @@ namespace CatchDoll.UI
             for (int i = 0; i < _batch.Count; i++)
             {
                 var card = TakeCard();
-                // 全量显示完整卡面（卡壳来自预热池，只做 Bind；池不足时才新建）；百连仅前 12 张错峰按顺序翻转，其余立即展示。
+                // 全量显示完整卡面（卡壳来自预热池，只做 Bind；池不足时才新建）；全部卡片逐张翻开（第 13 张起用加速节奏）。
                 card.featureCard = _batch.Count == 1;
                 card.onDetailsRequested = ShowCardDetail;
-                card.Bind(_batch[i], _shader, _batch.Count > 10 && i >= 12, OnRevealed);
+                // 所有卡片初始均未翻开（不再预展示第 13 张起；逐张翻完才 IsRevealed=true）。
+                card.Bind(_batch[i], _shader, false, OnRevealed);
                 // 十连/百连：先隐藏（缩放 0.3、透明），等光柱结束后再统一从中心飞入。
                 if (_batch.Count > 1) card.PrepareEnter(i);
                 _cards.Add(card);
@@ -395,29 +421,31 @@ namespace CatchDoll.UI
 
                 // 严格逐张翻牌（用户反馈：按卡片原始顺序拆，不按星级重排；3★ 快带过、4★ 稍停、5★ 长停+聚光、6★ 停最久+发光爆发——
                 // 遇到哪张就按哪张的星级节奏停顿/出特效，6★ 不强制压轴；Skip/RevealAll 仍立即取消（StopPresentation + RevealImmediate）。
-                int limit = _cards.Count > 10 ? Mathf.Min(12, _cards.Count) : _cards.Count;
-                for (int ci = 0; ci < limit; ci++)
+                // 全部卡片逐张翻开（原始顺序；不再预展示第 13 张起）：前 12 张用完整星级节奏，第 13 张起用加速节奏（3★.10/4★.15/5★.24/6★.34 + 停 .015/.04/.30/.55），仍逐张可见。
+                for (int ci = 0; ci < _cards.Count; ci++)
                 {
                     var card = _cards[ci];
                     if (card == null || card.IsRevealed) continue;
                     if (_cards.Count > 1) ScrollToCard(card);
                     var rr = card.Result != null ? card.Result.rarity : RarityTier.Rare3;
+                    bool tailCard = ci >= 12;
+                    float flipDur = tailCard ? GachaRevealPacing.QuickFlip(rr) : 0f;
                     // 每张翻牌都有声：3★/4★ 轻量 PlayFlipSoft（新引擎未落地时回退完整 PlayFlip）；5★/6★ 完整 PlayFlip。
                     bool fullFlip = rr >= RarityTier.Legend5;
                     bool softFlip = !fullFlip && UISound.FlipSoft((int)rr);
-                    card.TriggerFlip(fullFlip || !softFlip);
+                    card.TriggerFlip(fullFlip || !softFlip, flipDur);
                     // 等本张翻完（50% 处 OnRevealed 触发：4★ 柔光/小星屑/轻提示音、5★/6★ 聚光/粒子/闪光/音效），再按星级停留。
                     float waitedFlip = 0f;
                     while (card != null && card.IsFlipping && waitedFlip < 1.2f) { waitedFlip += Mathf.Min(Time.unscaledDeltaTime, 0.05f); yield return null; }
-                    float hold = GachaRevealPacing.Hold(rr);
+                    float hold = tailCard ? GachaRevealPacing.QuickHold(rr) : GachaRevealPacing.Hold(rr);
                     if (hold > 0f) yield return new WaitForSecondsRealtime(hold);
                 }
-                // 等所有翻牌落定（直接展示卡无翻转）；百连超出前 12 张的 5★/6★ 在此补一次出货聚光/横幅。
+                // 等所有翻牌落定（理论已全部翻完，兜底）；若仍有未庆祝的 5★/6★（异常路径），补一次出货聚光/横幅。
                 float waited = 0f;
                 while (waited < 1.8f)
                 {
                     bool anyFlipping = false;
-                    for (int i = 0; i < limit; i++)
+                    for (int i = 0; i < _cards.Count; i++)
                         if (_cards[i] != null && (_cards[i].IsFlipping || _cards[i].IsEntering)) { anyFlipping = true; break; }
                     if (!anyFlipping) break;
                     waited += Time.unscaledDeltaTime;
@@ -442,7 +470,7 @@ namespace CatchDoll.UI
             return best;
         }
         /// <summary>5★/6★ 出货：横幅只按星级写"品质 + 出货！ + 物品名"（如「6★ 神话出货！」），配短促柔光与轻震；每批只庆祝一次。</summary>
-        private void CelebrateRare(HoloCardItem card)
+        private void CelebrateRare(HoloCardItem card, bool tail = false)
         {
             if (_rareCelebrated || card == null || card.Result == null || !IsCelebratable(card.Result)) return;
             _rareCelebrated = true;
@@ -471,7 +499,7 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
             }
             PlayRareFlash(result.rarity);
             // F3 5★/6★ 专属出货：压暗舞台 + 该卡放大居中（专属框/放射光/星环/标题弹入）；6★ 略长停留 + 更亮金粉（FX 层已发）。
-            if (result.rarity >= RarityTier.Legend5) ShowRareFocus(card, result);
+            if (result.rarity >= RarityTier.Legend5) ShowRareFocus(card, result, tail);
         }
         private void PlayRareFlash(RarityTier rarity)
         {
@@ -504,6 +532,7 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
             var result = card.Result;
             Vector2 origin = presentationFX != null ? presentationFX.LocalPoint(card.transform) : Vector2.zero;
             bool high = result.rarity >= RarityTier.Legend5;
+            bool tailCard = _cards.IndexOf(card) >= 12;
             // 单开/十连逐张给翻牌反馈；百连只在翻出的牌是 5★/6★ 时给，避免 12 连爆（只按星级，无形态加成）。
             if (_batch.Count <= 10 || high)
                 presentationFX?.Reveal(result.rarity, 0, origin);
@@ -515,7 +544,7 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
                 // 6★ 压轴优先占横幅；同批多张 5★ 时先翻出的占横幅，其余走“不占横幅但有聚光/粒子/音效”分支。
                 if (!_rareCelebrated && IsCelebratable(result) && RankOf(result) >= _maxRank)
                 {
-                    CelebrateRare(card);
+                    CelebrateRare(card, tailCard);
                 }
                 else
                 {
@@ -523,7 +552,7 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
                     UISound.RareStinger((int)result.rarity);
                     _celebrateGlow = 1f;
                     PlayRareFlash(result.rarity);
-                    ShowRareFocus(card, result);
+                    ShowRareFocus(card, result, tailCard);
                 }
             }
             RefreshFooter();
@@ -709,13 +738,14 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
             if (_burstRing != null) _burstRing.rectTransform.localScale = Vector3.one;
         }
         /// <summary>F3 5★/6★ 专属出货展示：把该卡内容放大居中到 RareFocus（压暗其余/放射光/专属框），停留 1.0–1.4s 后自动收起。</summary>
-        private void ShowRareFocus(HoloCardItem card, PullResult result)
+        private void ShowRareFocus(HoloCardItem card, PullResult result, bool tail = false)
         {
             if (rareFocusRoot == null || result == null) return;
             Color accent = GachaVisualStyle.Accent(result.rarity);
             _rareFocusAccent = accent;
             _rareFocusActive = true; _rareFocusAge = 0f;
-            _rareFocusHold = result.rarity == RarityTier.Mythic6 ? 1.36f : 1.06f;
+            // 尾部（百连第 13 张起）聚光用较短停留（5★ .55s / 6★ .75s），避免遮住后续逐张翻牌；常规/跳过仍 1.06/1.36。
+            _rareFocusHold = result.rarity == RarityTier.Mythic6 ? (tail ? 0.75f : 1.36f) : (tail ? 0.55f : 1.06f);
             rareFocusRoot.SetActive(true);
             // 6★ UR：静态多色彩虹环（粉/金/薄荷/蓝/紫同时可见，缓慢旋转+呼吸）；5★ 隐藏保持金。
             if (rareFocusRainbowRing != null)

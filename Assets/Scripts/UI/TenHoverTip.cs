@@ -20,3 +20,17 @@ namespace CatchDoll.UI
         private void OnDisable() { HideTip(); }
     }
 }
+
+namespace CatchDoll.UI
+{
+    /// <summary>通用 hover 说明（文字/图标均可）：进入显示 tip，移出/禁用隐藏；不改节点 active 语义、不阻挡按钮。</summary>
+    public class TipHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        public GameObject tip;
+        public void ShowTip() { if (tip != null && !tip.activeSelf) tip.SetActive(true); }
+        public void HideTip() { if (tip != null && tip.activeSelf) tip.SetActive(false); }
+        public void OnPointerEnter(PointerEventData eventData) { ShowTip(); }
+        public void OnPointerExit(PointerEventData eventData) { HideTip(); }
+        private void OnDisable() { HideTip(); }
+    }
+}

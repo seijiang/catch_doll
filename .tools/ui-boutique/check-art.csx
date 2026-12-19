@@ -113,6 +113,11 @@ var oneCg = openOne != null ? openOne.GetComponent<UnityEngine.CanvasGroup>() : 
 var tenReason = txtOf(openTab, "TenReason");
 var ticketImg = imgOf(openTab, "StashTicketFrame");
 var stashIcon = imgOf(openTab, "StashDollIcon"); var stashTxt = txtOf(openTab, "StashCount");
+var rareT = txtOf(openTab, "RareCount"); var treasT = txtOf(openTab, "TreasureCount");
+var rareTipGo = findDeep(openTab, "RareTip"); var treasTipGo = findDeep(openTab, "TreasureTip");
+var rareTipLb = txtOf(openTab, "RareTipText"); var treasTipLb = txtOf(openTab, "TreasureTipText");
+var rareHover = rareT != null ? rareT.GetComponent<CatchDoll.UI.TipHover>() : null; var treasHover = treasT != null ? treasT.GetComponent<CatchDoll.UI.TipHover>() : null;
+string rareTipStr = "稀有品相：开卡 5★ 起，高星珍品概率更高"; string treasTipStr = "优质品相：开卡 4★ 起";
 var openTabRt = openTab as UnityEngine.RectTransform;
 string openTabTxt = "";
 if (openTab != null) foreach (var tx in openTab.GetComponentsInChildren<TMPro.TMP_Text>(true)) if (tx.gameObject.activeInHierarchy) openTabTxt += tx.text + "|";
@@ -120,7 +125,22 @@ bool ticketInfoOk = ticketImg != null && openTabRt != null && ticketImg.rectTran
     && stashIcon != null && stashIcon.sprite == CatchDoll.UI.GachaVisualStyle.PlushDollIcon && stashIcon.gameObject.activeInHierarchy && !stashIcon.raycastTarget
     && stashTxt != null && stashTxt.text == "× 8" && stashTxt.gameObject.activeInHierarchy && stashTxt.fontSizeMax >= 56f && stashTxt.fontSizeMax <= 72f
     && findDeep(openTab, "QualitySummary") == null && findDeep(openTab, "RecentObtain") == null && findDeep(openTab, "StashEmpty") == null && findDeep(openTab, "StashKicker") == null
-    && !openTabTxt.Contains("待开启") && !openTabTxt.Contains("在仓品质") && !openTabTxt.Contains("最近获得") && !openTabTxt.Contains("保底");
+    && !openTabTxt.Contains("待开启") && !openTabTxt.Contains("在仓品质") && !openTabTxt.Contains("最近获得") && !openTabTxt.Contains("保底")
+    && rareT != null && treasT != null && rareT.text == "稀有娃娃 × 0" && treasT.text == "珍品娃娃 × 2" && rareT.color == CatchDoll.UI.GachaVisualStyle.RareInk && treasT.color == CatchDoll.UI.GachaVisualStyle.TreasureInk
+    && rareT.raycastTarget && treasT.raycastTarget && rareT.fontSizeMax >= 22f && rareT.fontSizeMax <= 24f && treasT.fontSizeMax >= 22f && treasT.fontSizeMax <= 24f
+    && rareTipGo != null && treasTipGo != null && !rareTipGo.gameObject.activeSelf && !treasTipGo.gameObject.activeSelf
+    && rareTipLb != null && treasTipLb != null && rareTipLb.text == rareTipStr && treasTipLb.text == treasTipStr && rareHover != null && treasHover != null;
+bool tipHoverOk = false;
+if (rareHover != null && treasHover != null && rareTipGo != null && treasTipGo != null)
+{
+    rareHover.OnPointerEnter(null); UnityEngine.Canvas.ForceUpdateCanvases();
+    tipHoverOk = rareTipGo.gameObject.activeSelf && !treasTipGo.gameObject.activeSelf;
+    rareHover.OnPointerExit(null);
+    treasHover.OnPointerEnter(null); UnityEngine.Canvas.ForceUpdateCanvases();
+    tipHoverOk = tipHoverOk && !rareTipGo.gameObject.activeSelf && treasTipGo.gameObject.activeSelf;
+    treasHover.OnPointerExit(null); UnityEngine.Canvas.ForceUpdateCanvases();
+    tipHoverOk = tipHoverOk && !rareTipGo.gameObject.activeSelf && !treasTipGo.gameObject.activeSelf;
+}
 var oneImg = openOne != null ? openOne.GetComponent<UnityEngine.UI.Image>() : null; var tenImg = openTen != null ? openTen.GetComponent<UnityEngine.UI.Image>() : null; var allImg = openAll != null ? openAll.GetComponent<UnityEngine.UI.Image>() : null;
 var oneRt = openOne != null ? (UnityEngine.RectTransform)openOne.transform : null; var tenRt = openTen != null ? (UnityEngine.RectTransform)openTen.transform : null; var allRt = openAll != null ? (UnityEngine.RectTransform)openAll.transform : null;
 var oneLb = openOne != null ? openOne.GetComponentInChildren<TMPro.TMP_Text>(true) : null; var tenLb = openTen != null ? openTen.GetComponentInChildren<TMPro.TMP_Text>(true) : null; var allLb = openAll != null ? openAll.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
@@ -154,7 +174,7 @@ bool openState8 = openOne != null && openTen != null && openAll != null && oneCg
     && tenHidden && tenHoverOk && openEqual && tipStructOk
     && oneImg != null && oneImg.color == CatchDoll.UI.GalleryUI.A(CatchDoll.UI.GalleryUI.Cream, 0.92f) && tenImg != null && tenImg.color == CatchDoll.UI.GalleryUI.PinkMid && allImg != null && allImg.color == CatchDoll.UI.GalleryUI.Strawberry
     && openTen.GetComponentInChildren<TMPro.TMP_Text>(true).color == CatchDoll.UI.GalleryUI.Cocoa;
-lines.Add((openState8 && ticketInfoOk ? "PASS" : "FAIL") + " 开盒按钮/票面（库存 8）：三键等大32；十连禁用置暗 α=0.74 无边框/深可可字；全开可用即红主；单抽幽灵（仅可用时有描边）；三键均有 hover 气泡（单抽/全开「仓库暂无娃娃」、十连「仓库需 10 只」）；票面=娃娃图标+×8（state=" + openState8 + " ticket=" + ticketInfoOk + " equal=" + openEqual + " hover=" + tenHoverOk + " hidden=" + tenHidden + " α=" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + "）");
+lines.Add((openState8 && ticketInfoOk && tipHoverOk ? "PASS" : "FAIL") + " 开盒按钮/票面（库存 8）：三键等大32；十连禁用置暗 α=0.74 无边框/深可可字；全开可用即红主；三键 hover 气泡；票面=娃娃图标+×8+「稀有娃娃×0(紫) 珍品娃娃×2(深金)」计数行与各自 hover 说明（state=" + openState8 + " ticket=" + ticketInfoOk + " tipHover=" + tipHoverOk + " equal=" + openEqual + " hover=" + tenHoverOk + " hidden=" + tenHidden + " α=" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + "）");
 
 // 4) 商店：行图标 + 5 格等级点（升级变色）+ 禁用/满级可读配色 + 按钮高光/底影 + 字号 + 底栏渐隐
 var tabShop = btnOf(go.transform, "TabShop"); if (tabShop != null) tabShop.onClick.Invoke();
@@ -305,8 +325,10 @@ foreach (var c in g.Cards)
     var sheenClip = findDeep(ctf, "SheenClip"); var frontSheen = findDeep(ctf, "FrontSheen"); var holo = imgOf(ctf, "HoloFoil");
     var artHalo = imgOf(ctf, "ArtHalo"); var artHaloGlow = imgOf(ctf, "ArtHaloGlow"); var artSparkA = findDeep(ctf, "ArtSparkA");
     var glowy = rar >= CatchDoll.Data.RarityTier.Legend5;
-    bool haloCardOk = artHalo != null && artHalo.gameObject.activeSelf == glowy && (!glowy || artHalo.color.a > 0.3f) && !artHalo.raycastTarget
-        && artHaloGlow != null && artHaloGlow.gameObject.activeSelf == glowy && artSparkA != null && artSparkA.gameObject.activeSelf == glowy;
+    var haloOn = rar >= CatchDoll.Data.RarityTier.Epic4;
+    bool haloCardOk = artHalo != null && artHalo.gameObject.activeSelf == haloOn && (!haloOn || artHalo.color.a > 0.2f) && !artHalo.raycastTarget
+        && artHaloGlow != null && artHaloGlow.gameObject.activeSelf == haloOn && artSparkA != null && artSparkA.gameObject.activeSelf == glowy
+        && (rar != CatchDoll.Data.RarityTier.Epic4 || (artHalo.color.b > artHalo.color.r && artHalo.color.r > 0.5f));
     bool cok = aura != null && aura.GetComponent<UnityEngine.UI.Image>() != null && !aura.GetComponent<UnityEngine.UI.Image>().raycastTarget
         && backGloss != null && backShine != null && spName(backShine) == "糖霜斜光" && UnityEngine.Mathf.Abs(backShine.rectTransform.localRotation.eulerAngles.z - 16f) < 1.5f
         && sealRing != null && backSpark != null && frontGloss != null
@@ -335,7 +357,7 @@ int has5 = 0, has6 = 0;
 foreach (var c in g.Cards) { if (c != null && c.Result != null) { if (c.Result.rarity == CatchDoll.Data.RarityTier.Legend5) has5++; if (c.Result.rarity == CatchDoll.Data.RarityTier.Mythic6) has6++; } }
 bannerTxt = g.bannerTitleText;
 lines.Add((cardsOk == 100 && haloOk == 100 && foilOk == 100 && starOk == 100 && camOk == 100 && foilActive > 0 && has5 > 0 && has6 > 0 ? "PASS" : "FAIL")
-    + " 卡面/卡背/全息：100 张全部带柔光+卡背扫光+金环+星饰+图窗描边+角标星+扫光;5★/6★ 物品全发光 ArtHalo/ArtHaloGlow/ArtSpark 常亮、3★/4★ 隐藏;5★金箔/6★虹彩仅高星启用(满强度>0.5)（cards=" + cardsOk + " halo=" + haloOk + " foil=" + foilOk + " active=" + foilActive + " 5★=" + has5 + " 6★=" + has6 + "）");
+    + " 卡面/卡背/全息：100 张全部带柔光+卡背扫光+金环+星饰+图窗描边+角标星+扫光;光环统一 4★紫/5★金/6★彩虹 ArtHalo/ArtHaloGlow 常亮、星屑仅 5★/6★、3★ 无光;5★金箔/6★虹彩仅高星启用(满强度>0.5)（cards=" + cardsOk + " halo=" + haloOk + " foil=" + foilOk + " active=" + foilActive + " 5★=" + has5 + " 6★=" + has6 + "）");
 
 // 8) 5★/6★ 专属展示（100 连必出 6★）：压暗遮罩挡误点 + 专属框/星环/大卡/名价/标题动效，停留 1.0–1.4s
 var rareFocus = findDeep(go.transform, "RareFocus"); var cardHost = g.cardsContent;

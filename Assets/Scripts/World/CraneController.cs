@@ -38,6 +38,8 @@ namespace CatchDoll.World
         private float _posX = 9.0f, _posZ = 0.0f;
         private float _clawY = 16.4f, _restY = 16.4f, _targetY;
         private Vector2 _moveVelocity;
+        private ComputedPlayerStats _cycleStats;
+        private bool _cycleActive;
         private float _verticalVelocity, _stateTimer, _appliedScale = -1, _appliedGrip = -1f;
         private int _cycleStartCount, _appliedFingers;
         private LineRenderer _aimRingOutline, _aimRingCore, _aimRingAccent, _aimDotOutline, _aimDotCore, _aimGuide;
@@ -82,7 +84,10 @@ namespace CatchDoll.World
             if (IsOverChute) return false;
             _cycleStartCount = room.CollectedCount;
             LastCycleCollected = 0;
-            var stats = GetStats();
+            // 一次夹取流程内锁定本次使用的属性快照：夹取中购买的爪升级只扣款/入账，等本轮回到 Idle 后再应用（用户：夹着娃娃时升级不好，延后生效而非置暗）。
+            _cycleStats = ReadLiveStats();
+            _cycleActive = true;
+            var stats = _cycleStats;
             EnsureRig(stats);
             float surface = ProbeSurface();
             // 爪尖探入上层，爪头不能撞进整座堆中；地板为空时仍会空抓。
@@ -95,10 +100,18 @@ namespace CatchDoll.World
             return true;
         }
 
-        private ComputedPlayerStats GetStats()
+        private ComputedPlayerStats ReadLiveStats()
         {
             return _statsProvider != null ? _statsProvider() : new ComputedPlayerStats { clawScale = 1, gripStrength = 1, speedMult = 1, maxCatchCount = 2, valueMult = 1, fingerCount = 3 };
         }
+        private ComputedPlayerStats GetStats()
+        {
+            // 夹取流程中（Descending/Closing/Ascending/ReturningToChute/Releasing）始终用进入循环时的快照；回到 Idle 后恢复实时属性。
+            if (_cycleActive) return _cycleStats;
+            return ReadLiveStats();
+        }
+        /// <summary>是否正处于一轮夹取流程中（含下探/夹紧/上升/运往出口/松爪）；升级在此状态只入账，回 Idle 后生效。</summary>
+        public bool IsCycleInProgress => _cycleActive;
 
         private void Update()
         {
@@ -225,6 +238,8 @@ namespace CatchDoll.World
             // 夹紧/松开/回到Idle时清掉竖向速度；否则提前收爪后进入上升阶段会带着下探残留速度继续往下探一段。
             if (state == CraneState.Closing || state == CraneState.Releasing || state == CraneState.Idle) ZeroVerticalVelocity();
             CurrentState = state; _stateTimer = 0f;
+            // 回到 Idle 即本轮夹取结束：解除属性快照，下一帧 Idle 逻辑会 EnsureRig 用最新升级（夹取中购买的升级此刻生效）。
+            if (state == CraneState.Idle) _cycleActive = false;
             StatusHint = hint;
             OnStatusChanged?.Invoke(hint);
             if (state == CraneState.Closing)

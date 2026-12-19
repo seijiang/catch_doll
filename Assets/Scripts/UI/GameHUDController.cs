@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
@@ -63,6 +63,7 @@ namespace CatchDoll.UI
         private TenHoverTip _tenHoverTip;
         private Image _open1Border, _open100Border;
         private TMP_Text _qualityText, _recentText;
+        private TMP_Text _rareCountText, _treasureCountText, _shopGrabHint;
         private Image _screenFade;
         private float _screenFadeAlpha;
         private float _hudMoneyPop;
@@ -229,6 +230,11 @@ namespace CatchDoll.UI
                 _screenFadeAlpha = Mathf.Max(0f, _screenFadeAlpha - Time.unscaledDeltaTime / 0.14f);
                 var sfc = _screenFade.color; sfc.a = 0.26f * _screenFadeAlpha; _screenFade.color = sfc;
             }
+            if (_shopGrabHint != null)
+            {
+                bool grabbingNow = _crane != null && _crane.CurrentState != CraneState.Idle;
+                if (_shopGrabHint.gameObject.activeSelf != grabbingNow) _shopGrabHint.gameObject.SetActive(grabbingNow);
+            }
             if (_hudMoneyPop > 0f && _moneyText != null)
             {
                 _hudMoneyPop = Mathf.Max(0f, _hudMoneyPop - Time.unscaledDeltaTime / 0.32f);
@@ -326,12 +332,19 @@ namespace CatchDoll.UI
             int pending = state.dollStash.Count;
             _pendingDolls = pending;
             bool hasDolls = pending > 0;
-            // 票面极简：娃娃图标 + 「× N」（空仓 × 0）；数量始终显示，徽标仍按有无待开启显隐。
+            // 票面极简：娃娃图标 + 「× N」+ 下方「稀有娃娃 × a　珍品娃娃 × b」计数行（空仓也显示 ×0）；徽标仍按有无待开启显隐。
             if (_stashCount != null)
             {
                 string stashText = "× " + pending;
                 if (_stashCount.text != stashText) _stashCount.text = stashText;
                 if (!_stashCount.gameObject.activeSelf) _stashCount.gameObject.SetActive(true);
+            }
+            if (_rareCountText != null || _treasureCountText != null)
+            {
+                int rareN = 0, treasureN = 0;
+                if (state.dollStash != null) foreach (var sd in state.dollStash) { if (sd == null) continue; if (sd.tier >= 2) rareN++; else if (sd.tier == 1) treasureN++; }
+                if (_rareCountText != null) { string rt = "稀有娃娃 × " + rareN; if (_rareCountText.text != rt) _rareCountText.text = rt; }
+                if (_treasureCountText != null) { string tt = "珍品娃娃 × " + treasureN; if (_treasureCountText.text != tt) _treasureCountText.text = tt; }
             }
             // 保底提示已按用户要求从界面移除（5★/6★ 保底机制与计数仍由 GameStore 在抽卡时维护，不在任何界面显示）。
             if (_feverText != null) _feverText.text = $"幸运加成剩余 {state.feverCharges} 抽";
@@ -1266,7 +1279,15 @@ namespace CatchDoll.UI
                     Tag = card.Find("Tag")?.GetComponent<TMP_Text>(), Effect = card.Find("Effect")?.GetComponent<TMP_Text>(),
                     Pips = card.Find("LevelPips") != null ? card.Find("LevelPips").GetComponentsInChildren<Image>() : null
                 };
-                buy.onClick.AddListener(() => { if (_store.TryBuyUpgrade(def.id)) { ProceduralAudioEngine.Instance?.PlayUpgrade(); ShowToast($"已强化 · {def.name}", GalleryUI.Strawberry); } });
+                buy.onClick.AddListener(() =>
+                {
+                    if (!_store.TryBuyUpgrade(def.id)) return;
+                    ProceduralAudioEngine.Instance?.PlayUpgrade();
+                    // 爪类强化（爪径/夹力/速度）在夹取流程中购买：显示延后提示（实际生效由 CraneController 在回到 Idle 时应用；不置暗按钮）。
+                    bool grabbing = _crane != null && _crane.CurrentState != CraneState.Idle;
+                    bool clawUpgrade = def.id == "clawSize" || def.id == "clawGrip" || def.id == "clawSpeed";
+                    ShowToast(clawUpgrade && grabbing ? $"已强化 · {def.name}（本次夹取结束后生效）" : $"已强化 · {def.name}", GalleryUI.Strawberry);
+                });
                 _shopRows.Add(row);
             }
             foreach (var definition in GameStore.ConsumableDefs)
@@ -1441,15 +1462,17 @@ namespace CatchDoll.UI
                 GalleryUI.Place(label.rectTransform, 0.64f, 0.872f, 0.94f, 0.968f);
                 var artWindow = GalleryUI.Panel(body.transform, "ArtworkWindow", unlocked ? GachaVisualStyle.CocoaWindow : Color.Lerp(GachaVisualStyle.CocoaWindow, GalleryUI.PinkSoft, 0.58f));
                 GalleryUI.Place(artWindow.rectTransform, 0.10f, 0.37f, 0.90f, 0.86f);
-                // 5★/6★ 已解锁：图窗后金色/红金发光光晕（CandyPulse 呼吸）；未解锁剪影/3★/4★ 无光晕，一眼分级。
-                if (unlocked && item.rarity >= RarityTier.Legend5)
+                // 已解锁光环统一：4★ 紫（轻 aura）/ 5★ 金 / 6★ 彩虹多色环（旋转+呼吸）；未解锁剪影/3★ 无光晕。
+                if (unlocked && item.rarity >= RarityTier.Epic4)
                 {
                     bool sixH = item.rarity == RarityTier.Mythic6;
-                    var artHalo = GalleryUI.Panel(artWindow.transform, "ArtHalo", GachaVisualStyle.A(sixH ? Color.Lerp(GalleryUI.Strawberry, GalleryUI.Butter, 0.42f) : Color.Lerp(GalleryUI.Butter, GalleryUI.CreamWhite, 0.25f), sixH ? 0.64f : 0.46f));
-                    artHalo.sprite = GachaVisualStyle.Disc; artHalo.type = Image.Type.Simple; artHalo.preserveAspect = true; artHalo.raycastTarget = false;
-                    GalleryUI.Place(artHalo.rectTransform, 0.0f, -0.06f, 1.0f, 1.06f);
+                    bool fiveH = item.rarity == RarityTier.Legend5;
+                    var artHalo = GalleryUI.Panel(artWindow.transform, "ArtHalo", sixH ? Color.white : GachaVisualStyle.A(fiveH ? Color.Lerp(GalleryUI.Butter, GalleryUI.CreamWhite, 0.25f) : new Color(0.70f, 0.55f, 0.95f), fiveH ? 0.46f : 0.30f));
+                    artHalo.sprite = sixH ? GachaVisualStyle.RainbowRing : GachaVisualStyle.Disc; artHalo.type = Image.Type.Simple; artHalo.preserveAspect = true; artHalo.raycastTarget = false;
+                    GalleryUI.Place(artHalo.rectTransform, sixH ? -0.08f : 0.0f, sixH ? -0.10f : -0.06f, sixH ? 1.08f : 1.0f, sixH ? 1.10f : 1.06f);
                     var haloPulse = artHalo.gameObject.AddComponent<CandyPulse>();
-                    haloPulse.scaleAmp = sixH ? 0.07f : 0.05f; haloPulse.alphaAmp = 0.16f; haloPulse.speed = sixH ? 3.0f : 2.4f;
+                    haloPulse.scaleAmp = sixH ? 0.06f : fiveH ? 0.05f : 0.03f; haloPulse.alphaAmp = sixH ? 0.12f : fiveH ? 0.16f : 0.14f; haloPulse.speed = sixH ? 3.0f : fiveH ? 2.4f : 2.0f;
+                    if (sixH) { haloPulse.rotate = true; haloPulse.rotateSpeed = 16f; }
                 }
                 var artGlow = GalleryUI.Panel(artWindow.transform, "ArtGlow", GalleryUI.A(accent, unlocked ? 0.30f : 0.14f));
                 artGlow.sprite = GachaVisualStyle.Disc; artGlow.type = Image.Type.Simple; artGlow.preserveAspect = true; artGlow.raycastTarget = false;
@@ -2189,11 +2212,32 @@ namespace CatchDoll.UI
             GalleryUI.Star(ticket.transform, "TicketSparkB", 0.80f, 0.24f, 0.835f, 0.32f, GalleryUI.A(GalleryUI.StrawberryLight, 0.82f));
             AddDecor(ticket.transform, "TicketHeart", GachaVisualStyle.Heart, GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 0.875f, 0.46f, 0.93f, 0.57f);
             var dollGlow = GalleryUI.Panel(ticket.transform, "StashDollGlow", GalleryUI.A(GalleryUI.Butter, 0.50f)); dollGlow.sprite = GachaVisualStyle.Disc; dollGlow.type = Image.Type.Simple; dollGlow.preserveAspect = true; dollGlow.raycastTarget = false;
-            GalleryUI.Place(dollGlow.rectTransform, 0.255f, 0.20f, 0.475f, 0.82f);
+            GalleryUI.Place(dollGlow.rectTransform, 0.255f, 0.26f, 0.475f, 0.88f);
             var dollIcon = GalleryUI.Panel(ticket.transform, "StashDollIcon", Color.white); dollIcon.sprite = GachaVisualStyle.PlushDollIcon; dollIcon.type = Image.Type.Simple; dollIcon.preserveAspect = true; dollIcon.raycastTarget = false;
-            GalleryUI.Place(dollIcon.rectTransform, 0.285f, 0.20f, 0.445f, 0.82f);
+            GalleryUI.Place(dollIcon.rectTransform, 0.285f, 0.26f, 0.445f, 0.88f);
             _stashCount = GalleryUI.Number(ticket.transform, "StashCount", "× 0", 64, GalleryUI.StrawberryDeep, TextAlignmentOptions.MidlineLeft, false);
-            GalleryUI.Place(_stashCount.rectTransform, 0.46f, 0.28f, 0.78f, 0.74f);
+            GalleryUI.Place(_stashCount.rectTransform, 0.46f, 0.34f, 0.78f, 0.80f);
+            // 稀有/珍品计数行（×N 下方）：稀有=紫 / 珍品=深金；各带 hover 说明气泡（默认隐藏，位于文字上方、不挡按钮）。
+            _rareCountText = GalleryUI.Number(ticket.transform, "RareCount", "稀有娃娃 × 0", 23, GachaVisualStyle.RareInk, TextAlignmentOptions.MidlineRight, false);
+            GalleryUI.Place(_rareCountText.rectTransform, 0.20f, 0.075f, 0.49f, 0.215f);
+            _rareCountText.raycastTarget = true;
+            _treasureCountText = GalleryUI.Number(ticket.transform, "TreasureCount", "珍品娃娃 × 0", 23, GachaVisualStyle.TreasureInk, TextAlignmentOptions.MidlineLeft, false);
+            GalleryUI.Place(_treasureCountText.rectTransform, 0.51f, 0.075f, 0.80f, 0.215f);
+            _treasureCountText.raycastTarget = true;
+            var rareTip = GalleryUI.Panel(ticket.transform, "RareTip", GalleryUI.A(GalleryUI.CreamWhite, 0.99f), false, true);
+            GalleryUI.Place(rareTip.rectTransform, 0.10f, 0.245f, 0.60f, 0.355f);
+            GalleryUI.Frame(rareTip.transform, "RareTipBorder", GalleryUI.A(GachaVisualStyle.RareInk, 0.85f), 1.5f);
+            var rareTipText = GalleryUI.Text(rareTip.transform, "RareTipText", "稀有品相：开卡 5★ 起，高星珍品概率更高", 18, GalleryUI.Cocoa, TextAlignmentOptions.Center, true, false);
+            GalleryUI.Place(rareTipText.rectTransform, 0.04f, 0.10f, 0.96f, 0.90f);
+            rareTip.gameObject.SetActive(false);
+            var rareHover = _rareCountText.gameObject.AddComponent<TipHover>(); rareHover.tip = rareTip.gameObject;
+            var treasTip = GalleryUI.Panel(ticket.transform, "TreasureTip", GalleryUI.A(GalleryUI.CreamWhite, 0.99f), false, true);
+            GalleryUI.Place(treasTip.rectTransform, 0.42f, 0.245f, 0.88f, 0.355f);
+            GalleryUI.Frame(treasTip.transform, "TreasureTipBorder", GalleryUI.A(GachaVisualStyle.TreasureInk, 0.85f), 1.5f);
+            var treasTipText = GalleryUI.Text(treasTip.transform, "TreasureTipText", "优质品相：开卡 4★ 起", 18, GalleryUI.Cocoa, TextAlignmentOptions.Center, true, false);
+            GalleryUI.Place(treasTipText.rectTransform, 0.04f, 0.10f, 0.96f, 0.90f);
+            treasTip.gameObject.SetActive(false);
+            var treasHover = _treasureCountText.gameObject.AddComponent<TipHover>(); treasHover.tip = treasTip.gameObject;
 
             // 开盒 Tab 三按钮：单抽（1）/ 十连（10，仓库不足 10 时禁用+变暗）/ 全开（一次开完当前仓库全部，按点击时 pending 数量）。
             // 节点名保持 OpenOne/OpenTen/OpenHundred 兼容脚本；每个按钮挂 CanvasGroup 由 RefreshHUD 控制可用态与变暗。
@@ -2241,6 +2285,10 @@ namespace CatchDoll.UI
             var balanceTag = GalleryUI.Text(_shopTabContent, "BalanceTag", "可用余额", 24, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, true, false); GalleryUI.Place(balanceTag.rectTransform, 0.045f, 0.885f, 0.145f, 0.955f);
             // 余额（金额）用 Noto 粗体。
             _shopMoney = GalleryUI.Number(_shopTabContent, "Balance", "", 27, GalleryUI.StrawberryDeep, TextAlignmentOptions.MidlineLeft, false); GalleryUI.Place(_shopMoney.rectTransform, 0.155f, 0.872f, 0.60f, 0.968f);
+            // 夹取中提示（仅夹取流程中显示；不遮余额/行、不置暗按钮）：爪类强化本次夹取结束后生效。
+            _shopGrabHint = GalleryUI.Text(_shopTabContent, "ShopGrabHint", "夹取中：爪类强化将在本次夹取结束后生效", 17, GalleryUI.StrawberryDeep, TextAlignmentOptions.MidlineRight, true, false);
+            GalleryUI.Place(_shopGrabHint.rectTransform, 0.60f, 0.862f, 0.975f, 0.972f);
+            _shopGrabHint.gameObject.SetActive(false);
             _shopScroll = GalleryUI.ScrollGrid(_shopTabContent, "ShopScroll", out _shopContent, out var grid); GalleryUI.Place((RectTransform)_shopScroll.transform, 0.025f, 0.0f, 0.975f, 0.862f);
             // 去掉底部白色渐隐罩/小箭头（用户反馈：遮住最下方两行升级文字）；滚动列表底部行完整可读。
             var responsive = _shopContent.GetComponent<GalleryResponsiveGrid>(); responsive.preferredWidth = 520; responsive.maxColumns = 2; responsive.fixedHeight = 184;

@@ -2,19 +2,13 @@
 // 运行方式：本文件为可读源；execute_code 运行同目录 check-run.csx（make-check-run.py 生成的紧凑版，task-28 约 46.7K 字符）。
 // 只做去注释/空白 + 局部变量短名化 + 高频前缀换短调用（FC/TS/MN/MX/AB/RI/AP/IN/IX），字符串与断言逻辑逐字不变。
 // 拆分（task-19 起多份 run，各 ≤47K 字符，建议同一 Play 内按顺序跑）：
-//   1) check-run.csx（本文件，基数断言：开盒/抽卡/商店精简/暂停菜单+嵌套音效设置/操作说明 9 格含 Tab/图鉴/单入口礼盒+标签「按Tab打开商店」/面板 Tab 文案=打开娃娃·能力强化/Tab 开关键（默认开娃娃/已开则关，ESC 仍关）/圆角/进度条）——预计 97 PASS（含 HUD.Diagnostic 各行）；
 //   2) check-menu.csx → check-menu-run.csx（开始页/设置菜单/操作说明 9 格+Tab/嵌套音效设置/ESC 链/共用引擎/开始游戏 + 开盒按钮 单抽/十连/全开 状态与全开 9/2/10/140 张）——预计 23 PASS；
-//   3) check-collect.csx → check-collect-run.csx（入仓品质：普通/优质/稀有/混合的文案/Toast accent/token 形状·颜色·尺寸·数量/入口光晕光环外圈/脉冲时长与放大/回常驻/仓库徽标/飞行目标）——预计 11 PASS；
 //   4) check-shop.csx → check-shop-run.csx（商店原地刷新不重建/其他按钮不闪/连续升级/升满/买道具/滚动保持 + 提示卡深边实底投影/不接射线/在商店之上可见/最多2条）——预计 12 PASS；
-//   5) check-roam.csx → check-roam-run.csx（自由区 HUD/单入口/自由区 Tab 开关（开娃娃↔关；暂停·帮助·图鉴·确认·gacha·开始页·大门·结算忽略；抓取区/通关后可用）/自由区全开/1亿钥匙/大门序列）——预计 17 PASS；
-//   6) check-art.csx → check-art-run.csx（task-28 美术升级：新资产/开始页 v3/禁用可读+原因/商店图标+等级点/质感层/拆封盲盒+CTA/100 张卡面+全息/6★ 专属展示/粒子池化上限/金币飞顶栏）——预计 10 PASS；合计预计 170 PASS。
 // 其它脚本（single-detail.csx 等）不需要一起跑；生成器：python .tools/ui-boutique/make-check-run.py（一次生成六份 run）。
 // 覆盖：奶油草莓改版 —— 100连开卡顺序/描述隐藏但数据完整/无形态品相/无统计条/无NEW/文字溢出/滚到底；
 // 操作说明=键帽+鼠标/拖拽/滚轮图标+短描述键位表（2列×5行 9 格，含 Tab→打开商店；无开盒/商店图标项）；圆角九宫格自适应（Sliced+fillCenter、有效border≤min边/2、Track/Fill/按钮/面板改尺寸自动更新）；
 // 目标进度条=Sliced胶囊+锚点（非Filled，0/1/50/100%圆角自然）；
 // 单抽居中+完整描述；详情浮层只留右上角关闭（无空白关闭/无提示）；顶栏精简（无副题/旧按钮）；
-// 右下角单入口礼盒 BoxEntry（无 ShopEntry/ShopEntryLabel/ShopEntryLabelBg/ShopIcon 残留），徽标==待开启数、不挡摇杆/下爪且在画布内；入口标签深可可圆角底+奶油白字（BoxEntryLabelBg，172×32，位于图标下方、不挡点击、对比>4.5）；
-// 礼盒打开共享面板「打开娃娃」Tab；顶部 Tab 文案=打开娃娃/能力强化（四字不挤不溢出）；Tab 快捷键（抓取区，开关）：关→打开娃娃、再按→关闭、开在能力强化→Tab 关闭；ESC 仍关（打开娃娃/能力强化）；开盒按钮=单抽/十连/全开；开盒Tab十连进全屏舞台；入仓（普通+优质混合）token/徽标/脉冲/文案/accent；
 // 暂停菜单：音效设置按钮 PauseAudio（无内联滑条）+ 嵌套 AudioSettingsModal（标题/音效标签/0–100滑条/返回；默认80/0静音/重开读值）
 //           + 图鉴/操作说明一行；操作说明开/关/ESC 回暂停；暂停→音效设置保持 timeScale=0、关闭/ESC 回暂停；
 // 暂停菜单图鉴（无重新开始按钮）、图鉴详情只留关闭、关闭回暂停（timeScale 保持 0）、重开确认框最上层、继续恢复；
@@ -134,7 +128,7 @@ if (bannerHasRare) foreach (var rc in CatchDoll.Data.CollectibleDatabase.Raritie
 bool bannerNoForm = !bannerNow.Contains("形态") && !bannerNow.Contains("品相") && (!bannerHasRare || bannerRarityHead);
 string burstHintNow = g.burstHintText != null ? g.burstHintText.text : "";
 bool burstNoForm = !burstHintNow.Contains("形态") && !burstHintNow.Contains("品相") && !string.IsNullOrEmpty(burstHintNow);
-lines.Add((bannerNoForm && burstNoForm ? "PASS" : "FAIL") + " 出货横幅/爪机提示只按星级无形态：横幅=" + bannerNow.Replace("\n", " / ").Substring(0, UnityEngine.Mathf.Min(46, bannerNow.Replace("\n", " / ").Length)) + "… 含星级头=" + bannerRarityHead + " 提示无形态=" + burstNoForm);
+lines.Add((bannerNoForm && burstNoForm ? "PASS" : "FAIL") + " 横幅/提示只按星级无形态（头=" + bannerRarityHead + " 无形态=" + burstNoForm + "）");
 // 逐张节奏只按星级（GachaRevealPacing）：翻牌 .18/.30/.44/.54、停顿 .035/.22/.90/1.42。
 bool flipDurationOk = true; string flipBad = "";
 foreach (var c in g.Cards)
@@ -144,7 +138,7 @@ foreach (var c in g.Cards)
 }
 var RT = CatchDoll.Data.RarityTier.Rare3;
 bool paceOk = CatchDoll.UI.GachaRevealPacing.Hold(RT) == 0.035f && CatchDoll.UI.GachaRevealPacing.Hold(CatchDoll.Data.RarityTier.Mythic6) == 1.42f && CatchDoll.UI.GachaRevealPacing.Hold(CatchDoll.Data.RarityTier.Legend5) == 0.90f && CatchDoll.UI.GachaRevealPacing.Flip(RT) == 0.18f;
-lines.Add((flipDurationOk && paceOk ? "PASS" : "FAIL") + " 逐张翻牌节奏 .18/.30/.44/.54 + 停顿 .035/.22/.90/1.42" + flipBad);
+lines.Add((flipDurationOk && paceOk ? "PASS" : "FAIL") + " 翻牌节奏 .18/.30/.44/.54 + 停顿" + flipBad);
 bool displayFont = CatchDoll.UI.ArcadeFonts.Display != null;
 lines.Add((displayFont ? "PASS" : "FAIL") + " 展示字体站酷快乐体已加载" + (displayFont && g.Cards.Count > 0 && g.Cards[0].nameText.font == CatchDoll.UI.ArcadeFonts.Display ? "（卡片名称用 KuaiLe）" : "（卡片名称字体未对齐）"));
 lines.Add(g.Diagnostic());
@@ -247,7 +241,7 @@ if (detail != null)
     bool rarityPillWide = rarityPillTf != null && sheetTf != null && rarityPillTf.rect.width > 0.5f * ((UnityEngine.RectTransform)sheetTf).rect.width;
     bool detailFontOk = dCloseLabel != null && dCloseLabel.fontSizeMax >= 18f && isKuaiLe(dCloseLabel) && dDesc != null && dDesc.fontSizeMax >= 20f && dDesc.fontSizeMin >= 15f
         && dPrice != null && dPrice.fontSizeMax >= 30f && isBoldNum(dPrice) && dRarity != null && dRarity.fontSizeMax >= 18f && dMeta != null && dMeta.fontSizeMax >= 17f;
-    lines.Add((detailFontOk && detailClean && detailMetaOk && rarityPillWide ? "PASS" : "FAIL") + " 详情无形态/品相、Meta=item.category、星级药丸加宽；字号/字体：关闭快乐体、成交价 Noto 粗体；关闭/描述/价格/星级/Meta ≥18/20/30/18/17（实测 " + (dCloseLabel != null ? dCloseLabel.fontSizeMax.ToString("F0") : "?") + "/" + (dDesc != null ? dDesc.fontSizeMax.ToString("F0") + "(min" + dDesc.fontSizeMin.ToString("F0") + ")" : "?") + "/" + (dPrice != null ? dPrice.fontSizeMax.ToString("F0") : "?") + "/" + (dRarity != null ? dRarity.fontSizeMax.ToString("F0") : "?") + "/" + (dMeta != null ? dMeta.fontSizeMax.ToString("F0") : "?") + " 无形态=" + detailClean + " Meta=" + (dMeta != null ? dMeta.text : "?") + " 药丸加宽=" + rarityPillWide + "）");
+    lines.Add((detailFontOk && detailClean && detailMetaOk && rarityPillWide ? "PASS" : "FAIL") + " 详情：无形/品相/药丸宽/字体；字号 " + (dCloseLabel != null ? dCloseLabel.fontSizeMax.ToString("F0") : "?") + "/" + (dDesc != null ? dDesc.fontSizeMax.ToString("F0") + "(min" + dDesc.fontSizeMin.ToString("F0") + ")" : "?") + "/" + (dPrice != null ? dPrice.fontSizeMax.ToString("F0") : "?") + "/" + (dRarity != null ? dRarity.fontSizeMax.ToString("F0") : "?") + "/" + (dMeta != null ? dMeta.fontSizeMax.ToString("F0") : "?") + " 无形态=" + detailClean + " Meta=" + (dMeta != null ? dMeta.text : "?") + " 药丸加宽=" + rarityPillWide + "）");
     if (close != null) close.onClick.Invoke();
     lines.Add((UnityEngine.GameObject.Find("CardDetailOverlay") == null ? "PASS" : "FAIL") + " 详情关闭后收起");
 }
@@ -353,20 +347,24 @@ bool openPityTextGone = true; string openTabWords = "";
 if (openTabTf0 != null) foreach (var tx in openTabTf0.GetComponentsInChildren<TMPro.TMP_Text>(true)) { var wt = tx.text ?? ""; if (tx.gameObject.activeInHierarchy) openTabWords += wt + "|"; if (wt.Contains("保底")) openPityTextGone = false; }
 var badgeGo = safe != null ? safe.Find("EntryDock/BoxEntry/BoxBadge") : null;
 var stashCountT = stashCountTf != null ? stashCountTf.GetComponent<TMPro.TMP_Text>() : null;
+var rcT = openTabTf0 != null ? findText(openTabTf0, "RareCount") : null; var tcT = openTabTf0 != null ? findText(openTabTf0, "TreasureCount") : null;
+int erN = 0, etN = 0; if (store != null && store.State != null && store.State.dollStash != null) foreach (var sd in store.State.dollStash) { if (sd == null) continue; if (sd.tier >= 2) erN++; else if (sd.tier == 1) etN++; }
 var stashIconImg = stashIconTf != null ? stashIconTf.GetComponent<UnityEngine.UI.Image>() : null;
 bool openStateOk = stashCountTf != null && stashIconTf != null && stashCountT != null && stashIconImg != null && stashIconImg.sprite == CatchDoll.UI.GachaVisualStyle.PlushDollIcon && !stashIconImg.raycastTarget && stashIconTf.gameObject.activeSelf
     && stashCountTf.gameObject.activeSelf && stashCountT.text == "× " + pendingNow && badgeGo != null && badgeGo.gameObject.activeSelf == (pendingNow > 0)
     && findText(openTabTf0, "OpenHint") == null && findText(openTabTf0, "QualitySummary") == null && findText(openTabTf0, "RecentObtain") == null && findText(openTabTf0, "StashEmpty") == null && findText(openTabTf0, "StashKicker") == null
-    && !openTabWords.Contains("待开启") && !openTabWords.Contains("在仓品质") && !openTabWords.Contains("最近获得");
-lines.Add((openStateOk ? "PASS" : "FAIL") + " 票面极简：StashDollIcon + ×" + pendingNow + "」；无待开启/空态/品质/最近/重复提示");
+    && !openTabWords.Contains("待开启") && !openTabWords.Contains("在仓品质") && !openTabWords.Contains("最近获得")
+    && rcT != null && tcT != null && rcT.text == "稀有娃娃 × " + erN && tcT.text == "珍品娃娃 × " + etN && rcT.color == CatchDoll.UI.GachaVisualStyle.RareInk && tcT.color == CatchDoll.UI.GachaVisualStyle.TreasureInk && rcT.raycastTarget && tcT.raycastTarget
+    && findDeep(openTabTf0, "RareTip") != null && findDeep(openTabTf0, "TreasureTip") != null;
+lines.Add((openStateOk ? "PASS" : "FAIL") + " 票面×" + pendingNow);
 bool openPityGone = pityTf == null && openPityTextGone && findDeep(openTabTf0, "TicketRule") == null;
-lines.Add((openPityGone ? "PASS" : "FAIL") + " 开盒票面无保底：无 Pity/TicketRule、TMP 无「保底」");
+lines.Add((openPityGone ? "PASS" : "FAIL") + " 无保底");
 bool openFontOk = stashCountT != null && stashCountT.fontSizeMax >= 56f && stashCountT.fontSizeMax <= 72f && stashIconTf != null
     && findDeep(openTabTf0, "OpenOne") != null && findDeep(openTabTf0, "OpenOne").GetComponentInChildren<TMPro.TMP_Text>(true).fontSizeMax >= 20f;
-lines.Add((openFontOk ? "PASS" : "FAIL") + " 开盒字号：×N 56–72 粗体/图标/按钮≥20（" + (stashCountT != null ? stashCountT.fontSizeMax.ToString("F0") : "?") + "）");
+lines.Add((openFontOk ? "PASS" : "FAIL") + " 字号（" + (stashCountT != null ? stashCountT.fontSizeMax.ToString("F0") : "?") + "）");
 var moneyT = top != null ? findText(top, "Money") : null; var goalT = top != null ? findText(top, "Goal") : null; var brandT = top != null ? findText(top, "Brand") : null;
-bool topNumOk = isBoldNum(moneyT) && isBoldNum(goalT) && isKuaiLe(brandT) && isBoldNum(badgeText) && isBoldNum(stashCountT);
-lines.Add((topNumOk ? "PASS" : "FAIL") + " 顶栏/开盒数字：资金/目标/徽标/×N 粗体；品牌快乐体");
+bool topNumOk = isBoldNum(moneyT) && isBoldNum(goalT) && isKuaiLe(brandT) && isBoldNum(badgeText) && isBoldNum(stashCountT) && isBoldNum(rcT) && isBoldNum(tcT);
+lines.Add((topNumOk ? "PASS" : "FAIL") + " 数字粗体");
 lines.Add(scanRounded(go.transform, "HUD(抓取)"));
 // 4b) 目标进度条 _escapeFill：Sliced 胶囊 + 锚点宽度（不是 Filled）；0% 隐藏；1%/50%/100% 两端圆角=min边/2 不被压扁。
 var goalTrackTf = safe != null ? findDeep(safe, "GoalTrack") : null;
@@ -471,7 +469,7 @@ if (shopContent != null)
 var shopBalTagT = findText(shopTabTf, "BalanceTag"); var shopBalT = findText(shopTabTf, "Balance");
 bool shopFontOk = minShopTag >= 16f && minShopEff >= 19f && minShopTitle >= 26f && minShopBuy >= 20f
     && shopBalTagT != null && shopBalTagT.fontSizeMax >= 16f && shopBalT != null && shopBalT.fontSizeMax >= 24f;
-lines.Add((shopFontOk ? "PASS" : "FAIL") + " 商店字号：等级/效果/名称/按钮/余额标签/余额 ≥16/19/26/20/16/24（实测 " + minShopTag.ToString("F0") + "/" + minShopEff.ToString("F0") + "/" + minShopTitle.ToString("F0") + "/" + minShopBuy.ToString("F0") + "/" + (shopBalTagT != null ? shopBalTagT.fontSizeMax.ToString("F0") : "?") + "/" + (shopBalT != null ? shopBalT.fontSizeMax.ToString("F0") : "?") + "）");
+lines.Add((shopFontOk ? "PASS" : "FAIL") + " 商店字号 " + minShopTag.ToString("F0") + "/" + minShopEff.ToString("F0") + "/" + minShopTitle.ToString("F0") + "/" + minShopBuy.ToString("F0") + "/" + (shopBalTagT != null ? shopBalTagT.fontSizeMax.ToString("F0") : "?") + "/" + (shopBalT != null ? shopBalT.fontSizeMax.ToString("F0") : "?") + "）");
 bool shopNumOk = isBoldNum(shopBalT) && isKuaiLe(shopBalTagT) && allTagBold && allPriceBold && allActionKuai;
 lines.Add((shopNumOk ? "PASS" : "FAIL") + " 商店数字：余额/等级/价格 Noto 粗体；可用余额与升级/使用动作仍快乐体（等级粗体=" + allTagBold + " 价格粗体=" + allPriceBold + " 动作快乐体=" + allActionKuai + "）");
 lines.Add(hud.Diagnostic());
@@ -551,7 +549,7 @@ var flyLayer = safe != null ? safe.Find("FlyTokens") : null;
 int flyTokens = flyLayer != null ? flyLayer.childCount : 0;
 bool collectOk = stashAfterTokens == stashBeforeTokens + 2 && hud.PendingTokenCount > 0 && flyTokens > 0 && pulse > 0f && badgeText != null && badgeText.text == stashAfterTokens.ToString()
     && hud.LastCollectTier == 1 && hud.LastCollectTitle == "入仓 +2 只（含优质娃娃）" && hud.LastCollectAccent == CatchDoll.UI.GalleryUI.Sky && hud.LastCollectTokenCount == hud.PendingTokenCount;
-lines.Add((collectOk ? "PASS" : "FAIL") + " 入仓触发（普通+优质混合）：token在飞=" + hud.PendingTokenCount + " 层内=" + flyTokens + " 徽标=" + (badgeText != null ? badgeText.text : "<null>") + " 脉冲=" + pulse.ToString("F2") + " 最近品质=" + hud.LastCollectTier + " 文案=「" + hud.LastCollectTitle + "」 accent=" + (hud.LastCollectAccent == CatchDoll.UI.GalleryUI.Sky ? "Sky" : "?"));
+lines.Add((collectOk ? "PASS" : "FAIL") + " 入仓触发：token在飞=" + hud.PendingTokenCount + " 层内=" + flyTokens + " 徽标=" + (badgeText != null ? badgeText.text : "<null>") + " 脉冲=" + pulse.ToString("F2") + " 最近品质=" + hud.LastCollectTier + " 文案=「" + hud.LastCollectTitle + "」 accent=" + (hud.LastCollectAccent == CatchDoll.UI.GalleryUI.Sky ? "Sky" : "?"));
 
 // 8) 暂停菜单：音效设置按钮 PauseAudio（无内联滑条/无 PauseSound）；图鉴+操作说明一行；
 //    嵌套 AudioSettingsModal（标题/音效标签/滑条/返回，盖在暂停上、暂停保持 timeScale=0）；音频 35/0/恢复/重开读值/关闭/ESC；
@@ -761,7 +759,7 @@ var helpTabDesc = helpModalTf != null ? findText(helpModalTf, "Desc_8") : null;
 bool helpTabOk = helpTabLegend != null && helpTabLegend.text == "Tab" && helpTabDesc != null && helpTabDesc.text == "打开/关闭商店";
 bool helpContentOk = helpOpen && helpMissing.Length == 0 && helpBad.Length == 0 && !helpOverflow && helpClose != null && keyMissing.Length == 0 && noBoxShopInHelp && glyphOk
     && cellCount == 9 && descCount == 9 && legendCount == 9 && captionCount == 4 && maxDescLen <= 12 && minHelpFont >= 20f && minDescFont >= 20f && minLegendFont >= 20f && helpTabOk;
-lines.Add((helpContentOk ? "PASS" : "FAIL") + " 操作说明键位表：键帽 9(WASD/F/空格/C/ESC/Tab)+图标 3(鼠标/拖拽/滚轮) 格子=" + cellCount + "/9 短描述=" + descCount + " 最长=" + maxDescLen + " 字 标签=" + captionCount + " 最小字号=" + minLegendFont.ToString("F0") + "/" + minDescFont.ToString("F0") + " 无溢出=" + (!helpOverflow) + " 图标正确=" + glyphOk + " KeyTab→「" + (helpTabLegend != null ? helpTabLegend.text : "?") + "」/Desc_8=「" + (helpTabDesc != null ? helpTabDesc.text : "?") + "」 无开盒图标/旧项=" + (noBoxShopInHelp && helpBad.Length == 0) + " 缺关键词=" + (helpMissing.Length > 0 ? helpMissing : "无") + " 缺键帽=" + (keyMissing.Length > 0 ? keyMissing : "无"));
+lines.Add((helpContentOk ? "PASS" : "FAIL") + " 键位表：格子=" + cellCount + "/9 短描述=" + descCount + " 最长=" + maxDescLen + " 字 标签=" + captionCount + " 最小字号=" + minLegendFont.ToString("F0") + "/" + minDescFont.ToString("F0") + " 无溢出=" + (!helpOverflow) + " 图标正确=" + glyphOk + " KeyTab→「" + (helpTabLegend != null ? helpTabLegend.text : "?") + "」/Desc_8=「" + (helpTabDesc != null ? helpTabDesc.text : "?") + "」 无开盒图标/旧项=" + (noBoxShopInHelp && helpBad.Length == 0) + " 缺关键词=" + (helpMissing.Length > 0 ? helpMissing : "无") + " 缺键帽=" + (keyMissing.Length > 0 ? keyMissing : "无"));
 lines.Add(scanRounded(go.transform, "操作说明键位表"));
 // 面板尺寸变化：把 HelpCell_0（圆角面板 RoundedPanel）临时缩到 24px 高 → multiplier 自动变大、圆角=12；恢复后还原。
 var helpCellTf = helpModalTf != null ? findDeep(helpModalTf, "HelpCell_0") as UnityEngine.RectTransform : null;
@@ -797,7 +795,7 @@ lines.Add((helpLayerOk ? "PASS" : "FAIL") + " 操作说明层级：MenuRoot 下�
 var prLabel = btnLabel(pauseMenuTf, "Resume"); var pcLabel = btnLabel(pauseMenuTf, "PauseCollection"); var phLabel = btnLabel(pauseMenuTf, "PauseHelp"); var prsLabel = btnLabel(pauseMenuTf, "Restart"); var pqLabel = btnLabel(pauseMenuTf, "Quit");
 bool pauseFontOk = prLabel != null && prLabel.fontSizeMax >= 26f && pcLabel != null && pcLabel.fontSizeMax >= 22f && phLabel != null && phLabel.fontSizeMax >= 22f
     && prsLabel != null && prsLabel.fontSizeMax >= 24f && pqLabel != null && pqLabel.fontSizeMax >= 24f;
-lines.Add((pauseFontOk ? "PASS" : "FAIL") + " 暂停菜单字号：继续/图鉴/操作说明/重开/退出 ≥26/22/22/24/24（实测 " + (prLabel != null ? prLabel.fontSizeMax.ToString("F0") : "?") + "/" + (pcLabel != null ? pcLabel.fontSizeMax.ToString("F0") : "?") + "/" + (phLabel != null ? phLabel.fontSizeMax.ToString("F0") : "?") + "/" + (prsLabel != null ? prsLabel.fontSizeMax.ToString("F0") : "?") + "/" + (pqLabel != null ? pqLabel.fontSizeMax.ToString("F0") : "?") + "）");
+lines.Add((pauseFontOk ? "PASS" : "FAIL") + " 暂停字号 " + (prLabel != null ? prLabel.fontSizeMax.ToString("F0") : "?") + "/" + (pcLabel != null ? pcLabel.fontSizeMax.ToString("F0") : "?") + "/" + (phLabel != null ? phLabel.fontSizeMax.ToString("F0") : "?") + "/" + (prsLabel != null ? prsLabel.fontSizeMax.ToString("F0") : "?") + "/" + (pqLabel != null ? pqLabel.fontSizeMax.ToString("F0") : "?") + "）");
 var pcCountT = pauseCollection != null ? findText(pauseCollection.transform, "Count") : null;
 bool pauseNumOk = isBoldNum(pcCountT) && pcCountT != null && pcCountT.text.Contains("/") && isKuaiLe(pcLabel);
 lines.Add((pauseNumOk ? "PASS" : "FAIL") + " 暂停「图鉴」：中文快乐体 + 数量(" + (pcCountT != null ? pcCountT.text : "?") + ") Noto 粗体");
@@ -821,7 +819,7 @@ if (colModalTf != null)
     }
     bool colFontOk = colStatsT != null && colStatsT.fontSizeMax >= 16f && colRecT != null && colRecT.fontSizeMax >= 16f && colPillT != null && colPillT.fontSizeMax >= 15f
         && colTitleT != null && colTitleT.fontSizeMax >= 20f && colIndexT != null && colIndexT.fontSizeMax >= 14f;
-    lines.Add((colFontOk ? "PASS" : "FAIL") + " 图鉴字号：已收集/记录/星级药丸/名称/序号 ≥16/16/15/20/14（实测 " + (colStatsT != null ? colStatsT.fontSizeMax.ToString("F0") : "?") + "/" + (colRecT != null ? colRecT.fontSizeMax.ToString("F0") : "?") + "/" + (colPillT != null ? colPillT.fontSizeMax.ToString("F0") : "?") + "/" + (colTitleT != null ? colTitleT.fontSizeMax.ToString("F0") : "?") + "/" + (colIndexT != null ? colIndexT.fontSizeMax.ToString("F0") : "?") + "）");
+    lines.Add((colFontOk ? "PASS" : "FAIL") + " 图鉴字号 " + (colStatsT != null ? colStatsT.fontSizeMax.ToString("F0") : "?") + "/" + (colRecT != null ? colRecT.fontSizeMax.ToString("F0") : "?") + "/" + (colPillT != null ? colPillT.fontSizeMax.ToString("F0") : "?") + "/" + (colTitleT != null ? colTitleT.fontSizeMax.ToString("F0") : "?") + "/" + (colIndexT != null ? colIndexT.fontSizeMax.ToString("F0") : "?") + "）");
     bool colRecBold = false, colTitleKuai = false, colPillKuai = false; string colRecSample = "";
     foreach (var t in colModalTf.GetComponentsInChildren<UnityEngine.Transform>(true))
     {
@@ -831,7 +829,7 @@ if (colModalTf != null)
         colRecBold = isBoldNum(recT); colRecSample = recT.text; colTitleKuai = isKuaiLe(findText(t, "Title")); colPillKuai = isKuaiLe(findText(t, "Rarity")); break;
     }
     bool colNumOk = isBoldNum(colStatsT) && isBoldNum(colIndexT) && colRecBold && colTitleKuai && colPillKuai;
-    lines.Add((colNumOk ? "PASS" : "FAIL") + " 图鉴数字：已收集/序号/记录 Noto 粗体，名称/星级药丸仍快乐体（记录示例=" + colRecSample + "）");
+    lines.Add((colNumOk ? "PASS" : "FAIL") + " 图鉴数字（记录=" + colRecSample + "）");
 }
 UnityEngine.UI.Button colClose = null;
 if (colModalTf != null) foreach (var b in colModalTf.GetComponentsInChildren<UnityEngine.UI.Button>(true)) if (b.name == "Close") colClose = b;

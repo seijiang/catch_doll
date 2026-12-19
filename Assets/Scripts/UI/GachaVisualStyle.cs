@@ -28,7 +28,9 @@ namespace CatchDoll.UI
         public static readonly Color Sky = H("#A9E0FA");           // 天蓝
         public static readonly Color Cocoa = H("#4B3630");         // 可可深字
         public static readonly Color CocoaSoft = H("#7A5F56");     // 暖可可次要字（新奶油白 5.79:1 / 新浅粉 5.24:1）
-        public static readonly Color MaskWarm = H("#7A4E5A");    // 暖玫瑰可可遮罩（替代发黑的纯可可遮罩；背景仍可辨）
+        public static readonly Color MaskWarm = H("#7A4E5A");
+        public static readonly Color RareInk = H("#7B4FC7");     // 稀有娃娃计数（紫；奶油白 5.5:1）
+        public static readonly Color TreasureInk = H("#B87F10"); // 珍品娃娃计数（深金；奶油白 3.4:1，23 粗体大字 3:1）    // 暖玫瑰可可遮罩（替代发黑的纯可可遮罩；背景仍可辨）
         public static readonly Color CocoaWindow = H("#7A5666");   // 图窗（衬托图稿）
         public static readonly Color CocoaWindowDeep = H("#6A4757");
 
