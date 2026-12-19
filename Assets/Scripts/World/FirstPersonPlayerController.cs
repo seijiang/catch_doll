@@ -324,12 +324,13 @@ namespace CatchDoll.World
             float bobY = Mathf.Sin(_bobPhase * 2f) * bobAmplitude * _bobWeight;
             float bobX = Mathf.Cos(_bobPhase) * bobAmplitude * 0.55f * _bobWeight;
 
-            float roll = -_strafe * 0.9f * _bobWeight;
-            Quaternion targetRot = Quaternion.Euler(_pitch, 0f, roll);
+            // 移动时镜头不再做横移倾斜（roll）与侧向摆动：用户反馈往左走出现向左下的小旋转，难受。
+            // 只保留很轻的垂直步行起伏/呼吸；水平与滚转始终为 0，视角只由鼠标控制。
+            Quaternion targetRot = Quaternion.Euler(_pitch, 0f, 0f);
             playerCamera.transform.localRotation = Quaternion.Slerp(playerCamera.transform.localRotation, targetRot, k);
 
             // 相机呼吸/步行起伏：只叠视觉偏移，不改变 CharacterController 位置。
-            Vector3 camLocal = _cameraRestLocal + new Vector3(bobX * 0.55f, bobY + breathe - _interactBlend * 0.018f, 0f);
+            Vector3 camLocal = _cameraRestLocal + new Vector3(0f, bobY * 0.65f + breathe - _interactBlend * 0.018f, 0f);
             playerCamera.transform.localPosition = Vector3.Lerp(playerCamera.transform.localPosition, camLocal, k);
 
             // 第一人称手臂：走路反向轻摆 + 视角惯性 + 待机呼吸/腕部微摆 + 指姿（Rest/Ready/Grip/Press）+ 待机手指慢张合

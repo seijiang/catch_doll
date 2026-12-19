@@ -17,6 +17,8 @@ namespace CatchDoll.World
         public Transform laserRing;
         public LineRenderer laserBeam;
         public Material metalMaterial, darkMaterial, accentMaterial, tipMaterial;
+        [Tooltip("是否显示落点预览（环/中心点/刻度/竖直指引/禁夹 X）。默认关闭：用户反馈预览仍遮挡娃娃视野；如需恢复仅勾选此项即可，物理落点与判定不受影响。")]
+        public bool showAimPreview = false;
         public PhysicalClawRig PhysicalRig { get; private set; }
         public CraneState CurrentState { get; private set; } = CraneState.Idle;
         public string StatusHint { get; private set; } = "瞄准娃娃 · 空格下爪";
@@ -57,7 +59,7 @@ namespace CatchDoll.World
             _restY = GiantDollRoom.RailY - 3.0f;
             _clawY = _restY;
             EnsureRig(GetStats());
-            CreateAimRing();
+            if (showAimPreview) CreateAimRing();
             EnsureFeedbackFx();
         }
 
@@ -482,7 +484,8 @@ namespace CatchDoll.World
         /// </summary>
         private void UpdateAim()
         {
-            if (_aimRingOutline == null) return;
+            // 用户反馈：落点预览仍挡娃娃视野，已默认关闭（showAimPreview=false）；恢复时仅勾选开关即可。
+            if (!showAimPreview || _aimRingOutline == null) return;
             bool show = CurrentState == CraneState.Idle && !_inputLocked;
             SetAimVisible(show);
             if (!show) return;
