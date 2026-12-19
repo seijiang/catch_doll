@@ -179,13 +179,48 @@ namespace CatchDoll.UI
             colors.disabledColor = new Color(0.84f, 0.82f, 0.82f, 0.62f);
             colors.fadeDuration = 0.08f;
             button.colors = colors;
+            // 糖果质感：按钮面加顶部柔光（糖果高光）+ 底部暖影（糖果底影），非射线、不改布局；Label 画在其上。
+            float glossAlpha = primary ? 0.40f : 0.58f, shadeAlpha = primary ? 0.34f : 0.24f;
+            var btnGloss = ArtLayer(image.transform, "BtnGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, glossAlpha), 0.012f, 0.46f, 0.988f, 0.985f);
+            var btnShade = ArtLayer(image.transform, "BtnShade", GachaVisualStyle.ShadeBand, new Color(0.32f, 0.17f, 0.14f, shadeAlpha), 0.012f, 0.015f, 0.988f, 0.46f);
             if (!string.IsNullOrEmpty(label))
             {
                 var text = Text(image.transform, "Label", label, size, primary ? CreamWhite : Cocoa, TextAlignmentOptions.Center, display && size >= 15f, false);
                 Stretch(text.rectTransform, 12, 5, 12, 5);
             }
-            image.gameObject.AddComponent<CandyButtonFx>();
+            var fx = image.gameObject.AddComponent<CandyButtonFx>();
+            fx.gloss = btnGloss; fx.shade = btnShade; fx.baseGlossAlpha = glossAlpha; fx.baseShadeAlpha = shadeAlpha;
             return button;
+        }
+
+        /// <summary>装饰性美术层（Simple 精灵 + 纯色/透明度，不接射线、不参与圆角扫描；用于高光/底影/斜光/星芒等）。</summary>
+        public static Image ArtLayer(Transform parent, string name, Sprite sprite, Color color, float x0, float y0, float x1, float y1)
+        {
+            var rt = Node(parent, name);
+            var image = rt.gameObject.AddComponent<Image>();
+            image.sprite = sprite; image.type = Image.Type.Simple; image.color = color; image.raycastTarget = false;
+            Place(rt, x0, y0, x1, y1);
+            return image;
+        }
+
+        /// <summary>糖果高光带（上亮下透）：压在卡片/面板/按钮面上做光泽。</summary>
+        public static Image Gloss(Transform parent, string name, float x0, float y0, float x1, float y1, float alpha = 0.6f)
+        {
+            return ArtLayer(parent, name, GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, alpha), x0, y0, x1, y1);
+        }
+
+        /// <summary>糖果底影带（上透下暖）：压在卡片/面板/按钮面底部做体积感。</summary>
+        public static Image Shade(Transform parent, string name, float x0, float y0, float x1, float y1, float alpha = 0.32f)
+        {
+            return ArtLayer(parent, name, GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, alpha), x0, y0, x1, y1);
+        }
+
+        /// <summary>四角星点缀（非射线、保比例）。</summary>
+        public static Image Star(Transform parent, string name, float x0, float y0, float x1, float y1, Color color)
+        {
+            var image = ArtLayer(parent, name, GachaVisualStyle.Star, color, x0, y0, x1, y1);
+            image.preserveAspect = true;
+            return image;
         }
 
         public static void Stretch(RectTransform rt, float left = 0, float bottom = 0, float right = 0, float top = 0)

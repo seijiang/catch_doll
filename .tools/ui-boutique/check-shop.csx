@@ -58,6 +58,8 @@ System.Func<string, TMPro.TMP_Text> labelOf = id => { var b = buyOf(id); return 
 System.Func<string, TMPro.TMP_Text> priceOf = id => { var b = buyOf(id); return b != null ? findText(b.transform, "Price") : null; };
 System.Func<string, TMPro.TMP_Text> tagOf = id => { var c = findDeep(shopContent, id); return c != null ? findText(c, "Tag") : null; };
 System.Func<string, TMPro.TMP_Text> effectOf = id => { var c = findDeep(shopContent, id); return c != null ? findText(c, "Effect") : null; };
+// 教学高亮后的效果文案：当前值 + 深草莓红(<color=#Strawberry>)的「→ 下一级」；满级无箭头（与 HUD.RefreshShopContentInPlace 同构）。
+System.Func<CatchDoll.Data.UpgradeDef, int, string> effHtml = (d, lv) => d.effectText(lv) + " <color=#" + UnityEngine.ColorUtility.ToHtmlStringRGB(CatchDoll.UI.GalleryUI.Strawberry) + ">→ " + d.nextEffectText(lv) + "</color>";
 System.Func<string, bool> enabledOf = id => { var b = buyOf(id); return b != null && b.interactable; };
 System.Func<System.Collections.Generic.Dictionary<string, int>> snap = () =>
 {
@@ -140,11 +142,11 @@ bool same2 = sameSnap(snap2a, snap2b);
 var clawDef = upDef("clawSize");
 bool oneUpOk = store.GetUpgradeLevel("clawSize") == 1 && store.State.money == 1000
     && tagOf("Upgrade_clawSize").text == "等级 01 / 12"
-    && effectOf("Upgrade_clawSize").text == clawDef.effectText(1) + " → " + clawDef.nextEffectText(1)
+    && effectOf("Upgrade_clawSize").text == effHtml(clawDef, 1)
     && priceOf("Upgrade_clawSize").text == CatchDoll.Data.CollectibleDatabase.FormatMoney(clawDef.GetCost(1), true)
     && labelOf("Upgrade_clawSize").text == "升级" && !enabledOf("Upgrade_clawSize")
     && balanceT != null && balanceT.text == CatchDoll.Data.CollectibleDatabase.FormatMoney(1000)
-    && tagOf("Upgrade_valueMult").text == "等级 00 / 15" && effectOf("Upgrade_valueMult").text == upDef("valueMult").effectText(0) + " → " + upDef("valueMult").nextEffectText(0)
+    && tagOf("Upgrade_valueMult").text == "等级 00 / 15" && effectOf("Upgrade_valueMult").text == effHtml(upDef("valueMult"), 0)
     && priceOf("Upgrade_valueMult").text == CatchDoll.Data.CollectibleDatabase.FormatMoney(upDef("valueMult").GetCost(0), true)
     && !enabledOf("Upgrade_valueMult") && !enabledOf("Upgrade_critSell") && !enabledOf("Consumable_fever_charm") && !enabledOf("Consumable_gold_bless");
 lines.Add((same2 && oneUpOk ? "PASS" : "FAIL") + " 商店升级原地更新（clawSize 4000）：所有行/按钮/价格/Label/Tag 实例与子物体数/层级不变（无重建=不闪）；clawSize→等级01/12、效果 lv1→lv2、价格「" + (priceOf("Upgrade_clawSize") != null ? priceOf("Upgrade_clawSize").text : "?") + "」、余额「" + (balanceT != null ? balanceT.text : "?") + "」、同实例变禁用；其他行文本/价格不变、原禁用同实例禁用" + snapDiff(snap2a, snap2b));
@@ -176,7 +178,7 @@ bool nPills = nFrameImg != null && nFrameImg.sprite == CatchDoll.UI.GachaVisualS
 bool nColors = nFrameImg != null && nFrameImg.color.r < 0.35f && nFrameImg.color.g < 0.32f && nFrameImg.color.b < 0.32f && nFrameImg.color.a > 0.9f
     && nBodyImg != null && nBodyImg.color.r > 0.9f && nBodyImg.color.g > 0.9f && nBodyImg.color.b > 0.85f && nBodyImg.color.a > 0.9f
     && nShadowImg != null && nShadowImg.color.r < 0.35f && nShadowImg.color.g < 0.32f && nShadowImg.color.b < 0.32f && nShadowImg.color.a >= 0.24f && nShadowImg.color.a <= 0.32f
-    && nAccentImg != null && nAccentImg.color.r > 0.8f && nAccentImg.color.g < 0.5f && nAccentImg.color.b < 0.55f;
+    && nAccentImg != null && nAccentImg.color.r > 0.7f && nAccentImg.color.g < 0.35f && nAccentImg.color.b < 0.40f && nAccentImg.color == CatchDoll.UI.GalleryUI.Strawberry;
 bool nGeo = false; string nGeoDetail = "";
 if (noticeRt != null && nShadow != null && nFrame != null && nBody != null && nAccent != null && nMsg != null)
 {
@@ -245,9 +247,9 @@ bool same4 = sameSnap(snap4a, snap4b);
 var vDef = upDef("valueMult"); var lDef = upDef("luck");
 long expectMoney7 = 10_000_000L - clawDef.GetCost(1) - vDef.GetCost(0) - lDef.GetCost(0);
 bool multiOk = store.GetUpgradeLevel("clawSize") == 2 && store.GetUpgradeLevel("valueMult") == 1 && store.GetUpgradeLevel("luck") == 1 && store.State.money == expectMoney7
-    && tagOf("Upgrade_clawSize").text == "等级 02 / 12" && effectOf("Upgrade_clawSize").text == clawDef.effectText(2) + " → " + clawDef.nextEffectText(2) && priceOf("Upgrade_clawSize").text == CatchDoll.Data.CollectibleDatabase.FormatMoney(clawDef.GetCost(2), true)
-    && tagOf("Upgrade_valueMult").text == "等级 01 / 15" && effectOf("Upgrade_valueMult").text == vDef.effectText(1) + " → " + vDef.nextEffectText(1) && priceOf("Upgrade_valueMult").text == CatchDoll.Data.CollectibleDatabase.FormatMoney(vDef.GetCost(1), true)
-    && tagOf("Upgrade_luck").text == "等级 01 / 12" && effectOf("Upgrade_luck").text == lDef.effectText(1) + " → " + lDef.nextEffectText(1) && priceOf("Upgrade_luck").text == CatchDoll.Data.CollectibleDatabase.FormatMoney(lDef.GetCost(1), true)
+    && tagOf("Upgrade_clawSize").text == "等级 02 / 12" && effectOf("Upgrade_clawSize").text == effHtml(clawDef, 2) && priceOf("Upgrade_clawSize").text == CatchDoll.Data.CollectibleDatabase.FormatMoney(clawDef.GetCost(2), true)
+    && tagOf("Upgrade_valueMult").text == "等级 01 / 15" && effectOf("Upgrade_valueMult").text == effHtml(vDef, 1) && priceOf("Upgrade_valueMult").text == CatchDoll.Data.CollectibleDatabase.FormatMoney(vDef.GetCost(1), true)
+    && tagOf("Upgrade_luck").text == "等级 01 / 12" && effectOf("Upgrade_luck").text == effHtml(lDef, 1) && priceOf("Upgrade_luck").text == CatchDoll.Data.CollectibleDatabase.FormatMoney(lDef.GetCost(1), true)
     && tagOf("Upgrade_clawGrip").text == "等级 00 / 12" && priceOf("Upgrade_clawGrip").text == CatchDoll.Data.CollectibleDatabase.FormatMoney(upDef("clawGrip").GetCost(0), true)
     && labelOf("Upgrade_clawSize").text == "升级" && labelOf("Upgrade_valueMult").text == "升级" && labelOf("Upgrade_luck").text == "升级"
     && balanceT.text == CatchDoll.Data.CollectibleDatabase.FormatMoney(expectMoney7) && enabledOf("Upgrade_clawGrip") && enabledOf("Upgrade_critSell");

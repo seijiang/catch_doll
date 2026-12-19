@@ -16,8 +16,8 @@ namespace CatchDoll.UI
         public static readonly Color PinkSoft = H("#FFE9E6");      // 浅粉底
         public static readonly Color PinkMid = H("#FFD7D4");       // 浅粉中（描边/轨道）
         public static readonly Color Line = H("#F2DAD4");          // 浅粉线
-        public static readonly Color Strawberry = H("#F25D6E");    // 草莓红（主按钮/强调）
-        public static readonly Color StrawberryDeep = H("#C43A50");// 深草莓（文字/警示）
+        public static readonly Color Strawberry = H("#BE3248");    // 深草莓红（主按钮/强调；与奶油白字对比 5.49:1，叠加高光后仍 ≥4.5）
+        public static readonly Color StrawberryDeep = H("#9E2539");// 深草莓（文字/警示；奶油白 6.6:1 / 浅粉 5.0:1）
         public static readonly Color StrawberryLight = H("#FF8FA0");// 浅草莓（光晕/高光）
         public static readonly Color StrawberryPale = H("#FFD3D8"); // 浅草莓柔光（背景块）
         public static readonly Color Peach = H("#FFB48A");         // 蜜桃
@@ -27,7 +27,7 @@ namespace CatchDoll.UI
         public static readonly Color Mint = H("#86DCC8");          // 薄荷
         public static readonly Color Sky = H("#9AD8F5");           // 天蓝
         public static readonly Color Cocoa = H("#4B3630");         // 可可深字
-        public static readonly Color CocoaSoft = H("#8C7169");     // 可可次要字
+        public static readonly Color CocoaSoft = H("#6F5750");     // 可可次要字（奶油白 6.51:1 / 浅粉 5.72:1）
         public static readonly Color CocoaWindow = H("#6B4A58");   // 图窗（衬托图稿）
         public static readonly Color CocoaWindowDeep = H("#5B3D4A");
 
@@ -53,17 +53,19 @@ namespace CatchDoll.UI
 
         private static Sprite _roundedPanel, _pill, _keycap, _capsule, _circle, _disc, _ring, _innerGlow, _frame, _shadow;
         private static Sprite _star, _petal, _heart, _beam, _boxIcon, _shopIcon, _strawberryIcon, _mouseIcon, _dragIcon, _wheelIcon, _keyIcon;
+        private static Sprite _glossBand, _shadeBand, _sheen, _rays, _streak, _coin, _paper, _vignette;
+        private static readonly Sprite[] _giftBoxes = new Sprite[4];
         private static readonly Sprite[] _cardGradients = new Sprite[4];
         private static readonly Sprite[] _sealedGradients = new Sprite[4];
 
         // 星级色：3★ 薄荷 / 4★ 葡萄紫 / 5★ 奶黄金 / 6★ 草莓红。
         private static readonly Color[] StarColors =
         {
-            H("#6CC5B4"), H("#9B8CE0"), H("#F2B33D"), H("#F25D6E")
+            H("#6CC5B4"), H("#9B8CE0"), H("#F2B33D"), H("#E0455B")
         };
         private static readonly Color[] StarTextColors =
         {
-            H("#1E8F7D"), H("#6A55BD"), H("#B57A12"), H("#C92F48")
+            H("#0E6F60"), H("#523CA8"), H("#8A5C08"), H("#A3203A")
         };
         private static readonly Color[] StarSoftColors =
         {
@@ -106,6 +108,24 @@ namespace CatchDoll.UI
         public static Sprite DragIcon { get { if (_dragIcon == null) _dragIcon = CreateDragIcon(); return _dragIcon; } }
         /// <summary>操作说明「滚轮」图标（奶油/蜜桃键帽底 + 可可描边 + 草莓滚轮/上下箭头，96×96）。</summary>
         public static Sprite WheelIcon { get { if (_wheelIcon == null) _wheelIcon = CreateWheelIcon(); return _wheelIcon; } }
+        /// <summary>糖果高光（上亮下透的柔和光带，Simple 拉伸；配合 Image.color 的 alpha 控制强度）。</summary>
+        public static Sprite GlossBand { get { if (_glossBand == null) _glossBand = CreateGlossBand(); return _glossBand; } }
+        /// <summary>糖果底影（上透下暗的柔和阴影带，Simple 拉伸；深色由 Image.color 给出）。</summary>
+        public static Sprite ShadeBand { get { if (_shadeBand == null) _shadeBand = CreateShadeBand(); return _shadeBand; } }
+        /// <summary>糖霜斜光（柔和斜向光带，用于卡片/面板的扫光与反光）。</summary>
+        public static Sprite Sheen { get { if (_sheen == null) _sheen = CreateSheen(); return _sheen; } }
+        /// <summary>星芒射线（256×256 径向光芒，白色可染色；用于爆娃/出货/光柱的放射光）。</summary>
+        public static Sprite Rays { get { if (_rays == null) _rays = CreateRays(); return _rays; } }
+        /// <summary>流光（细长流线，白色可染色；速度线/星屑拖尾）。</summary>
+        public static Sprite Streak { get { if (_streak == null) _streak = CreateStreak(); return _streak; } }
+        /// <summary>金币（64×64 奶黄金币：金边 + 渐变面 + 浮雕四角星，用于结算/出货粒子）。</summary>
+        public static Sprite Coin { get { if (_coin == null) _coin = CreateCoin(); return _coin; } }
+        /// <summary>纸纹（128×128 暖奶油纤维/颗粒，低 alpha 叠加；用于卡纸/面板的纸感）。</summary>
+        public static Sprite Paper { get { if (_paper == null) _paper = CreatePaper(); return _paper; } }
+        /// <summary>暗角（256×256 径向，中心透明→边缘不透明可染色；用于开始页/弹层/提示的聚光与压边）。</summary>
+        public static Sprite Vignette { get { if (_vignette == null) _vignette = CreateVignette(); return _vignette; } }
+        /// <summary>四档奶油草莓盲盒礼盒（按最高星级：3★ 薄荷 / 4★ 葡萄紫 / 5★ 奶黄金 / 6★ 草莓红缎带），用于拆封页与票面。</summary>
+        public static Sprite GiftBox(RarityTier rarity) { int i = Mathf.Clamp((int)rarity - 3, 0, 3); if (_giftBoxes[i] == null) _giftBoxes[i] = CreateGiftBox(i); return _giftBoxes[i]; }
 
         /// <summary>星级主色：3★ 薄荷、4★ 葡萄紫、5★ 奶黄金、6★ 草莓红。</summary>
         public static Color Accent(RarityTier rarity)
@@ -765,6 +785,220 @@ namespace CatchDoll.UI
                 pixels[y * w + x] = PackColor(dst);
             }
             return Finish(pixels, w, h, "滚轮图标", Vector4.zero);
+        }
+
+        /// <summary>上亮下透柔和光带：顶部强、向下淡出，左右边缘柔化（避免生硬矩形边）。</summary>
+        private static Sprite CreateGlossBand()
+        {
+            const int w = 64, h = 32;
+            var pixels = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
+                float vert = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((v - 0.30f) / 0.55f));
+                float hz = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Min(u, 1f - u) / 0.20f));
+                pixels[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(vert * hz) * 255f));
+            }
+            return Finish(pixels, w, h, "糖果高光", Vector4.zero);
+        }
+        private static Sprite CreateShadeBand()
+        {
+            const int w = 64, h = 32;
+            var pixels = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
+                float vert = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((v - 0.06f) / 0.62f));
+                float hz = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Min(u, 1f - u) / 0.16f));
+                pixels[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(vert * hz) * 255f));
+            }
+            return Finish(pixels, w, h, "糖果底影", Vector4.zero);
+        }
+        private static Sprite CreateSheen()
+        {
+            const int w = 128, h = 128;
+            var pixels = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
+                float c = u + (v - 0.5f) * 0.55f;
+                float band = Mathf.Exp(-Mathf.Pow((c - 0.5f) / 0.17f, 2f));
+                float edge = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Min(v, 1f - v) / 0.22f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Min(u, 1f - u) / 0.10f));
+                pixels[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(band * edge) * 255f));
+            }
+            return Finish(pixels, w, h, "糖霜斜光", Vector4.zero);
+        }
+        private static Sprite CreateRays()
+        {
+            const int w = 512, h = 512;
+            var pixels = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float dx = ((x + 0.5f) / w - 0.5f) * 2f, dy = ((y + 0.5f) / h - 0.5f) * 2f;
+                float r = Mathf.Sqrt(dx * dx + dy * dy);
+                float ang = Mathf.Atan2(dy, dx);
+                float rayA = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(ang * 7f + 0.6f)), 5f);
+                float rayB = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(ang * 11f + 1.7f)), 9f) * 0.6f;
+                float ray = Mathf.Max(rayA, rayB);
+                float radial = Mathf.SmoothStep(0f, 0.10f, r) * (1f - Mathf.SmoothStep(0.62f, 1f, r));
+                float core = Mathf.Exp(-Mathf.Pow(r / 0.17f, 2f)) * 0.8f;
+                pixels[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(radial * ray + core) * 255f));
+            }
+            return Finish(pixels, w, h, "星芒射线", Vector4.zero);
+        }
+        private static Sprite CreateStreak()
+        {
+            const int w = 64, h = 16;
+            var pixels = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
+                float a = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(u * Mathf.PI)), 1.4f) * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(v * Mathf.PI)), 2.2f);
+                pixels[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
+            }
+            return Finish(pixels, w, h, "流光", Vector4.zero);
+        }
+        private static Sprite CreateCoin()
+        {
+            // 128×128（64 设计坐标 ×2 超采样，结算/飞行金币放大仍清晰）。
+            const int w = 128, h = 128;
+            var pixels = new Color32[w * h];
+            Color rim = H("#E8A22C"), gold = H("#FFD35A"), light = H("#FFE98F"), deep = H("#F2B33D"), cream = H("#FFF8E6"), shine = H("#FFFFFF");
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float px = (x + 0.5f) * 0.5f, py = (y + 0.5f) * 0.5f;
+                Color dst = new Color(0f, 0f, 0f, 0f);
+                Over(ref dst, rim, 0.5f - CircleSd(px, py, 32f, 32f, 29.5f));
+                Over(ref dst, gold, 0.5f - CircleSd(px, py, 32f, 32f, 26.5f));
+                Over(ref dst, Color.Lerp(deep, light, Mathf.InverseLerp(12f, 54f, py)), 0.5f - CircleSd(px, py, 32f, 32f, 23.0f));
+                Over(ref dst, deep, Mathf.Clamp01(1f - Mathf.Abs(CircleSd(px, py, 32f, 32f, 18.5f) + 1.0f)) * 0.85f);
+                Over(ref dst, gold, 0.5f - CircleSd(px, py, 32f, 32f, 17.4f));
+                // 浮雕四角星。
+                float dx = Mathf.Abs(px - 32f), dy = Mathf.Abs(py - 33f);
+                float d = Mathf.Min(dx * 2.3f + dy, dy * 2.3f + dx);
+                Over(ref dst, cream, Mathf.Clamp01(0.5f + 10.5f - d));
+                float dx2 = Mathf.Abs(px - 32f), dy2 = Mathf.Abs(py - 32.4f);
+                float d2 = Mathf.Min(dx2 * 2.3f + dy2, dy2 * 2.3f + dx2);
+                Over(ref dst, deep, Mathf.Clamp01(0.5f + 4.2f - d2) * 0.55f);
+                // 左上弧形高光。
+                Over(ref dst, shine, Mathf.Clamp01(1f - Mathf.Abs(CircleSd(px, py, 32f, 32f, 22.5f)) / 2.4f) * Mathf.Clamp01((py - 34f) / 8f) * Mathf.Clamp01((px - 22f) / 12f) * 0.55f);
+                pixels[y * w + x] = PackColor(dst);
+            }
+            return Finish(pixels, w, h, "金币", Vector4.zero);
+        }
+
+        private static float Noise01(float x, float y)
+        {
+            float h = Mathf.Sin(x * 127.1f + y * 311.7f) * 43758.5453f;
+            return h - Mathf.Floor(h);
+        }
+
+        /// <summary>程序化纸纹：暖奶油底 + 双频颗粒 + 横向纤维（alpha 0.05–0.27，叠加在卡纸/面板上做纸感）。</summary>
+        private static Sprite CreatePaper()
+        {
+            const int w = 128, h = 128;
+            var pixels = new Color32[w * h];
+            Color warm = H("#FFF2E2");
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
+                float n1 = Noise01(u * 7.3f, v * 7.9f), n2 = Noise01(u * 21.1f + 3.7f, v * 17.3f + 8.1f);
+                float grain = 0.55f * n1 + 0.45f * n2;
+                float fiber = Mathf.Pow(Mathf.Abs(Mathf.Sin((v * 6.0f + u * 1.2f) * Mathf.PI)), 10f) * 0.35f;
+                Color c = warm; c.a = Mathf.Clamp01(0.05f + 0.16f * grain + 0.06f * fiber);
+                pixels[y * w + x] = PackColor(c);
+            }
+            return Finish(pixels, w, h, "纸纹", Vector4.zero);
+        }
+
+        /// <summary>程序化暗角：中心透明→边缘 0.85 alpha，四角最重（用于压边/聚光）。</summary>
+        private static Sprite CreateVignette()
+        {
+            const int w = 256, h = 256;
+            var pixels = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float dx = ((x + 0.5f) / w - 0.5f) * 2f, dy = ((y + 0.5f) / h - 0.5f) * 2f;
+                float r = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = Mathf.SmoothStep(0.48f, 1.05f, r) * 0.85f + Mathf.SmoothStep(0.88f, 1.36f, r) * 0.15f;
+                pixels[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
+            }
+            return Finish(pixels, w, h, "暗角", Vector4.zero);
+        }
+
+        /// <summary>程序化盲盒礼盒：奶油盒身 + 星级缎带/蝴蝶结 + 草莓心形封印 + 星光高光（400×400 超采样，四档配色）。</summary>
+        private static Sprite CreateGiftBox(int index)
+        {
+            // 400×400（200 设计坐标 ×2 超采样，放大到拆封页 ~730px 仍保持柔和边缘）。
+            const int w = 400, h = 400;
+            Color[] ribbonCols = { H("#5FCDB9"), H("#9B8CE0"), H("#F2B33D"), H("#E0455B") };
+            Color[] ribbonDeep = { H("#2F9E8A"), H("#6C5BC2"), H("#C98E14"), H("#B22C42") };
+            Color ribbon = ribbonCols[Mathf.Clamp(index, 0, 3)], ribbonDark = ribbonDeep[Mathf.Clamp(index, 0, 3)];
+            Color outline = H("#7A5A54"), bodyTop = H("#FFFDF8"), bodyBottom = H("#FFE9D8"), lidTop = H("#FFFFFF"), lidBottom = H("#FFF0E2");
+            Color shade = H("#F4C9B4"), cream = H("#FFF7EE"), butter = H("#FFE08A"), berry = H("#E0455B");
+            var pixels = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float px = (x + 0.5f) * 0.5f, py = (y + 0.5f) * 0.5f;
+                Color dst = new Color(0f, 0f, 0f, 0f);
+                float bodySd = RoundedSd(px, py, 100f, 80f, 60f, 45f, 12f);
+                float lidSd = RoundedSd(px, py, 100f, 126f, 69f, 15f, 9f);
+                // 盒身：阴影→描边→渐变填充→底部内阴影。
+                Over(ref dst, outline, 0.5f - RoundedSd(px, py, 100f, 78f, 62f, 47f, 13f));
+                float bodyT = Mathf.InverseLerp(35f, 125f, py);
+                Over(ref dst, Color.Lerp(bodyBottom, bodyTop, bodyT), 0.5f - RoundedSd(px, py, 100f, 80f, 60f, 45f, 12f));
+                Over(ref dst, shade, Mathf.Clamp01(1f - Mathf.Abs(bodySd + 1.5f) / 3.2f) * Mathf.Clamp01((py - 44f) / 14f) * 0.35f);
+                // 盒身缎带（竖带 + 横带，带高光/深边）。
+                float inBody = Mathf.Clamp01(0.5f - bodySd);
+                Over(ref dst, ribbonDark, inBody * Mathf.Clamp01(15.5f - Mathf.Abs(px - 100f)));
+                Over(ref dst, ribbon, inBody * Mathf.Clamp01(12.5f - Mathf.Abs(px - 100f)));
+                Over(ref dst, ribbonDark, inBody * Mathf.Clamp01(15.5f - Mathf.Abs(py - 88f)));
+                Over(ref dst, ribbon, inBody * Mathf.Clamp01(12.5f - Mathf.Abs(py - 88f)));
+                Over(ref dst, Color.Lerp(ribbon, cream, 0.55f), inBody * Mathf.Clamp01(2.6f - Mathf.Abs(px - 96f)) * Mathf.Clamp01(py - 40f) * Mathf.Clamp01(120f - py) * 0.55f);
+                // 盒盖：描边 + 渐变 + 下沿阴影 + 缎带。
+                Over(ref dst, outline, 0.5f - RoundedSd(px, py, 100f, 125f, 71f, 17f, 10f));
+                float lidT = Mathf.InverseLerp(110f, 142f, py);
+                Over(ref dst, Color.Lerp(lidBottom, lidTop, lidT), 0.5f - RoundedSd(px, py, 100f, 126f, 69f, 15f, 9f));
+                float inLid = Mathf.Clamp01(0.5f - lidSd);
+                Over(ref dst, ribbonDark, inLid * Mathf.Clamp01(15.5f - Mathf.Abs(px - 100f)));
+                Over(ref dst, ribbon, inLid * Mathf.Clamp01(12.5f - Mathf.Abs(px - 100f)));
+                Over(ref dst, ribbonDark, inLid * Mathf.Clamp01(1.8f - Mathf.Abs(py - 112.5f)) * 0.55f);
+                Over(ref dst, Color.Lerp(ribbon, cream, 0.6f), inLid * Mathf.Clamp01(2.4f - Mathf.Abs(px - 95.5f)) * Mathf.Clamp01(py - 118f) * 0.6f);
+                // 蝴蝶结：左右环 + 结心 + 飘带。
+                float loopL = 1f - Mathf.Sqrt((px - 77f) * (px - 77f) / 676f + (py - 152f) * (py - 152f) / 256f);
+                float loopR = 1f - Mathf.Sqrt((px - 123f) * (px - 123f) / 676f + (py - 152f) * (py - 152f) / 256f);
+                Over(ref dst, outline, Mathf.Clamp01((loopL + 0.075f) * 30f));
+                Over(ref dst, ribbon, Mathf.Clamp01((loopL + 0.02f) * 30f));
+                Over(ref dst, outline, Mathf.Clamp01((loopR + 0.075f) * 30f));
+                Over(ref dst, ribbon, Mathf.Clamp01((loopR + 0.02f) * 30f));
+                Over(ref dst, Color.Lerp(ribbon, cream, 0.55f), Mathf.Clamp01((loopL + 0.02f) * 30f) * Mathf.Clamp01((py - 156f) / 6f) * 0.6f + Mathf.Clamp01((loopR + 0.02f) * 30f) * Mathf.Clamp01((py - 156f) / 6f) * 0.6f);
+                Over(ref dst, outline, 0.5f - CircleSd(px, py, 100f, 150f, 12.5f));
+                Over(ref dst, ribbon, 0.5f - CircleSd(px, py, 100f, 150f, 10f));
+                Over(ref dst, Color.Lerp(ribbon, cream, 0.55f), 0.5f - CircleSd(px, py, 97f, 153f, 3.2f));
+                // 草莓心形封印（奶油描边 + 草莓红心）。
+                float heartCov = HeartCov(px, py, 100f, 92f, 11.5f, 11f);
+                Over(ref dst, cream, Mathf.Clamp01(HeartCov(px, py, 100f, 92f, 13.5f, 13f) * 2.4f));
+                Over(ref dst, berry, heartCov);
+                Over(ref dst, Color.Lerp(berry, cream, 0.6f), heartCov * Mathf.Clamp01(1f - Mathf.Abs(px - 97f) / 3.5f) * Mathf.Clamp01((py - 95f) / 5f) * 0.65f);
+                // 星光：左上大星 + 右上/左下小星。
+                float d1 = Mathf.Min(Mathf.Abs(px - 45f) * 2.2f + Mathf.Abs(py - 162f), Mathf.Abs(py - 162f) * 2.2f + Mathf.Abs(px - 45f));
+                Over(ref dst, cream, Mathf.Clamp01(0.5f + 9.5f - d1));
+                float d2 = Mathf.Min(Mathf.Abs(px - 158f) * 2.2f + Mathf.Abs(py - 168f), Mathf.Abs(py - 168f) * 2.2f + Mathf.Abs(px - 158f));
+                Over(ref dst, butter, Mathf.Clamp01(0.5f + 6.5f - d2));
+                float d3 = Mathf.Min(Mathf.Abs(px - 163f) * 2.2f + Mathf.Abs(py - 56f), Mathf.Abs(py - 56f) * 2.2f + Mathf.Abs(px - 163f));
+                Over(ref dst, cream, Mathf.Clamp01(0.5f + 5.5f - d3));
+                pixels[y * w + x] = PackColor(dst);
+            }
+            return Finish(pixels, w, h, "盲盒礼盒", Vector4.zero);
         }
 
         private static Sprite Finish(Color32[] pixels, int w, int h, string label, Vector4 border)

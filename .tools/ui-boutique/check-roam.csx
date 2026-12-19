@@ -114,7 +114,7 @@ var roamOneCg = openOne != null ? openOne.GetComponent<UnityEngine.CanvasGroup>(
 var roamTenCg = openTen != null ? openTen.GetComponent<UnityEngine.CanvasGroup>() : null;
 var roamAllCg = openHundred != null ? openHundred.GetComponent<UnityEngine.CanvasGroup>() : null;
 bool roamStateOk = openOne != null && openTen != null && openHundred != null && openOne.interactable && openHundred.interactable && !openTen.interactable
-    && roamOneCg != null && roamOneCg.alpha > 0.98f && roamAllCg != null && roamAllCg.alpha > 0.98f && roamTenCg != null && roamTenCg.alpha >= 0.42f && roamTenCg.alpha <= 0.5f
+    && roamOneCg != null && roamOneCg.alpha > 0.98f && roamAllCg != null && roamAllCg.alpha > 0.98f && roamTenCg != null && roamTenCg.alpha >= 0.66f && roamTenCg.alpha <= 0.82f
     && stashBeforeRoamAll < 10;
 lines.Add((roamStateOk ? "PASS" : "FAIL") + " 自由区开盒按钮：待开启=" + stashBeforeRoamAll + " → 十连禁用变暗(α=" + (roamTenCg != null ? roamTenCg.alpha.ToString("F2") : "?") + ")、单抽/全开可用（抓取区/自由区一致）");
 if (openHundred != null && openHundred.interactable) openHundred.onClick.Invoke();

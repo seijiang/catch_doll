@@ -4,7 +4,7 @@
 // 覆盖：开始页无操作提示/品牌+tagline/三按钮；设置菜单=操作说明/音效设置/关闭（无内联滑条）；设置→操作说明→关闭/ESC 回设置；
 //       ESC 链 Audio→Help→Settings→开始；设置→音效设置（标题/仅3文本/滑条样式/35/0/恢复/重开读值/关闭返回/ESC 回设置）；
 //       与暂停入口共用引擎；开始游戏进入并恢复 timeScale；
-//       开盒按钮：OpenOne/OpenTen/OpenHundred=单抽/十连/全开；空仓全禁用+变暗(CanvasGroup α≈0.45)；pending=1/9 十连暗、单抽/全开亮；pending=10 十连恢复；
+//       开盒按钮：OpenOne/OpenTen/OpenHundred=单抽/十连/全开；空仓全禁用+变暗(CanvasGroup α≈0.74)；pending=1/9 十连暗、单抽/全开亮；pending=10 十连恢复；
 //       暂停/大门序列全禁用+变暗→恢复；单抽开 1；全开一次开完 9/2/140 张（_mode=实际全部数、再拆/收钱正确、140>100 滚动/诊断/末张可见）。
 var go = UnityEngine.GameObject.Find("UI最终验收");
 if (go == null) return "先运行 ui-boutique/setup-100.csx";
@@ -327,7 +327,7 @@ bool sharedPauseBack = audioTf != null && !audioTf.gameObject.activeInHierarchy 
 hud.ResumeGame(); UnityEngine.Canvas.ForceUpdateCanvases();
 lines.Add((sharedOk && sharedPauseBack && !hud.IsPaused && UnityEngine.Time.timeScale > 0f ? "PASS" : "FAIL") + " 两入口共用引擎：开始页设 35 → 暂停→音效设置读 35（实测 " + sharedVal + "、回暂停 timeScale=0）→ 恢复原值并继续游戏（paused=" + hud.IsPaused + " timeScale=" + UnityEngine.Time.timeScale + "）");
 
-// G) 开盒按钮：单抽/十连/全开（节点名 OpenOne/OpenTen/OpenHundred）；十连 pending<10 禁用+变暗(CanvasGroup α≈0.45)；
+// G) 开盒按钮：单抽/十连/全开（节点名 OpenOne/OpenTen/OpenHundred）；十连 pending<10 禁用+变暗(CanvasGroup α≈0.74)；
 //    单抽/全开 pending≥1 可用；空仓全禁用+变暗；暂停/大门序列同样禁用+变暗、恢复后按 pending 恢复；全开一次开完当前仓库全部（含 140>100 滚动/诊断/结束）。
 UnityEngine.Canvas.ForceUpdateCanvases();
 var boxEntryBtn = findDeep(go.transform, "BoxEntry")?.GetComponent<UnityEngine.UI.Button>();
@@ -343,14 +343,14 @@ var allCg = allTf != null ? allTf.GetComponent<UnityEngine.CanvasGroup>() : null
 System.Func<UnityEngine.Transform, string> btnTxt = n => { var t = n != null ? n.GetComponentInChildren<TMPro.TMP_Text>(true) : null; return t != null ? t.text : ""; };
 string oneText = btnTxt(oneTf), tenText = btnTxt(tenTf), allText = btnTxt(allTf);
 var modeField = typeof(CatchDoll.UI.GachaStageUI).GetField("_mode", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-System.Func<UnityEngine.UI.Button, UnityEngine.CanvasGroup, bool> dimOk = (b, cg) => b != null && cg != null && !b.interactable && cg.alpha >= 0.42f && cg.alpha <= 0.5f;
+System.Func<UnityEngine.UI.Button, UnityEngine.CanvasGroup, bool> dimOk = (b, cg) => b != null && cg != null && !b.interactable && cg.alpha >= 0.66f && cg.alpha <= 0.82f;
 System.Func<UnityEngine.UI.Button, UnityEngine.CanvasGroup, bool> litOk = (b, cg) => b != null && cg != null && b.interactable && cg.alpha > 0.98f;
 System.Action<int, string> addDolls = (n, tag) => { var list = new System.Collections.Generic.List<CatchDoll.Data.StashedDoll>(); for (int i = 0; i < n; i++) list.Add(new CatchDoll.Data.StashedDoll { tier = i % 3, name = tag + i }); store.AddCaughtDolls(list); hud.RefreshHUD(); UnityEngine.Canvas.ForceUpdateCanvases(); };
 System.Action openBoxPanel = () => { if (boxEntryBtn != null) boxEntryBtn.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases(); };
 System.Action closeBoxPanel = () => { if (boxCloseBtn != null) boxCloseBtn.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases(); };
 bool labelsOk = oneText == "单抽" && tenText == "十连" && allText == "全开" && oneBtn != null && tenBtn != null && allBtn != null && oneCg != null && tenCg != null && allCg != null;
 
-// G1) 空仓：三按钮全禁用+变暗(α≈0.45)；直接触发十连/全开都不开卡
+// G1) 空仓：三按钮全禁用+变暗(α≈0.74)；直接触发十连/全开都不开卡
 store.State.dollStash.Clear(); hud.RefreshHUD(); UnityEngine.Canvas.ForceUpdateCanvases();
 openBoxPanel();
 bool emptyPanel = hud.IsBoxShopOpen && hud.BoxShopTab == 0;
@@ -359,7 +359,7 @@ if (tenBtn != null) tenBtn.onClick.Invoke();
 if (allBtn != null) allBtn.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
 bool emptyNoOpen = !g.IsOpen && store.State.dollStash.Count == 0;
-lines.Add((emptyPanel && emptyDim && emptyNoOpen ? "PASS" : "FAIL") + " 开盒空仓：OpenOne/OpenTen/OpenHundred=单抽/十连/全开，全禁用+变暗(α≈0.45)，触发十连/全开不开卡（文本=" + oneText + "/" + tenText + "/" + allText + " α=" + (oneCg != null ? oneCg.alpha.ToString("F2") : "?") + "/" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + "/" + (allCg != null ? allCg.alpha.ToString("F2") : "?") + " 打开=" + g.IsOpen + "）");
+lines.Add((emptyPanel && emptyDim && emptyNoOpen ? "PASS" : "FAIL") + " 开盒空仓：OpenOne/OpenTen/OpenHundred=单抽/十连/全开，全禁用+变暗(α≈0.74)，触发十连/全开不开卡（文本=" + oneText + "/" + tenText + "/" + allText + " α=" + (oneCg != null ? oneCg.alpha.ToString("F2") : "?") + "/" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + "/" + (allCg != null ? allCg.alpha.ToString("F2") : "?") + " 打开=" + g.IsOpen + "）");
 closeBoxPanel();
 
 // G2) 待开启=1：单抽/全开亮可用、十连暗禁用；直接触发十连不放行；单抽开 1 张（完整描述）

@@ -21,6 +21,10 @@ namespace CatchDoll.Editor
     {
         private const string ScenePath = "Assets/Scenes/MainGame.unity";
         private const string MatDir = "Assets/Materials/Generated";
+        private const string MeshDir = "Assets/Meshes/Generated";   // 第一人称手部程序化网格资产（重建时原地更新）
+        // 第一人称手部/袖口开启投影与接收阴影（评审要求：不要像贴上去的贴纸；自阴影同时承担腕口/袖口接触 AO）。
+        // 只增加约 2×2 万三角形的阴影投射，不新增灯光/碰撞；若实测有自阴影瑕疵可改回 false（退回 NoShadow + 折影环）。
+        private const bool HandCastShadows = true;
 
         // 供 Lead/测试引用的关键坐标（世界坐标；+Z 朝金库/玻璃）。
         // 门厅（进门到娃娃机之间）加宽到与娃娃机同宽略宽：内空 x∈[-21.5, 21.5]（43m；娃娃机内空 x∈[-21,21] 为 42m，每侧宽 0.5m）；
@@ -56,6 +60,7 @@ namespace CatchDoll.Editor
             MainCameraPreset cameraPreset = CaptureExistingCameraPreset();
 
             Directory.CreateDirectory(MatDir);
+            Directory.CreateDirectory(MeshDir);
             Directory.CreateDirectory("Assets/Scenes");
             Directory.CreateDirectory("Assets/Settings");
             Directory.CreateDirectory("Assets/Resources");
@@ -291,6 +296,9 @@ namespace CatchDoll.Editor
             public Material glowWarm, glowButter, glowCream, glowPink, glowMint, vaultGlowMat, buttonIdle, buttonPressed, starGlow, outsideGlow;
             // 角色/机械
             public Material skin, hair, sleeve, apron, cheek, clawMetal, clawPink;
+            // 第一人称手部（奶油软手套 + 草莓粉罗纹袖口 + 哑光蝴蝶结 + 手背绣章 + 同色布片缝线 + 袖口折影）：
+            // 第二版去塑料：手套/袖口/衣袖降高光提粗糙度、袖口改暖奶白；蝴蝶结改哑光草莓粉；去掉粉甲/粉垫。
+            public Material glove, gloveShade, stitch, ribShade, bow, bowDeep, handSleeve;
             // 玻璃/光柱
             public Material glassFacade, glassCase, beamOuter, beamMid, beamInner;
         }
@@ -346,6 +354,14 @@ namespace CatchDoll.Editor
             p.cheek = Lit("Cream_Cheek", "#FF9AAB", 0f, 0.30f);
             p.clawMetal = Lit("Cream_ClawMetal", "#D9ECF7", 0.25f, 0.50f);
             p.clawPink = Lit("Cream_ClawPink", "#FF8FA0", 0.05f, 0.50f);
+            // 第一人称手部（奶油草莓风·第二版）：暖奶白软手套（低高光、柔雾感）+ 掌纹/指尖同色缝线 + 暖粉绣章缝线 + 袖口折影
+            p.glove = Lit("Cream_Glove", "#FFEDE1", 0f, 0.30f);
+            p.gloveShade = Lit("Cream_GloveShade", "#EDC7B2", 0f, 0.24f);
+            p.stitch = Lit("Cream_Stitch", "#E2A094", 0f, 0.22f);
+            p.ribShade = Lit("Cream_RibShade", "#E07586", 0f, 0.26f);   // 袖口折影/接触阴影层次（AO 近似）
+            p.bow = Lit("Cream_BowPink", "#FF96A4", 0f, 0.26f);          // 蝴蝶结：哑光草莓粉缎带（不再亮塑料）
+            p.bowDeep = Lit("Cream_BowDeep", "#EC7F90", 0f, 0.32f);      // 结心束带/深一度粉
+            p.handSleeve = Lit("Cream_HandSleeve", "#F7E6D8", 0f, 0.08f); // 第一人称衣袖：暖奶白布（降亮度，不抢「操控台」牌匾）
             // 玻璃/光柱（自定义 URP Unlit 着色器）
             p.glassFacade = Glass("Cream_GlassFacade", "#E7F5F2", 0.075f, 0.55f, 0.22f, 0.32f, 0.14f);
             p.glassCase = Glass("Cream_GlassCase", "#EAF7F4", 0.09f, 0.65f, 0.26f, 0.36f, 0.14f);
@@ -1129,7 +1145,7 @@ namespace CatchDoll.Editor
             arms.SetParent(camGo.transform, false);
             arms.localPosition = Vector3.zero;
             arms.localRotation = Quaternion.identity;
-            BuildFirstPersonArms(arms, p);
+            BuildFirstPersonArms(arms, p, controller);
             controller.armRoot = arms;
             controller.rightArm = arms.Find("RightArm");
             controller.leftArm = arms.Find("LeftArm");
@@ -1137,39 +1153,105 @@ namespace CatchDoll.Editor
             return controller;
         }
 
-        private static void BuildFirstPersonArms(Transform arms, Palette p)
+        private static void BuildFirstPersonArms(Transform arms, Palette p, FirstPersonPlayerController controller)
         {
-            // 每组以手部为锚点：控制器在「休闲」（收小、移向两侧下角）与「近操控台扶摇杆/按钮」两种姿态间插值。
-            // 右臂在右下、左臂在左下；奶白袖子 + 草莓粉袖口 + 蜜桃肤色；无碰撞、不投影。
-            AddFirstPersonArm(arms, "RightArm", new Vector3(0.46f, -0.55f, 0.14f), new Vector3(0.23f, -0.265f, 0.60f), 1f, p);
-            AddFirstPersonArm(arms, "LeftArm", new Vector3(-0.46f, -0.58f, 0.12f), new Vector3(-0.25f, -0.33f, 0.55f), -1f, p);
+            // 每组以手部（腕部锚点）为锚点：控制器在「休闲」（收小、移向两侧下角）、「靠近操控台」（沿摇杆/按钮射线对齐并伸出手）
+            // 与指姿（Rest 放松微屈 / Ready 准备微展 / Grip 握摇杆球 / Press 按按钮）之间切换。
+            // 造型：奶油软手套（程序化 SDF 网格：4 指 3 节 + 2 节拇指 + 掌骨/虎口/掌根 + 掌纹/指节纹/同色指尖缝线 + 手背草莓绣章/针织边）
+            // + 奶油外翻腕口 + 草莓粉宽罗纹袖口 + 哑光小蝴蝶结 + 小草莓挂饰（5 片果萼）+ 暖奶白泡泡袖；无碰撞。
+            // 左手：Rest/Ready/Grip；右手：Rest/Ready/Press（构建器把 3 个指姿组按 [Rest, Ready, Action] 顺序交给控制器）。
+            controller.leftPoseGroups = AddFirstPersonArm(arms, "LeftArm", new Vector3(-0.46f, -0.58f, 0.12f), new Vector3(-0.25f, -0.33f, 0.55f), -1f, p, FirstPersonHandPose.Grip);
+            controller.rightPoseGroups = AddFirstPersonArm(arms, "RightArm", new Vector3(0.46f, -0.55f, 0.14f), new Vector3(0.23f, -0.265f, 0.60f), 1f, p, FirstPersonHandPose.Press);
         }
 
-        private static void AddFirstPersonArm(Transform arms, string groupName, Vector3 elbow, Vector3 hand, float side, Palette p)
+        /// <summary>生成一侧第一人称手臂：root 下挂 3 个指姿组（各含「手套」「掌纹」）与共享的袖口/蝴蝶结/挂饰/绣章/衣袖；返回 [Rest, Ready, Action] 指姿组。</summary>
+        private static Transform[] AddFirstPersonArm(Transform arms, string groupName, Vector3 elbow, Vector3 hand, float side, Palette p, FirstPersonHandPose actionPose)
         {
-            Vector3 dir = hand - elbow;
-            float len = dir.magnitude;
-            Vector3 up = dir.normalized;
             var root = new GameObject(groupName).transform; root.SetParent(arms, false);
             root.localPosition = hand; root.localRotation = Quaternion.identity; root.localScale = Vector3.one;
-            // 以下坐标相对手部锚点（休闲姿态下整组缩小/外移时，袖子向手部收拢，不把手臂拉得更靠中间）。
-            var sleeve = Primitive(root, "衣袖", PrimitiveType.Capsule, (elbow + hand) * 0.5f - hand, new Vector3(0.105f, len * 0.40f, 0.105f), p.sleeve, false);
-            sleeve.transform.localRotation = Quaternion.FromToRotation(Vector3.up, up);
-            NoShadow(sleeve);
-            var cuff = Primitive(root, "袖口", PrimitiveType.Cylinder, Vector3.Lerp(elbow, hand, 0.84f) - hand, new Vector3(0.105f, 0.032f, 0.105f), p.pink, false);
-            cuff.transform.localRotation = Quaternion.FromToRotation(Vector3.up, up);
-            NoShadow(cuff);
-            // 袖口小草莓扣（简约点缀）。
-            var berry = NeonSphere(root, "袖扣草莓", new Vector3(side * 0.02f, 0.0f, 0.065f) + (Vector3.Lerp(elbow, hand, 0.84f) - hand) * 0.75f, 0.075f, p.strawberry);
-            berry.transform.localScale = new Vector3(0.085f, 0.085f, 0.06f);
-            var wrist = Primitive(root, "手腕", PrimitiveType.Sphere, Vector3.Lerp(elbow, hand, 0.93f) - hand, new Vector3(0.085f, 0.085f, 0.10f), p.skin, false);
-            NoShadow(wrist);
-            var palm = Primitive(root, "手掌", PrimitiveType.Sphere, Vector3.zero, new Vector3(0.12f, 0.09f, 0.145f), p.skin, false);
-            NoShadow(palm);
-            var fingers = Primitive(root, "手指", PrimitiveType.Sphere, new Vector3(-side * 0.005f, 0.012f, 0.078f), new Vector3(0.105f, 0.065f, 0.10f), p.skin, false);
-            NoShadow(fingers);
-            var thumb = Primitive(root, "拇指", PrimitiveType.Sphere, new Vector3(side * 0.052f, 0.026f, 0.018f), new Vector3(0.045f, 0.05f, 0.075f), p.skin, false);
-            NoShadow(thumb);
+            // armDir：手腕 → 肘部（袖口/衣袖沿它向画面外下角延伸）；左右手由工厂按 X 镜像并校正绕序。
+            Vector3 armDir = (elbow - hand).normalized;
+            float armLength = (elbow - hand).magnitude;
+            bool right = side > 0f;
+            string assetPrefix = right ? "FirstPersonHand_R" : "FirstPersonHand_L";
+            var poses = new[] { FirstPersonHandPose.Rest, FirstPersonHandPose.Ready, actionPose };
+            var groups = new Transform[poses.Length];
+            for (int pi = 0; pi < poses.Length; pi++)
+            {
+                FirstPersonHandPose pose = poses[pi];
+                var parts = FirstPersonHandMeshFactory.BuildHand(right, armDir, armLength, pose);
+                if (parts == null || parts.Count == 0) { Debug.LogWarning("第一人称手部网格生成失败：" + groupName + " / " + pose); continue; }
+                var poseGroup = new GameObject("指姿_" + pose).transform;
+                poseGroup.SetParent(root, false);
+                poseGroup.localPosition = Vector3.zero; poseGroup.localRotation = Quaternion.identity; poseGroup.localScale = Vector3.one;
+                groups[pi] = poseGroup;
+                if (pose != FirstPersonHandPose.Rest) poseGroup.gameObject.SetActive(false);
+                for (int i = 0; i < parts.Count; i++)
+                {
+                    HandMeshPart part = parts[i];
+                    // 共享部件（袖口/蝴蝶结/挂饰/绣章/衣袖）只在 Rest 那次生成并挂到 root；手套/掌纹挂到各自指姿组。
+                    if (!part.poseDependent && pose != FirstPersonHandPose.Rest) continue;
+                    Transform parent = part.poseDependent ? poseGroup : root;
+                    var go = new GameObject(part.name); go.transform.SetParent(parent, false);
+                    go.transform.localPosition = Vector3.zero; go.transform.localRotation = Quaternion.identity; go.transform.localScale = Vector3.one;
+                    go.AddComponent<MeshFilter>().sharedMesh = SaveHandMesh(assetPrefix + "_" + part.assetName, part);
+                    var renderer = go.AddComponent<MeshRenderer>();
+                    renderer.sharedMaterial = HandMaterial(part.materialKey, p);
+                    if (HandCastShadows && part.materialKey != "gloveShade" && part.materialKey != "stitch" && part.materialKey != "ribShade")
+                    {
+                        // 手/袖口/饰件投影 + 接收阴影：腕口/袖口/指缝有自阴影层次（细线纹路与折影环不投影避免噪点）。
+                        renderer.shadowCastingMode = ShadowCastingMode.On;
+                        renderer.receiveShadows = true;
+                    }
+                    else NoShadow(go);
+                }
+            }
+            return groups;
+        }
+
+        /// <summary>把程序化手部网格写入 Assets/Meshes/Generated（已存在则原地更新，保留资产 GUID / 场景引用）。</summary>
+        private static Mesh SaveHandMesh(string assetName, HandMeshPart part)
+        {
+            string path = MeshDir + "/" + assetName + ".asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh == null)
+            {
+                mesh = new Mesh { name = assetName };
+                AssetDatabase.CreateAsset(mesh, path);
+            }
+            mesh.Clear();
+            mesh.name = assetName;
+            mesh.vertices = part.vertices;
+            mesh.normals = part.normals;
+            mesh.triangles = part.triangles;
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
+        /// <summary>手部材质键 → 调色板材质（键见 FirstPersonHandMeshFactory 各部件 materialKey）。</summary>
+        private static Material HandMaterial(string key, Palette p)
+        {
+            switch (key)
+            {
+                case "glove": return p.glove;
+                case "gloveShade": return p.gloveShade;
+                case "stitch": return p.stitch;
+                case "ribShade": return p.ribShade;
+                case "bow": return p.bow;
+                case "bowDeep": return p.bowDeep;
+                case "handSleeve": return p.handSleeve;
+                case "pink": return p.pink;
+                case "pinkDeep": return p.pinkDeep;
+                case "pinkSoft": return p.pinkSoft;
+                case "cream": return p.cream;
+                case "white": return p.white;
+                case "butter": return p.butter;
+                case "strawberry": return p.strawberry;
+                case "leaf": return p.leaf;
+                case "sleeve": return p.sleeve;
+                default: return p.glove;
+            }
         }
 
         // ============================================================================================
@@ -1252,6 +1334,8 @@ namespace CatchDoll.Editor
             controller.joystickArm = joystickArm;
             controller.buttonArm = buttonArm;
             opRoot.gameObject.SetActive(false);
+            // 第一人称手臂的操控台落点（自由区靠近操控台时，左手落到摇杆球、右手落到按钮上）
+            if (player != null) { player.consoleJoystick = joystick; player.consoleButton = buttonCap.transform; }
             return controller;
         }
 

@@ -38,12 +38,17 @@ namespace CatchDoll.World
         private Vector2 _moveVelocity;
         private float _verticalVelocity, _stateTimer, _appliedScale = -1, _appliedGrip = -1f;
         private int _cycleStartCount, _appliedFingers;
-        private LineRenderer _aimRingLine, _aimDotLine, _releaseBeam, _releaseRing;
-        private Material _aimRingMaterial;
+        private LineRenderer _aimRingOutline, _aimRingCore, _aimRingAccent, _aimDotOutline, _aimDotCore, _aimGuide;
+        private readonly LineRenderer[] _aimTicks = new LineRenderer[4];
+        private LineRenderer _releaseBeam, _releaseRing;
+        private Material _aimRingMaterial, _aimOverlayMaterial;
+        private ClawFeedbackFx _feedbackFx;
         private Light _clawLight;
         private readonly List<StashedDoll> _collected = new List<StashedDoll>();
         private readonly RaycastHit[] _probeHits = new RaycastHit[64];
+        private readonly RaycastHit[] _aimHits = new RaycastHit[64];
         private float _collectTimer;
+        private float _aimPulse;
 
         public void Initialize(GiantDollRoom targetRoom, Func<ComputedPlayerStats> statsProvider)
         {
@@ -53,6 +58,7 @@ namespace CatchDoll.World
             _clawY = _restY;
             EnsureRig(GetStats());
             CreateAimRing();
+            EnsureFeedbackFx();
         }
 
         public void SetExternalMoveInput(Vector2 move) { _externalMoveInput = Vector2.ClampMagnitude(move, 1f); }
@@ -100,6 +106,7 @@ namespace CatchDoll.World
                 // 下探中再按空格会提前收爪；出口上方禁夹与其余忙碌阶段给出明确拒绝音，而不是静默吞键。
                 if (!TryStartDrop() && CurrentState != CraneState.Descending) ProceduralAudioEngine.Instance?.PlayDeny();
             }
+            _aimPulse = Mathf.MoveTowards(_aimPulse, 0f, Time.unscaledDeltaTime * 2.4f);
             UpdateAim();
             UpdateReleaseFx();
             UpdateClawLight();
@@ -107,6 +114,12 @@ namespace CatchDoll.World
 
         private void FixedUpdate()
         {
+            // 爪附近动态模拟 LOD：只保留爪 9m 内的娃娃为动态刚体，远处静止堆冻结为 kinematic，避免下爪时整堆 1758 只一起被唤醒。
+            if (room != null)
+            {
+                Vector3 simFocus = PhysicalRig != null && PhysicalRig.hubBody != null ? PhysicalRig.hubBody.position : new Vector3(_posX, _clawY, _posZ);
+                room.UpdateSimulationLod(simFocus);
+            }
             if (PhysicalRig == null) return;
             float dt = Time.fixedDeltaTime;
             var stats = GetStats();
@@ -212,9 +225,20 @@ namespace CatchDoll.World
             CurrentState = state; _stateTimer = 0f;
             StatusHint = hint;
             OnStatusChanged?.Invoke(hint);
-            if (state == CraneState.Closing) { PhysicalRig.SetClosed(true, GetStats().gripStrength); ProceduralAudioEngine.Instance?.PlayGrab(); OnFeedback?.Invoke(0.13f, 0f); }
+            if (state == CraneState.Closing)
+            {
+                PhysicalRig.SetClosed(true, GetStats().gripStrength); ProceduralAudioEngine.Instance?.PlayGrab(); OnFeedback?.Invoke(0.13f, 0f);
+                // 夹紧瞬间：爪指收拢处一小圈星屑（3D 轻量反馈，只做视觉）。
+                float fxScale = Mathf.Max(1f, _appliedScale);
+                _feedbackFx?.EmitGrip(ClawWorldPosition + Vector3.down * (1.0f * fxScale), fxScale);
+            }
             if (state == CraneState.Releasing || state == CraneState.Idle) PhysicalRig.SetClosed(false, GetStats().gripStrength);
-            if (state == CraneState.Releasing) { ProceduralAudioEngine.Instance?.PlayRelease(); OnFeedback?.Invoke(0.06f, 0.32f); }
+            if (state == CraneState.Releasing)
+            {
+                ProceduralAudioEngine.Instance?.PlayRelease(); OnFeedback?.Invoke(0.06f, 0.32f);
+                // 松爪：出口上方柔光星尘（配合绿色下落光束 + 扩散环）。
+                _feedbackFx?.EmitRelease(new Vector3(GiantDollRoom.ChuteCenter.x, GiantDollRoom.ChuteRimHeight + 0.45f, GiantDollRoom.ChuteCenter.z));
+            }
         }
 
         private void EnsureRig(ComputedPlayerStats stats)
@@ -293,6 +317,9 @@ namespace CatchDoll.World
                 ProceduralAudioEngine.Instance?.PlayCollect();
                 OnFeedback?.Invoke(Mathf.Min(0.38f, 0.20f + 0.08f * _collected.Count), -(1.5f + 0.35f * Mathf.Min(_collected.Count, 3)));
                 OnDollsCollected?.Invoke(new List<StashedDoll>(_collected));
+                // 入仓：出口口沿升起奶黄/粉星屑 + 落点环一次性脉冲（3D 反馈，不参与计分/物理）。
+                _aimPulse = Mathf.Max(_aimPulse, 0.85f);
+                _feedbackFx?.EmitCollect(new Vector3(GiantDollRoom.ChuteCenter.x, GiantDollRoom.ChuteRimHeight + 0.55f, GiantDollRoom.ChuteCenter.z), _collected.Count);
                 // 极少数情况下娃娃在回到Idle后才滚入收集区；它仍属于本轮，动态补记避免入仓数滞后一循环。
                 if (CurrentState == CraneState.Idle) LastCycleCollected = room.CollectedCount - _cycleStartCount;
             }
@@ -315,28 +342,31 @@ namespace CatchDoll.World
 
         private void CreateAimRing()
         {
-            if (_aimRingLine != null) return;
+            if (_aimRingOutline != null) return;
             if (laserRing != null) laserRing.gameObject.SetActive(false);
             if (laserBeam != null) laserBeam.gameObject.SetActive(false);
-            // AimLine.mat 放在 Resources 中随包携带，避免独立构建裁剪掉 Sprites/Default 后瞄准圈变粉。
+            // AimLine.mat 放在 Resources 中随包携带，避免独立构建裁剪掉 Sprites/Default 后瞄准圈变粉（松爪光束/扩散环沿用）。
             var sharedAimMaterial = Resources.Load<Material>("AimLine");
             var aimShader = Shader.Find("Sprites/Default");
             _aimRingMaterial = sharedAimMaterial != null ? sharedAimMaterial : (aimShader != null ? new Material(aimShader) { name = "瞄准圈发光材质" } : accentMaterial);
-            var go = new GameObject("细线瞄准圈"); go.transform.SetParent(transform, false);
-            _aimRingLine = go.AddComponent<LineRenderer>();
-            _aimRingLine.sharedMaterial = _aimRingMaterial;
-            _aimRingLine.useWorldSpace = true; _aimRingLine.loop = true;
-            _aimRingLine.positionCount = 64; _aimRingLine.widthMultiplier = 0.07f;
-            _aimRingLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _aimRingLine.receiveShadows = false;
-            var dot = new GameObject("瞄准中心点"); dot.transform.SetParent(transform, false);
-            _aimDotLine = dot.AddComponent<LineRenderer>();
-            _aimDotLine.sharedMaterial = _aimRingMaterial;
-            _aimDotLine.useWorldSpace = true; _aimDotLine.loop = true;
-            _aimDotLine.positionCount = 24; _aimDotLine.widthMultiplier = 0.085f;
-            _aimDotLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _aimDotLine.receiveShadows = false;
-            // 松爪反馈：从爪体到出口的一束绿色下落光 + 出口口沿的扩散环，无碰撞体。
+            // 落点环/准星/指引用「始终绘制在最上层」的叠加材质（ZTest Always）：不被娃娃堆/爪体/前景遮挡，16:9 与 4:3 一眼可见。
+            Material overlay = null;
+            Shader overlayShader = Resources.Load<Shader>("ClawAimOverlay");
+            if (overlayShader == null) overlayShader = Shader.Find("CatchDoll/ClawAimOverlay");
+            if (overlayShader != null) overlay = new Material(overlayShader) { name = "落点叠加材质" };
+            _aimOverlayMaterial = overlay != null ? overlay : _aimRingMaterial;
+
+            // 双层高对比落点环：深可可描边 + 奶白亮环 + 草莓粉内环 + 中心准星点 + 四向刻度 + 竖直指引光柱（全部无碰撞、不投影）。
+            _aimRingOutline = MakeAimLine("落点环_描边", 72, true, 0.44f);
+            _aimRingCore = MakeAimLine("落点环_亮环", 72, true, 0.22f);
+            _aimRingAccent = MakeAimLine("落点环_内环", 56, true, 0.115f);
+            _aimDotOutline = MakeAimLine("落点中心_描边", 28, true, 0.25f);
+            _aimDotCore = MakeAimLine("落点中心_亮芯", 28, true, 0.135f);
+            for (int i = 0; i < 4; i++) _aimTicks[i] = MakeAimLine("落点刻度" + i, 2, false, 0.15f);
+            _aimGuide = MakeAimLine("落点指引光柱", 2, false, 0.09f);
+            SetAimVisible(false);
+
+            // 松爪反馈：从爪体到出口的一束绿色下落光 + 出口口沿的扩散环，无碰撞体（保留原有效果）。
             var beam = new GameObject("松爪下落光束"); beam.transform.SetParent(transform, false);
             _releaseBeam = beam.AddComponent<LineRenderer>(); _releaseBeam.sharedMaterial = _aimRingMaterial;
             _releaseBeam.useWorldSpace = true; _releaseBeam.loop = false; _releaseBeam.positionCount = 2; _releaseBeam.widthMultiplier = 0.12f;
@@ -345,6 +375,29 @@ namespace CatchDoll.World
             _releaseRing = ring.AddComponent<LineRenderer>(); _releaseRing.sharedMaterial = _aimRingMaterial;
             _releaseRing.useWorldSpace = true; _releaseRing.loop = true; _releaseRing.positionCount = 48; _releaseRing.widthMultiplier = 0.11f;
             _releaseRing.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; _releaseRing.receiveShadows = false; _releaseRing.enabled = false;
+        }
+
+        private LineRenderer MakeAimLine(string name, int points, bool loop, float width)
+        {
+            var go = new GameObject(name); go.transform.SetParent(transform, false);
+            var lr = go.AddComponent<LineRenderer>();
+            lr.sharedMaterial = _aimOverlayMaterial != null ? _aimOverlayMaterial : _aimRingMaterial;
+            lr.useWorldSpace = true; lr.loop = loop; lr.positionCount = points; lr.widthMultiplier = width;
+            lr.numCapVertices = 4; lr.numCornerVertices = 4;
+            lr.alignment = LineAlignment.View;
+            lr.textureMode = LineTextureMode.Stretch;
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; lr.receiveShadows = false;
+            lr.enabled = false;
+            return lr;
+        }
+
+        /// <summary>惰性挂接 3D 星屑反馈（单个池化粒子系统；只做视觉，不参与物理/计分）。</summary>
+        private void EnsureFeedbackFx()
+        {
+            if (_feedbackFx != null) return;
+            _feedbackFx = GetComponent<ClawFeedbackFx>();
+            if (_feedbackFx == null) _feedbackFx = gameObject.AddComponent<ClawFeedbackFx>();
+            _feedbackFx.EnsureReady();
         }
 
         private void UpdateReleaseFx()
@@ -379,35 +432,114 @@ namespace CatchDoll.World
             }
         }
 
+        /// <summary>落点足迹内最高娃娃/堆表面高度（SphereCast，只读不改物理目标）；没有娃娃时退回中心探面（空地=0）。</summary>
+        private float ProbeAimTop(float footprintRadius)
+        {
+            float best = 0f;
+            Vector3 origin = new Vector3(_posX, _restY + 1.2f, _posZ);
+            int count = Physics.SphereCastNonAlloc(origin, Mathf.Max(0.35f, footprintRadius), Vector3.down, _aimHits, _restY + 3f, 1 << PhysicalClawRig.DollLayer, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++) best = Mathf.Max(best, _aimHits[i].point.y);
+            if (best <= 0.01f) best = Mathf.Max(0f, ProbeSurface());
+            return best;
+        }
+
+        private void SetAimVisible(bool visible)
+        {
+            if (_aimRingOutline != null) _aimRingOutline.enabled = visible;
+            if (_aimRingCore != null) _aimRingCore.enabled = visible;
+            if (_aimRingAccent != null) _aimRingAccent.enabled = visible;
+            if (_aimDotOutline != null) _aimDotOutline.enabled = visible;
+            if (_aimDotCore != null) _aimDotCore.enabled = visible;
+            if (_aimGuide != null) _aimGuide.enabled = visible;
+            for (int i = 0; i < _aimTicks.Length; i++) if (_aimTicks[i] != null) _aimTicks[i].enabled = visible;
+        }
+
+        private static void SetLineColor(LineRenderer lr, Color c)
+        {
+            if (lr == null) return;
+            lr.startColor = c; lr.endColor = c;
+        }
+
+        /// <summary>在落点水平面画一圈（y 为世界高度；半径/线宽/颜色由调用方给出）。</summary>
+        private void SetRing(LineRenderer lr, float y, float radius, float width, Color color)
+        {
+            if (lr == null) return;
+            int n = lr.positionCount;
+            for (int i = 0; i < n; i++)
+            {
+                float a = i * Mathf.PI * 2f / n;
+                lr.SetPosition(i, new Vector3(_posX + Mathf.Cos(a) * radius, y, _posZ + Mathf.Sin(a) * radius));
+            }
+            lr.widthMultiplier = width;
+            lr.startColor = color; lr.endColor = color;
+        }
+
+        /// <summary>
+        /// 落点/瞄准可视化（不改变物理落点 (_posX,_posZ) 与下探目标）：双层高对比环（深可可描边 + 奶白亮环 + 草莓粉内环）
+        /// + 中心准星点 + 四向刻度 + 从爪底到落点的竖直指引光柱；环抬到「落点足迹内最高娃娃顶 + 0.45m」（禁夹时抬到收货口上方），
+        /// 叠加材质始终绘制在最上层（ZTest Always）→ 16:9 / 4:3、任意爪位都一眼可见、不被娃娃堆遮挡。
+        /// 禁夹（收货口上方）= 红/珊瑚色脉冲 + 刻度转 45° 成 X 警示；正常 = 奶白/草莓粉脉冲。
+        /// </summary>
         private void UpdateAim()
         {
-            if (_aimRingLine == null) return;
+            if (_aimRingOutline == null) return;
             bool show = CurrentState == CraneState.Idle && !_inputLocked;
-            _aimRingLine.enabled = show;
-            bool blocked = show && IsOverChute;
-            if (_aimDotLine != null) _aimDotLine.enabled = show && !blocked;
+            SetAimVisible(show);
             if (!show) return;
-            float y = ProbeSurface() + 0.06f;
-            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.2f);
-            float radius = (1.30f + 0.045f * pulse) * _appliedScale;
-            Color ringColor = Color.Lerp(new Color(0.22f, 0.82f, 1f, 0.78f), new Color(0.78f, 0.97f, 1f, 1f), pulse * 0.55f);
-            if (blocked) ringColor = Color.Lerp(new Color(0.62f, 0.24f, 0.22f, 0.55f), new Color(0.92f, 0.42f, 0.34f, 0.95f), pulse * 0.65f);
-            _aimRingLine.startColor = _aimRingLine.endColor = ringColor;
-            _aimRingLine.widthMultiplier = Mathf.Lerp(0.055f, 0.085f, pulse);
-            for (int i = 0; i < 64; i++)
+            float scale = Mathf.Max(1f, _appliedScale);
+            bool blocked = IsOverChute;
+            float topY = ProbeAimTop(1.55f * scale);
+            // 视觉抬高：正常浮在落点足迹最高娃娃上方；禁夹时浮在收货口口沿/转向门之上，避免被堆/挡板埋住。
+            float y = blocked
+                ? Mathf.Max(topY, GiantDollRoom.ChuteRimHeight + 0.75f) + 0.35f
+                : topY + 0.45f * scale;
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * (blocked ? 8.0f : 4.4f));
+            float boost = _aimPulse;
+            float radius = (1.50f + 0.05f * pulse + 0.12f * boost) * scale;
+            Color outline, core, accent;
+            if (blocked)
             {
-                float a = i * Mathf.PI * 2f / 64f;
-                _aimRingLine.SetPosition(i, new Vector3(_posX + Mathf.Cos(a) * radius, y, _posZ + Mathf.Sin(a) * radius));
+                outline = new Color(0.30f, 0.08f, 0.12f, 0.95f);
+                core = Color.Lerp(new Color(1.00f, 0.36f, 0.38f, 0.95f), new Color(1.00f, 0.66f, 0.58f, 1f), pulse);
+                accent = new Color(1.00f, 0.86f, 0.80f, 0.50f + 0.35f * pulse);
             }
-            if (_aimDotLine != null)
+            else
             {
-                float dotRadius = 0.16f * _appliedScale;
-                _aimDotLine.startColor = _aimDotLine.endColor = new Color(0.9f, 0.99f, 1f, 0.95f);
-                for (int i = 0; i < 24; i++)
-                {
-                    float a = i * Mathf.PI * 2f / 24f;
-                    _aimDotLine.SetPosition(i, new Vector3(_posX + Mathf.Cos(a) * dotRadius, y + 0.01f, _posZ + Mathf.Sin(a) * dotRadius));
-                }
+                outline = new Color(0.24f, 0.15f, 0.14f, 0.92f);                                   // 深可可描边（在奶油/浅色娃娃上也高对比）
+                core = Color.Lerp(new Color(1.00f, 0.97f, 0.90f, 0.96f), new Color(1f, 1f, 1f, 1f), pulse);
+                accent = Color.Lerp(new Color(1.00f, 0.52f, 0.62f, 0.72f), new Color(1.00f, 0.80f, 0.84f, 0.98f), Mathf.Clamp01(pulse * 0.7f + 0.3f * boost));
+            }
+            SetRing(_aimRingOutline, y, radius + 0.09f * scale, 0.44f * scale, outline);
+            SetRing(_aimRingCore, y, radius, 0.22f * scale, core);
+            SetRing(_aimRingAccent, y, radius * 0.66f, 0.115f * scale, accent);
+            SetRing(_aimDotOutline, y, 0.30f * scale, 0.25f * scale, outline);
+            SetRing(_aimDotCore, y, 0.19f * scale, 0.135f * scale, core);
+            // 四向刻度（正常 = 十字四向；禁夹 = 旋转 45° 成 X 警示）
+            Vector3 center = new Vector3(_posX, y, _posZ);
+            for (int i = 0; i < 4; i++)
+            {
+                LineRenderer lr = _aimTicks[i];
+                if (lr == null) continue;
+                float ang = (blocked ? 45f : 0f) + i * 90f;
+                float a = ang * Mathf.Deg2Rad;
+                float r0 = radius + 0.20f * scale, r1 = radius + 0.64f * scale;
+                Vector3 dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                lr.SetPosition(0, center + dir * r0);
+                lr.SetPosition(1, center + dir * r1);
+                lr.widthMultiplier = 0.15f * scale;
+                SetLineColor(lr, core);
+            }
+            // 竖直指引光柱：从爪底到落点环中心（近爪端淡、落点端亮），给落点明确指向
+            if (_aimGuide != null)
+            {
+                Vector3 claw = ClawWorldPosition + Vector3.down * (0.55f * scale);
+                Vector3 target = new Vector3(_posX, y + 0.05f, _posZ);
+                _aimGuide.SetPosition(0, claw);
+                _aimGuide.SetPosition(1, target);
+                _aimGuide.widthMultiplier = (0.085f + 0.02f * pulse + 0.03f * boost) * scale;
+                Color g0 = core; g0.a = blocked ? 0.16f : 0.10f;
+                Color g1 = core; g1.a = blocked ? 0.70f : 0.62f;
+                _aimGuide.startColor = g0; _aimGuide.endColor = g1;
             }
         }
 

@@ -39,6 +39,11 @@ namespace CatchDoll.UI
             GalleryUI.Place(frame.rectTransform, 0.28f, 0.14f, 0.72f, 0.87f);
             var sheet = GalleryUI.Panel(frame.transform, "Sheet", GalleryUI.CreamWhite, true);
             GalleryUI.Stretch(sheet.rectTransform, 3, 3, 3, 3);
+            // 详情面板质感：顶部暖光/底部暖影/右上星饰（在内容之下、非射线）。
+            GalleryUI.ArtLayer(sheet.transform, "ArtSheetGloss", GachaVisualStyle.GlossBand, new Color(1f, 0.955f, 0.92f, 0.62f), 0.015f, 0.52f, 0.985f, 0.992f);
+            GalleryUI.ArtLayer(sheet.transform, "ArtSheetShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.13f), 0.015f, 0.01f, 0.985f, 0.30f);
+            GalleryUI.ArtLayer(sheet.transform, "ArtPaper", GachaVisualStyle.Paper, Color.white, 0f, 0f, 1f, 1f);
+            GalleryUI.Star(sheet.transform, "ArtSheetStar", 0.742f, 0.895f, 0.782f, 0.965f, GalleryUI.A(GalleryUI.Butter, 0.92f));
 
             _title = GalleryUI.Text(sheet.transform, "Title", "", 38, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, true, false);
             GalleryUI.Place(_title.rectTransform, 0.055f, 0.892f, 0.75f, 0.976f);
@@ -52,6 +57,7 @@ namespace CatchDoll.UI
             // 星级药丸加宽（原形态药丸位置已并入）：整行居中。
             _rarityPill = GalleryUI.Panel(sheet.transform, "RarityPill", GachaVisualStyle.AccentSoft(RarityTier.Rare3), false, true);
             GalleryUI.Place(_rarityPill.rectTransform, 0.055f, 0.788f, 0.945f, 0.86f);
+            GalleryUI.ArtLayer(_rarityPill.transform, "PillGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.52f), 0.02f, 0.46f, 0.98f, 0.95f);
             _rarityText = GalleryUI.Text(_rarityPill.transform, "Rarity", "", 20, GachaVisualStyle.AccentText(RarityTier.Rare3), TextAlignmentOptions.Center, true, false);
             GalleryUI.Stretch(_rarityText.rectTransform, 8, 0, 8, 0);
 
@@ -63,6 +69,7 @@ namespace CatchDoll.UI
             _icon = GalleryUI.Panel(_artWindow.transform, "ItemArtwork", Color.white);
             _icon.type = Image.Type.Simple; _icon.preserveAspect = true; _icon.raycastTarget = false;
             GalleryUI.Stretch(_icon.rectTransform, 14, 10, 14, 10);
+            GalleryUI.Frame(_artWindow.transform, "ArtRim", GalleryUI.A(GalleryUI.Butter, 0.50f), 3f);
 
             _metaText = GalleryUI.Text(sheet.transform, "Meta", "", 19, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false, false);
             GalleryUI.Place(_metaText.rectTransform, 0.055f, 0.432f, 0.945f, 0.486f);

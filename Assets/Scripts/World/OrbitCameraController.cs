@@ -52,6 +52,16 @@ namespace CatchDoll.World
         [Tooltip("顶视距离（米）。默认 31。")]
         public float topDownDistance = TopDownDistance;
 
+        [Header("窄宽比自适应取景（运行时只扩 FOV，不改场景序列化值；16:9 及更宽时完全不生效）")]
+        [Tooltip("基准宽高比：宽高比 ≥ 此值时不改 FOV（16:9 严格保持用户 FOV 46 与机位）。")]
+        public float aspectReference = 16f / 9f;
+        [Tooltip("窄宽比补偿的额外安全余量（1 = 恰好保持 16:9 的水平视野；>1 略更广，给爪/落点留边）。")]
+        public float narrowAspectMargin = 1.07f;
+        [Tooltip("窄宽比补偿后的竖直 FOV 上限（度）。")]
+        public float narrowAspectMaxFov = 68f;
+        [Tooltip("关闭则始终只用基准 FOV（旧行为）。")]
+        public bool narrowAspectCompensation = true;
+
         private const float MinDragPitch = 28f;
         private const float MaxDragPitch = 84f;
         private const float MinCameraHeight = 2.8f;
@@ -321,7 +331,24 @@ namespace CatchDoll.World
             transform.rotation = Quaternion.LookRotation(_lookTarget - basePosition, Vector3.up);
             transform.position += transform.rotation * localOffset;
             transform.rotation *= Quaternion.Euler(0f, yawOffset, rollOffset);
-            if (_camera != null) _camera.fieldOfView = _baseFov + _fovKick;
+            if (_camera != null)
+            {
+                // 运行时取景：16:9 及更宽保持基准 FOV（用户 Main Camera 的 46 完全不变）；
+                // 4:3 等更窄宽高比时按「保持 16:9 时的水平视野」扩大竖直 FOV（略加余量），让爪/落点环/标题不被裁出左右边缘。
+                // 只改 Camera.fieldOfView（运行时），不改场景序列化的相机数值，不覆盖用户手调的机位字段/transform。
+                float fov = _baseFov + _fovKick;
+                if (narrowAspectCompensation && aspectReference > 0.01f && narrowAspectMaxFov > 1f)
+                {
+                    float aspect = _camera.aspect;
+                    if (aspect > 0.05f && aspect < aspectReference - 0.001f)
+                    {
+                        float tanHalf = Mathf.Tan(_baseFov * 0.5f * Mathf.Deg2Rad) * (aspectReference / aspect) * Mathf.Max(1f, narrowAspectMargin);
+                        float expanded = Mathf.Min(narrowAspectMaxFov, 2f * Mathf.Atan(tanHalf) * Mathf.Rad2Deg);
+                        fov = expanded + _fovKick * (expanded / Mathf.Max(1f, _baseFov));
+                    }
+                }
+                _camera.fieldOfView = Mathf.Clamp(fov, 10f, 120f);
+            }
         }
 
         private void OnDisable()

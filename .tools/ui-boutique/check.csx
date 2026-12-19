@@ -1,13 +1,14 @@
 // HUD/抽卡 UI 逻辑检查（隔离 HUD，不改正式存档）。前置：setup-100.csx。
-// 运行方式：本文件为可读源；execute_code 运行同目录 check-run.csx（make-check-run.py 生成的紧凑版，task-23 约 46.4K 字符 / 50.7KB）。
+// 运行方式：本文件为可读源；execute_code 运行同目录 check-run.csx（make-check-run.py 生成的紧凑版，task-28 约 46.7K 字符）。
 // 只做去注释/空白 + 局部变量短名化 + 高频前缀换短调用（FC/TS/MN/MX/AB/RI/AP/IN/IX），字符串与断言逻辑逐字不变。
 // 拆分（task-19 起多份 run，各 ≤47K 字符，建议同一 Play 内按顺序跑）：
 //   1) check-run.csx（本文件，基数断言：开盒/抽卡/商店精简/暂停菜单+嵌套音效设置/操作说明 9 格含 Tab/图鉴/单入口礼盒+标签「按Tab打开商店」/面板 Tab 文案=打开娃娃·能力强化/Tab 开关键（默认开娃娃/已开则关，ESC 仍关）/圆角/进度条）——预计 97 PASS（含 HUD.Diagnostic 各行）；
 //   2) check-menu.csx → check-menu-run.csx（开始页/设置菜单/操作说明 9 格+Tab/嵌套音效设置/ESC 链/共用引擎/开始游戏 + 开盒按钮 单抽/十连/全开 状态与全开 9/2/10/140 张）——预计 23 PASS；
 //   3) check-collect.csx → check-collect-run.csx（入仓品质：普通/优质/稀有/混合的文案/Toast accent/token 形状·颜色·尺寸·数量/入口光晕光环外圈/脉冲时长与放大/回常驻/仓库徽标/飞行目标）——预计 11 PASS；
 //   4) check-shop.csx → check-shop-run.csx（商店原地刷新不重建/其他按钮不闪/连续升级/升满/买道具/滚动保持 + 提示卡深边实底投影/不接射线/在商店之上可见/最多2条）——预计 12 PASS；
-//   5) check-roam.csx → check-roam-run.csx（自由区 HUD/单入口/自由区 Tab 开关（开娃娃↔关；暂停·帮助·图鉴·确认·gacha·开始页·大门·结算忽略；抓取区/通关后可用）/自由区全开/1亿钥匙/大门序列）——预计 17 PASS；合计预计 160 PASS。
-// 其它脚本（single-detail.csx 等）不需要一起跑；生成器：python .tools/ui-boutique/make-check-run.py（一次生成五份 run）。
+//   5) check-roam.csx → check-roam-run.csx（自由区 HUD/单入口/自由区 Tab 开关（开娃娃↔关；暂停·帮助·图鉴·确认·gacha·开始页·大门·结算忽略；抓取区/通关后可用）/自由区全开/1亿钥匙/大门序列）——预计 17 PASS；
+//   6) check-art.csx → check-art-run.csx（task-28 美术升级：新资产/开始页 v3/禁用可读+原因/商店图标+等级点/质感层/拆封盲盒+CTA/100 张卡面+全息/6★ 专属展示/粒子池化上限/金币飞顶栏）——预计 10 PASS；合计预计 170 PASS。
+// 其它脚本（single-detail.csx 等）不需要一起跑；生成器：python .tools/ui-boutique/make-check-run.py（一次生成六份 run）。
 // 覆盖：奶油草莓改版 —— 100连开卡顺序/描述隐藏但数据完整/无形态品相/无统计条/无NEW/文字溢出/滚到底；
 // 操作说明=键帽+鼠标/拖拽/滚轮图标+短描述键位表（2列×5行 9 格，含 Tab→打开商店；无开盒/商店图标项）；圆角九宫格自适应（Sliced+fillCenter、有效border≤min边/2、Track/Fill/按钮/面板改尺寸自动更新）；
 // 目标进度条=Sliced胶囊+锚点（非Filled，0/1/50/100%圆角自然）；
@@ -612,7 +613,7 @@ bool audioStyleOk = audioHitImg != null && audioHitImg.sprite == CatchDoll.UI.Ga
     && audioFillTf != null && audioFillTf.GetComponent<UnityEngine.UI.Image>() != null && audioFillTf.GetComponent<UnityEngine.UI.Image>().type == UnityEngine.UI.Image.Type.Sliced
     && audioHandleTf != null && audioHandleTf.GetComponent<UnityEngine.UI.Image>() != null && audioHandleTf.GetComponent<UnityEngine.UI.Image>().sprite == CatchDoll.UI.GachaVisualStyle.Circle;
 lines.Add((audioStyleOk ? "PASS" : "FAIL") + " 音效面板样式：奶油 Pill 底板+适配、薄荷轨道、草莓填充、爱心圆钮（同旧暂停滑条）=" + audioStyleOk);
-// 面板排布：标题→音效设置→继续游戏→[图鉴][操作说明]→重新开始→退出；全在面板内、相邻不重叠、无文字溢出。
+// 面板排布：标题→继续游戏→音效设置→[图鉴][操作说明]→重新开始→退出；全在面板内、相邻不重叠、无文字溢出。
 if (pauseSheetTf != null && pauseAudio != null && pauseCollection != null && pauseHelp != null)
 {
     System.Func<UnityEngine.Transform, UnityEngine.Bounds> bnd = t => UnityEngine.RectTransformUtility.CalculateRelativeRectTransformBounds(pauseSheetTf, t);
@@ -624,13 +625,13 @@ if (pauseSheetTf != null && pauseAudio != null && pauseCollection != null && pau
     UnityEngine.Bounds[] allB = { titleB, audioB, resumeB, pcB, phB, restartB, quitB };
     bool insideAll = true;
     foreach (var b in allB) if (b.min.x < srect.xMin - 1f || b.max.x > srect.xMax + 1f || b.min.y < srect.yMin - 1f || b.max.y > srect.yMax + 1f) insideAll = false;
-    bool overlap = titleB.Intersects(audioB) || audioB.Intersects(resumeB) || resumeB.Intersects(pcB) || resumeB.Intersects(phB) || pcB.Intersects(phB)
+    bool overlap = titleB.Intersects(resumeB) || audioB.Intersects(resumeB) || audioB.Intersects(pcB) || audioB.Intersects(phB) || pcB.Intersects(phB)
         || pcB.Intersects(restartB) || phB.Intersects(restartB) || restartB.Intersects(quitB);
-    bool pauseOrderOk = titleB.min.y >= audioB.max.y - 0.5f && audioB.min.y >= resumeB.max.y - 0.5f && resumeB.min.y >= UnityEngine.Mathf.Max(pcB.max.y, phB.max.y) - 0.5f
+    bool pauseOrderOk = titleB.min.y >= resumeB.max.y - 0.5f && resumeB.min.y >= audioB.max.y - 0.5f && audioB.min.y >= UnityEngine.Mathf.Max(pcB.max.y, phB.max.y) - 0.5f
         && UnityEngine.Mathf.Min(pcB.min.y, phB.min.y) >= restartB.max.y - 0.5f && restartB.min.y >= quitB.max.y - 0.5f;
     int pauseOverflow = 0;
     foreach (var tx in pauseMenuTf.GetComponentsInChildren<TMPro.TMP_Text>(true)) { if (!tx.gameObject.activeInHierarchy) continue; tx.ForceMeshUpdate(); if (tx.isTextOverflowing) pauseOverflow++; }
-    lines.Add((insideAll && !overlap && pauseOrderOk && pauseOverflow == 0 ? "PASS" : "FAIL") + " 暂停面板排布：标题→音效设置→继续游戏→[图鉴][操作说明]→重新开始→退出，全在面板内/不重叠/无文字溢出（inside=" + insideAll + " overlap=" + overlap + " order=" + pauseOrderOk + " overflow=" + pauseOverflow + "）");
+    lines.Add((insideAll && !overlap && pauseOrderOk && pauseOverflow == 0 ? "PASS" : "FAIL") + " 暂停面板排布：标题→继续游戏→音效设置→[图鉴][操作说明]→重新开始→退出，全在面板内/不重叠/无文字溢出（inside=" + insideAll + " overlap=" + overlap + " order=" + pauseOrderOk + " overflow=" + pauseOverflow + "）");
 }
 // 音量滑条联动引擎：滑到 35 → 35；滑到 0 → 静音；直接 SetMasterVolume(35) 生效；恢复原值。
 bool volInteraction = true; string volDetail = "";

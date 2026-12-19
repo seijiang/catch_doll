@@ -59,6 +59,9 @@ namespace CatchDoll.UI
         private Image _escapeFill;
         private Button _open1, _open10, _open100, _pauseCollectionButton, _pauseHelpButton;
         private CanvasGroup _open1Group, _open10Group, _open100Group;
+        private TMP_Text _tenReason;
+        private TMP_Text _qualityText, _recentText;
+        private float _hudMoneyPop;
         private Image _boxLabelBg;
         private GameObject _boxShopModal, _collectionModal, _helpModal, _victoryModal, _confirmModal, _feverBadge;
         // 抓取专用控件（仅抓取区显示；自由区隐藏，但顶栏/入口/钥匙槽保留）
@@ -72,6 +75,7 @@ namespace CatchDoll.UI
         private float _keyBadgePulse = -1f, _keyFlightAge, _keyFlightDuration = 1.2f;
         private Vector2 _keyFlightFrom, _keyFlightTo;
         private TMP_Text _shopMoney, _collectionStat, _victoryStats, _confirmText;
+        private Image _collectionFill;
         private RectTransform _shopContent, _collectionContent, _toastRoot;
         private ScrollRect _shopScroll, _collectionScroll;
         private readonly List<Button> _filterButtons = new List<Button>();
@@ -84,6 +88,7 @@ namespace CatchDoll.UI
             public TMP_Text Tag, Effect, BuyLabel, Price;
             public GameObject PriceGo;
             public Button Buy;
+            public Image[] Pips;
         }
         private readonly List<ShopRow> _shopRows = new List<ShopRow>();
         private int _filter;
@@ -205,6 +210,8 @@ namespace CatchDoll.UI
         private void Update()
         {
             if (_store == null) return;
+            // 卡壳分帧预热（每帧 ≤6 张、约 0.3–0.5s 建满 100；在建 Start 前就绪，不阻塞 Initialize/StartMenu）。
+            if (_gachaStage != null) _gachaStage.PrewarmStep();
             if (_started && !_paused)
             {
                 _store.AddPlayTime(Time.deltaTime); _saveTimer += Time.deltaTime;
@@ -213,6 +220,13 @@ namespace CatchDoll.UI
             if (_lastSafeArea != Screen.safeArea || _lastScreen.x != Screen.width || _lastScreen.y != Screen.height) UpdateSafeArea();
             if (Input.GetKeyDown(KeyCode.Escape) && !(_gachaStage != null && _gachaStage.IsOpen)) HandleEscape();
             if (Input.GetKeyDown(KeyCode.Tab)) HandleTabShortcut();
+            if (_hudMoneyPop > 0f && _moneyText != null)
+            {
+                _hudMoneyPop = Mathf.Max(0f, _hudMoneyPop - Time.unscaledDeltaTime / 0.32f);
+                float hs = 1f + 0.10f * Mathf.Sin(_hudMoneyPop * Mathf.PI);
+                _moneyText.rectTransform.localScale = new Vector3(hs, hs, 1f);
+                if (_hudMoneyPop <= 0f) _moneyText.rectTransform.localScale = Vector3.one;
+            }
             UpdateEntryAnimation();
             UpdateFlyTokens();
             UpdateKeyAnimation();
@@ -306,7 +320,7 @@ namespace CatchDoll.UI
             if (_stashCount != null)
             {
                 if (_stashCount.gameObject.activeSelf != hasDolls) _stashCount.gameObject.SetActive(hasDolls);
-                if (hasDolls) _stashCount.text = pending.ToString("N0") + "<size=32%> <color=#8C7169>只</color></size>";
+                if (hasDolls) _stashCount.text = pending.ToString("N0") + "<size=32%> <color=#6F5750>只</color></size>";
             }
             if (_stashEmpty != null && _stashEmpty.activeSelf != !hasDolls) _stashEmpty.SetActive(!hasDolls);
             // 保底提示已按用户要求从界面移除（5★/6★ 保底机制与计数仍由 GameStore 在抽卡时维护，不在任何界面显示）。
@@ -324,6 +338,23 @@ namespace CatchDoll.UI
             ApplyOpenButtonState(_open1, _open1Group, available);
             ApplyOpenButtonState(_open10, _open10Group, canTen);
             ApplyOpenButtonState(_open100, _open100Group, available);
+            StyleOpenButtons(available, canTen);
+            if (_qualityText != null || _recentText != null)
+            {
+                int q0 = 0, q1 = 0, q2 = 0;
+                if (_store != null)
+                {
+                    var stash = _store.State.dollStash;
+                    if (stash != null) foreach (var sd in stash) { if (sd == null) continue; int t = Mathf.Clamp(sd.tier, 0, 2); if (t == 1) q1++; else if (t == 2) q2++; else q0++; }
+                }
+                if (_qualityText != null) _qualityText.text = $"在仓品质 · 普通×{q0} 优质×{q1} 稀有×{q2}";
+                if (_recentText != null) _recentText.text = string.IsNullOrEmpty(LastCollectTitle) ? "最近获得：还没有入仓记录" : "最近获得：" + LastCollectTitle;
+            }
+            if (_tenReason != null)
+            {
+                bool showReason = _started && !_paused && !_gateSequence && pending < 10;
+                if (_tenReason.gameObject.activeSelf != showReason) _tenReason.gameObject.SetActive(showReason);
+            }
             if (Active(_boxShopModal) && _boxShopTab == 1) RefreshShopContentInPlace();
             if (Active(_collectionModal)) RebuildCollectionContent();
             RefreshEntryVisual();
@@ -332,8 +363,25 @@ namespace CatchDoll.UI
         private static bool ApplyOpenButtonState(Button button, CanvasGroup group, bool enabled)
         {
             if (button != null) button.interactable = enabled;
-            if (group != null) { group.alpha = enabled ? 1f : 0.45f; group.interactable = enabled; }
+            // 禁用态由「0.45 几乎不可读」提升到 0.74：仍明显变暗（并配深色字/原因文案），但可辨认；可用恢复 1。
+            if (group != null) { group.alpha = enabled ? 1f : 0.74f; group.interactable = enabled; }
             return enabled;
+        }
+        /// <summary>开盒三按钮动态主焦点：库存≥10 十连=主按钮（草莓红）；1–9 只 全开=主按钮；空仓全为弱态。禁用按钮文字转深可可保持可读。</summary>
+        private void StyleOpenButtons(bool available, bool canTen)
+        {
+            // 只保留 1 个红主按钮：优先十连；库存 1–9 时全开为主红；其余可用键统一奶油幽灵（浅底+深可可字），禁用为浅粉弱底。
+            Color ghost = GalleryUI.A(GalleryUI.Cream, 0.92f);
+            StyleOpenButton(_open1, available, available ? ghost : GalleryUI.PinkMid, available ? GalleryUI.Cocoa : GalleryUI.CocoaSoft);
+            StyleOpenButton(_open10, canTen, canTen ? GalleryUI.Strawberry : GalleryUI.PinkMid, canTen ? GalleryUI.CreamWhite : GalleryUI.CocoaSoft);
+            bool allPrimary = available && !canTen;
+            StyleOpenButton(_open100, available, allPrimary ? GalleryUI.Strawberry : (available ? ghost : GalleryUI.PinkMid), allPrimary ? GalleryUI.CreamWhite : (available ? GalleryUI.Cocoa : GalleryUI.CocoaSoft));
+        }
+        private static void StyleOpenButton(Button button, bool enabled, Color background, Color labelColor)
+        {
+            if (button == null) return;
+            var image = button.GetComponent<Image>(); if (image != null) image.color = background;
+            var label = button.GetComponentInChildren<TMP_Text>(true); if (label != null) label.color = labelColor;
         }
         public void OpenGacha(int count)
         {
@@ -360,8 +408,17 @@ namespace CatchDoll.UI
             }
             else if (!_gachaStage.IsOpen) ShowToast("还没有娃娃，先去抓一只", GalleryUI.Mint);
         }
+        /// <summary>BGM 场景跟随界面：0 Off / 1 Title / 2 Roam / 3 Claw / 4 Gacha（引擎未升级时 UISound 自动静默）。</summary>
+        private void RefreshBgm()
+        {
+            if (!_started) UISound.Bgm(1);
+            else if (_gachaStage != null && _gachaStage.IsOpen) UISound.Bgm(4);
+            else if (_clawMode) UISound.Bgm(3);
+            else UISound.Bgm(2);
+        }
         private void OnStageClosed()
         {
+            RefreshBgm();
             RefreshHUD(); LockInputs();
             if (_toastRoot != null) _toastRoot.gameObject.SetActive(true);
         }
@@ -370,6 +427,7 @@ namespace CatchDoll.UI
         {
             if (_menuRoot == null || _startMenu == null) return;
             _started = false; _paused = false; _clawMode = false; _gateSequence = false;
+            UISound.Bgm(1);
             CancelKeyFlight();
             if (!_menuOwnsTimeScale) { _timeScaleBeforeMenu = Time.timeScale; _menuOwnsTimeScale = true; }
             Time.timeScale = 0f;
@@ -392,6 +450,7 @@ namespace CatchDoll.UI
         public void EnterFreeRoam()
         {
             _started = true; _paused = false; _clawMode = false; _gateSequence = false;
+            UISound.Bgm(2);
             CloseTransientOverlays();
             if (_menuRoot != null) _menuRoot.gameObject.SetActive(false);
             if (_startMenu != null) _startMenu.SetActive(false);
@@ -432,6 +491,7 @@ namespace CatchDoll.UI
         private void StartGameFromMenu()
         {
             _started = true; _paused = false; _clawMode = true; _gateSequence = false;
+            UISound.Bgm(3);
             RestoreMenuTimeScale();
             if (_settingsModal != null) _settingsModal.SetActive(false);
             if (_helpModal != null) _helpModal.SetActive(false);
@@ -446,6 +506,7 @@ namespace CatchDoll.UI
             if (_toastRoot != null) _toastRoot.gameObject.SetActive(true);
             RefreshHudChrome();
             LockInputs(); RefreshHUD(); _shownCraneState = (CraneState)(-1); _shownOverChute = false; UpdateDropButtonState();
+            UISound.Start();
         }
         public void PauseGame()
         {
@@ -577,6 +638,7 @@ namespace CatchDoll.UI
         private void OnReceipt(long earned, bool crit)
         {
             RefreshHUD();
+            _hudMoneyPop = 1f;
             // 达标提示改由钥匙飞入完成时一次性弹出（见 CompleteKeyPresentation）；这里不再提示旧的「开启金库」按钮。
         }
         /// <summary>打开/关闭共享双 Tab 面板；open 时可指定定位 Tab（0 开盒 / 1 商店）。</summary>
@@ -590,11 +652,15 @@ namespace CatchDoll.UI
                 if (_collectionDetail != null) _collectionDetail.Hide();
                 _boxShopModal.SetActive(true);
                 SetBoxShopTab(tab);
+                // 面板打开时 Toast 移到屏幕底部安全区（面板下沿外）：不遮 Tab、不遮可用余额/商店内容。
+                if (_toastRoot != null) GalleryUI.Place(_toastRoot, 0.28f, 0.020f, 0.72f, 0.122f);
                 ProceduralAudioEngine.Instance?.PlayClick();
             }
             else
             {
                 if (_boxShopModal.activeSelf) _boxShopModal.SetActive(false);
+                UISound.ButtonBack();
+                if (_toastRoot != null) GalleryUI.Place(_toastRoot, 0.27f, 0.78f, 0.73f, 0.88f);
             }
             LockInputs();
         }
@@ -621,6 +687,8 @@ namespace CatchDoll.UI
             var image = button.GetComponent<Image>();
             if (image != null) image.color = selected ? GalleryUI.Strawberry : GalleryUI.PinkSoft;
             if (label != null) label.color = selected ? GalleryUI.CreamWhite : GalleryUI.CocoaSoft;
+            var mark = button.transform.Find("TabMark");
+            if (mark != null) mark.gameObject.SetActive(selected);
         }
         /// <summary>由暂停菜单打开图鉴：暂停菜单留在下层，timeScale 保持 0；关闭后回到暂停菜单。</summary>
         private void SetCollectionOpen(bool open)
@@ -853,7 +921,7 @@ namespace CatchDoll.UI
             };
             _confirmModal.SetActive(true); LockInputs();
         }
-        private void CancelConfirmation() { _confirmAction = null; _confirmModal.SetActive(false); LockInputs(); }
+        private void CancelConfirmation() { _confirmAction = null; _confirmModal.SetActive(false); LockInputs(); UISound.ButtonBack(); }
         private void ConfirmReset()
         {
             if (!Active(_confirmModal) || _confirmAction == null) return;
@@ -870,7 +938,13 @@ namespace CatchDoll.UI
                 var child = _toastRoot.GetChild(0); child.gameObject.SetActive(false); child.SetParent(null, false); Destroy(child.gameObject);
             }
             var notice = BuildNotice(message, accent);
-            yield return new WaitForSecondsRealtime(2.6f);
+            // 上浮淡入（0.14s）/ 末段淡出（0.16s），总存活仍为 2.6s（不改变自动销毁时序与结构/几何）。
+            UnityEngine.CanvasGroup cg = null;
+            if (notice != null) { cg = notice.GetComponent<UnityEngine.CanvasGroup>(); if (cg == null) cg = notice.AddComponent<UnityEngine.CanvasGroup>(); cg.alpha = 0f; }
+            for (float fi = 0f; notice != null && fi < 0.14f; fi += Time.unscaledDeltaTime) { if (cg != null) cg.alpha = Mathf.Clamp01(fi / 0.14f); yield return null; }
+            if (cg != null) cg.alpha = 1f;
+            yield return new WaitForSecondsRealtime(2.30f);
+            for (float fo = 0f; notice != null && fo < 0.16f; fo += Time.unscaledDeltaTime) { if (cg != null) cg.alpha = 1f - Mathf.Clamp01(fo / 0.16f); yield return null; }
             if (notice != null) { notice.SetActive(false); notice.transform.SetParent(null, false); Destroy(notice); }
         }
         /// <summary>
@@ -1146,15 +1220,16 @@ namespace CatchDoll.UI
                 var def = definition;
                 // 每项只留 名称 / 等级 / 当前→下一级效果 / 价格；长描述删除。
                 var card = ShopCell("Upgrade_" + def.id, def.name, $"等级 {0:D2} / {def.maxLevel:D2}", def.effectText(0) + " → " + def.nextEffectText(0));
-                var buy = GalleryUI.Button(card, "Purchase", "升级", true, 22, true);
+                var buy = GalleryUI.Button(card, "Purchase", "升级", true, 24, true);
                 GalleryUI.Place((RectTransform)buy.transform, 0.72f, 0.12f, 0.975f, 0.88f);
                 var buyLabel = buy.GetComponentInChildren<TMP_Text>();
-                var buyPrice = GalleryUI.Number(buy.transform, "Price", CollectibleDatabase.FormatMoney(def.GetCost(0), true), 21, GalleryUI.CreamWhite, TextAlignmentOptions.Center, false);
+                var buyPrice = GalleryUI.Number(buy.transform, "Price", CollectibleDatabase.FormatMoney(def.GetCost(0), true), 22, GalleryUI.CreamWhite, TextAlignmentOptions.Center, false);
                 GalleryUI.Place(buyPrice.rectTransform, 0.06f, 0.10f, 0.94f, 0.50f);
                 var row = new ShopRow
                 {
                     Consumable = false, Upgrade = def, Buy = buy, BuyLabel = buyLabel, Price = buyPrice, PriceGo = buyPrice.gameObject,
-                    Tag = card.Find("Tag")?.GetComponent<TMP_Text>(), Effect = card.Find("Effect")?.GetComponent<TMP_Text>()
+                    Tag = card.Find("Tag")?.GetComponent<TMP_Text>(), Effect = card.Find("Effect")?.GetComponent<TMP_Text>(),
+                    Pips = card.Find("LevelPips") != null ? card.Find("LevelPips").GetComponentsInChildren<Image>() : null
                 };
                 buy.onClick.AddListener(() => { if (_store.TryBuyUpgrade(def.id)) { ProceduralAudioEngine.Instance?.PlayUpgrade(); ShowToast($"已强化 · {def.name}", GalleryUI.Strawberry); } });
                 _shopRows.Add(row);
@@ -1164,10 +1239,10 @@ namespace CatchDoll.UI
                 var def = definition;
                 // 道具只留 名称 / 效果 / 价格（不显示“一次性道具”标签与长描述；desc 即效果文本）。
                 var card = ShopCell("Consumable_" + def.id, def.name, string.Empty, def.desc);
-                var buy = GalleryUI.Button(card, "Purchase", "使用", true, 22, true);
+                var buy = GalleryUI.Button(card, "Purchase", "使用", true, 24, true);
                 GalleryUI.Place((RectTransform)buy.transform, 0.72f, 0.12f, 0.975f, 0.88f);
                 var buyLabel = buy.GetComponentInChildren<TMP_Text>();
-                var buyPrice = GalleryUI.Number(buy.transform, "Price", CollectibleDatabase.FormatMoney(def.GetCost(_store.State.totalEarned), true), 21, GalleryUI.CreamWhite, TextAlignmentOptions.Center, false);
+                var buyPrice = GalleryUI.Number(buy.transform, "Price", CollectibleDatabase.FormatMoney(def.GetCost(_store.State.totalEarned), true), 22, GalleryUI.CreamWhite, TextAlignmentOptions.Center, false);
                 GalleryUI.Place(buyPrice.rectTransform, 0.06f, 0.10f, 0.94f, 0.50f);
                 var row = new ShopRow
                 {
@@ -1208,6 +1283,7 @@ namespace CatchDoll.UI
                     if (row.Price != null) row.Price.text = CollectibleDatabase.FormatMoney(cost, true);
                     SetBuyLabel(row, "使用", false);
                     if (row.Buy != null) row.Buy.interactable = _store.State.money >= cost && (def.id != "gold_bless" || hasBlessTarget);
+                    if (row.BuyLabel != null) row.BuyLabel.color = (row.Buy != null && row.Buy.interactable) ? GalleryUI.CreamWhite : GalleryUI.Cocoa;
                 }
                 else
                 {
@@ -1216,11 +1292,20 @@ namespace CatchDoll.UI
                     int level = _store.GetUpgradeLevel(def.id); bool maxed = level >= def.maxLevel;
                     long cost = maxed ? 0 : def.GetCost(level);
                     if (row.Tag != null) row.Tag.text = $"等级 {level:D2} / {def.maxLevel:D2}";
-                    if (row.Effect != null) row.Effect.text = def.effectText(level) + (maxed ? string.Empty : " → " + def.nextEffectText(level));
+                    if (row.Pips != null && row.Pips.Length > 0)
+                    {
+                        int filled = level <= 0 ? 0 : Mathf.Clamp(Mathf.CeilToInt((float)level / Mathf.Max(1, def.maxLevel) * row.Pips.Length), 1, row.Pips.Length);
+                        for (int pi = 0; pi < row.Pips.Length; pi++)
+                            if (row.Pips[pi] != null) row.Pips[pi].color = pi < filled ? GalleryUI.Strawberry : GalleryUI.A(GalleryUI.CocoaSoft, 0.34f);
+                    }
+                    // 差量高亮：当前值保持深可可，下一级（→ 之后）用深草莓红（#BE3248 on 奶油白 5.49:1）；满级无箭头。
+                    if (row.Effect != null) row.Effect.text = def.effectText(level) + (maxed ? string.Empty : " <color=#" + UnityEngine.ColorUtility.ToHtmlStringRGB(GalleryUI.Strawberry) + ">→ " + def.nextEffectText(level) + "</color>");
                     SetBuyLabel(row, maxed ? "已满级" : "升级", maxed);
                     if (row.PriceGo != null && row.PriceGo.activeSelf == maxed) row.PriceGo.SetActive(!maxed);
                     if (row.Price != null && !maxed) row.Price.text = CollectibleDatabase.FormatMoney(cost, true);
                     if (row.Buy != null) row.Buy.interactable = !maxed && _store.State.money >= cost;
+                    if (row.BuyLabel != null) row.BuyLabel.color = (row.Buy != null && row.Buy.interactable) ? GalleryUI.CreamWhite : GalleryUI.Cocoa;
+                    if (row.Price != null) row.Price.color = (row.Buy != null && row.Buy.interactable) ? GalleryUI.CreamWhite : GalleryUI.Cocoa;
                 }
             }
         }
@@ -1238,18 +1323,43 @@ namespace CatchDoll.UI
             var panel = GalleryUI.Panel(_shopContent, name, GalleryUI.PinkMid);
             var body = GalleryUI.Panel(panel.transform, "Body", GalleryUI.CreamWhite);
             GalleryUI.Stretch(body.rectTransform, 2.5f, 2.5f, 2.5f, 2.5f);
-            var dot = GalleryUI.Panel(body.transform, "AccentDot", GalleryUI.Strawberry); dot.sprite = GachaVisualStyle.Heart; dot.type = Image.Type.Simple; dot.preserveAspect = true; dot.raycastTarget = false;
-            GalleryUI.Place(dot.rectTransform, 0.028f, 0.80f, 0.062f, 0.93f);
+            // 商店行质感：奶油暖光/底影 + 顶部高光（在内容之下）；升级行右上角 5 格等级点。
+            GalleryUI.ArtLayer(body.transform, "CellGloss", GachaVisualStyle.GlossBand, new Color(1f, 0.97f, 0.93f, 0.62f), 0.012f, 0.52f, 0.988f, 0.985f);
+            GalleryUI.ArtLayer(body.transform, "CellShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.14f), 0.012f, 0.012f, 0.988f, 0.40f);
+            // 行图标徽章：奶油/浅草莓圆底 + 该行能力图形（星/心/金币/草莓/礼盒），左侧一列。
+            Sprite glyphSprite = GachaVisualStyle.Star; Color glyphTint = GalleryUI.Strawberry; Color badgeTint = GachaVisualStyle.StrawberryPale;
+            if (name.Contains("clawSize")) { glyphSprite = GachaVisualStyle.Star; glyphTint = GalleryUI.CreamWhite; badgeTint = GalleryUI.Strawberry; }
+            else if (name.Contains("valueMult") || name.Contains("critSell") || name.Contains("gold_bless")) { glyphSprite = GachaVisualStyle.Coin; glyphTint = GalleryUI.Cocoa; badgeTint = GalleryUI.Butter; }
+            else if (name.Contains("clawGrip")) { glyphSprite = GachaVisualStyle.Heart; glyphTint = GalleryUI.CreamWhite; badgeTint = GalleryUI.Strawberry; }
+            else if (name.Contains("luck")) { glyphSprite = GachaVisualStyle.StrawberryIcon; glyphTint = GalleryUI.CreamWhite; badgeTint = GalleryUI.Strawberry; }
+            else if (name.Contains("clawSpeed")) { glyphSprite = GachaVisualStyle.BoxIcon; glyphTint = GalleryUI.Cocoa; badgeTint = GalleryUI.Sky; }
+            else if (name.Contains("fever")) { glyphSprite = GachaVisualStyle.Star; glyphTint = GalleryUI.Cocoa; badgeTint = GalleryUI.Butter; }
+            // 深可可细环 + 不透明饱和圆底，保证圆徽在奶油底上清晰可辨（评审：之前浅底圆盘几乎不可见）。
+            var badgeRing = GalleryUI.Panel(body.transform, "BadgeRing", GalleryUI.A(GalleryUI.Cocoa, 0.28f)); badgeRing.sprite = GachaVisualStyle.Disc; badgeRing.type = Image.Type.Simple; badgeRing.preserveAspect = true; badgeRing.raycastTarget = false;
+            GalleryUI.Place(badgeRing.rectTransform, 0.014f, 0.688f, 0.096f, 0.974f);
+            var badge = GalleryUI.Panel(body.transform, "CellBadge", badgeTint); badge.sprite = GachaVisualStyle.Disc; badge.type = Image.Type.Simple; badge.preserveAspect = true; badge.raycastTarget = false;
+            GalleryUI.Place(badge.rectTransform, 0.018f, 0.696f, 0.092f, 0.966f);
+            GalleryUI.ArtLayer(badge.transform, "BadgeGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.42f), 0.14f, 0.52f, 0.86f, 0.92f);
+            var glyph = GalleryUI.Panel(badge.transform, "CellGlyph", glyphTint); glyph.sprite = glyphSprite; glyph.type = Image.Type.Simple; glyph.preserveAspect = true; glyph.raycastTarget = false;
+            GalleryUI.Place(glyph.rectTransform, 0.20f, 0.20f, 0.80f, 0.80f);
             if (!string.IsNullOrEmpty(tag))
             {
-                // 等级/计数用 Noto 粗体（快乐体 0 是斜方框）。
-                var tagText = GalleryUI.Number(body.transform, "Tag", tag, 17, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false);
-                GalleryUI.Place(tagText.rectTransform, 0.075f, 0.78f, 0.71f, 0.94f);
+                // 等级/计数用 Noto 粗体；字号 24（1024 逻辑下实际 ≥14px）。
+                var tagText = GalleryUI.Number(body.transform, "Tag", tag, 24, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false);
+                GalleryUI.Place(tagText.rectTransform, 0.112f, 0.775f, 0.58f, 0.95f);
+                // 等级点：5 格胶囊（随等级点亮；只改颜色，不增删节点/不改实例）；放在等级文字右侧、购买按钮左侧，避免被按钮盖住。
+                var pips = GalleryUI.Node(body.transform, "LevelPips"); GalleryUI.Place(pips, 0.59f, 0.80f, 0.70f, 0.94f);
+                for (int pi = 0; pi < 5; pi++)
+                {
+                    var pip = GalleryUI.Panel(pips, "Pip" + pi, GalleryUI.A(GalleryUI.CocoaSoft, 0.42f), false, true);
+                    GalleryUI.Place(pip.rectTransform, pi * 0.205f, 0.25f, pi * 0.205f + 0.17f, 0.75f);
+                }
             }
             var titleText = GalleryUI.Text(body.transform, "Title", title, 28, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, true, false);
-            GalleryUI.Place(titleText.rectTransform, 0.04f, 0.50f, 0.71f, 0.80f);
-            var effectText = GalleryUI.Text(body.transform, "Effect", effect, 19, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false, true);
-            GalleryUI.Place(effectText.rectTransform, 0.04f, 0.06f, 0.71f, 0.50f);
+            GalleryUI.Place(titleText.rectTransform, 0.112f, 0.50f, 0.70f, 0.78f);
+            // 效果行字号 24；右侧收至 .70 给购买按钮（.72–.975）让位，允许两行，避免被按钮裁切；差量深红高亮；1024 下实际 ≥14px。
+            var effectText = GalleryUI.Text(body.transform, "Effect", effect, 24, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false, true);
+            GalleryUI.Place(effectText.rectTransform, 0.112f, 0.050f, 0.70f, 0.50f);
             return body.transform;
         }
         private void RebuildCollectionContent()
@@ -1257,6 +1367,11 @@ namespace CatchDoll.UI
             if (_collectionContent == null || _store == null) return;
             GalleryUI.Clear(_collectionContent);
             _collectionStat.text = $"已收集 {_store.UnlockedCollectionCount} / {CollectibleDatabase.AllItems.Count} 件 · 点击查看详情";
+            if (_collectionFill != null)
+            {
+                float ratio = CollectibleDatabase.AllItems.Count > 0 ? Mathf.Clamp01((float)_store.UnlockedCollectionCount / CollectibleDatabase.AllItems.Count) : 0f;
+                GalleryUI.Place(_collectionFill.rectTransform, 0.008f, 0.12f, Mathf.Max(0.012f, 0.008f + 0.984f * ratio), 0.88f);
+            }
             for (int i = 0; i < _filterButtons.Count; i++)
             {
                 int value = i == 0 ? 0 : i + 2; bool selected = value == _filter;
@@ -1273,15 +1388,20 @@ namespace CatchDoll.UI
                 var record = _store.GetCollectionRecord(item.id); bool unlocked = record != null;
                 Color accent = GachaVisualStyle.Accent(item.rarity);
                 // 已解锁：奶油白卡 + 星色描边；未解锁：浅粉剪影卡（仍可点开读描述/查看线索）。
-                var panel = GalleryUI.Panel(_collectionContent, "Collection_" + item.id, unlocked ? accent : GalleryUI.PinkMid, true);
+                // 星色外框降饱和/收细到 2px（未解锁仍浅粉）。
+                var panel = GalleryUI.Panel(_collectionContent, "Collection_" + item.id, unlocked ? GalleryUI.A(Color.Lerp(accent, GalleryUI.CreamWhite, 0.32f), 0.92f) : GalleryUI.PinkMid, true);
                 var body = GalleryUI.Panel(panel.transform, "Body", unlocked ? GalleryUI.CreamWhite : GalleryUI.PinkSoft);
-                GalleryUI.Stretch(body.rectTransform, 2.5f, 2.5f, 2.5f, 2.5f);
+                GalleryUI.Stretch(body.rectTransform, 2f, 2f, 2f, 2f);
+                GalleryUI.ArtLayer(body.transform, "CardPaper", GachaVisualStyle.Paper, Color.white, 0f, 0f, 1f, 1f);
+                // 图鉴卡质感：顶部高光 + 底部暖影 + 图窗内描边（非射线；未解锁更淡）。
+                GalleryUI.ArtLayer(body.transform, "CardGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, unlocked ? 0.58f : 0.38f), 0.012f, 0.52f, 0.988f, 0.985f);
+                GalleryUI.ArtLayer(body.transform, "CardShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, unlocked ? 0.14f : 0.08f), 0.012f, 0.012f, 0.988f, 0.38f);
                 var pill = GalleryUI.Panel(body.transform, "RarityPill", unlocked ? GachaVisualStyle.AccentSoft(item.rarity) : GalleryUI.PinkMid, false, true);
                 GalleryUI.Place(pill.rectTransform, 0.06f, 0.885f, 0.62f, 0.955f);
-                var pillText = GalleryUI.Text(pill.transform, "Rarity", CollectibleDatabase.Rarities[item.rarity].displayName, 16f,
+                var pillText = GalleryUI.Text(pill.transform, "Rarity", CollectibleDatabase.Rarities[item.rarity].displayName, 17f,
                     unlocked ? GachaVisualStyle.AccentText(item.rarity) : GalleryUI.CocoaSoft, TextAlignmentOptions.Center, true, false);
                 GalleryUI.Stretch(pillText.rectTransform, 4, 0, 4, 0);
-                var label = GalleryUI.Number(body.transform, "Index", $"#{index + 1:D2}", 15, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineRight, false);
+                var label = GalleryUI.Number(body.transform, "Index", $"#{index + 1:D2}", 20, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineRight, false);
                 GalleryUI.Place(label.rectTransform, 0.64f, 0.885f, 0.94f, 0.96f);
                 var artWindow = GalleryUI.Panel(body.transform, "ArtworkWindow", unlocked ? GachaVisualStyle.CocoaWindow : Color.Lerp(GachaVisualStyle.CocoaWindow, GalleryUI.PinkSoft, 0.58f));
                 GalleryUI.Place(artWindow.rectTransform, 0.10f, 0.37f, 0.90f, 0.86f);
@@ -1290,13 +1410,14 @@ namespace CatchDoll.UI
                 GalleryUI.Place(artGlow.rectTransform, 0.08f, 0.05f, 0.92f, 0.95f);
                 var icon = GalleryUI.Panel(artWindow.transform, "Artwork", unlocked ? Color.white : new Color(1f, 1f, 1f, 0.32f));
                 GalleryUI.Stretch(icon.rectTransform, 8, 6, 8, 6); icon.sprite = CollectibleIconFactory.GetIcon(item); icon.type = Image.Type.Simple; icon.preserveAspect = true;
+                GalleryUI.Frame(artWindow.transform, "ArtRim", GalleryUI.A(Color.Lerp(accent, GalleryUI.Butter, 0.35f), unlocked ? 0.60f : 0.24f), 2.5f);
                 label = GalleryUI.Text(body.transform, "Title", unlocked ? item.name : "未发现 · " + item.category, 22, unlocked ? GalleryUI.Cocoa : GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, true, false);
                 GalleryUI.Place(label.rectTransform, 0.06f, 0.20f, 0.94f, 0.335f);
                 // 记录行含金额/次数 → Noto 粗体；未解锁提示是中文文案 → Noto 常规。
                 label = unlocked
-                    ? GalleryUI.Number(body.transform, "Record", $"最高 {CollectibleDatabase.FormatMoney(record.bestPrice, true)} · ×{record.count}", 17, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false)
-                    : GalleryUI.Text(body.transform, "Record", "尚未入藏 · 点击查看", 17, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false, false);
-                GalleryUI.Place(label.rectTransform, 0.06f, 0.065f, 0.94f, 0.195f);
+                    ? GalleryUI.Number(body.transform, "Record", $"最高 {CollectibleDatabase.FormatMoney(record.bestPrice, true)} · ×{record.count}", 24, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false)
+                    : GalleryUI.Text(body.transform, "Record", "尚未入藏", 24, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false, false);
+                GalleryUI.Place(label.rectTransform, 0.06f, 0.052f, 0.94f, 0.20f);
                 var button = panel.gameObject.AddComponent<Button>();
                 button.transition = Selectable.Transition.None;
                 button.targetGraphic = panel;
@@ -1351,40 +1472,98 @@ namespace CatchDoll.UI
         }
         private void BuildStartMenu()
         {
-            var overlay = GalleryUI.Panel(_menuRoot, "StartMenu", GalleryUI.A(GalleryUI.Cream, 0.95f), true);
+            // 开始页 v3（评审中段）：live 场景透出（veil 0.30+暗角+仅卡区局部纱罩）· 纸纹细框小卡(45% 宽) · 真字标（奶油白填充+深莓描边+硬投影+微倾+草莓徽）·
+            // 唯一红 CTA + 奶油幽灵次按钮 · 无黄药丸/大丝带/白柔光 · 0.55–0.7s 错峰入场 + 仅 3 处常驻微动。
+            var overlay = GalleryUI.Panel(_menuRoot, "StartMenu", GalleryUI.A(GalleryUI.Cream, 0.22f), true);
             overlay.sprite = null; overlay.type = Image.Type.Simple; GalleryUI.Stretch(overlay.rectTransform); _startMenu = overlay.gameObject;
-            // 奶油草莓底上的粉彩柔光块（浅草莓/蜜桃/薄荷/天蓝/奶黄），少装饰、不挡文字。
-            AddBlob(overlay.transform, "StartBlobStrawberry", GalleryUI.A(GachaVisualStyle.StrawberryPale, 0.85f), 0.00f, 0.28f, 0.34f, 0.94f);
-            AddBlob(overlay.transform, "StartBlobPeach", GalleryUI.A(GalleryUI.PeachLight, 0.72f), 0.70f, 0.36f, 1.04f, 0.99f);
-            AddBlob(overlay.transform, "StartBlobMint", GalleryUI.A(GalleryUI.Mint, 0.30f), -0.03f, 0.00f, 0.27f, 0.34f);
-            AddBlob(overlay.transform, "StartBlobSky", GalleryUI.A(GalleryUI.Sky, 0.32f), 0.76f, -0.02f, 1.02f, 0.28f);
-            AddBlob(overlay.transform, "StartBlobButter", GalleryUI.A(GalleryUI.Butter, 0.45f), 0.43f, 0.86f, 0.63f, 1.06f);
-            AddDecor(overlay.transform, "StartHeartA", GachaVisualStyle.Heart, GalleryUI.A(GalleryUI.StrawberryLight, 0.75f), 0.13f, 0.72f, 0.175f, 0.80f);
-            AddDecor(overlay.transform, "StartHeartB", GachaVisualStyle.Heart, GalleryUI.A(GalleryUI.StrawberryLight, 0.60f), 0.82f, 0.19f, 0.855f, 0.25f);
-            AddDecor(overlay.transform, "StartStarA", GachaVisualStyle.Star, GalleryUI.A(GalleryUI.Butter, 0.95f), 0.83f, 0.68f, 0.865f, 0.74f);
-            AddDecor(overlay.transform, "StartStarB", GachaVisualStyle.Star, GalleryUI.A(GalleryUI.Strawberry, 0.55f), 0.14f, 0.19f, 0.168f, 0.235f);
+            var startFade = overlay.gameObject.AddComponent<CandyFadeIn>(); startFade.duration = 0.34f;
+            var startRays = GalleryUI.ArtLayer(overlay.transform, "StartRays", GachaVisualStyle.Rays, GalleryUI.A(GalleryUI.Butter, 0.16f), 0.10f, 0.00f, 0.90f, 1.0f);
+            var raysPulse = startRays.gameObject.AddComponent<CandyPulse>(); raysPulse.scaleAmp = 0f; raysPulse.alphaAmp = 0.46f; raysPulse.speed = 0.8f; raysPulse.rotate = true; raysPulse.rotateSpeed = 3.0f; raysPulse.phase = 1.1f;
+            GalleryUI.ArtLayer(overlay.transform, "StartVignette", GachaVisualStyle.Vignette, GalleryUI.A(GalleryUI.Cocoa, 0.60f), 0f, 0f, 1f, 1f);
+            // 只保留 2 块低对比柔光块 + 少量装饰（评审：删多余 blobs）。
+            AddBlob(overlay.transform, "StartBlobPeach", GalleryUI.A(GalleryUI.PeachLight, 0.38f), 0.00f, 0.30f, 0.30f, 0.96f);
+            AddBlob(overlay.transform, "StartBlobMint", GalleryUI.A(GalleryUI.Mint, 0.26f), 0.74f, 0.02f, 1.04f, 0.42f);
+            AddDecor(overlay.transform, "StartHeartA", GachaVisualStyle.Heart, GalleryUI.A(GalleryUI.StrawberryLight, 0.80f), 0.11f, 0.70f, 0.155f, 0.78f);
+            AddDecor(overlay.transform, "StartStarA", GachaVisualStyle.Star, GalleryUI.A(GalleryUI.Butter, 0.95f), 0.86f, 0.66f, 0.895f, 0.72f);
+            var startBerryA = AddDecor(overlay.transform, "StartBerryA", GachaVisualStyle.StrawberryIcon, Color.white, 0.075f, 0.80f, 0.115f, 0.92f);
+            var startBerryB = AddDecor(overlay.transform, "StartBerryB", GachaVisualStyle.StrawberryIcon, Color.white, 0.885f, 0.62f, 0.925f, 0.74f);
+            var berryPulseA = startBerryA.gameObject.AddComponent<CandyPulse>(); berryPulseA.scaleAmp = 0.06f; berryPulseA.speed = 1.9f; berryPulseA.phase = 0.3f;
+            var berryPulseB = startBerryB.gameObject.AddComponent<CandyPulse>(); berryPulseB.scaleAmp = 0.06f; berryPulseB.speed = 2.2f; berryPulseB.phase = 1.7f;
 
-            GalleryUI.PlaceShadow(overlay.transform, "StartCardShadow", 0.235f, 0.205f, 0.765f, 0.845f, 18f, 10f);
-            var frame = GalleryUI.Panel(overlay.transform, "StartCardFrame", GalleryUI.PinkMid, true);
-            GalleryUI.Place(frame.rectTransform, 0.235f, 0.205f, 0.765f, 0.845f);
+            // 仅护住卡区/字标/按钮的局部奶油纱罩（不是全屏洗白）；卡外仍能看清 live 门厅。
+            GalleryUI.ArtLayer(overlay.transform, "StartCardVeil", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.CreamWhite, 0.68f), 0.225f, 0.115f, 0.775f, 0.905f);
+            GalleryUI.PlaceShadow(overlay.transform, "StartCardShadow", 0.2925f, 0.195f, 0.7075f, 0.845f, 20f, 12f);
+            // 41.5% 宽小卡：2px 浅玫瑰相框 + 奶油纸面（背景娃娃山更透出）。
+            var frame = GalleryUI.Panel(overlay.transform, "StartCardFrame", GalleryUI.A(GalleryUI.StrawberryLight, 0.95f), true);
+            GalleryUI.Place(frame.rectTransform, 0.2925f, 0.205f, 0.7075f, 0.845f);
             var card = GalleryUI.Panel(frame.transform, "StartCard", GalleryUI.CreamWhite, true);
-            GalleryUI.Stretch(card.rectTransform, 4, 4, 4, 4);
-            AddDecor(card.transform, "TitleHeart", GachaVisualStyle.Heart, GalleryUI.Strawberry, 0.455f, 0.752f, 0.545f, 0.842f);
-            var logo = GalleryUI.Text(card.transform, "Logo", "亿万娃娃屋", 108, GalleryUI.StrawberryDeep, TextAlignmentOptions.Center, true, false);
-            GalleryUI.Place(logo.rectTransform, 0.07f, 0.50f, 0.93f, 0.73f);
-            var tagline = GalleryUI.Text(card.transform, "Tagline", "抓空娃娃山，凑齐一亿就逃跑", 30, GalleryUI.PeachDeep, TextAlignmentOptions.Center, true, false);
-            GalleryUI.Place(tagline.rectTransform, 0.15f, 0.40f, 0.85f, 0.485f);
-            var start = GalleryUI.Button(card.transform, "StartGame", "开始游戏", true, 40, true);
-            GalleryUI.Place((RectTransform)start.transform, 0.25f, 0.245f, 0.75f, 0.365f); start.onClick.AddListener(StartGameFromMenu);
+            GalleryUI.Stretch(card.rectTransform, 2f, 2f, 2f, 2f);
+            GalleryUI.ArtLayer(card.transform, "StartCardPaper", GachaVisualStyle.Paper, Color.white, 0f, 0f, 1f, 1f);
+            GalleryUI.ArtLayer(card.transform, "StartCardGloss", GachaVisualStyle.GlossBand, new Color(1f, 0.97f, 0.93f, 0.55f), 0.01f, 0.55f, 0.99f, 0.995f);
+            GalleryUI.ArtLayer(card.transform, "StartCardShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.14f), 0.01f, 0.01f, 0.99f, 0.34f);
+            // 入场：卡框 0.92→1（延迟 .04 / .44s，back-out）
+            var introFrame = frame.gameObject.AddComponent<CandyIntro>(); introFrame.fromScale = 0.92f; introFrame.delay = 0.04f; introFrame.duration = 0.44f;
+
+            // 真字标：奶油白填充 + 深莓 8 向描边 + 硬投影 + 微倾 2°（整组）。
+            var logoGroup = GalleryUI.Node(card.transform, "LogoGroup"); GalleryUI.Stretch(logoGroup); logoGroup.localRotation = Quaternion.Euler(0f, 0f, 2.0f);
+            var introLogo = logoGroup.gameObject.AddComponent<CandyIntro>(); introLogo.fromScale = 0.86f; introLogo.delay = 0.10f; introLogo.duration = 0.46f;
+            const float ldx = 0.0032f, ldy = 0.0040f;
+            var logoFar = GalleryUI.Text(logoGroup, "LogoShadowFar", "亿万娃娃屋", 108, new Color(0.35f, 0.06f, 0.10f, 0.92f), TextAlignmentOptions.Center, true, false);
+            GalleryUI.Place(logoFar.rectTransform, 0.086f, 0.475f, 0.926f, 0.725f);
+            var logoNear = GalleryUI.Text(logoGroup, "LogoShadowNear", "亿万娃娃屋", 108, new Color(0.53f, 0.11f, 0.17f, 0.98f), TextAlignmentOptions.Center, true, false);
+            GalleryUI.Place(logoNear.rectTransform, 0.0832f, 0.485f, 0.9232f, 0.735f);
+            float[] ox = { -ldx, ldx, 0f, 0f, -ldx, ldx, -ldx, ldx };
+            float[] oy = { 0f, 0f, -ldy, ldy, -ldy, -ldy, ldy, ldy };
+            for (int ei = 0; ei < 8; ei++)
+            {
+                var edge = GalleryUI.Text(logoGroup, "LogoEdge" + ei, "亿万娃娃屋", 108, new Color(0.54f, 0.115f, 0.19f, 1f), TextAlignmentOptions.Center, true, false);
+                GalleryUI.Place(edge.rectTransform, 0.08f + ox[ei], 0.485f + oy[ei], 0.92f + ox[ei], 0.735f + oy[ei]);
+            }
+            var logo = GalleryUI.Text(logoGroup, "Logo", "亿万娃娃屋", 108, GalleryUI.CreamWhite, TextAlignmentOptions.Center, true, false);
+            GalleryUI.Place(logo.rectTransform, 0.08f, 0.485f, 0.92f, 0.735f);
+            // 小缎带 + 奶油圆徽 + 草莓心（顶部图腾，缎带 ≤ 卡宽 55%，不再是大红条白字）。
+            var titleBow = GalleryUI.Panel(card.transform, "TitleBow", GalleryUI.A(GalleryUI.Strawberry, 0.96f), false, true);
+            GalleryUI.Place(titleBow.rectTransform, 0.395f, 0.752f, 0.605f, 0.832f);
+            GalleryUI.ArtLayer(titleBow.transform, "BowGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.44f), 0.02f, 0.46f, 0.98f, 0.95f);
+            GalleryUI.ArtLayer(titleBow.transform, "BowShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.34f), 0.02f, 0.02f, 0.98f, 0.48f);
+            GalleryUI.ArtLayer(titleBow.transform, "BowEdge", GachaVisualStyle.GlossBand, GalleryUI.A(GalleryUI.Butter, 0.55f), 0.03f, 0.90f, 0.97f, 1f);
+            var titleSeal = GalleryUI.ArtLayer(card.transform, "TitleSeal", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.Butter, 0.90f), 0.448f, 0.735f, 0.552f, 0.855f);
+            var introSeal = titleSeal.gameObject.AddComponent<CandyIntro>(); introSeal.fromScale = 0.5f; introSeal.delay = 0.16f; introSeal.duration = 0.40f;
+            var titleHeart = AddDecor(card.transform, "TitleHeart", GachaVisualStyle.Heart, GalleryUI.Strawberry, 0.462f, 0.752f, 0.538f, 0.832f);
+            var introHeart = titleHeart.gameObject.AddComponent<CandyIntro>(); introHeart.fromScale = 0.3f; introHeart.delay = 0.20f; introHeart.duration = 0.40f;
+            var sparkL = AddDecor(card.transform, "StartTitleSparkL", GachaVisualStyle.Star, GalleryUI.A(GalleryUI.Butter, 0.95f), 0.035f, 0.545f, 0.075f, 0.635f);
+            var sparkR = AddDecor(card.transform, "StartTitleSparkR", GachaVisualStyle.Star, GalleryUI.A(GalleryUI.CreamWhite, 0.94f), 0.925f, 0.545f, 0.965f, 0.635f);
+            var pulseL = sparkL.gameObject.AddComponent<CandyPulse>(); pulseL.scaleAmp = 0.12f; pulseL.speed = 2.4f; pulseL.phase = 0.4f;
+            var pulseR = sparkR.gameObject.AddComponent<CandyPulse>(); pulseR.scaleAmp = 0.12f; pulseR.speed = 2.4f; pulseR.phase = 2.2f;
+
+            // 副标题：无底深可可 30px（去掉黄药丸），淡入。
+            var tagline = GalleryUI.Text(card.transform, "Tagline", "抓空娃娃山，凑齐一亿就逃跑", 30, GalleryUI.Cocoa, TextAlignmentOptions.Center, true, false);
+            GalleryUI.Place(tagline.rectTransform, 0.08f, 0.385f, 0.92f, 0.465f);
+            var introTag = tagline.gameObject.AddComponent<CandyIntro>(); introTag.useAlpha = true; introTag.fromAlpha = 0f; introTag.delay = 0.24f; introTag.duration = 0.34f; introTag.fromScale = 1f;
+
+            // 唯一主 CTA：草莓红 44px，0.38s 错峰弹入；两侧小星为装饰。
+            var ctaGlow = GalleryUI.ArtLayer(card.transform, "StartCtaGlow", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.StrawberryLight, 0.24f), 0.16f, 0.17f, 0.84f, 0.42f);
+            var ctaGlowPulse = ctaGlow.gameObject.AddComponent<CandyPulse>(); ctaGlowPulse.scaleAmp = 0.04f; ctaGlowPulse.alphaAmp = 0.32f; ctaGlowPulse.speed = 2.2f; ctaGlowPulse.phase = 0.6f;
+            var start = GalleryUI.Button(card.transform, "StartGame", "开始游戏", true, 44, true);
+            GalleryUI.Place((RectTransform)start.transform, 0.19f, 0.225f, 0.81f, 0.365f); start.onClick.AddListener(StartGameFromMenu);
             _startGameButton = start;
-            // 次级按钮：设置、退出游戏并排（≥26px），在主按钮下方；开始页不再有任何 WASD/鼠标/F 接管操作提示。
+            var introStart = start.gameObject.AddComponent<CandyIntro>(); introStart.fromScale = 0.86f; introStart.delay = 0.30f; introStart.duration = 0.38f;
+            var ctaSparkL = AddDecor(card.transform, "StartCtaSparkL", GachaVisualStyle.Star, GalleryUI.A(GalleryUI.Butter, 0.95f), 0.118f, 0.268f, 0.158f, 0.322f);
+            var ctaSparkR = AddDecor(card.transform, "StartCtaSparkR", GachaVisualStyle.Star, GalleryUI.A(GalleryUI.StrawberryLight, 0.92f), 0.842f, 0.262f, 0.882f, 0.316f);
+            var ctaPulseL = ctaSparkL.gameObject.AddComponent<CandyPulse>(); ctaPulseL.scaleAmp = 0.12f; ctaPulseL.speed = 2.6f; ctaPulseL.phase = 0.4f;
+            var ctaPulseR = ctaSparkR.gameObject.AddComponent<CandyPulse>(); ctaPulseR.scaleAmp = 0.12f; ctaPulseR.speed = 2.6f; ctaPulseR.phase = 2.2f;
+            // 次级按钮幽灵化：奶油半透底 + 浅玫瑰细描边（同色系、无黄/无红），0.46s 错峰淡入。
             var settings = GalleryUI.Button(card.transform, "StartSettings", "设置", false, 28, true);
-            StyleButton(settings, GalleryUI.Butter, GalleryUI.Cocoa);
-            GalleryUI.Place((RectTransform)settings.transform, 0.25f, 0.095f, 0.48f, 0.205f); settings.onClick.AddListener(() => SetSettingsOpen(true));
+            StyleButton(settings, GalleryUI.A(GalleryUI.Cream, 0.86f), GalleryUI.Cocoa);
+            GalleryUI.Frame(settings.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.92f), 1.5f);
+            GalleryUI.Place((RectTransform)settings.transform, 0.25f, 0.085f, 0.48f, 0.19f); settings.onClick.AddListener(() => SetSettingsOpen(true));
+            var introSettings = settings.gameObject.AddComponent<CandyIntro>(); introSettings.useAlpha = true; introSettings.fromAlpha = 0f; introSettings.delay = 0.42f; introSettings.duration = 0.32f; introSettings.fromScale = 1f;
             _startSettingsButton = settings;
             var quit = GalleryUI.Button(card.transform, "StartQuit", "退出游戏", false, 28, true);
-            StyleButton(quit, GalleryUI.PinkSoft, GalleryUI.CocoaSoft);
-            GalleryUI.Place((RectTransform)quit.transform, 0.52f, 0.095f, 0.75f, 0.205f); quit.onClick.AddListener(QuitGame);
+            StyleButton(quit, GalleryUI.A(GalleryUI.Cream, 0.86f), GalleryUI.Cocoa);
+            GalleryUI.Frame(quit.transform, "GhostBorder", GalleryUI.A(GalleryUI.CocoaSoft, 0.38f), 1.5f);
+            GalleryUI.Place((RectTransform)quit.transform, 0.52f, 0.085f, 0.75f, 0.19f); quit.onClick.AddListener(QuitGame);
+            var introQuit = quit.gameObject.AddComponent<CandyIntro>(); introQuit.useAlpha = true; introQuit.fromAlpha = 0f; introQuit.delay = 0.46f; introQuit.duration = 0.32f; introQuit.fromScale = 1f;
             _startQuitButton = quit;
             SetStartButtonsInteractable(true);
         }
@@ -1400,53 +1579,71 @@ namespace CatchDoll.UI
             var image = GalleryUI.Panel(parent, name, color); image.sprite = GachaVisualStyle.Disc; image.type = Image.Type.Simple; image.raycastTarget = false;
             GalleryUI.Place(image.rectTransform, x0, y0, x1, y1);
         }
-        private static void AddDecor(Transform parent, string name, Sprite sprite, Color color, float x0, float y0, float x1, float y1)
+        private static Image AddDecor(Transform parent, string name, Sprite sprite, Color color, float x0, float y0, float x1, float y1)
         {
             var image = GalleryUI.Panel(parent, name, color); image.sprite = sprite; image.type = Image.Type.Simple; image.preserveAspect = true; image.raycastTarget = false;
             GalleryUI.Place(image.rectTransform, x0, y0, x1, y1);
+            return image;
         }
         private void BuildPauseMenu()
         {
-            var overlay = GalleryUI.Panel(_menuRoot, "PauseMenu", GalleryUI.A(GalleryUI.PinkSoft, 0.88f), true);
+            // 暂停遮罩改为暖暗纱罩（0.56 可可）+ 暗角：不再粉糊；面板纸纹/内描边；只留「继续游戏」红主按钮。
+            var overlay = GalleryUI.Panel(_menuRoot, "PauseMenu", GalleryUI.A(GalleryUI.Cocoa, 0.56f), true);
             overlay.sprite = null; overlay.type = Image.Type.Simple; GalleryUI.Stretch(overlay.rectTransform); _pauseMenu = overlay.gameObject;
+            overlay.gameObject.AddComponent<CandyFadeIn>();
+            GalleryUI.ArtLayer(overlay.transform, "PauseVignette", GachaVisualStyle.Vignette, GalleryUI.A(GalleryUI.Cocoa, 0.55f), 0f, 0f, 1f, 1f);
             GalleryUI.PlaceShadow(overlay.transform, "PauseShadow", 0.33f, 0.20f, 0.67f, 0.80f, 16f, 8f);
             var frame = GalleryUI.Panel(overlay.transform, "PauseFrame", GalleryUI.PinkMid, true);
             GalleryUI.Place(frame.rectTransform, 0.33f, 0.20f, 0.67f, 0.80f);
             var sheet = GalleryUI.Panel(frame.transform, "PauseSheet", GalleryUI.CreamWhite, true);
             GalleryUI.Stretch(sheet.rectTransform, 4, 4, 4, 4);
+            // 暂停面板统一质感：顶部暖光/底部暖影/标题柔光/两侧星饰（在内容之下、非射线）。
+            GalleryUI.ArtLayer(sheet.transform, "ArtSheetGloss", GachaVisualStyle.GlossBand, new Color(1f, 0.955f, 0.92f, 0.62f), 0.02f, 0.52f, 0.98f, 0.992f);
+            GalleryUI.ArtLayer(sheet.transform, "ArtSheetShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.13f), 0.02f, 0.01f, 0.98f, 0.30f);
+            GalleryUI.ArtLayer(sheet.transform, "PausePaper", GachaVisualStyle.Paper, Color.white, 0f, 0f, 1f, 1f);
+            GalleryUI.ArtLayer(sheet.transform, "PauseTitleGlow", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.Butter, 0.30f), 0.20f, 0.77f, 0.80f, 0.965f);
+            GalleryUI.Star(sheet.transform, "PauseSparkL", 0.065f, 0.79f, 0.115f, 0.885f, GalleryUI.A(GalleryUI.Butter, 0.92f));
+            GalleryUI.Star(sheet.transform, "PauseSparkR", 0.885f, 0.79f, 0.935f, 0.885f, GalleryUI.A(GalleryUI.StrawberryLight, 0.88f));
             // 顺序：标题「暂停」→ 音效设置按钮（PauseAudio，打开嵌套 AudioSettingsModal）→ 继续游戏 → [图鉴][操作说明] → 重新开始 → 退出游戏。
             // 不再有内联「音效 N」标签/滑条（滑条移入嵌套 AudioSettingsModal，与开始页设置共用同一模态/引擎音量）。
             var title = GalleryUI.Text(sheet.transform, "Title", "暂停", 54, GalleryUI.StrawberryDeep, TextAlignmentOptions.Center, true, false);
             GalleryUI.Place(title.rectTransform, 0.08f, 0.80f, 0.92f, 0.93f);
             GalleryUI.RuleBetween(sheet.transform, "PauseRule", 0.36f, 0.786f, 0.64f, GalleryUI.Line, 2f);
 
+            // 主焦点置顶：继续游戏（唯一主按钮，34px 草莓红）→ 音效设置 → [图鉴][操作说明] → 重新开始 → 退出游戏。
+            var resume = GalleryUI.Button(sheet.transform, "Resume", "继续游戏", true, 34, true);
+            GalleryUI.Place((RectTransform)resume.transform, 0.13f, 0.635f, 0.87f, 0.755f); resume.onClick.AddListener(ResumeGame);
+
             // ---------- 音效设置按钮（≥26px；点击在暂停之上打开 AudioSettingsModal；暂停保持 timeScale=0） ----------
             _pauseAudioButton = GalleryUI.Button(sheet.transform, "PauseAudio", "音效设置", false, 28, true);
-            StyleButton(_pauseAudioButton, GalleryUI.Mint, GalleryUI.Cocoa);
-            GalleryUI.Place((RectTransform)_pauseAudioButton.transform, 0.13f, 0.645f, 0.87f, 0.748f);
+            StyleButton(_pauseAudioButton, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
+            GalleryUI.Frame(_pauseAudioButton.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
+            GalleryUI.Place((RectTransform)_pauseAudioButton.transform, 0.13f, 0.515f, 0.87f, 0.615f);
             _pauseAudioButton.onClick.AddListener(() => OpenAudioSettings(false));
 
-            var resume = GalleryUI.Button(sheet.transform, "Resume", "继续游戏", true, 28, true);
-            GalleryUI.Place((RectTransform)resume.transform, 0.13f, 0.520f, 0.87f, 0.605f); resume.onClick.AddListener(ResumeGame);
             // 一行两个入口：[图鉴 N/48] [操作说明]（原「音效 开/关」按钮已移除，音效改由上方滑条控制）。
-            _pauseCollectionButton = GalleryUI.Button(sheet.transform, "PauseCollection", "图鉴", false, 23, true);
-            StyleButton(_pauseCollectionButton, GalleryUI.Butter, GalleryUI.Cocoa);
-            GalleryUI.Place((RectTransform)_pauseCollectionButton.transform, 0.13f, 0.395f, 0.4875f, 0.480f);
+            _pauseCollectionButton = GalleryUI.Button(sheet.transform, "PauseCollection", "图鉴", false, 24, true);
+            StyleButton(_pauseCollectionButton, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
+            GalleryUI.Frame(_pauseCollectionButton.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
+            GalleryUI.Place((RectTransform)_pauseCollectionButton.transform, 0.13f, 0.385f, 0.4875f, 0.475f);
             var pauseCollectionLabel = _pauseCollectionButton.GetComponentInChildren<TMP_Text>();
             if (pauseCollectionLabel != null) { pauseCollectionLabel.alignment = TextAlignmentOptions.MidlineRight; GalleryUI.Place(pauseCollectionLabel.rectTransform, 0.08f, 0.10f, 0.50f, 0.90f); }
-            _collectionCount = GalleryUI.Number(_pauseCollectionButton.transform, "Count", "", 21, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, false);
+            _collectionCount = GalleryUI.Number(_pauseCollectionButton.transform, "Count", "", 22, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, false);
             GalleryUI.Place(_collectionCount.rectTransform, 0.52f, 0.10f, 0.94f, 0.90f);
             _pauseCollectionButton.onClick.AddListener(() => SetCollectionOpen(true));
-            _pauseHelpButton = GalleryUI.Button(sheet.transform, "PauseHelp", "操作说明", false, 23, true);
-            StyleButton(_pauseHelpButton, GalleryUI.Sky, GalleryUI.Cocoa);
-            GalleryUI.Place((RectTransform)_pauseHelpButton.transform, 0.5125f, 0.395f, 0.87f, 0.480f);
+            _pauseHelpButton = GalleryUI.Button(sheet.transform, "PauseHelp", "操作说明", false, 24, true);
+            StyleButton(_pauseHelpButton, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
+            GalleryUI.Frame(_pauseHelpButton.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
+            GalleryUI.Place((RectTransform)_pauseHelpButton.transform, 0.5125f, 0.385f, 0.87f, 0.475f);
             _pauseHelpButton.onClick.AddListener(() => SetHelpOpen(true));
-            var restart = GalleryUI.Button(sheet.transform, "Restart", "重新开始", false, 25, true);
-            StyleButton(restart, GalleryUI.Peach, GalleryUI.Cocoa);
-            GalleryUI.Place((RectTransform)restart.transform, 0.13f, 0.265f, 0.87f, 0.350f); restart.onClick.AddListener(RestartFromMenu);
-            var quit = GalleryUI.Button(sheet.transform, "Quit", "退出游戏", false, 25, true);
-            StyleButton(quit, GalleryUI.PinkSoft, GalleryUI.CocoaSoft);
-            GalleryUI.Place((RectTransform)quit.transform, 0.13f, 0.135f, 0.87f, 0.220f); quit.onClick.AddListener(QuitGame);
+            var restart = GalleryUI.Button(sheet.transform, "Restart", "重新开始", false, 26, true);
+            StyleButton(restart, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
+            GalleryUI.Frame(restart.transform, "GhostBorder", GalleryUI.A(GalleryUI.Peach, 0.82f), 1.5f);
+            GalleryUI.Place((RectTransform)restart.transform, 0.13f, 0.255f, 0.87f, 0.340f); restart.onClick.AddListener(RestartFromMenu);
+            var quit = GalleryUI.Button(sheet.transform, "Quit", "退出游戏", false, 26, true);
+            StyleButton(quit, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
+            GalleryUI.Frame(quit.transform, "GhostBorder", GalleryUI.A(GalleryUI.CocoaSoft, 0.38f), 1.5f);
+            GalleryUI.Place((RectTransform)quit.transform, 0.13f, 0.125f, 0.87f, 0.210f); quit.onClick.AddListener(QuitGame);
             _pauseMenu.SetActive(false);
         }
         /// <summary>音量初值：优先读引擎当前 MasterVolume（含持久化），引擎未就绪时回退默认 80。</summary>
@@ -1532,6 +1729,8 @@ namespace CatchDoll.UI
                 var cell = GalleryUI.Panel(sheet, "HelpCell_" + index, GalleryUI.A(GalleryUI.PinkSoft, 0.50f));
                 GalleryUI.Place(cell.rectTransform, colX0[c], rowTop[r] - rowH, colX0[c] + colW, rowTop[r]);
                 cell.raycastTarget = false;
+                GalleryUI.ArtLayer(cell.transform, "CellGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.55f), 0.012f, 0.52f, 0.988f, 0.985f);
+                GalleryUI.ArtLayer(cell.transform, "CellShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.10f), 0.012f, 0.02f, 0.988f, 0.40f);
                 var keys = GalleryUI.Node(cell.transform, "Keys");
                 GalleryUI.Place(keys, 0.035f, 0.16f, 0.43f, 0.84f);
                 string desc;
@@ -1634,7 +1833,9 @@ namespace CatchDoll.UI
             StyleButton(_settingsAudioButton, GalleryUI.Mint, GalleryUI.Cocoa);
             GalleryUI.Place((RectTransform)_settingsAudioButton.transform, 0.13f, 0.57f, 0.87f, 0.70f);
             _settingsAudioButton.onClick.AddListener(() => OpenAudioSettings(true));
-            var close = GalleryUI.Button(sheet, "SettingsClose", "关闭", true, 26, true);
+            var close = GalleryUI.Button(sheet, "SettingsClose", "关闭", false, 26, true);
+            StyleButton(close, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
+            GalleryUI.Frame(close.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
             GalleryUI.Place((RectTransform)close.transform, 0.13f, 0.14f, 0.87f, 0.27f);
             close.onClick.AddListener(() => SetSettingsOpen(false));
             _settingsModal.SetActive(false);
@@ -1717,6 +1918,12 @@ namespace CatchDoll.UI
             var srt = shadow.rectTransform; srt.anchorMin = new Vector2(0, 1); srt.anchorMax = new Vector2(1, 1); srt.pivot = new Vector2(0.5f, 1); srt.offsetMin = new Vector2(8f, -108f); srt.offsetMax = new Vector2(-8f, -6f);
             var bar = GalleryUI.Panel(_safeRoot, "TopHUD", GalleryUI.A(GalleryUI.CreamWhite, 0.97f));
             var rt = bar.rectTransform; rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(1, 1); rt.pivot = new Vector2(0.5f, 1); rt.offsetMin = new Vector2(14f, -102f); rt.offsetMax = new Vector2(-14f, -12f);
+            // 顶栏质感：顶部柔光 + 底部暖影 + 底缘草莓光带 + 品牌心形微光/金额暖光（全在内容之下、非射线）。
+            GalleryUI.ArtLayer(bar.transform, "ArtTopGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.62f), 0.008f, 0.50f, 0.992f, 0.985f);
+            GalleryUI.ArtLayer(bar.transform, "ArtTopShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.16f), 0.008f, 0.01f, 0.992f, 0.42f);
+            GalleryUI.ArtLayer(bar.transform, "ArtTopAccent", GachaVisualStyle.GlossBand, GalleryUI.A(GalleryUI.StrawberryLight, 0.62f), 0.012f, 0.0f, 0.988f, 0.09f);
+            GalleryUI.ArtLayer(bar.transform, "ArtBrandGlow", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.StrawberryLight, 0.36f), 0.006f, 0.12f, 0.046f, 0.88f);
+            GalleryUI.ArtLayer(bar.transform, "ArtMoneyGlow", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.Butter, 0.22f), 0.16f, 0.10f, 0.31f, 0.90f);
             var mark = GalleryUI.Panel(bar.transform, "BrandMark", GalleryUI.Strawberry); mark.sprite = GachaVisualStyle.Heart; mark.type = Image.Type.Simple; mark.preserveAspect = true; mark.raycastTarget = false;
             GalleryUI.Place(mark.rectTransform, 0.016f, 0.28f, 0.036f, 0.72f);
             var brand = GalleryUI.Text(bar.transform, "Brand", "亿万娃娃屋", 42, GalleryUI.StrawberryDeep, TextAlignmentOptions.MidlineLeft, true, false);
@@ -1729,15 +1936,19 @@ namespace CatchDoll.UI
             var track = GalleryUI.Panel(bar.transform, "GoalTrack", GalleryUI.PinkMid);
             track.sprite = GachaVisualStyle.Pill; track.type = Image.Type.Sliced;
             GalleryUI.Place(track.rectTransform, 0.395f, 0.26f, 0.75f, 0.48f);
+            GalleryUI.ArtLayer(track.transform, "TrackGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.52f), 0.012f, 0.46f, 0.988f, 0.95f);
+            GalleryUI.ArtLayer(track.transform, "TrackShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.10f), 0.012f, 0.05f, 0.988f, 0.48f);
             _escapeFill = GalleryUI.Panel(track.transform, "Progress", GalleryUI.Strawberry);
             // 进度条改用 Sliced 胶囊 + 锚点宽度（旧的 Pill+Filled 不支持 9-slice，圆角会被裁扁）；见 UpdateGoalFill。
             _escapeFill.sprite = GachaVisualStyle.Pill; _escapeFill.type = Image.Type.Sliced; _escapeFill.fillCenter = true; _escapeFill.raycastTarget = false;
             GalleryUI.Place(_escapeFill.rectTransform, 0f, 0f, 0f, 1f);
+            GalleryUI.ArtLayer(_escapeFill.transform, "FillGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.46f), 0.02f, 0.44f, 0.98f, 0.95f);
             _escapeFill.gameObject.SetActive(false);
             // 幸运加成：仅在有剩余抽数时显示在顶栏下方左侧（不是按钮，不占顶栏）。
             var feverBadge = GalleryUI.Panel(_safeRoot, "FeverBadge", GalleryUI.A(GalleryUI.Butter, 0.96f), false, true);
             GalleryUI.Place(feverBadge.rectTransform, 0.02f, 0.845f, 0.215f, 0.897f);
             _feverBadge = feverBadge.gameObject;
+            GalleryUI.ArtLayer(feverBadge.transform, "FeverGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.52f), 0.02f, 0.48f, 0.98f, 0.95f);
             var feverDot = GalleryUI.Panel(feverBadge.transform, "Dot", GalleryUI.Strawberry); feverDot.sprite = GachaVisualStyle.Circle; feverDot.type = Image.Type.Simple; feverDot.raycastTarget = false;
             feverDot.rectTransform.anchorMin = feverDot.rectTransform.anchorMax = new Vector2(0.05f, 0.5f); feverDot.rectTransform.sizeDelta = new Vector2(9f, 9f); feverDot.rectTransform.anchoredPosition = Vector2.zero;
             _feverText = GalleryUI.Number(feverBadge.transform, "Fever", "", 17, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, false);
@@ -1802,6 +2013,8 @@ namespace CatchDoll.UI
             _boxMedallion = GalleryUI.Panel(_boxEntryRt, "BoxMedallion", GalleryUI.CreamWhite);
             var bmr = _boxMedallion.rectTransform; bmr.anchorMin = bmr.anchorMax = new Vector2(0.5f, 0.5f); bmr.pivot = new Vector2(0.5f, 0.5f); bmr.sizeDelta = new Vector2(104f, 104f); bmr.anchoredPosition = Vector2.zero;
             _boxMedallion.raycastTarget = false;
+            GalleryUI.ArtLayer(_boxMedallion.transform, "MedallionGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.62f), 0.05f, 0.50f, 0.95f, 0.955f);
+            GalleryUI.ArtLayer(_boxMedallion.transform, "MedallionShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.16f), 0.05f, 0.03f, 0.95f, 0.42f);
             _boxIcon = FlyImage(_boxMedallion.transform, "BoxIcon", GachaVisualStyle.BoxIcon, Color.white, 82f); _boxIcon.preserveAspect = true;
             _boxBadgeBg = GalleryUI.Panel(_boxEntryRt, "BoxBadge", GalleryUI.Strawberry, false, true);
             var bb = _boxBadgeBg.rectTransform; bb.anchorMin = bb.anchorMax = new Vector2(1f, 1f); bb.pivot = new Vector2(0.5f, 0.5f);
@@ -1813,7 +2026,7 @@ namespace CatchDoll.UI
             _boxLabelBg = GalleryUI.Panel(_entryDock, "BoxEntryLabelBg", GalleryUI.A(GalleryUI.Cocoa, 0.90f), false, true);
             var blb = _boxLabelBg.rectTransform; blb.anchorMin = blb.anchorMax = new Vector2(1f, 1f); blb.pivot = new Vector2(0.5f, 0.5f);
             blb.anchoredPosition = new Vector2(-100f, -137f); blb.sizeDelta = new Vector2(172f, 32f);
-            _boxLabel = GalleryUI.Text(_entryDock, "BoxEntryLabel", "按Tab打开商店", 20, GalleryUI.Cream, TextAlignmentOptions.Center, true, false);
+            _boxLabel = GalleryUI.Text(_entryDock, "BoxEntryLabel", "按Tab打开商店", 24, GalleryUI.Cream, TextAlignmentOptions.Center, true, false);
             var bl = _boxLabel.rectTransform; bl.anchorMin = bl.anchorMax = new Vector2(1f, 1f); bl.pivot = new Vector2(0.5f, 0.5f);
             bl.anchoredPosition = new Vector2(-100f, -137f); bl.sizeDelta = new Vector2(172f, 32f);
         }
@@ -1862,23 +2075,31 @@ namespace CatchDoll.UI
             overlay.sprite = null; overlay.type = Image.Type.Simple;
             GalleryUI.Stretch(overlay.rectTransform);
             _boxShopModal = overlay.gameObject;
+            overlay.gameObject.AddComponent<CandyFadeIn>();
 
             GalleryUI.PlaceShadow(overlay.transform, "SheetShadow", 0.11f, 0.075f, 0.89f, 0.925f, 18f, 10f);
             var frame = GalleryUI.Panel(overlay.transform, "Sheet", GalleryUI.PinkMid, true);
             GalleryUI.Place(frame.rectTransform, 0.11f, 0.075f, 0.89f, 0.925f);
             var sheet = GalleryUI.Panel(frame.transform, "SheetBody", GalleryUI.CreamWhite, true);
             GalleryUI.Stretch(sheet.rectTransform, 4, 4, 4, 4);
+            GalleryUI.ArtLayer(sheet.transform, "ArtPaper", GachaVisualStyle.Paper, Color.white, 0f, 0f, 1f, 1f);
+            GalleryUI.ArtLayer(sheet.transform, "ArtSheetGloss", GachaVisualStyle.GlossBand, new Color(1f, 0.955f, 0.92f, 0.55f), 0.01f, 0.56f, 0.99f, 0.992f);
+            GalleryUI.ArtLayer(sheet.transform, "ArtSheetShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.10f), 0.01f, 0.01f, 0.99f, 0.22f);
 
             // 顶部 Tab 一栏：打开娃娃 / 能力强化（点击右下礼盒定位「打开娃娃」；Tab 快捷键定位「能力强化」；仍可自由切换）。
             _tabOpenButton = GalleryUI.Button(sheet.transform, "TabOpen", "打开娃娃", false, 28, true);
             GalleryUI.Place((RectTransform)_tabOpenButton.transform, 0.035f, 0.888f, 0.215f, 0.968f);
             _tabOpenText = _tabOpenButton.GetComponentInChildren<TMP_Text>();
             _tabOpenButton.onClick.AddListener(() => SetBoxShopTab(0));
+            var tabOpenMark = GalleryUI.ArtLayer(_tabOpenButton.transform, "TabMark", GachaVisualStyle.GlossBand, GalleryUI.A(GalleryUI.CreamWhite, 0.94f), 0.34f, 0.08f, 0.66f, 0.22f);
+            tabOpenMark.gameObject.SetActive(false);
             _tabShopButton = GalleryUI.Button(sheet.transform, "TabShop", "能力强化", false, 28, true);
             GalleryUI.Place((RectTransform)_tabShopButton.transform, 0.23f, 0.888f, 0.41f, 0.968f);
             _tabShopText = _tabShopButton.GetComponentInChildren<TMP_Text>();
             _tabShopButton.onClick.AddListener(() => SetBoxShopTab(1));
-            _boxShopCloseButton = GalleryUI.Button(sheet.transform, "BoxShopClose", "关闭", false, 20, true);
+            var tabShopMark = GalleryUI.ArtLayer(_tabShopButton.transform, "TabMark", GachaVisualStyle.GlossBand, GalleryUI.A(GalleryUI.CreamWhite, 0.94f), 0.34f, 0.08f, 0.66f, 0.22f);
+            tabShopMark.gameObject.SetActive(false);
+            _boxShopCloseButton = GalleryUI.Button(sheet.transform, "BoxShopClose", "关闭", false, 24, true);
             GalleryUI.Place((RectTransform)_boxShopCloseButton.transform, 0.875f, 0.888f, 0.965f, 0.968f);
             _boxShopCloseButton.onClick.AddListener(() => SetBoxShopOpen(false));
             GalleryUI.RuleBetween(sheet.transform, "TabRule", 0.035f, 0.876f, 0.965f, GalleryUI.Line, 2f);
@@ -1886,19 +2107,27 @@ namespace CatchDoll.UI
             // ---------- 开盒 Tab ----------
             _openTabContent = GalleryUI.Node(sheet.transform, "OpenTabContent");
             GalleryUI.Place(_openTabContent, 0f, 0.03f, 1f, 0.865f);
+            { var tabFade = _openTabContent.gameObject.AddComponent<CandyFadeIn>(); tabFade.duration = 0.14f; }
+            // 票面减高约 11%（455→390 逻辑像素），下方让位给「在仓品质 / 最近获得」两行信息，减少中部留白。
             var ticketFrame = GalleryUI.Panel(_openTabContent, "StashTicketFrame", GalleryUI.PinkMid);
-            GalleryUI.Place(ticketFrame.rectTransform, 0.033f, 0.432f, 0.967f, 0.987f);
+            GalleryUI.Place(ticketFrame.rectTransform, 0.033f, 0.490f, 0.967f, 0.985f);
             var ticket = GalleryUI.Panel(ticketFrame.transform, "StashTicket", GalleryUI.CreamWhite);
             GalleryUI.Stretch(ticket.rectTransform, 3, 3, 3, 3);
+            // 票面质感：顶部暖光 + 底部暖影 + 左侧奶油柔光 + 星饰（在内容之下、非射线），让票面不再大片留白。
+            GalleryUI.ArtLayer(ticket.transform, "TicketGloss", GachaVisualStyle.GlossBand, new Color(1f, 0.97f, 0.93f, 0.66f), 0.008f, 0.52f, 0.992f, 0.99f);
+            GalleryUI.ArtLayer(ticket.transform, "TicketShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.14f), 0.008f, 0.012f, 0.992f, 0.36f);
+            GalleryUI.ArtLayer(ticket.transform, "TicketLeftGlow", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.Butter, 0.30f), 0.02f, 0.06f, 0.62f, 0.92f);
+            GalleryUI.Star(ticket.transform, "TicketSparkA", 0.565f, 0.78f, 0.615f, 0.91f, GalleryUI.A(GalleryUI.Butter, 0.92f));
+            GalleryUI.Star(ticket.transform, "TicketSparkB", 0.545f, 0.19f, 0.585f, 0.29f, GalleryUI.A(GalleryUI.StrawberryLight, 0.82f));
             // 票面不再显示任何保底提示（无 Pity 节点/无「保底」字样；10/45 抽保底机制仍由 GameStore 在抽卡时维护）。
             // 去掉保底行与分隔线后重排票面：待开启娃娃/大数字/空态占据左侧更饱满的区域，右侧徽章放大居中，不留空洞。
             var kicker = GalleryUI.Text(ticket.transform, "StashKicker", "待开启娃娃", 24, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, true, false);
-            GalleryUI.Place(kicker.rectTransform, 0.06f, 0.79f, 0.50f, 0.91f);
+            GalleryUI.Place(kicker.rectTransform, 0.06f, 0.815f, 0.50f, 0.925f);
             _stashCount = GalleryUI.Number(ticket.transform, "StashCount", "0", 100, GalleryUI.StrawberryDeep, TextAlignmentOptions.MidlineLeft, false);
-            GalleryUI.Place(_stashCount.rectTransform, 0.05f, 0.11f, 0.66f, 0.79f);
+            GalleryUI.Place(_stashCount.rectTransform, 0.05f, 0.16f, 0.66f, 0.80f);
             // 空仓可爱空态：小草莓 + 「还没有待开启的娃娃」，不再显示大号 0、不再有底部重复提示。
             var empty = GalleryUI.Node(ticket.transform, "StashEmpty");
-            GalleryUI.Place(empty, 0.05f, 0.10f, 0.68f, 0.80f);
+            GalleryUI.Place(empty, 0.05f, 0.15f, 0.68f, 0.80f);
             _stashEmpty = empty.gameObject;
             var berry = GalleryUI.Panel(empty, "EmptyBerry", Color.white); berry.sprite = GachaVisualStyle.StrawberryIcon; berry.type = Image.Type.Simple; berry.preserveAspect = true; berry.raycastTarget = false;
             GalleryUI.Place(berry.rectTransform, 0.02f, 0.04f, 0.25f, 0.96f);
@@ -1908,13 +2137,18 @@ namespace CatchDoll.UI
             GalleryUI.Place(emptyHeart.rectTransform, 0.30f, 0.79f, 0.335f, 0.88f);
             _stashEmpty.SetActive(false);
             var emblemGlow = GalleryUI.Panel(ticket.transform, "EmblemGlow", GalleryUI.A(GalleryUI.Butter, 0.60f)); emblemGlow.sprite = GachaVisualStyle.Disc; emblemGlow.type = Image.Type.Simple; emblemGlow.raycastTarget = false;
-            GalleryUI.Place(emblemGlow.rectTransform, 0.69f, 0.11f, 0.97f, 0.89f);
+            GalleryUI.Place(emblemGlow.rectTransform, 0.69f, 0.10f, 0.97f, 0.90f);
             var emblemDisc = GalleryUI.Panel(ticket.transform, "EmblemDisc", GalleryUI.PinkSoft); emblemDisc.sprite = GachaVisualStyle.Circle; emblemDisc.type = Image.Type.Simple; emblemDisc.preserveAspect = true; emblemDisc.raycastTarget = false;
-            GalleryUI.Place(emblemDisc.rectTransform, 0.72f, 0.16f, 0.94f, 0.84f);
-            var emblem = GalleryUI.Panel(ticket.transform, "EmblemPlush", Color.white); emblem.sprite = CollectibleIconFactory.GetPlushBurstSprite(); emblem.type = Image.Type.Simple; emblem.preserveAspect = true; emblem.raycastTarget = false;
-            GalleryUI.Place(emblem.rectTransform, 0.758f, 0.26f, 0.902f, 0.74f);
-            AddDecor(ticket.transform, "EmblemHeartA", GachaVisualStyle.Heart, GalleryUI.A(GalleryUI.StrawberryLight, 0.9f), 0.708f, 0.80f, 0.752f, 0.87f);
-            AddDecor(ticket.transform, "EmblemHeartB", GachaVisualStyle.Heart, GalleryUI.A(GalleryUI.Peach, 0.9f), 0.905f, 0.17f, 0.94f, 0.235f);
+            GalleryUI.Place(emblemDisc.rectTransform, 0.72f, 0.15f, 0.94f, 0.85f);
+            var emblem = GalleryUI.Panel(ticket.transform, "EmblemPlush", Color.white); emblem.sprite = GachaVisualStyle.GiftBox(RarityTier.Mythic6); emblem.type = Image.Type.Simple; emblem.preserveAspect = true; emblem.raycastTarget = false;
+            GalleryUI.Place(emblem.rectTransform, 0.758f, 0.25f, 0.902f, 0.75f);
+            AddDecor(ticket.transform, "EmblemHeartA", GachaVisualStyle.Heart, GalleryUI.A(GalleryUI.StrawberryLight, 0.9f), 0.708f, 0.81f, 0.752f, 0.88f);
+            AddDecor(ticket.transform, "EmblemHeartB", GachaVisualStyle.Heart, GalleryUI.A(GalleryUI.Peach, 0.9f), 0.905f, 0.16f, 0.94f, 0.225f);
+            // 票面下信息带：在仓品质（普通/优质/稀有计数）+ 最近获得（最近一次入仓提示），填满原先票面中段/底部空白。
+            _qualityText = GalleryUI.Number(_openTabContent, "QualitySummary", "", 24, GalleryUI.CocoaSoft, TextAlignmentOptions.Center, false);
+            GalleryUI.Place(_qualityText.rectTransform, 0.06f, 0.416f, 0.94f, 0.468f);
+            _recentText = GalleryUI.Text(_openTabContent, "RecentObtain", "", 24, GalleryUI.CocoaSoft, TextAlignmentOptions.Center, true, false);
+            GalleryUI.Place(_recentText.rectTransform, 0.06f, 0.360f, 0.94f, 0.412f);
 
             // 开盒 Tab 三按钮：单抽（1）/ 十连（10，仓库不足 10 时禁用+变暗）/ 全开（一次开完当前仓库全部，按点击时 pending 数量）。
             // 节点名保持 OpenOne/OpenTen/OpenHundred 兼容脚本；每个按钮挂 CanvasGroup 由 RefreshHUD 控制可用态与变暗。
@@ -1923,17 +2157,28 @@ namespace CatchDoll.UI
             _open100 = GalleryUI.Button(_openTabContent, "OpenHundred", "全开", false, 32, true); GalleryUI.Place((RectTransform)_open100.transform, 0.70f, 0.185f, 0.965f, 0.325f);
             _open100.onClick.AddListener(() => OpenGacha(_store != null ? _store.State.dollStash.Count : 0));
             StyleButton(_open100, GalleryUI.Mint, GalleryUI.Cocoa);
+            // 非主按钮加浅玫瑰细描边（幽灵感；红主时边框与红底同色系不抢）。
+            GalleryUI.Frame(_open1.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
+            GalleryUI.Frame(_open100.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
             _open1Group = _open1.gameObject.AddComponent<CanvasGroup>();
             _open10Group = _open10.gameObject.AddComponent<CanvasGroup>();
             _open100Group = _open100.gameObject.AddComponent<CanvasGroup>();
+            // 十连禁用原因（库存 <10 时显示；不叫 OpenHint，避免与旧检查命名冲突）。
+            _tenReason = GalleryUI.Text(_openTabContent, "TenReason", "仓库需 10 只", 20, GalleryUI.CocoaSoft, TextAlignmentOptions.Center, true, false);
+            GalleryUI.Place(_tenReason.rectTransform, 0.32f, 0.078f, 0.68f, 0.158f);
 
             // ---------- 商店 Tab（精简：名称/等级/效果/价格；复用原有强化与道具数据） ----------
             _shopTabContent = GalleryUI.Node(sheet.transform, "ShopTabContent");
+            { var tabFade = _shopTabContent.gameObject.AddComponent<CandyFadeIn>(); tabFade.duration = 0.14f; }
             GalleryUI.Place(_shopTabContent, 0f, 0.03f, 1f, 0.865f);
             var balanceTag = GalleryUI.Text(_shopTabContent, "BalanceTag", "可用余额", 18, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, true, false); GalleryUI.Place(balanceTag.rectTransform, 0.045f, 0.885f, 0.145f, 0.955f);
             // 余额（金额）用 Noto 粗体。
             _shopMoney = GalleryUI.Number(_shopTabContent, "Balance", "", 27, GalleryUI.StrawberryDeep, TextAlignmentOptions.MidlineLeft, false); GalleryUI.Place(_shopMoney.rectTransform, 0.155f, 0.872f, 0.60f, 0.968f);
             _shopScroll = GalleryUI.ScrollGrid(_shopTabContent, "ShopScroll", out _shopContent, out var grid); GalleryUI.Place((RectTransform)_shopScroll.transform, 0.025f, 0.0f, 0.975f, 0.862f);
+            // 底部渐隐遮罩 + 小箭头：半行裁切变成「可下滑」提示（非射线、不参与圆角扫描）。
+            var shopFade = GalleryUI.ArtLayer(_shopTabContent, "ShopFade", GachaVisualStyle.GlossBand, GalleryUI.A(GalleryUI.CreamWhite, 0.96f), 0.03f, 0.0f, 0.97f, 0.135f);
+            shopFade.rectTransform.localScale = new Vector3(1f, -1f, 1f);
+            GalleryUI.Star(_shopTabContent, "ShopFadeArrow", 0.478f, 0.012f, 0.522f, 0.052f, GalleryUI.A(GalleryUI.Strawberry, 0.85f)).rectTransform.localRotation = Quaternion.Euler(0f, 0f, 180f);
             var responsive = _shopContent.GetComponent<GalleryResponsiveGrid>(); responsive.preferredWidth = 520; responsive.maxColumns = 2; responsive.fixedHeight = 184;
 
             _shopTabContent.gameObject.SetActive(false);
@@ -1945,11 +2190,18 @@ namespace CatchDoll.UI
             var overlay = GalleryUI.Panel(parent, name, GalleryUI.A(GalleryUI.PinkSoft, 0.88f), true);
             overlay.sprite = null; overlay.type = Image.Type.Simple;
             GalleryUI.Stretch(overlay.rectTransform); root = overlay.gameObject;
+            overlay.gameObject.AddComponent<CandyFadeIn>();
             GalleryUI.PlaceShadow(overlay.transform, "SheetShadow", x0, y0, x1, y1, 18f, 10f);
             var frame = GalleryUI.Panel(overlay.transform, "Sheet", GalleryUI.PinkMid, true);
             GalleryUI.Place(frame.rectTransform, x0, y0, x1, y1);
             var sheet = GalleryUI.Panel(frame.transform, "SheetBody", GalleryUI.CreamWhite, true);
             GalleryUI.Stretch(sheet.rectTransform, 4, 4, 4, 4);
+            // 统一面板质感：顶部暖奶油柔光 + 底部暖影 + 右上小星饰（全部在内容之下、非射线，不参与圆角扫描）。
+            GalleryUI.ArtLayer(sheet.transform, "ArtSheetGloss", GachaVisualStyle.GlossBand, new Color(1f, 0.955f, 0.92f, 0.62f), 0.02f, 0.52f, 0.98f, 0.992f);
+            GalleryUI.ArtLayer(sheet.transform, "ArtSheetShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.13f), 0.02f, 0.01f, 0.98f, 0.30f);
+            GalleryUI.Star(sheet.transform, "ArtSheetStar", 0.812f, 0.892f, 0.858f, 0.955f, GalleryUI.A(GalleryUI.Butter, 0.92f));
+            GalleryUI.ArtLayer(sheet.transform, "ArtSheetStarGlow", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.Butter, 0.22f), 0.795f, 0.875f, 0.875f, 0.975f);
+            GalleryUI.ArtLayer(sheet.transform, "ArtPaper", GachaVisualStyle.Paper, Color.white, 0f, 0f, 1f, 1f);
             var text = GalleryUI.Text(sheet.transform, "Title", title, 42, GalleryUI.StrawberryDeep, TextAlignmentOptions.MidlineLeft, true, false);
             GalleryUI.Place(text.rectTransform, 0.04f, 0.855f, 0.80f, 0.95f);
             GalleryUI.RuleBetween(sheet.transform, "TitleRule", 0.035f, 0.842f, 0.965f, GalleryUI.Line, 2f);
@@ -1957,7 +2209,7 @@ namespace CatchDoll.UI
         }
         private Button ModalClose(Transform sheet, Action action)
         {
-            var close = GalleryUI.Button(sheet, "Close", "关闭", false, 20, true); GalleryUI.Place((RectTransform)close.transform, 0.875f, 0.885f, 0.965f, 0.955f); close.onClick.AddListener(() => action()); return close;
+            var close = GalleryUI.Button(sheet, "Close", "关闭", false, 24, true); GalleryUI.Place((RectTransform)close.transform, 0.875f, 0.885f, 0.965f, 0.955f); close.onClick.AddListener(() => action()); return close;
         }
         private void BuildCollection()
         {
@@ -1965,15 +2217,21 @@ namespace CatchDoll.UI
             // 按用户要求：图鉴内不再放「重新开始…」按钮（重开只在暂停菜单/胜利结算里）。
             var sheet = Modal(_menuRoot, "CollectionModal", out _collectionModal, "图鉴"); ModalClose(sheet, () => SetCollectionOpen(false));
             // 已收集说明含计数 → Noto 粗体。
-            _collectionStat = GalleryUI.Number(sheet, "CollectionStats", "", 20, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false); GalleryUI.Place(_collectionStat.rectTransform, 0.035f, 0.775f, 0.80f, 0.83f);
+            _collectionStat = GalleryUI.Number(sheet, "CollectionStats", "", 20, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false); GalleryUI.Place(_collectionStat.rectTransform, 0.035f, 0.786f, 0.675f, 0.838f);
+            // 图鉴完成度进度条（右侧胶囊 + 草莓填充；只改填充宽度，不重建节点）。
+            var cpTrack = GalleryUI.Panel(sheet, "CollectionProgress", GalleryUI.PinkMid, false, true); GalleryUI.Place(cpTrack.rectTransform, 0.695f, 0.788f, 0.965f, 0.836f);
+            GalleryUI.ArtLayer(cpTrack.transform, "ProgressGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.52f), 0.02f, 0.46f, 0.98f, 0.95f);
+            GalleryUI.ArtLayer(cpTrack.transform, "ProgressShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.12f), 0.02f, 0.05f, 0.98f, 0.48f);
+            _collectionFill = GalleryUI.Panel(cpTrack.transform, "Fill", GalleryUI.Strawberry, false, true);
+            GalleryUI.Place(_collectionFill.rectTransform, 0.008f, 0.12f, 0.012f, 0.88f);
             string[] labels = { "全部", "3★ 精良", "4★ 史诗", "5★ 传说", "6★ 神话" };
             for (int i = 0; i < labels.Length; i++)
             {
                 int value = i == 0 ? 0 : i + 2;
-                var button = GalleryUI.Button(sheet, "Filter_" + value, labels[i], false, 19, true); GalleryUI.Place((RectTransform)button.transform, 0.035f + i * 0.19f, 0.698f, 0.213f + i * 0.19f, 0.764f);
+                var button = GalleryUI.Button(sheet, "Filter_" + value, labels[i], false, 20, true); GalleryUI.Place((RectTransform)button.transform, 0.035f + i * 0.19f, 0.712f, 0.213f + i * 0.19f, 0.778f);
                 button.onClick.AddListener(() => { _filter = value; RebuildCollectionContent(); _collectionScroll.verticalNormalizedPosition = 1; }); _filterButtons.Add(button);
             }
-            _collectionScroll = GalleryUI.ScrollGrid(sheet, "CollectionScroll", out _collectionContent, out var grid); GalleryUI.Place((RectTransform)_collectionScroll.transform, 0.025f, 0.035f, 0.975f, 0.678f);
+            _collectionScroll = GalleryUI.ScrollGrid(sheet, "CollectionScroll", out _collectionContent, out var grid); GalleryUI.Place((RectTransform)_collectionScroll.transform, 0.025f, 0.035f, 0.975f, 0.696f);
             var responsive = _collectionContent.GetComponent<GalleryResponsiveGrid>(); responsive.preferredWidth = 220; responsive.maxColumns = 6; responsive.aspect = 0.86f;
             _collectionModal.SetActive(false);
         }
@@ -2012,25 +2270,66 @@ namespace CatchDoll.UI
             AddBlob(root, "StageHaloButter", GalleryUI.A(GalleryUI.Butter, 0.42f), 0.76f, 0.56f, 1.04f, 0.98f);
             AddDecor(root, "StageHeart", GachaVisualStyle.Heart, GalleryUI.A(GalleryUI.StrawberryLight, 0.55f), 0.925f, 0.40f, 0.965f, 0.45f);
             AddDecor(root, "StageStar", GachaVisualStyle.Star, GalleryUI.A(GalleryUI.Butter, 0.95f), 0.055f, 0.36f, 0.085f, 0.41f);
-            var caption = GalleryUI.Text(root, "StageCaption", "亿万娃娃屋", 32, GalleryUI.StrawberryDeep, TextAlignmentOptions.MidlineLeft, true, false); GalleryUI.Place(caption.rectTransform, 0.035f, 0.94f, 0.25f, 0.99f);
+            // 美术升级：舞台中心柔光 + 散景光点 + 缓缓旋转的星芒 + 品牌小草莓（全部非射线、纯装饰，不挡卡面/底栏）。
+            AddBlob(root, "StageHaloCream", GalleryUI.A(GalleryUI.CreamWhite, 0.78f), 0.17f, 0.11f, 0.83f, 0.82f);
+            AddBlob(root, "StageBokehA", GalleryUI.A(GalleryUI.CreamWhite, 0.52f), 0.055f, 0.12f, 0.105f, 0.20f);
+            AddBlob(root, "StageBokehB", GalleryUI.A(GalleryUI.Butter, 0.34f), 0.90f, 0.56f, 0.945f, 0.65f);
+            AddBlob(root, "StageBokehC", GalleryUI.A(GachaVisualStyle.StrawberryPale, 0.60f), 0.84f, 0.10f, 0.915f, 0.21f);
+            AddBlob(root, "StageBokehD", GalleryUI.A(GalleryUI.Mint, 0.26f), 0.06f, 0.72f, 0.115f, 0.82f);
+            var stageRays = GalleryUI.ArtLayer(root, "StageRays", GachaVisualStyle.Rays, GalleryUI.A(GalleryUI.Butter, 0.20f), 0.11f, 0.04f, 0.89f, 0.90f);
+            _gachaStage.stageRaysRt = stageRays.rectTransform; _gachaStage.stageRaysImage = stageRays;
+            AddDecor(root, "StageBrandBerry", GachaVisualStyle.StrawberryIcon, Color.white, 0.008f, 0.946f, 0.031f, 0.989f);
+            AddDecor(root, "StageSparkA", GachaVisualStyle.Star, GalleryUI.A(GalleryUI.Strawberry, 0.62f), 0.895f, 0.30f, 0.918f, 0.335f);
+            AddDecor(root, "StageSparkB", GachaVisualStyle.Star, GalleryUI.A(GalleryUI.Butter, 0.85f), 0.092f, 0.56f, 0.112f, 0.592f);
+            AddDecor(root, "StageSparkC", GachaVisualStyle.Heart, GalleryUI.A(GalleryUI.Peach, 0.55f), 0.045f, 0.14f, 0.073f, 0.183f);
+            var caption = GalleryUI.Text(root, "StageCaption", "亿万娃娃屋", 32, GalleryUI.StrawberryDeep, TextAlignmentOptions.MidlineLeft, true, false); GalleryUI.Place(caption.rectTransform, 0.040f, 0.94f, 0.25f, 0.99f);
             // 用户要求：抽卡顶部「午夜玻璃珍品店」副题与稀有度统计条均删除。
-            _gachaStage.btnSkip = GachaButton(root, "SkipPresentation", "跳过演出", GalleryUI.A(GalleryUI.CreamWhite, 0.96f), GalleryUI.Cocoa, 17, true); GalleryUI.Place((RectTransform)_gachaStage.btnSkip.transform, 0.86f, 0.936f, 0.975f, 0.988f);
+            _gachaStage.btnSkip = GachaButton(root, "SkipPresentation", "跳过演出", GalleryUI.A(GalleryUI.CreamWhite, 0.96f), GalleryUI.Cocoa, 20, true); GalleryUI.Place((RectTransform)_gachaStage.btnSkip.transform, 0.86f, 0.932f, 0.975f, 0.990f);
             var burst = GalleryUI.Node(root, "PlushBurst"); GalleryUI.Place(burst, 0.03f, 0.04f, 0.97f, 0.92f); _gachaStage.burstPanel = burst.gameObject;
+            // 拆封待机美术：背后星芒（随最高星级染色、慢转）+ 底座柔光 + 环绕星光（全部非射线）。
+            var burstRays = GalleryUI.ArtLayer(burst, "BurstRays", GachaVisualStyle.Rays, GalleryUI.A(GalleryUI.Butter, 0.42f), 0.16f, 0.11f, 0.84f, 0.90f);
+            _gachaStage.burstRaysImage = burstRays;
             // 含数量（×N）的标题用 Noto 粗体（整批拆封 ×10 / 本批藏品 ×100），快乐体只保留纯中文标题/名称/按钮。
             _gachaStage.burstBadgeText = GalleryUI.Number(burst, "BatchCaption", "", 52, GalleryUI.StrawberryDeep, TextAlignmentOptions.Center, false); GalleryUI.Place(_gachaStage.burstBadgeText.rectTransform, 0.08f, 0.79f, 0.92f, 0.91f);
             var aura = GalleryUI.Panel(burst, "PlushAura", Color.white); aura.sprite = GachaVisualStyle.Disc; aura.type = Image.Type.Simple; aura.raycastTarget = false; GalleryUI.Place(aura.rectTransform, 0.23f, 0.17f, 0.77f, 0.86f); _gachaStage.burstAuraImage = aura;
             var haloRing = GalleryUI.Panel(burst, "PlushRing", Color.white); haloRing.sprite = GachaVisualStyle.Ring; haloRing.type = Image.Type.Simple; haloRing.preserveAspect = true; haloRing.raycastTarget = false;
             GalleryUI.Place(haloRing.rectTransform, 0.29f, 0.20f, 0.71f, 0.79f);
+            // 拆封待机美术：底座柔光（蜜桃/奶油双层）+ 环绕的四角星（慢转）。
+            GalleryUI.ArtLayer(burst, "BurstPedestal", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.Butter, 0.58f), 0.24f, 0.16f, 0.76f, 0.35f);
+            GalleryUI.ArtLayer(burst, "BurstPedestalCore", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.CreamWhite, 0.55f), 0.32f, 0.195f, 0.68f, 0.325f);
+            var burstOrbit = GalleryUI.Node(burst, "BurstOrbit"); GalleryUI.Place(burstOrbit, 0.20f, 0.14f, 0.80f, 0.86f);
+            GalleryUI.Star(burstOrbit, "OrbitStarA", 0.483f, 0.925f, 0.517f, 0.975f, GalleryUI.A(GalleryUI.Butter, 0.95f));
+            GalleryUI.Star(burstOrbit, "OrbitStarB", 0.952f, 0.472f, 0.986f, 0.522f, GalleryUI.A(GalleryUI.CreamWhite, 0.95f));
+            GalleryUI.Star(burstOrbit, "OrbitStarC", 0.483f, 0.025f, 0.517f, 0.075f, GalleryUI.A(GalleryUI.StrawberryLight, 0.95f));
+            GalleryUI.Star(burstOrbit, "OrbitStarD", 0.014f, 0.472f, 0.048f, 0.522f, GalleryUI.A(GalleryUI.Butter, 0.95f));
+            _gachaStage.burstOrbitRt = burstOrbit;
+            GalleryUI.Star(burst, "BurstSparkL", 0.085f, 0.60f, 0.125f, 0.70f, GalleryUI.A(GalleryUI.StrawberryLight, 0.85f));
+            GalleryUI.Star(burst, "BurstSparkR", 0.875f, 0.58f, 0.915f, 0.68f, GalleryUI.A(GalleryUI.Butter, 0.90f));
             var plushBounds = GalleryUI.Node(burst, "PlushBounds"); GalleryUI.Place(plushBounds, 0.31f, 0.20f, 0.69f, 0.78f);
             var plushRt = GalleryUI.Node(plushBounds, "BurstPlush"); GalleryUI.Stretch(plushRt);
             var plushImage = plushRt.gameObject.AddComponent<Image>();
-            plushImage.sprite = CollectibleIconFactory.GetPlushBurstSprite(); plushImage.type = Image.Type.Simple; plushImage.preserveAspect = true; plushImage.raycastTarget = true; plushImage.color = Color.white;
+            plushImage.sprite = GachaVisualStyle.GiftBox(RarityTier.Mythic6); plushImage.type = Image.Type.Simple; plushImage.preserveAspect = true; plushImage.raycastTarget = true; plushImage.color = Color.white;
             var plushButton = plushRt.gameObject.AddComponent<Button>(); plushButton.targetGraphic = plushImage; plushButton.transition = Selectable.Transition.None;
             var aspect = plushRt.gameObject.AddComponent<AspectRatioFitter>(); aspect.aspectMode = AspectRatioFitter.AspectMode.FitInParent; aspect.aspectRatio = 1;
             _gachaStage.burstDollButton = plushButton; _gachaStage.burstDollImage = plushImage;
-            _gachaStage.burstHintText = GalleryUI.Text(burst, "BurstHint", "", 25, GalleryUI.Cocoa, TextAlignmentOptions.Center, true, true); GalleryUI.Place(_gachaStage.burstHintText.rectTransform, 0.09f, 0.03f, 0.91f, 0.19f);
+            // F2：明显主 CTA「点击拆开」（与礼盒本体都可点，弹跳待机）；提示降为辅助小字。
+            var burstCta = GachaButton(burst, "BurstCta", "点击拆开", GalleryUI.Strawberry, GalleryUI.CreamWhite, 30, true); GalleryUI.Place((RectTransform)burstCta.transform, 0.395f, 0.092f, 0.605f, 0.188f);
+            _gachaStage.burstCta = burstCta;
+            _gachaStage.burstHintText = GalleryUI.Text(burst, "BurstHint", "", 20, GalleryUI.Cocoa, TextAlignmentOptions.Center, true, true); GalleryUI.Place(_gachaStage.burstHintText.rectTransform, 0.08f, 0.006f, 0.92f, 0.086f);
             var panel = GalleryUI.Node(root, "GachaResults"); GalleryUI.Place(panel, 0, 0, 1, 0.935f); _gachaStage.cardsPanel = panel.gameObject;
+            // 美术升级：卡阵背后的聚光柔光 + 出货横幅的奶油彩带/光晕/星饰（常规态低调，5★/6★ 出货时按星级染色并弹跳）。
+            GalleryUI.ArtLayer(panel, "CardsGlow", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.CreamWhite, 0.52f), 0.14f, 0.16f, 0.86f, 0.875f);
+            var bannerAura = GalleryUI.ArtLayer(panel, "BannerAura", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.StrawberryLight, 0f), 0.20f, 0.858f, 0.80f, 0.999f);
+            _gachaStage.bannerAuraImage = bannerAura;
+            var bannerRibbon = GalleryUI.Panel(panel, "BannerRibbon", GalleryUI.A(GalleryUI.CreamWhite, 0.86f), false, true);
+            GalleryUI.Place(bannerRibbon.rectTransform, 0.16f, 0.884f, 0.84f, 0.997f);
+            GalleryUI.ArtLayer(bannerRibbon.transform, "BannerRibbonGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.55f), 0.01f, 0.48f, 0.99f, 0.985f);
+            GalleryUI.ArtLayer(bannerRibbon.transform, "BannerRibbonShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.20f), 0.01f, 0.015f, 0.99f, 0.48f);
+            _gachaStage.bannerRibbonImage = bannerRibbon;
+            _gachaStage.bannerStarL = GalleryUI.Star(panel, "BannerStarL", 0.128f, 0.916f, 0.160f, 0.970f, GalleryUI.A(GalleryUI.Butter, 0.95f));
+            _gachaStage.bannerStarR = GalleryUI.Star(panel, "BannerStarR", 0.840f, 0.916f, 0.872f, 0.970f, GalleryUI.A(GalleryUI.Butter, 0.95f));
             _gachaStage.bannerTitleText = GalleryUI.Number(panel, "DropBanner", "本批藏品", 46, GalleryUI.Cocoa, TextAlignmentOptions.Center, true); GalleryUI.Place(_gachaStage.bannerTitleText.rectTransform, 0.06f, 0.892f, 0.94f, 0.988f);
+            _gachaStage.bannerTitleRt = _gachaStage.bannerTitleText.rectTransform;
             // 稀有度统计条已删除：不创建 summaryCountsText 节点（字段保持 null）。
             var scroll = GalleryUI.ScrollGrid(panel, "CardsScroll", out var content, out var grid, 36f); GalleryUI.Place((RectTransform)scroll.transform, 0.018f, 0.183f, 0.982f, 0.842f);
             // 单开/十连内容不溢出时不显示右侧滑条；百连才临时出现（ScrollRect 自己负责增删与视口）。
@@ -2040,9 +2339,13 @@ namespace CatchDoll.UI
             var thumb = bar.targetGraphic as Image; thumb.color = GalleryUI.Strawberry; thumb.sprite = GachaVisualStyle.Pill; thumb.type = Image.Type.Sliced;
             var barColors = bar.colors; barColors.normalColor = Color.white; barColors.highlightedColor = new Color(1.08f, 1.02f, 1.02f, 1f); barColors.pressedColor = GalleryUI.StrawberryLight; bar.colors = barColors;
             _gachaStage.cardsScrollRect = scroll; _gachaStage.cardsContent = content; _gachaStage.cardsGrid = grid;
-            _gachaStage.scrollProgressText = GalleryUI.Number(panel, "VisibleRange", "", 17, GalleryUI.CocoaSoft, TextAlignmentOptions.Center, false); GalleryUI.Place(_gachaStage.scrollProgressText.rectTransform, 0.04f, 0.146f, 0.96f, 0.180f);
+            _gachaStage.scrollProgressText = GalleryUI.Number(panel, "VisibleRange", "", 18, GalleryUI.CocoaSoft, TextAlignmentOptions.Center, false); GalleryUI.Place(_gachaStage.scrollProgressText.rectTransform, 0.04f, 0.146f, 0.96f, 0.180f);
             GalleryUI.PlaceShadow(panel, "PayoutShadow", 0.03f, 0.020f, 0.97f, 0.136f, 8f, 6f);
             var footer = GalleryUI.Panel(panel, "PayoutBar", GalleryUI.A(GalleryUI.CreamWhite, 0.98f), true, false); GalleryUI.Place(footer.rectTransform, 0.03f, 0.020f, 0.97f, 0.136f);
+            // 结算底栏糖果质感：顶部柔光 + 底部暖影（放在内容之下，不遮按钮/金额）。
+            var pShade = GalleryUI.ArtLayer(footer.transform, "PayoutShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.26f), 0.012f, 0.015f, 0.988f, 0.48f); pShade.transform.SetAsFirstSibling();
+            var pGloss = GalleryUI.ArtLayer(footer.transform, "PayoutGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.60f), 0.012f, 0.48f, 0.988f, 0.985f); pGloss.transform.SetAsFirstSibling();
+            GalleryUI.ArtLayer(pGloss.transform, "PayoutEdge", GachaVisualStyle.GlossBand, GalleryUI.A(GalleryUI.StrawberryLight, 0.55f), 0f, 0f, 1f, 0.16f);
             _gachaStage.critBadgeText = GalleryUI.Number(footer.transform, "BidBonus", "", 18, GalleryUI.StrawberryDeep, TextAlignmentOptions.MidlineLeft, false); GalleryUI.Place(_gachaStage.critBadgeText.rectTransform, 0.035f, 0.70f, 0.34f, 0.95f);
             _gachaStage.btnRevealAll = GachaButton(footer.transform, "RevealAll", "一键全翻", GalleryUI.Peach, GalleryUI.Cocoa, 23, true); GalleryUI.Place((RectTransform)_gachaStage.btnRevealAll.transform, 0.36f, 0.14f, 0.55f, 0.75f);
             _gachaStage.btnOpenAgain = GachaButton(footer.transform, "OpenAgain", "再拆", GalleryUI.Butter, GalleryUI.Cocoa, 23, true); GalleryUI.Place((RectTransform)_gachaStage.btnOpenAgain.transform, 0.57f, 0.14f, 0.76f, 0.75f);
@@ -2054,7 +2357,38 @@ namespace CatchDoll.UI
             _gachaStage.btnClaimClose = GachaButton(footer.transform, "ClaimFinish", "收钱离场", GalleryUI.Strawberry, GalleryUI.CreamWhite, 23, true); GalleryUI.Place((RectTransform)_gachaStage.btnClaimClose.transform, 0.78f, 0.14f, 0.975f, 0.75f);
             // 金额与整批加价同在固定底栏，卡阵滚动不会带走结算信息；在底栏之后创建以确保绘制在其上方。
             _gachaStage.totalMoneyText = GalleryUI.Number(panel, "PayoutValue", "", 42, GalleryUI.StrawberryDeep, TextAlignmentOptions.MidlineLeft, false); GalleryUI.Place(_gachaStage.totalMoneyText.rectTransform, 0.045f, 0.024f, 0.34f, 0.101f);
+            // F3 5★/6★ 专属展示层（默认隐藏）：压暗舞台（挡误点）+ 放射星芒 + 柔光 + 奶油放大卡（星级专属框/图窗/药丸/名/价）。
+            var rareFocus = GalleryUI.Node(root, "RareFocus"); GalleryUI.Stretch(rareFocus); rareFocus.gameObject.SetActive(false); _gachaStage.rareFocusRoot = rareFocus.gameObject;
+            var rfDim = GalleryUI.Panel(rareFocus, "FocusDim", GalleryUI.A(GalleryUI.Cocoa, 0f), true); rfDim.sprite = null; rfDim.type = Image.Type.Simple; GalleryUI.Stretch(rfDim.rectTransform); _gachaStage.rareFocusDim = rfDim;
+            var rfRays = GalleryUI.ArtLayer(rareFocus, "FocusRays", GachaVisualStyle.Rays, GalleryUI.A(GalleryUI.Butter, 0.58f), 0.16f, 0.02f, 0.84f, 0.98f); rfRays.preserveAspect = true; _gachaStage.rareFocusRays = rfRays;
+            var rfGlow = GalleryUI.ArtLayer(rareFocus, "FocusGlow", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.Butter, 0.55f), 0.22f, 0.10f, 0.78f, 0.92f); _gachaStage.rareFocusGlow = rfGlow;
+            GalleryUI.PlaceShadow(rareFocus, "FocusShadow", 0.385f, 0.165f, 0.615f, 0.755f, 20f, 12f);
+            var rfCard = GalleryUI.Node(rareFocus, "FocusCard"); GalleryUI.Place(rfCard, 0.385f, 0.165f, 0.615f, 0.755f); _gachaStage.rareFocusCardRt = rfCard;
+            var rfFrame = GalleryUI.Panel(rfCard, "FocusFrame", GachaVisualStyle.Accent(RarityTier.Legend5)); GalleryUI.Stretch(rfFrame.rectTransform); _gachaStage.rareFocusFrame = rfFrame;
+            var rfBody = GalleryUI.Panel(rfFrame.transform, "FocusBody", GalleryUI.CreamWhite); GalleryUI.Stretch(rfBody.rectTransform, 5f, 5f, 5f, 5f);
+            GalleryUI.ArtLayer(rfBody.transform, "FocusBodyGloss", GachaVisualStyle.GlossBand, new Color(1f, 0.97f, 0.93f, 0.62f), 0.012f, 0.52f, 0.988f, 0.99f);
+            GalleryUI.ArtLayer(rfBody.transform, "FocusBodyShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.16f), 0.012f, 0.012f, 0.988f, 0.36f);
+            var rfPill = GalleryUI.Panel(rfBody.transform, "FocusRarityPill", GachaVisualStyle.AccentSoft(RarityTier.Legend5), false, true); GalleryUI.Place(rfPill.rectTransform, 0.055f, 0.885f, 0.945f, 0.965f); _gachaStage.rareFocusRarityBg = rfPill;
+            GalleryUI.ArtLayer(rfPill.transform, "PillGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.52f), 0.02f, 0.46f, 0.98f, 0.95f);
+            _gachaStage.rareFocusRarityText = GalleryUI.Text(rfPill.transform, "FocusRarity", "", 24, GachaVisualStyle.AccentText(RarityTier.Legend5), TextAlignmentOptions.Center, true, false); GalleryUI.Stretch(_gachaStage.rareFocusRarityText.rectTransform, 8, 0, 8, 0);
+            var rfArt = GalleryUI.Panel(rfBody.transform, "FocusArtwork", GachaVisualStyle.CocoaWindow); GalleryUI.Place(rfArt.rectTransform, 0.06f, 0.335f, 0.94f, 0.865f);
+            var rfArtGlow = GalleryUI.Panel(rfArt.transform, "FocusArtGlow", Color.white); rfArtGlow.sprite = GachaVisualStyle.Disc; rfArtGlow.type = Image.Type.Simple; rfArtGlow.preserveAspect = true; rfArtGlow.raycastTarget = false; GalleryUI.Place(rfArtGlow.rectTransform, 0.07f, 0.02f, 0.93f, 0.98f); _gachaStage.rareFocusArtGlow = rfArtGlow;
+            var rfIcon = GalleryUI.Panel(rfArt.transform, "FocusIcon", Color.white); rfIcon.type = Image.Type.Simple; rfIcon.preserveAspect = true; rfIcon.raycastTarget = false; GalleryUI.Stretch(rfIcon.rectTransform, 14, 10, 14, 10); _gachaStage.rareFocusIcon = rfIcon;
+            GalleryUI.Frame(rfArt.transform, "FocusArtRim", GalleryUI.A(GalleryUI.Butter, 0.55f), 3f);
+            GalleryUI.Star(rfArt.transform, "FocusSparkL", 0.04f, 0.855f, 0.10f, 0.955f, GalleryUI.A(GalleryUI.Butter, 0.95f));
+            GalleryUI.Star(rfArt.transform, "FocusSparkR", 0.90f, 0.855f, 0.96f, 0.955f, GalleryUI.A(GalleryUI.CreamWhite, 0.94f));
+            _gachaStage.rareFocusNameText = GalleryUI.Text(rfBody.transform, "FocusName", "", 40, GalleryUI.Cocoa, TextAlignmentOptions.Center, true, false); GalleryUI.Place(_gachaStage.rareFocusNameText.rectTransform, 0.05f, 0.205f, 0.95f, 0.32f);
+            _gachaStage.rareFocusPriceText = GalleryUI.Number(rfBody.transform, "FocusPrice", "¥0", 34, GalleryUI.StrawberryDeep, TextAlignmentOptions.Center, false); GalleryUI.Place(_gachaStage.rareFocusPriceText.rectTransform, 0.05f, 0.095f, 0.95f, 0.20f);
             var flash = GalleryUI.Panel(root, "RareFlash", new Color(1f, 1f, 1f, 0f)); flash.sprite = null; flash.type = Image.Type.Simple; flash.raycastTarget = false; GalleryUI.Stretch(flash.rectTransform); flash.gameObject.SetActive(false); _gachaStage.flashOverlay = flash;
+            // 6★ 专属星冠角标（RareFocus 顶部三连星；默认隐藏，ShowRareFocus 仅 6★ 开启）。
+            var focusCrown = GalleryUI.Node(rareFocus, "FocusCrown"); GalleryUI.Place(focusCrown, 0.445f, 0.735f, 0.555f, 0.860f);
+            GalleryUI.ArtLayer(focusCrown, "FocusCrownGlow", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.Butter, 0.42f), 0.04f, 0.04f, 0.96f, 0.96f);
+            GalleryUI.Star(focusCrown, "FocusCrownL", 0.02f, 0.36f, 0.34f, 0.92f, GalleryUI.A(GalleryUI.CreamWhite, 0.96f));
+            GalleryUI.Star(focusCrown, "FocusCrownR", 0.66f, 0.34f, 0.98f, 0.90f, GalleryUI.A(GalleryUI.StrawberryLight, 0.96f));
+            GalleryUI.Star(focusCrown, "FocusCrownBig", 0.30f, 0.08f, 0.70f, 0.74f, GalleryUI.A(GalleryUI.Butter, 0.98f));
+            focusCrown.gameObject.SetActive(false); _gachaStage.rareFocusCrown = focusCrown.gameObject;
+            if (_moneyText != null) _gachaStage.moneyTargetRt = _moneyText.rectTransform;
+            _gachaStage.cardPoolParent = _canvasRoot;
             _gachaStage.presentationFX = root.gameObject.AddComponent<GachaPresentationFX>(); _gachaStage.presentationFX.Initialize(root);
             _gachaStage.Initialize(_store, OnStageClosed, OnReceipt);
         }

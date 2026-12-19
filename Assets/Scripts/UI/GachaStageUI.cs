@@ -63,6 +63,27 @@ namespace CatchDoll.UI
         private Image _burstRing;
         private Color _burstAccent = Color.white, _burstAuraBase = Color.white;
         private float _moneyPop;
+        // ===== 美术升级：舞台星芒/拆封射线/横幅光晕与彩带/金额金币 =====
+        public RectTransform stageRaysRt, burstOrbitRt, bannerTitleRt;
+        public Image stageRaysImage, burstRaysImage, bannerAuraImage, bannerRibbonImage, bannerStarL, bannerStarR;
+        private float _bannerPop, _critPop, _celebrateGlow, _moneyCoinTimer;
+        // ===== F2/F3/F6 美术升级：盲盒 CTA、5★/6★ 专属展示（RareFocus）、金币飞顶栏目标 =====
+        public Button burstCta;
+        public RectTransform moneyTargetRt;
+        public RectTransform rareFocusCardRt;
+        public Image rareFocusDim, rareFocusGlow, rareFocusRays, rareFocusFrame, rareFocusIcon, rareFocusRarityBg, rareFocusArtGlow;
+        public TMP_Text rareFocusRarityText, rareFocusNameText, rareFocusPriceText;
+        private bool _rareFocusActive;
+        private float _rareFocusAge, _rareFocusHold = 1.05f;
+        private Color _rareFocusAccent = Color.white;
+        // ===== 性能：卡壳预建复用池（100 张 HoloCardItem 在 Initialize 预建，OpenBatch/TriggerDollBurst 只 bind；ClearCards 回收不销毁） =====
+        private const int PrewarmCards = 100;
+        private readonly List<HoloCardItem> _cardPool = new List<HoloCardItem>();
+        private RectTransform _cardsPoolRoot;
+        /// <summary>卡池父级（常驻激活的画布根，避免在 inactive 父级下建卡导致 TMP Awake 覆盖属性）。</summary>
+        public RectTransform cardPoolParent;
+        /// <summary>6★ 专属星冠角标（RareFocus 用）。</summary>
+        public GameObject rareFocusCrown;
         private CardDetailOverlay _detail;
         private enum Phase { Closed, Sealed, Revealing, Results }
         private Phase _phase;
@@ -77,6 +98,7 @@ namespace CatchDoll.UI
             if (btnOpenAgain != null) btnOpenAgain.onClick.AddListener(OpenAgain);
             if (btnClaimClose != null) btnClaimClose.onClick.AddListener(Close);
             if (btnSkip != null) btnSkip.onClick.AddListener(SkipPresentation);
+            if (burstCta != null) burstCta.onClick.AddListener(TriggerDollBurst);
             if (verticalScrollSlider != null)
             {
                 verticalScrollSlider.minValue = 0; verticalScrollSlider.maxValue = 1;
@@ -91,6 +113,7 @@ namespace CatchDoll.UI
                 _detail.transform.SetAsLastSibling();
                 _detail.Hide();
             }
+            EnsureCardPoolRoot();
             ClearCards(); _phase = Phase.Closed;
             if (flashOverlay != null) { flashOverlay.gameObject.SetActive(false); }
             if (overlayRoot != null) overlayRoot.SetActive(false);
@@ -152,7 +175,14 @@ namespace CatchDoll.UI
                 Color accent = GachaVisualStyle.Accent(_max);
                 _burstAccent = accent;
                 _burstAuraBase = new Color(accent.r, accent.g, accent.b, 0.52f);
-                if (burstDollImage != null) { burstDollImage.sprite = CollectibleIconFactory.GetPlushBurstSprite(); burstDollImage.color = Color.white; burstDollImage.rectTransform.localRotation = Quaternion.identity; }
+                _bannerPop = 0f; _critPop = 0f; _celebrateGlow = 0f; _moneyCoinTimer = 0f;
+                ResetBannerArt();
+                if (burstRaysImage != null) { burstRaysImage.color = GachaVisualStyle.A(accent, 0.42f); burstRaysImage.rectTransform.localRotation = Quaternion.identity; }
+                if (stageRaysImage != null) stageRaysImage.color = GachaVisualStyle.A(Color.Lerp(accent, GachaVisualStyle.CreamWhite, 0.45f), 0.20f);
+                // F2 盲盒化：按本批最高星级换四档奶油草莓礼盒（3★ 薄荷 / 4★ 葡萄紫 / 5★ 奶黄金 / 6★ 草莓红），并显示「点击拆开」主 CTA。
+                if (burstDollImage != null) { burstDollImage.sprite = GachaVisualStyle.GiftBox(_max); burstDollImage.color = Color.white; burstDollImage.rectTransform.localRotation = Quaternion.identity; burstDollImage.rectTransform.localScale = Vector3.one; }
+                if (burstCta != null) burstCta.gameObject.SetActive(true);
+                HideRareFocus();
                 if (burstAuraImage != null) burstAuraImage.color = _burstAuraBase;
                 if (_burstRing != null) { _burstRing.rectTransform.localScale = Vector3.one; _burstRing.color = new Color(accent.r, accent.g, accent.b, 0.5f); }
                 if (burstBadgeText != null)
@@ -163,15 +193,16 @@ namespace CatchDoll.UI
                 if (burstHintText != null)
                 {
                     // 爪机提示只按最高星级给一句气氛文案；不再出现「普通/优质/稀有形态」。
-                    string mood = _max == RarityTier.Mythic6 ? "<color=#C92F48>草莓奶油下，藏着一件了不得的宝贝！</color>"
-                        : _max == RarityTier.Legend5 ? "<color=#B57A12>咦，有件藏品在闪闪发光～</color>"
-                        : _max == RarityTier.Epic4 ? "<color=#6A55BD>软乎乎的，好像藏着惊喜。</color>"
-                        : "<color=#1E8F7D>拆开看看，里面藏着什么？</color>";
-                    burstHintText.text = mood + "\n<color=#4B3630>点击娃娃，拆开这一批</color>";
+                    string mood = _max == RarityTier.Mythic6 ? "<color=#A3203A>草莓奶油下，藏着一件了不得的宝贝！</color>"
+                        : _max == RarityTier.Legend5 ? "<color=#8A5C08>咦，有件藏品在闪闪发光～</color>"
+                        : _max == RarityTier.Epic4 ? "<color=#523CA8>软乎乎的，好像藏着惊喜。</color>"
+                        : "<color=#0E6F60>拆开看看，里面藏着什么？</color>";
+                    burstHintText.text = mood + "\n<color=#4B3630>点击礼盒或下方按钮，拆开这一批</color>";
                     burstHintText.color = Color.white;
                 }
                 if (flashOverlay != null) { flashOverlay.color = new Color(0, 0, 0, 0); flashOverlay.gameObject.SetActive(false); }
                 ProceduralAudioEngine.Instance?.PlayCharge(0.28f);
+                UISound.StageRise(); UISound.Bgm(4);
                 return true;
             }
             finally { _opening = false; }
@@ -204,17 +235,28 @@ namespace CatchDoll.UI
             if (_phase != Phase.Sealed || !IsOpen) return;
             _phase = Phase.Revealing; _presented = true;
             if (burstPanel != null) burstPanel.SetActive(false);
+            if (burstCta != null) burstCta.gameObject.SetActive(false);
+            if (burstDollImage != null) { burstDollImage.rectTransform.localScale = Vector3.one; burstDollImage.rectTransform.localRotation = Quaternion.identity; }
+            HideRareFocus();
             if (cardsPanel != null) cardsPanel.SetActive(true);
             Populate(); NotifyReceiptOnce();
             ProceduralAudioEngine.Instance?.PlayBurst((int)_max);
             presentationFX?.Burst(_max, 0); // 形态参数兼容保留、忽略：只按星级
-            // 十连/百连：先亮起中心光柱（约 0.70s），结束后卡片从中心飞入归位并逐张翻开。
-            if (_batch.Count > 1) presentationFX?.PlayBeam(_max, 0);
+            if (stageRaysImage != null) stageRaysImage.color = GachaVisualStyle.A(Color.Lerp(_burstAccent, GachaVisualStyle.CreamWhite, 0.35f), 0.28f);
+            // F1 四拍统一：单抽也先蓄力亮起中心光柱（单抽 0.36s / 多抽 0.70s），随后翻牌/飞入；十连/百连同光柱后飞入归位逐张翻开。
+            if (presentationFX != null) presentationFX.ShortBeam = _batch.Count == 1;
+            presentationFX?.PlayBeam(_max, 0);
             _presentation = StartCoroutine(PresentCards());
         }
         private void Populate()
         {
             ClearCards();
+            _bannerPop = 0f; _critPop = 0f; _celebrateGlow = 0f;
+            ResetBannerArt();
+            HideRareFocus();
+            if (burstDollImage != null) { burstDollImage.sprite = GachaVisualStyle.GiftBox(_max); burstDollImage.color = Color.white; burstDollImage.rectTransform.localScale = Vector3.one; burstDollImage.rectTransform.localRotation = Quaternion.identity; }
+            if (burstCta != null) burstCta.gameObject.SetActive(true);
+            if (burstHintText != null) burstHintText.text = "<color=#4B3630>点击礼盒或下方按钮，拆开这一批</color>";
             if (bannerTitleText != null)
             {
                 bannerTitleText.text = $"<color=#{Hex(GachaVisualStyle.Cocoa)}>本批藏品</color> <color=#{Hex(GachaVisualStyle.StrawberryDeep)}>×{_batch.Count}</color>";
@@ -242,8 +284,8 @@ namespace CatchDoll.UI
             }
             for (int i = 0; i < _batch.Count; i++)
             {
-                var card = HoloCardItem.Create(cardsContent);
-                // 全量生成完整卡面；百连仅前 12 张错峰按顺序翻转，其余立即展示，不用 Top 代替全量。
+                var card = TakeCard();
+                // 全量显示完整卡面（卡壳来自预热池，只做 Bind；池不足时才新建）；百连仅前 12 张错峰按顺序翻转，其余立即展示。
                 card.featureCard = _batch.Count == 1;
                 card.onDetailsRequested = ShowCardDetail;
                 card.Bind(_batch[i], _shader, _batch.Count > 10 && i >= 12, OnRevealed);
@@ -261,8 +303,8 @@ namespace CatchDoll.UI
         private static string Hex(Color color) { return ColorUtility.ToHtmlStringRGB(color); }
         private IEnumerator PresentCards()
         {
-            // 单开：短停后直接翻牌。十连/百连：等中心光柱（beam 0.70s）结束，再让卡片从中心飞入并逐张翻开。
-            yield return new WaitForSecondsRealtime(_cards.Count > 1 ? GachaPresentationFX.BeamDuration : .12f);
+            // 单开：光柱 0.70s + 0.10s 余韵后翻牌（四拍：爆发→光柱→翻牌→落定）。十连/百连：光柱后卡片从中心飞入并逐张翻开。
+            yield return new WaitForSecondsRealtime(_cards.Count > 1 ? GachaPresentationFX.BeamDuration : 0.36f);
             if (_cards.Count == 1)
             {
                 _cards[0].TriggerFlip();
@@ -295,8 +337,11 @@ namespace CatchDoll.UI
                     var card = _cards[i];
                     if (card != null && !card.IsRevealed)
                     {
-                        bool sfx = i < 3 || (card.Result != null && card.Result.rarity >= RarityTier.Legend5);
-                        card.TriggerFlip(sfx);
+                        // 每张翻牌都有声（音效评审项）：3★/4★ 轻量 PlayFlipSoft（新引擎未落地时回退完整 PlayFlip）；5★/6★ 完整 PlayFlip。
+                        int flipRarity = card.Result != null ? (int)card.Result.rarity : 3;
+                        bool fullFlip = card.Result != null && card.Result.rarity >= RarityTier.Legend5;
+                        bool softFlip = !fullFlip && UISound.FlipSoft(flipRarity);
+                        card.TriggerFlip(fullFlip || !softFlip);
                     }
                     if (i < limit - 1) yield return new WaitForSecondsRealtime(gap);
                 }
@@ -339,6 +384,13 @@ namespace CatchDoll.UI
             Color headColor = GachaVisualStyle.AccentText(result.rarity);
             Vector2 origin = presentationFX != null ? presentationFX.LocalPoint(card.transform) : new Vector2(0f, 20f);
             presentationFX?.Celebrate(result.rarity, 0, origin);
+            UISound.RareStinger((int)result.rarity);
+            _bannerPop = 1f; _celebrateGlow = 1f;
+            if (bannerTitleRt != null) bannerTitleRt.localScale = Vector3.one;
+            if (bannerAuraImage != null) bannerAuraImage.color = GachaVisualStyle.A(Color.Lerp(GachaVisualStyle.Accent(result.rarity), GachaVisualStyle.Butter, 0.35f), 0f);
+            if (bannerRibbonImage != null) bannerRibbonImage.color = Color.Lerp(GachaVisualStyle.CreamWhite, GachaVisualStyle.AccentSoft(result.rarity), 0.88f);
+            if (bannerStarL != null) bannerStarL.color = GachaVisualStyle.A(GachaVisualStyle.Accent(result.rarity), 0.95f);
+            if (bannerStarR != null) bannerStarR.color = GachaVisualStyle.A(GachaVisualStyle.Accent(result.rarity), 0.95f);
             if (bannerTitleText != null)
             {
                 // 只按星级：不再拼形态名（普通/优质/稀有）。
@@ -347,6 +399,8 @@ namespace CatchDoll.UI
                 bannerTitleText.color = Color.white;
             }
             PlayRareFlash(result.rarity);
+            // F3 5★/6★ 专属出货：压暗舞台 + 该卡放大居中（专属框/放射光/星环/标题弹入）；6★ 略长停留 + 更亮金粉（FX 层已发）。
+            if (result.rarity >= RarityTier.Legend5) ShowRareFocus(card, result);
         }
         private void PlayRareFlash(RarityTier rarity)
         {
@@ -358,8 +412,8 @@ namespace CatchDoll.UI
         {
             // 只做暖光/星色短闪，不做全屏白闪；强度/时长只按星级（6★ 略强；无形态加成）。
             Color accent = GachaVisualStyle.Accent(rarity);
-            float peak = 0.14f + (rarity == RarityTier.Mythic6 ? 0.06f : 0f);
-            float duration = rarity == RarityTier.Mythic6 ? 0.26f : 0.22f;
+            float peak = 0.15f + (rarity == RarityTier.Mythic6 ? 0.05f : 0f); // 6★ 峰值 0.20 ≤ 闪屏上限
+            float duration = rarity == RarityTier.Mythic6 ? 0.32f : 0.26f;
             flashOverlay.gameObject.SetActive(true);
             for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
             {
@@ -459,6 +513,16 @@ namespace CatchDoll.UI
             if (btnClaimClose != null)
                 GalleryUI.Place((RectTransform)btnClaimClose.transform, canOpenAgain ? 0.78f : 0.57f, 0.14f, 0.975f, 0.75f);
         }
+        /// <summary>把横幅光晕/彩带/星饰恢复为常驻态（未出货：奶油彩带 + 奶黄星饰 + 光晕隐藏）。</summary>
+        private void ResetBannerArt()
+        {
+            if (bannerTitleRt != null) bannerTitleRt.localScale = Vector3.one;
+            if (bannerAuraImage != null) { var c = bannerAuraImage.color; c.a = 0f; bannerAuraImage.color = c; }
+            if (bannerRibbonImage != null) bannerRibbonImage.color = GachaVisualStyle.A(GachaVisualStyle.CreamWhite, 0.86f);
+            if (bannerStarL != null) bannerStarL.color = GachaVisualStyle.A(GachaVisualStyle.Butter, 0.95f);
+            if (bannerStarR != null) bannerStarR.color = GachaVisualStyle.A(GachaVisualStyle.Butter, 0.95f);
+            if (critBadgeText != null) critBadgeText.rectTransform.localScale = Vector3.one;
+        }
         private IEnumerator RollMoney()
         {
             bool hasCritBonus = _critBonus > 0;
@@ -469,16 +533,38 @@ namespace CatchDoll.UI
             }
             if (hasCritBonus || _crit) ProceduralAudioEngine.Instance?.PlayCrit();
             else ProceduralAudioEngine.Instance?.PlayUpgrade();
+            Vector2 payoutOrigin = presentationFX != null && totalMoneyText != null ? presentationFX.LocalPoint(totalMoneyText.transform) : new Vector2(-700f, -460f);
+            Vector2 moneyTarget = presentationFX != null && moneyTargetRt != null ? presentationFX.LocalPoint(moneyTargetRt) : new Vector2(-830f, 430f);
+            bool rich = hasCritBonus || _crit;
+            _moneyCoinTimer = 0f;
+            _moneyPop = 1f;
+            _critPop = hasCritBonus ? 1f : 0f;
+            presentationFX?.MoneyBurst(payoutOrigin, rich ? 8 : 5, rich);
+            // F6：金币沿弧线飞向顶栏资金（每 3 枚一发），到账瞬间顶部金额弹跳（OnReceipt 触发 _hudMoneyPop）。
+            presentationFX?.MoneyFly(payoutOrigin, moneyTarget, rich ? 6 : 4, rich);
+            UISound.Coin();
             float elapsed = 0;
             while (elapsed < .58f)
             {
                 elapsed += Time.unscaledDeltaTime;
+                UISound.CountTick();
+                _moneyCoinTimer -= Time.unscaledDeltaTime;
+                if (_moneyCoinTimer <= 0f)
+                {
+                    _moneyCoinTimer = 0.075f;
+                    presentationFX?.MoneyBurst(payoutOrigin, rich ? 3 : 2, rich);
+                    presentationFX?.MoneyFly(payoutOrigin, moneyTarget, rich ? 3 : 2, rich);
+                    UISound.CoinTick();
+                }
                 double ease = 1 - Mathf.Pow(1 - Mathf.Clamp01(elapsed / .58f), 3);
                 if (totalMoneyText != null) totalMoneyText.text = "+ " + CollectibleDatabase.FormatMoney((long)(_earned * ease));
                 yield return null;
             }
             if (totalMoneyText != null) totalMoneyText.text = "+ " + CollectibleDatabase.FormatMoney(_earned);
             _moneyPop = 1f;
+            presentationFX?.MoneyBurst(payoutOrigin, rich ? 8 : 5, rich);
+            presentationFX?.MoneyFly(payoutOrigin, moneyTarget, rich ? 8 : 5, rich);
+            UISound.Coin();
             _moneyRoll = null;
         }
         private void ShowCardDetail(HoloCardItem card)
@@ -509,18 +595,143 @@ namespace CatchDoll.UI
             if (_flashRoutine != null) StopCoroutine(_flashRoutine);
             _flashRoutine = null;
             if (_moneyRoll != null) { StopCoroutine(_moneyRoll); _moneyRoll = null; if (totalMoneyText != null) totalMoneyText.text = "+ " + CollectibleDatabase.FormatMoney(_earned); }
-            _moneyPop = 0f;
+            _moneyPop = 0f; _critPop = 0f; _bannerPop = 0f; _celebrateGlow = 0f;
             if (totalMoneyText != null) totalMoneyText.rectTransform.localScale = Vector3.one;
+            if (critBadgeText != null) critBadgeText.rectTransform.localScale = Vector3.one;
+            ResetBannerArt();
+            if (stageRaysImage != null) stageRaysImage.color = GachaVisualStyle.A(GalleryUI.CreamWhite, 0.20f);
             presentationFX?.Clear();
+            HideRareFocus();
+            if (burstCta != null) burstCta.gameObject.SetActive(false);
             if (_detail != null) _detail.Hide();
             if (rareFocusRoot != null) rareFocusRoot.SetActive(false);
             if (rareFocusCardHost != null) GalleryUI.Clear(rareFocusCardHost);
             if (flashOverlay != null) flashOverlay.gameObject.SetActive(false);
             if (stageShakeRoot != null) stageShakeRoot.anchoredPosition = Vector2.zero;
-            if (burstDollImage != null) burstDollImage.rectTransform.localRotation = Quaternion.identity;
+            if (burstDollImage != null) { burstDollImage.rectTransform.localRotation = Quaternion.identity; burstDollImage.rectTransform.localScale = Vector3.one; }
             if (_burstRing != null) _burstRing.rectTransform.localScale = Vector3.one;
         }
-        private void ClearCards() { _cards.Clear(); if (cardsContent != null) GalleryUI.Clear(cardsContent); }
+        /// <summary>F3 5★/6★ 专属出货展示：把该卡内容放大居中到 RareFocus（压暗其余/放射光/专属框），停留 1.0–1.4s 后自动收起。</summary>
+        private void ShowRareFocus(HoloCardItem card, PullResult result)
+        {
+            if (rareFocusRoot == null || result == null) return;
+            Color accent = GachaVisualStyle.Accent(result.rarity);
+            _rareFocusAccent = accent;
+            _rareFocusActive = true; _rareFocusAge = 0f;
+            _rareFocusHold = result.rarity == RarityTier.Mythic6 ? 1.36f : 1.06f;
+            rareFocusRoot.SetActive(true);
+            if (rareFocusCrown != null) rareFocusCrown.SetActive(result.rarity == RarityTier.Mythic6);
+            if (rareFocusDim != null) rareFocusDim.color = GachaVisualStyle.A(GalleryUI.Cocoa, 0f);
+            if (rareFocusGlow != null) rareFocusGlow.color = GachaVisualStyle.A(Color.Lerp(accent, GachaVisualStyle.Butter, 0.35f), 0.55f);
+            if (rareFocusRays != null) { rareFocusRays.color = GachaVisualStyle.A(Color.Lerp(accent, GachaVisualStyle.CreamWhite, 0.25f), 0.58f); rareFocusRays.rectTransform.localRotation = Quaternion.identity; }
+            if (rareFocusFrame != null) rareFocusFrame.color = accent;
+            if (rareFocusIcon != null) { rareFocusIcon.sprite = CollectibleIconFactory.GetIcon(result.item); rareFocusIcon.color = Color.white; }
+            if (rareFocusArtGlow != null) rareFocusArtGlow.color = GachaVisualStyle.A(Color.Lerp(accent, GachaVisualStyle.Butter, 0.25f), 0.36f);
+            if (rareFocusRarityBg != null) rareFocusRarityBg.color = GachaVisualStyle.AccentSoft(result.rarity);
+            if (rareFocusRarityText != null)
+            {
+                rareFocusRarityText.text = card != null && card.rarityText != null ? card.rarityText.text : string.Empty;
+                rareFocusRarityText.color = GachaVisualStyle.AccentText(result.rarity);
+            }
+            if (rareFocusNameText != null) { rareFocusNameText.text = result.item.name; rareFocusNameText.color = GalleryUI.Cocoa; }
+            if (rareFocusPriceText != null) { rareFocusPriceText.text = CollectibleDatabase.FormatMoney(result.finalPrice, true); rareFocusPriceText.color = GalleryUI.StrawberryDeep; }
+            if (rareFocusCardRt != null) { rareFocusCardRt.localScale = Vector3.one * 0.84f; rareFocusCardRt.localRotation = Quaternion.identity; }
+        }
+        private void AnimateRareFocus()
+        {
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            _rareFocusAge += dt;
+            float t = _rareFocusAge;
+            // 6★ 专属 0.15s 舞台停顿/慢镜感（5★ 立即展开）；之后 back-out 放大 + 呼吸。
+            float pause = _rareFocusHold > 1.2f ? 0.15f : 0f;
+            float appear = Mathf.Clamp01((t - pause) / 0.22f);
+            float gone = Mathf.Clamp01((_rareFocusHold - t) / 0.26f);
+            float fade = Mathf.Clamp01(appear) * gone;
+            float ease = 1f - Mathf.Pow(1f - appear, 3f);
+            float settle = 1f + 0.035f * Mathf.Sin(Mathf.Clamp01((t - pause - 0.24f) / 0.36f) * Mathf.PI);
+            float breathe = 1f + 0.018f * Mathf.Sin(t * 3.4f) * Mathf.Clamp01((t - pause - 0.4f) / 0.3f);
+            if (rareFocusCardRt != null)
+            {
+                rareFocusCardRt.localScale = Vector3.one * (Mathf.Lerp(0.84f, 1f, ease) * settle * breathe);
+                rareFocusCardRt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 2.0f) * 1.2f * Mathf.Clamp01((t - pause - 0.3f) / 0.3f));
+            }
+            if (rareFocusDim != null) rareFocusDim.color = GachaVisualStyle.A(GalleryUI.Cocoa, 0.50f * fade);
+            if (rareFocusRays != null)
+            {
+                rareFocusRays.rectTransform.localRotation = Quaternion.Euler(0f, 0f, t * 24f);
+                var rc = rareFocusRays.color; rc.a = 0.58f * fade; rareFocusRays.color = rc;
+            }
+            if (rareFocusGlow != null)
+            {
+                var gc = rareFocusGlow.color; gc.a = (0.48f + 0.10f * Mathf.Sin(t * 3.2f)) * fade; rareFocusGlow.color = gc;
+            }
+            if (t >= _rareFocusHold) HideRareFocus();
+        }
+        private void HideRareFocus()
+        {
+            _rareFocusActive = false; _rareFocusAge = 0f;
+            if (rareFocusRoot != null && rareFocusRoot.activeSelf) rareFocusRoot.SetActive(false);
+            if (rareFocusCardRt != null) { rareFocusCardRt.localScale = Vector3.one; rareFocusCardRt.localRotation = Quaternion.identity; }
+            if (rareFocusDim != null) rareFocusDim.color = GachaVisualStyle.A(GalleryUI.Cocoa, 0f);
+        }
+        /// <summary>回收/清空卡阵：HoloCardItem 回收到隐藏卡池（不销毁、不重建），非卡节点才销毁。</summary>
+        private void ClearCards()
+        {
+            _cards.Clear();
+            if (cardsContent == null) return;
+            for (int i = cardsContent.childCount - 1; i >= 0; i--)
+            {
+                var t = cardsContent.GetChild(i);
+                var card = t.GetComponent<HoloCardItem>();
+                if (card != null && _cardsPoolRoot != null)
+                {
+                    card.gameObject.SetActive(false);
+                    t.SetParent(_cardsPoolRoot, false);
+                    if (!_cardPool.Contains(card)) _cardPool.Add(card);
+                }
+                else Destroy(t.gameObject);
+            }
+        }
+        /// <summary>仅准备卡池根节点（不建卡，避免 Initialize 同步建 100 张卡卡住启动）；卡壳由 HUD.Update 调 PrewarmStep 分帧预热。</summary>
+        private void EnsureCardPoolRoot()
+        {
+            if (_cardsPoolRoot != null) return;
+            var parent = cardPoolParent != null ? cardPoolParent : (overlayRoot != null ? overlayRoot.transform as RectTransform : stageShakeRoot);
+            if (parent == null) return;
+            _cardsPoolRoot = GalleryUI.Node(parent, "CardsPool"); GalleryUI.Stretch(_cardsPoolRoot);
+            _cardsPoolRoot.SetAsLastSibling();
+            // 池父级常驻激活（位于画布根、不在开卡遮罩内）；池内卡壳一律 inactive，不渲染、不参与 active 扫描。
+        }
+        /// <summary>分帧预热（由 HUD.Update 每帧调用，unscaled 节奏）：每帧最多建 6 个卡壳，约 0.3–0.5s 建满 100 个；开卡中/已满则跳过。</summary>
+        public void PrewarmStep()
+        {
+            if (IsOpen || _cardPool.Count >= PrewarmCards) return;
+            if (_cardsPoolRoot == null) EnsureCardPoolRoot();
+            if (_cardsPoolRoot == null) return;
+            int budget = Mathf.Min(6, PrewarmCards - _cardPool.Count);
+            for (int i = 0; i < budget; i++)
+            {
+                // 父级常驻激活 → 创建时 TMP Awake 正常执行；建完立刻 SetActive(false)（隐藏、不渲染）。
+                var card = HoloCardItem.Create(_cardsPoolRoot);
+                card.gameObject.SetActive(false);
+                _cardPool.Add(card);
+            }
+        }
+        /// <summary>从卡池取一张卡：挂到 cardsContent 尾部并激活；池空时按原路径新建（例如 140 张全开超过预热数）。</summary>
+        private HoloCardItem TakeCard()
+        {
+            while (_cardPool.Count > 0)
+            {
+                int last = _cardPool.Count - 1;
+                var pooled = _cardPool[last];
+                _cardPool.RemoveAt(last);
+                if (pooled == null) continue;
+                pooled.transform.SetParent(cardsContent, false);
+                pooled.gameObject.SetActive(true);
+                return pooled;
+            }
+            return HoloCardItem.Create(cardsContent);
+        }
         private void OnSliderChanged(float value)
         {
             if (_syncing || cardsScrollRect == null) return;
@@ -573,12 +784,55 @@ namespace CatchDoll.UI
                     _burstRing.rectTransform.localScale = Vector3.one * (0.94f + 0.08f * pulse);
                     _burstRing.color = new Color(_burstAccent.r, _burstAccent.g, _burstAccent.b, 0.32f + 0.30f * pulse);
                 }
+                // 拆封待机：星芒慢转 + 星光环绕 + 光晕呼吸（只按最高星级染色）。
+                if (burstRaysImage != null)
+                {
+                    burstRaysImage.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Time.unscaledTime * 10f);
+                    var rc = burstRaysImage.color; rc.a = 0.34f + 0.16f * pulse; burstRaysImage.color = rc;
+                }
+                if (burstOrbitRt != null) burstOrbitRt.localRotation = Quaternion.Euler(0f, 0f, -Time.unscaledTime * 26f);
+                // F2 待机：礼盒呼吸弹跳 + 轻微摇摆（只动拆封按钮视觉，不改布局尺寸）。
+                if (burstDollImage != null)
+                {
+                    float b = 1f + 0.022f * Mathf.Sin(Time.unscaledTime * 2.5f);
+                    burstDollImage.rectTransform.localScale = new Vector3(b * 0.99f, 1f + 0.034f * Mathf.Sin(Time.unscaledTime * 2.5f + 0.4f), 1f);
+                    burstDollImage.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.unscaledTime * 1.35f) * 2.4f);
+                }
+                if (burstCta != null && !burstCta.gameObject.activeSelf) burstCta.gameObject.SetActive(true);
+            }
+            // F3 稀有展示（压暗 + 该卡放大居中 + 专属框/放射光/星环；停留 5★≈1.05s / 6★≈1.35s 后自动淡出）。
+            if (_rareFocusActive) AnimateRareFocus();
+            // 舞台星芒缓慢旋转（全程有一点呼吸感，不抢卡面）。
+            if (stageRaysRt != null) stageRaysRt.localRotation = Quaternion.Euler(0f, 0f, Time.unscaledTime * 4.2f);
+            if (_bannerPop > 0f)
+            {
+                _bannerPop = Mathf.Max(0f, _bannerPop - Time.unscaledDeltaTime / 0.48f);
+                float u = 1f - _bannerPop;
+                float pop = Mathf.Sin(Mathf.Clamp01(u) * Mathf.PI) * (1f - 0.35f * u);
+                if (bannerTitleRt != null) bannerTitleRt.localScale = Vector3.one * (1f + 0.10f * pop);
+                if (_bannerPop <= 0f && bannerTitleRt != null) bannerTitleRt.localScale = Vector3.one;
+            }
+            if (_celebrateGlow > 0f)
+            {
+                _celebrateGlow = Mathf.Max(0f, _celebrateGlow - Time.unscaledDeltaTime / 1.35f);
+                if (bannerAuraImage != null)
+                {
+                    var gc = bannerAuraImage.color;
+                    gc.a = Mathf.Clamp01(_celebrateGlow * 2.2f) * (0.30f + 0.08f * Mathf.Sin(Time.unscaledTime * 3.2f));
+                    bannerAuraImage.color = gc;
+                }
             }
             if (_moneyPop > 0f && totalMoneyText != null)
             {
                 _moneyPop = Mathf.Max(0f, _moneyPop - Time.unscaledDeltaTime / 0.16f);
                 totalMoneyText.rectTransform.localScale = Vector3.one * (1f + 0.06f * Mathf.Sin(_moneyPop * Mathf.PI));
                 if (_moneyPop <= 0f) totalMoneyText.rectTransform.localScale = Vector3.one;
+            }
+            if (_critPop > 0f && critBadgeText != null)
+            {
+                _critPop = Mathf.Max(0f, _critPop - Time.unscaledDeltaTime / 0.34f);
+                critBadgeText.rectTransform.localScale = Vector3.one * (1f + 0.16f * Mathf.Sin(_critPop * Mathf.PI));
+                if (_critPop <= 0f) critBadgeText.rectTransform.localScale = Vector3.one;
             }
         }
         private void LateUpdate() { if (IsOpen && _presented) { UpdateScrollLabel(); UpdateScrollChrome(); } }

@@ -44,6 +44,12 @@ namespace CatchDoll.UI
         private TMP_Text _backStars, _backLabel;
         private Color _accent, _backHaloColor;
         private float _backHaloAlpha;
+        // ===== 美术升级：卡面光晕/卡背扫光/星环/星饰/内描边/正面粉霜扫光/价格弹跳 =====
+        private Image _aura, _backShine, _sealRing, _frontSheen, _artRim, _cornerStarL, _cornerStarR;
+        private RectTransform _sheenClip;
+        private float _auraBase, _auraPhase, _sheenT = 1f, _pricePop, _sheenPhase;
+        private Material _foilMat;
+        private GameObject _cardCrown;
 
         public void Bind(PullResult result, Shader holoShader, bool startRevealed, Action<HoloCardItem> onRevealed)
         {
@@ -51,11 +57,29 @@ namespace CatchDoll.UI
             Result = result; _onRevealed = onRevealed;
             IsRevealed = startRevealed; IsFlipping = false; IsEntering = false; _notified = startRevealed;
             _hovering = false; _tilt = _targetTilt = Vector2.zero; _lastWidth = -1f;
+            _pricePop = 0f; _sheenT = 1f;
             ResetPose();
+            if (priceText != null) priceText.rectTransform.localScale = Vector3.one;
+            if (_frontSheen != null) { var zc = _frontSheen.color; zc.a = 0f; _frontSheen.color = zc; _frontSheen.rectTransform.anchoredPosition = new Vector2(-9999f, 0f); }
             if (_group != null) _group.alpha = 1f;
             var cfg = CollectibleDatabase.Rarities[result.rarity];
             _accent = GachaVisualStyle.Accent(result.rarity);
             bool highTier = result.rarity >= RarityTier.Legend5;
+            _sheenPhase = ((int)result.rarity * 1.37f + (result.item != null && result.item.id != null ? result.item.id.Length : 0) * 0.61f) % 3f;
+            _auraBase = highTier ? 0.36f : (result.rarity == RarityTier.Epic4 ? 0.16f : 0.08f);
+            _auraPhase = (int)result.rarity * 0.9f + _sheenPhase;
+            if (_aura != null) { _aura.color = GachaVisualStyle.A(_accent, 0f); _aura.rectTransform.localScale = featureCard ? Vector3.one * 1.32f : Vector3.one; }
+            if (_sealRing != null) _sealRing.color = GachaVisualStyle.A(GalleryUI.Butter, highTier ? 0.88f : 0.55f);
+            if (_artRim != null) _artRim.color = GachaVisualStyle.A(Color.Lerp(_accent, GalleryUI.Butter, 0.35f), highTier ? 0.82f : 0.42f);
+            if (_cornerStarL != null) { _cornerStarL.gameObject.SetActive(result.rarity >= RarityTier.Epic4); _cornerStarL.color = GachaVisualStyle.A(Color.Lerp(_accent, GalleryUI.Butter, 0.30f), 0.95f); }
+            if (_cornerStarR != null) { _cornerStarR.gameObject.SetActive(result.rarity >= RarityTier.Legend5); _cornerStarR.color = GachaVisualStyle.A(Color.Lerp(_accent, GalleryUI.CreamWhite, 0.25f), 0.95f); }
+            // 6★ 专属星冠角标（结果页静帧也可见）；其他星级隐藏并复位缩放。
+            if (_cardCrown != null)
+            {
+                bool crownOn = result.rarity == RarityTier.Mythic6;
+                if (_cardCrown.activeSelf != crownOn) _cardCrown.SetActive(crownOn);
+                _cardCrown.transform.localScale = Vector3.one;
+            }
 
             // 卡背：草莓粉渐变（只按星级）+ 奶油光晕/公仔 + 奶油星与「点击翻开」。
             if (backFaceImage != null) { backFaceImage.sprite = GachaVisualStyle.SealedGradient(result.rarity); backFaceImage.type = Image.Type.Sliced; backFaceImage.color = Color.white; }
@@ -77,7 +101,25 @@ namespace CatchDoll.UI
             if (rarityBadgeBg != null) rarityBadgeBg.color = GachaVisualStyle.AccentSoft(result.rarity);
             if (rarityText != null) { rarityText.text = CompactLabel(cfg); rarityText.color = GachaVisualStyle.AccentText(result.rarity); }
             if (newTagRoot != null) newTagRoot.SetActive(false);
-            if (holoFoilOverlay != null) holoFoilOverlay.gameObject.SetActive(false);
+            // F4 全息：5★ 金箔 / 6★ 虹彩（3★/4★ 不启用）；材质参数按星级设置，6★ 由 Update 做色相循环。
+            bool foil = result.rarity >= RarityTier.Legend5;
+            if (holoFoilOverlay != null)
+            {
+                holoFoilOverlay.gameObject.SetActive(foil);
+                if (foil)
+                {
+                    if (holoShader != null && _foilMat == null) _foilMat = new Material(holoShader);
+                    if (_foilMat != null)
+                    {
+                        _foilMat.SetColor("_RarityColor", result.rarity == RarityTier.Mythic6 ? new Color(1f, 0.84f, 0.58f, 1f) : new Color(0.96f, 0.78f, 0.36f, 1f));
+                        _foilMat.SetFloat("_HoloIntensity", result.rarity == RarityTier.Mythic6 ? 1.30f : 0.86f);
+                        _foilMat.SetFloat("_ShimmerSpeed", result.rarity == RarityTier.Mythic6 ? 0.58f : 0.34f);
+                        _foilMat.SetVector("_Tilt", Vector4.zero);
+                        holoFoilOverlay.material = _foilMat;
+                    }
+                    holoFoilOverlay.color = Color.white;
+                }
+            }
             if (itemIconImage != null) { itemIconImage.sprite = CollectibleIconFactory.GetIcon(result.item); itemIconImage.color = Color.white; }
             if (nameText != null) { nameText.text = result.item.name; nameText.color = GachaVisualStyle.CardInk; }
             // 货架/卡面不再读 PullResult.condition；单开下方只显示类别（item.category），无品相/成色字样。
@@ -140,6 +182,8 @@ namespace CatchDoll.UI
             if (_group != null) _group.alpha = 1f;
             bool notify = !IsRevealed;
             IsRevealed = true; ApplyFaceVisibility(true); ResetPose();
+            _sheenT = 1f; _pricePop = 0f;
+            if (priceText != null) priceText.rectTransform.localScale = Vector3.one;
             if (notify) NotifyOnce();
         }
 
@@ -239,6 +283,7 @@ namespace CatchDoll.UI
                 if (u >= 0.5f && !IsRevealed)
                 {
                     IsRevealed = true; ApplyFaceVisibility(true); NotifyOnce();
+                    _sheenT = 0f; _pricePop = 1f;
                 }
                 float yaw;
                 if (u < 0.5f) { float k = u / 0.5f; yaw = Mathf.Lerp(0f, 90f, 1f - Mathf.Pow(1f - k, 2f)); }
@@ -274,12 +319,78 @@ namespace CatchDoll.UI
 
         private void Update()
         {
-            if (IsFlipping || IsEntering || cardRoot == null) return;
+            if (cardRoot == null || IsFlipping || IsEntering) return;
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            float now = Time.unscaledTime;
+            // 卡面柔光：5★/6★ 呼吸光晕（未翻开隐藏）；3★/4★ 仅很轻的底光。
+            if (_aura != null)
+            {
+                var ac = _aura.color;
+                float target = IsRevealed ? _auraBase * (0.78f + 0.22f * Mathf.Sin(now * 2.1f + _auraPhase)) : 0f;
+                ac.a = Mathf.Lerp(ac.a, target, 1f - Mathf.Exp(-8f * dt));
+                if (Mathf.Abs(ac.a - target) < 0.002f) ac.a = target;
+                _aura.color = ac;
+            }
             if (!IsRevealed)
             {
                 if (_backHalo != null && Result != null && Result.rarity >= RarityTier.Legend5)
-                    _backHalo.color = new Color(_backHaloColor.r, _backHaloColor.g, _backHaloColor.b, _backHaloAlpha + Mathf.Sin(Time.unscaledTime * 2.2f) * 0.08f);
+                    _backHalo.color = new Color(_backHaloColor.r, _backHaloColor.g, _backHaloColor.b, _backHaloAlpha + Mathf.Sin(now * 2.2f) * 0.08f);
+                // 卡背斜向扫光：缓慢循环掠过（给未翻开的牌一点活气；很轻不抢点击）。
+                if (_backShine != null)
+                {
+                    float cycle = 3.2f;
+                    float u = Mathf.Repeat(now + _sheenPhase, cycle) / cycle;
+                    float w = cardRoot.rect.width > 1f ? cardRoot.rect.width : 220f;
+                    _backShine.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-0.62f, 0.62f, u) * w, 0f);
+                    var bc = _backShine.color; bc.a = 0.20f * Mathf.Sin(Mathf.Clamp01(u * 1.25f) * Mathf.PI); _backShine.color = bc;
+                }
                 return;
+            }
+            // 翻牌落定后的正面扫光：0.55s 斜向掠过。
+            if (_frontSheen != null && _sheenT < 1f)
+            {
+                _sheenT = Mathf.Min(1f, _sheenT + dt / 0.55f);
+                float w = cardRoot.rect.width > 1f ? cardRoot.rect.width : 260f;
+                float e = 1f - Mathf.Pow(1f - _sheenT, 2f);
+                _frontSheen.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-0.72f, 0.72f, e) * w, 0f);
+                var sc = _frontSheen.color; sc.a = 0.72f * Mathf.Sin(Mathf.Clamp01(_sheenT) * Mathf.PI);
+                _frontSheen.color = sc;
+            }
+            // 价格落定弹跳（只缩放，不改字号/文本）。
+            if (_pricePop > 0f && priceText != null)
+            {
+                _pricePop = Mathf.Max(0f, _pricePop - dt / 0.32f);
+                float s = 1f + 0.13f * Mathf.Sin(_pricePop * Mathf.PI);
+                priceText.rectTransform.localScale = new Vector3(s, s, 1f);
+                if (_pricePop <= 0f) priceText.rectTransform.localScale = Vector3.one;
+            }
+            // 6★：虹彩边框（色相循环）+ 星冠角标呼吸；5★/4★ 保持固定星色。
+            if (Result != null && Result.rarity == RarityTier.Mythic6 && frontFrameImage != null)
+            {
+                float hueF = Mathf.Repeat(now * 0.085f + _auraPhase * 0.08f, 1f);
+                Color hc = Color.Lerp(Color.HSVToRGB(hueF, 0.50f, 1f), new Color(1f, 0.84f, 0.48f), 0.28f);
+                frontFrameImage.color = hc;
+                if (backGlowBorder != null) backGlowBorder.color = hc;
+                if (_cardCrown != null && _cardCrown.activeSelf) _cardCrown.transform.localScale = Vector3.one * (1f + 0.06f * Mathf.Sin(now * 3.0f + _auraPhase));
+            }
+            // F4 全息扫光：5★ 金箔（跟手倾斜微动）/ 6★ 虹彩色相循环。
+            if (holoFoilOverlay != null && holoFoilOverlay.gameObject.activeSelf && _foilMat != null)
+            {
+                _foilMat.SetVector("_Tilt", new Vector4(_tilt.x, _tilt.y, 0f, 0f));
+                if (Result != null && Result.rarity == RarityTier.Mythic6)
+                {
+                    float hue = Mathf.Repeat(0.055f + now * 0.055f + _auraPhase * 0.04f, 1f);
+                    _foilMat.SetColor("_RarityColor", Color.Lerp(Color.HSVToRGB(hue, 0.52f, 1f), new Color(1f, 0.84f, 0.48f), 0.32f));
+                }
+            }
+            // 高星角标星光闪烁（4★ 左、5★ 左右、6★ 左右更亮）。
+            if (_cornerStarL != null && _cornerStarL.gameObject.activeSelf)
+            {
+                var cl = _cornerStarL.color; cl.a = 0.72f + 0.26f * Mathf.Sin(now * 2.5f + _auraPhase); _cornerStarL.color = cl;
+            }
+            if (_cornerStarR != null && _cornerStarR.gameObject.activeSelf)
+            {
+                var cr = _cornerStarR.color; cr.a = 0.72f + 0.26f * Mathf.Sin(now * 2.5f + 1.4f + _auraPhase); _cornerStarR.color = cr;
             }
             // 百连中静止的卡片不逐帧重写姿态。
             if (!_hovering && _tilt == Vector2.zero) return;
@@ -304,6 +415,9 @@ namespace CatchDoll.UI
             SizeLabel(_backStars, 28f * bs);
             SizeLabel(_backLabel, 17f * bs);
             SizeDescription(descText, 19f * ss);
+            float ch = cardRoot.rect.height;
+            if (_frontSheen != null) _frontSheen.rectTransform.sizeDelta = new Vector2(_lastWidth * 0.42f, ch * 1.5f);
+            if (_backShine != null) _backShine.rectTransform.sizeDelta = new Vector2(_lastWidth * 0.34f, ch * 1.45f);
         }
 
         private static void SizeLabel(TMP_Text text, float size)
@@ -338,7 +452,7 @@ namespace CatchDoll.UI
             // 已翻开：点击查看完整描述与成交详情。
             onDetailsRequested?.Invoke(this);
         }
-        public void OnPointerEnter(PointerEventData eventData) { _hovering = true; }
+        public void OnPointerEnter(PointerEventData eventData) { _hovering = true; UISound.Hover(); if (IsRevealed && !IsFlipping && !IsEntering) _sheenT = 0f; }
         public void OnPointerExit(PointerEventData eventData) { _hovering = false; _targetTilt = Vector2.zero; }
         public void OnPointerMove(PointerEventData eventData)
         {
@@ -358,6 +472,10 @@ namespace CatchDoll.UI
             StopAllCoroutines(); _flip = null; _enter = null; IsFlipping = false; IsEntering = false;
             _hovering = false; _targetTilt = _tilt = Vector2.zero;
             if (_group != null) _group.alpha = 1f;
+            _pricePop = 0f; _sheenT = 1f;
+            if (priceText != null) priceText.rectTransform.localScale = Vector3.one;
+            if (_frontSheen != null) { var zc = _frontSheen.color; zc.a = 0f; _frontSheen.color = zc; _frontSheen.rectTransform.anchoredPosition = new Vector2(-9999f, 0f); }
+            if (_aura != null) { var za = _aura.color; za.a = 0f; _aura.color = za; }
             ResetPose();
         }
 
@@ -374,7 +492,9 @@ namespace CatchDoll.UI
             card._group = card.cardRoot.gameObject.AddComponent<CanvasGroup>();
             card._group.alpha = 1f; card._group.interactable = true; card._group.blocksRaycasts = true;
 
-            // 贴纸感柔和投影（最底层，随卡片一起淡入/翻转）。
+            // 卡面柔光（最底层，随卡片一起淡入/翻转；Bind 时按星级染色）。
+            card._aura = GalleryUI.ArtLayer(card.cardRoot, "CardAura", GachaVisualStyle.Disc, GachaVisualStyle.A(GachaVisualStyle.StrawberryLight, 0f), -0.09f, -0.06f, 1.09f, 1.06f);
+            // 贴纸感柔和投影（随卡片一起淡入/翻转）。
             var shadow = GalleryUI.Shadow(card.cardRoot, "CardShadow", GachaVisualStyle.A(GachaVisualStyle.Cocoa, 0.22f));
             GalleryUI.Stretch(shadow.rectTransform, -7, -11, -7, -3);
 
@@ -386,6 +506,14 @@ namespace CatchDoll.UI
             card._backHalo = Panel(card.backFaceImage.transform, "CrestGlow", Color.white);
             card._backHalo.sprite = GachaVisualStyle.Disc; card._backHalo.type = Image.Type.Simple;
             card._backHalo.preserveAspect = true; GalleryUI.Place(card._backHalo.rectTransform, 0.14f, 0.32f, 0.86f, 0.78f);
+            // 卡背美术：顶部糖霜高光 + 斜向扫光（Update 循环掠过）+ 奶黄金环（衬托公仔）+ 星屑。
+            GalleryUI.ArtLayer(card.backFaceImage.transform, "BackGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.42f), 0.04f, 0.52f, 0.96f, 0.978f);
+            var backShine = GalleryUI.ArtLayer(card.backFaceImage.transform, "BackShine", GachaVisualStyle.Sheen, new Color(1f, 1f, 1f, 0f), 0.34f, 0.06f, 0.66f, 0.94f);
+            backShine.rectTransform.anchorMin = backShine.rectTransform.anchorMax = new Vector2(0.5f, 0.5f); backShine.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            backShine.rectTransform.sizeDelta = new Vector2(80f, 240f); backShine.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 16f);
+            card._backShine = backShine;
+            var sealRing = GalleryUI.ArtLayer(card.backFaceImage.transform, "SealRing", GachaVisualStyle.Ring, GalleryUI.A(GalleryUI.Butter, 0.55f), 0.205f, 0.30f, 0.795f, 0.81f);
+            sealRing.preserveAspect = true; card._sealRing = sealRing;
             card._backDoll = Panel(card.backFaceImage.transform, "SealedDoll", Color.white);
             card._backDoll.sprite = CollectibleIconFactory.GetPlushBurstSprite(); card._backDoll.type = Image.Type.Simple;
             card._backDoll.preserveAspect = true; GalleryUI.Place(card._backDoll.rectTransform, 0.29f, 0.375f, 0.71f, 0.685f);
@@ -400,6 +528,9 @@ namespace CatchDoll.UI
                 if (i == 0) GalleryUI.Place(heart.rectTransform, 0.11f, 0.16f, 0.21f, 0.27f);
                 else GalleryUI.Place(heart.rectTransform, 0.80f, 0.63f, 0.90f, 0.74f);
             }
+            GalleryUI.Star(card.backFaceImage.transform, "BackSparkA", 0.14f, 0.64f, 0.20f, 0.73f, GalleryUI.A(GalleryUI.CreamWhite, 0.80f));
+            GalleryUI.Star(card.backFaceImage.transform, "BackSparkB", 0.79f, 0.80f, 0.85f, 0.89f, GalleryUI.A(GalleryUI.Butter, 0.88f));
+            GalleryUI.Star(card.backFaceImage.transform, "BackSparkC", 0.14f, 0.33f, 0.195f, 0.41f, GalleryUI.A(GalleryUI.Butter, 0.72f));
 
             // 正面：星色描边 → 奶油白纸面 → 奶油渐变纸 → 可可莓图窗（无形态标签/光环）。
             card.frontFrameImage = Panel(card.cardRoot, "FrontEdge", GachaVisualStyle.Accent(RarityTier.Rare3), true); GalleryUI.Stretch(card.frontFrameImage.rectTransform);
@@ -409,6 +540,8 @@ namespace CatchDoll.UI
             card._frontGradient = Panel(card._frontBody.transform, "FrontGradient", Color.white);
             card._frontGradient.sprite = GachaVisualStyle.CardGradient(RarityTier.Rare3); card._frontGradient.type = Image.Type.Sliced;
             GalleryUI.Stretch(card._frontGradient.rectTransform);
+            // 卡纸顶部糖霜高光（很轻，托出纸面层次）。
+            GalleryUI.ArtLayer(card._frontBody.transform, "FrontGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.42f), 0.02f, 0.52f, 0.98f, 0.978f);
 
             card._artWindow = Panel(card.frontContainer.transform, "ArtworkWindow", GachaVisualStyle.CocoaWindow);
             card._artGlow = Panel(card._artWindow.transform, "ArtGlow", Color.white);
@@ -417,6 +550,10 @@ namespace CatchDoll.UI
             card.itemIconImage = Panel(card._artWindow.transform, "ItemArtwork", Color.white);
             card.itemIconImage.type = Image.Type.Simple; card.itemIconImage.preserveAspect = true;
             GalleryUI.Stretch(card.itemIconImage.rectTransform, 8, 6, 8, 6);
+            // 图窗内描边（星色微光）+ 顶部两角星饰（4★ 左、5★/6★ 左右，Bind/Update 按星级染色闪烁）。
+            card._artRim = GalleryUI.Frame(card._artWindow.transform, "ArtRim", GalleryUI.A(GalleryUI.Butter, 0.42f), 2.5f);
+            card._cornerStarL = GalleryUI.Star(card._artWindow.transform, "ArtStarL", 0.045f, 0.855f, 0.105f, 0.955f, GalleryUI.A(GalleryUI.Butter, 0.9f));
+            card._cornerStarR = GalleryUI.Star(card._artWindow.transform, "ArtStarR", 0.895f, 0.855f, 0.955f, 0.955f, GalleryUI.A(GalleryUI.Butter, 0.9f));
 
             // 星级药丸（顶部整行，已无形态药丸）：粉彩底 + 深色字。
             card.rarityBadgeBg = Panel(card.frontContainer.transform, "RarityPill", GachaVisualStyle.AccentSoft(RarityTier.Rare3), false, true);
@@ -425,11 +562,31 @@ namespace CatchDoll.UI
 
             card.nameText = GalleryUI.Text(card.frontContainer.transform, "Name", "", 27f, GachaVisualStyle.CardInk, TextAlignmentOptions.MidlineLeft, true, false);
             // 单开类别（沿用旧字段名 conditionText 兼容外部脚本；只显示 item.category，不读 PullResult.condition）。
-            card.conditionText = GalleryUI.Text(card.frontContainer.transform, "Category", "", 17f, GachaVisualStyle.CardInkSoft, TextAlignmentOptions.MidlineLeft, false, false);
+            card.conditionText = GalleryUI.Text(card.frontContainer.transform, "Category", "", 18f, GachaVisualStyle.CardInkSoft, TextAlignmentOptions.MidlineLeft, false, false);
             card.descText = GalleryUI.Text(card.frontContainer.transform, "Description", "", 18f, GachaVisualStyle.CardInkSoft, TextAlignmentOptions.TopLeft, false, true);
             // 卡面价格（金额）用 Noto 粗体：快乐体的 0 是斜方框，不能用于价格数字。
             card.priceText = GalleryUI.Number(card.frontContainer.transform, "Value", "", 36f, GachaVisualStyle.CardPrice, TextAlignmentOptions.MidlineLeft, false);
+            // 6★ 专属星冠角标（右上三连星，默认隐藏；Bind 按星级开启；不接射线、无 TMP）。
+            var crown = GalleryUI.Node(card.frontContainer.transform, "CardCrown"); GalleryUI.Place(crown, 0.845f, 0.892f, 0.975f, 0.990f);
+            GalleryUI.ArtLayer(crown, "CrownGlow", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.Butter, 0.40f), 0.06f, 0.06f, 0.94f, 0.94f);
+            GalleryUI.Star(crown, "CrownStarL", 0.02f, 0.36f, 0.34f, 0.92f, GalleryUI.A(GalleryUI.CreamWhite, 0.96f));
+            GalleryUI.Star(crown, "CrownStarR", 0.66f, 0.34f, 0.98f, 0.90f, GalleryUI.A(GalleryUI.StrawberryLight, 0.96f));
+            GalleryUI.Star(crown, "CrownStarBig", 0.30f, 0.08f, 0.70f, 0.74f, GalleryUI.A(GalleryUI.Butter, 0.98f));
+            card._cardCrown = crown.gameObject; crown.gameObject.SetActive(false);
             card.ApplyLayout();
+            // 全息箔层（5★/6★ 才激活；覆盖卡面，只输出扫光/描边压纹，不整张盖白；材质在 Bind 里按星级创建）。
+            var foil = Panel(card.frontContainer.transform, "HoloFoil", Color.white);
+            foil.sprite = null; foil.type = Image.Type.Simple; foil.raycastTarget = false;
+            GalleryUI.Stretch(foil.rectTransform, 2f, 2f, 2f, 2f);
+            card.holoFoilOverlay = foil; foil.gameObject.SetActive(false);
+            // 正面粉霜扫光：RectMask2D 裁剪到卡片矩形，Invisible 起始；翻牌落定/悬停时掠过（不接射线、不改文本）。
+            var sheenClip = GalleryUI.Node(card.frontContainer.transform, "SheenClip"); GalleryUI.Stretch(sheenClip);
+            sheenClip.gameObject.AddComponent<RectMask2D>();
+            var sheen = GalleryUI.ArtLayer(sheenClip, "FrontSheen", GachaVisualStyle.Sheen, new Color(1f, 1f, 1f, 0f), 0.34f, 0.0f, 0.66f, 1.0f);
+            sheen.rectTransform.anchorMin = sheen.rectTransform.anchorMax = new Vector2(0.5f, 0.5f); sheen.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            sheen.rectTransform.sizeDelta = new Vector2(110f, 300f); sheen.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 16f);
+            sheen.rectTransform.anchoredPosition = new Vector2(-9999f, 0f);
+            card._sheenClip = sheenClip; card._frontSheen = sheen;
             return card;
         }
     }

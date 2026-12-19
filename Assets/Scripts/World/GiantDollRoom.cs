@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using CatchDoll.Data;
@@ -386,7 +386,69 @@ namespace CatchDoll.World
                 Vector3 p = d.rb.position; top = Mathf.Max(top, p.y);
                 if (Mathf.Abs(p.x) > RoomWidth / 2f + 1 || Mathf.Abs(p.z) > RoomDepth / 2f + 1 || p.y < -1) escaped++;
             }
-            return $"总数={ActiveDolls.Count},清醒={awake},越界={escaped},高速={fast},最大速度={maxSpeed:F2},堆顶={top:F2},沉降={SettlingProgress:P0}";
+            return $"总数={ActiveDolls.Count},清醒={awake},越界={escaped},高速={fast},最大速度={maxSpeed:F2},堆顶={top:F2},沉降={SettlingProgress:P0},冻结={_simFrozen.Count}";
+        }
+
+        // ======================================================================================
+        //  爪附近动态模拟 LOD（性能优化，不改变抓取物理与判定）
+        //  1800 只刚体在整座娃娃堆里互相接触，形成一个大接触岛：爪子碰到任意一只，PhysX 会把几乎
+        //  全场 1758 只一起唤醒（实测下爪期间 1756 只清醒，帧时间 p95 从 17ms 涨到 31~36ms）。
+        //  这里只把「爪水平半径 9m 内」的娃娃保持为完全动态刚体（可被夹起、可被推挤/滚动、诚实掉落），
+        //  半径外已经静止/睡着的娃娃冻结为 kinematic（仍保留碰撞体，作为静态堆体），不参与无谓的求解；
+        //  当爪移动到它们附近时会立刻恢复动态（带 10.5m 释放滞回，避免边界抖动）。
+        //  任何可能被爪碰到的娃娃都远在 9m 激活半径内，抓取/入仓/物理诚实性不变；只节省远处睡眠堆的求解与唤醒。
+        // ======================================================================================
+        public static bool SimulationLodEnabled = true;
+        public static float ClawSimulationRadius = 9.0f;
+        private const float ClawSimulationReleaseRadius = 10.5f;
+        private readonly HashSet<PlushDoll> _simFrozen = new HashSet<PlushDoll>();
+        public int SimulationFrozenCount => _simFrozen.Count;
+        public int SimulationDynamicCount => ActiveDolls.Count - _simFrozen.Count;
+
+        /// <summary>由 CraneController 每个 FixedUpdate 调用：只让爪附近 9m 内的娃娃保持动态；远处静止的冻结为 kinematic。
+        /// 沉降（SettlePile）期间不做冻结，保证补货/初始堆正常塌落；结束后下一次调用再按爪位置冻结远处。</summary>
+        public void UpdateSimulationLod(Vector3 clawWorldPosition)
+        {
+            if (!SimulationLodEnabled) { UnfreezeAllDollsForDiagnostics(); return; }
+            if (IsSettling || !_started) return;
+            float fx = clawWorldPosition.x, fz = clawWorldPosition.z;
+            float nearSq = ClawSimulationRadius * ClawSimulationRadius;
+            float releaseSq = ClawSimulationReleaseRadius * ClawSimulationReleaseRadius;
+            for (int i = ActiveDolls.Count - 1; i >= 0; i--)
+            {
+                var d = ActiveDolls[i];
+                if (d == null || d.rb == null) continue;
+                if (d.isCollected || d.isGrabbed) continue;
+                float dx = d.rb.position.x - fx, dz = d.rb.position.z - fz;
+                float d2 = dx * dx + dz * dz;
+                bool frozen = _simFrozen.Contains(d);
+                if (!frozen)
+                {
+                    // 已在动态：只有离开释放半径、且已经基本静止（睡着或速度很小）才冻结，避免把还在滚动/被碰飞的娃娃定在半空。
+                    if (d2 > releaseSq && (d.rb.IsSleeping() || (d.rb.velocity.sqrMagnitude < 0.01f && d.rb.angularVelocity.sqrMagnitude < 0.09f)))
+                    {
+                        d.rb.velocity = Vector3.zero; d.rb.angularVelocity = Vector3.zero;
+                        d.rb.isKinematic = true;
+                        _simFrozen.Add(d);
+                    }
+                }
+                else if (d2 <= nearSq)
+                {
+                    // 爪靠近：恢复完全动态并唤醒，保留其在堆中的当前位置与姿态。
+                    d.rb.isKinematic = false;
+                    _simFrozen.Remove(d);
+                }
+            }
+        }
+
+        /// <summary>用于验收：把全部娃娃恢复为动态（不计冻结）。例如世界重置或诊断前调用。</summary>
+        public void UnfreezeAllDollsForDiagnostics()
+        {
+            foreach (var d in _simFrozen)
+            {
+                if (d != null && d.rb != null) d.rb.isKinematic = false;
+            }
+            _simFrozen.Clear();
         }
     }
 }

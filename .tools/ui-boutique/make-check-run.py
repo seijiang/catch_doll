@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""把 check.csx / check-menu.csx / check-collect.csx / check-shop.csx / check-roam.csx（可读源）压缩为 check-run.csx / check-menu-run.csx / check-collect-run.csx / check-shop-run.csx / check-roam-run.csx（可直接 execute_code 的紧凑版，各 <=47,000 字符）。
+"""把 check.csx / check-menu.csx / check-collect.csx / check-shop.csx / check-roam.csx / check-art.csx（可读源）压缩为同名 -run.csx（可直接 execute_code 的紧凑版，各 <=47,000 字符）。
 只做机械变换，不改任何断言逻辑：
   1) 去注释/空白（等价 .tools/minify-csx.py 的规则，字符串/字符字面量原样保留）；
   2) 高频长前缀换短调用：ForceUpdateCanvases→FC()、Time.timeScale→TS()、Mathf.Min/Max/Abs/RoundToInt/Approximately→MN/MX/AB/RI/AP
@@ -11,6 +11,7 @@
        + check-collect-run.csx（task-23 入仓品质：文案/Toast accent/token 形状·颜色·尺寸·数量/入口光晕光环外圈/脉冲/回常驻/仓库徽标）
        + check-shop-run.csx（task-22 商店原地刷新不重建/按钮不闪/连续升级/升满/买道具/滚动保持 + 提示卡结构）
        + check-roam-run.csx（task-17/21 自由区/钥匙/大门；task-23 单入口/Tab 快捷键）
+       + check-art-run.csx（task-28 美术升级：资产层/开始页 v3/禁用可读/商店图标+等级点/拆封盲盒+CTA/卡面全息/5★6★专属展示/特效池化/金币飞顶栏）
 修改 check.csx / check-menu.csx / check-collect.csx / check-shop.csx / check-roam.csx 后重新运行本脚本即可。
 """
 import re, sys, os
@@ -300,6 +301,7 @@ def main():
     build('check-collect.csx', 'check-collect-run.csx')
     build('check-shop.csx', 'check-shop-run.csx')
     build('check-roam.csx', 'check-roam-run.csx')
+    build('check-art.csx', 'check-art-run.csx')
 
 
 if __name__ == '__main__':

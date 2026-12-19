@@ -105,7 +105,7 @@ namespace CatchDoll.UI
                     && FindDeep(hud.transform, "EntryDock") != null && FindDeep(hud.transform, "MovementDock") != null && FindDeep(hud.transform, "DropDock") != null
                     && boxEntryNode != null && noShopEntry && boxLabelT2 != null && boxLabelT2.text == "按Tab打开商店";
                 lines.Add(keyUiOk ? "PASS 自由区HUD/钥匙槽/单入口：顶栏无按钮(Escape已删)、TopHUD/单入口礼盒(无 ShopEntry/购物车入口)/KeyBadge(KeyIcon+「大门钥匙」)/KeyFlightLayer 齐备、标签「按Tab打开商店」" : "FAIL 自由区HUD/钥匙槽/单入口结构异常");
-                // 开盒按钮/入口标签：单抽/十连/全开（保留节点名 OpenOne/OpenTen/OpenHundred）；不可用时 Button 禁用 + CanvasGroup 变暗(α≈0.45)；
+                // 开盒按钮/入口标签：单抽/十连/全开（保留节点名 OpenOne/OpenTen/OpenHundred）；不可用时 Button 禁用 + CanvasGroup 变暗(α≈0.74)；
                 // 入口标签深可可圆角胶囊底 + 奶油白字（KuaiLe 20）「按Tab打开商店」、在图标正下方 172×32、底/字不接射线（不挡入口点击）。
                 var oneNode = openTabRoot != null ? FindDeep(openTabRoot, "OpenOne") : null;
                 var tenNode = openTabRoot != null ? FindDeep(openTabRoot, "OpenTen") : null;
@@ -119,7 +119,7 @@ namespace CatchDoll.UI
                 string oneText = oneNode != null && oneNode.GetComponentInChildren<TMP_Text>(true) != null ? oneNode.GetComponentInChildren<TMP_Text>(true).text : "";
                 string tenText = tenNode != null && tenNode.GetComponentInChildren<TMP_Text>(true) != null ? tenNode.GetComponentInChildren<TMP_Text>(true).text : "";
                 string allText = allNode != null && allNode.GetComponentInChildren<TMP_Text>(true) != null ? allNode.GetComponentInChildren<TMP_Text>(true).text : "";
-                System.Func<UnityEngine.UI.Button, UnityEngine.CanvasGroup, bool> openAlphaOk = (b, cg) => b != null && cg != null && (b.interactable ? cg.alpha > 0.98f : (cg.alpha >= 0.42f && cg.alpha <= 0.5f));
+                System.Func<UnityEngine.UI.Button, UnityEngine.CanvasGroup, bool> openAlphaOk = (b, cg) => b != null && cg != null && (b.interactable ? cg.alpha > 0.98f : (cg.alpha >= 0.66f && cg.alpha <= 0.82f));
                 bool openBtnOk = oneBtn != null && tenBtn != null && allBtn != null && oneText == "单抽" && tenText == "十连" && allText == "全开"
                     && openAlphaOk(oneBtn, oneCg) && openAlphaOk(tenBtn, tenCg) && openAlphaOk(allBtn, allCg) && allBtn.interactable == oneBtn.interactable && (!tenBtn.interactable || oneBtn.interactable);
                 var boxBgNode = FindDeep(hud.transform, "BoxEntryLabelBg");
@@ -131,7 +131,7 @@ namespace CatchDoll.UI
                 bool boxLabelOk2 = darkPill(boxBgImg) && lightKuai(boxLabelNode) && boxLabelT2 != null && boxLabelT2.text == "按Tab打开商店" && !boxLabelT2.isTextOverflowing && boxBgNode != null && boxLabelNode != null
                     && boxBgNode.GetSiblingIndex() < boxLabelNode.GetSiblingIndex() && boxBgNode.parent == FindDeep(hud.transform, "EntryDock") && boxLabelNode.parent == FindDeep(hud.transform, "EntryDock");
                 lines.Add(openBtnOk && boxLabelOk2 && noShopEntry
-                    ? "PASS 开盒按钮/入口标签：单抽/十连/全开（不可用禁用+变暗 α≈0.45、可用恢复）；单入口 BoxEntryLabelBg 深可可圆角底+奶油字 KuaiLe20「按Tab打开商店」、172×32、在图标下方不挡点击、无 ShopEntry"
+                    ? "PASS 开盒按钮/入口标签：单抽/十连/全开（不可用禁用+变暗 α≈0.74、可用恢复）；单入口 BoxEntryLabelBg 深可可圆角底+奶油字 KuaiLe20「按Tab打开商店」、172×32、在图标下方不挡点击、无 ShopEntry"
                     : "FAIL 开盒按钮/入口标签：文本=" + oneText + "/" + tenText + "/" + allText + " 状态OK=" + openBtnOk + " 单入口标签底=" + boxLabelOk2 + " 无ShopEntry=" + noShopEntry);
                 // 入口合并/Tab/帮助：Tab 文案=打开娃娃/能力强化；HandleTabShortcut（开关：默认打开娃娃/已开则关）/NotifyDollsCollectedForTests/LastCollect* 公开；帮助 9 格含 KeyTab→打开/关闭商店。
                 var tabOpenT = FindDeep(hud.transform, "TabOpen"); var tabShopT = FindDeep(hud.transform, "TabShop");
