@@ -2463,7 +2463,7 @@ namespace CatchDoll.UI
             // 结算底栏糖果质感：顶部柔光 + 底部暖影（放在内容之下，不遮按钮/金额）。
             var pShade = GalleryUI.ArtLayer(footer.transform, "PayoutShade", GachaVisualStyle.ShadeBand, new Color(0.34f, 0.19f, 0.15f, 0.26f), 0.012f, 0.015f, 0.988f, 0.48f); pShade.transform.SetAsFirstSibling();
             var pGloss = GalleryUI.ArtLayer(footer.transform, "PayoutGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, 0.60f), 0.012f, 0.48f, 0.988f, 0.985f); pGloss.transform.SetAsFirstSibling();
-            GalleryUI.ArtLayer(pGloss.transform, "PayoutEdge", GachaVisualStyle.GlossBand, GalleryUI.A(GalleryUI.StrawberryLight, 0.55f), 0f, 0f, 1f, 0.16f);
+            // 原 PayoutEdge（细长草莓粉横线）会横穿底栏金额显示，已按用户反馈移除；底栏只保留柔光/暖影。
             _gachaStage.critBadgeText = GalleryUI.Number(footer.transform, "BidBonus", "", 18, GalleryUI.StrawberryDeep, TextAlignmentOptions.MidlineLeft, false); GalleryUI.Place(_gachaStage.critBadgeText.rectTransform, 0.035f, 0.70f, 0.34f, 0.95f);
             _gachaStage.btnRevealAll = GachaButton(footer.transform, "RevealAll", "一键全翻", GalleryUI.Peach, GalleryUI.Cocoa, 24, true); GalleryUI.Place((RectTransform)_gachaStage.btnRevealAll.transform, 0.36f, 0.14f, 0.55f, 0.75f);
             _gachaStage.btnOpenAgain = GachaButton(footer.transform, "OpenAgain", "再拆", GalleryUI.Butter, GalleryUI.Cocoa, 24, true); GalleryUI.Place((RectTransform)_gachaStage.btnOpenAgain.transform, 0.57f, 0.14f, 0.76f, 0.75f);

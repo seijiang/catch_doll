@@ -459,3 +459,28 @@
 - git 标签 **`v0.1.5`**；新包 `Builds/PlushReserve-v0.1.5-Windows-20261219.zip`（**58,694,546 字节**，SHA256 `6071124281C48B51E6C3B6901F09D96490113BA827B94B91E1699A6754CBDEF1`）；构建 **0 错误 0 警告 / 115,535,576 字节**；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 15268、工作集 347.7MB）；物理 26/26、世界 7/7；6 份 **170 PASS**；存档恢复 3,038,867/42/42/0；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
 - 文件：`CardHoverTip.cs`（+meta）、`HoloCardItem.cs`（悬停回调）、`GachaStageUI.cs`（挂接/显示/隐藏/避让）；截图 `hover_01.png`、`hover_br.png`、`hover_tl.png`。
 - 说明：点击大详情（44%×73%）仍保留作完整详情/备用；若希望「已翻开卡点击不再打开大详情」，可下一轮去掉（需同步 base 的两条点击详情断言）。
+
+## 二十二、第十四轮：修复多个 AudioSource/OnAudioFilterRead 报错 + 移除底栏横穿金额的红线（v0.1.6，2026-12-19 晚）
+
+用户：「为什么有很多这个报错 GameObject has multiple AudioSources and/or AudioListeners attached... OnAudioFilterRead callback of script ProceduralAudioEngine ... 还有为什么翻开卡下方那个部分，有一条长的红色的线，会碰到金额的显示」。
+
+### 22.1 AudioSource/OnAudioFilterRead 报错
+
+- **原因**：`ProceduralAudioEngine.Awake` 在**同一个 GameObject**上 `AddComponent<AudioSource>()` 16 次（14 路一次性声部 + 电机循环 + BGM），而该 GameObject 上的 `ProceduralAudioEngine` 又实现了 `OnAudioFilterRead`；Unity 只允许该回调归属**一个** AudioSource/AudioListener，后续 15 个 AudioSource 每次挂载都报 "multiple AudioSources and/or AudioListeners" 错（`GameBootstrap.Awake` 第 55 行 `audioGo.AddComponent<ProceduralAudioEngine>()` 期间触发），所以日志刷屏。
+- **修复**（`Assets/Scripts/Audio/ProceduralAudioEngine.cs`）：
+  - 全部 16 个 AudioSource 改挂到子物体 **`AudioVoices`**（`new GameObject("AudioVoices")` 挂在引擎下）；引擎根物体 **0 个 AudioSource**。
+  - 移除引擎根上的 `OnAudioFilterRead` 主总线回调及 `_outputSampleRate/_masterEnv/_masterGain/_masterFilterActive/MasterThreshold/MasterRatio/MasterKnee/MasterCeiling`（它们只对单一 AudioSource 生效，无法真正处理 16 路声部，保留只会误导/再触发报错）；更新类注释。
+  - 保留：每个 clip 自身的母带轻压缩/软膝（`SoftKnee`/`ClipKnee/ClipCeiling`）、BGM/循环/声部逻辑不变；`AudioListener` 物体上的 **`AudioMasterLimiter`**（无状态软膝限幅）继续作为最终主混音兜底（`EnsureMasterLimiter` 不变）。
+  - 行为/音色：声部数 14、来源、音量、BGM 逻辑不变；变化仅是去掉无效的主总线压缩阶段，最终由 listener limiter 防削波。
+- **实测（Editor Play）**：根 `rootSources=0`、`AudioVoices` 子物体 `childSources=16`、`AudioMasterLimiter` 存在；调用 `PlayBurst(5)` 后 120ms 查 `_sfxVoices` `playing=1`（clip 0.79s）→ 音效仍正常播放；启动与游玩期间 `read_console`（error+warning）**0 条**（原报错不再出现）。Play 结束后恢复存档。
+
+### 22.2 翻牌底栏“长红线”横穿金额
+
+- **原因**：`GameHUDController` 的结算底栏 `PayoutBar` 里，`PayoutEdge`（`StrawberryLight` α0.55 的细长横条）被放在 `PayoutGloss` 内、`y 0–0.16`；而 `PayoutGloss` 自身只占底栏上半（`.48–.985`），叠加后 `PayoutEdge` 落在底栏中部 ≈ 底栏高度 56% 处 → 一条贯穿整个底栏的粉红细线正好横穿金额 `PayoutValue` 的上部（截图 `image.png`）。
+- **修复**：删除 `PayoutEdge` 这条装饰横线（`PayoutBar` 只保留 `PayoutGloss` 柔光 + `PayoutShade` 暖影）；不改金额/按钮布局与任何逻辑。实拍 `fix_footer.png`：底栏干净，金额 +¥3,653,770 不再被横线碰到；170 PASS。
+
+### 22.3 v0.1.6 交付
+
+- git 标签 **`v0.1.6`**；新包 `Builds/PlushReserve-v0.1.6-Windows-20261219.zip`（**58,694,755 字节**，SHA256 `6AB51B9A639CCAEB0F2619505D5D0A643C62E3A082028A3BD562780A27E54092`）；构建 **0 错误 0 警告 / 115,535,064 字节**（首轮 0 错 1 警，复建即 0/0）；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 59228、工作集 352.7MB）；物理 26/26、世界 7/7；6 份 **170 PASS**；存档恢复 3,038,867/42/42/0；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
+- 文件：`ProceduralAudioEngine.cs`（AudioVoices 子物体 + 移除无效主总线回调）、`GameHUDController.cs`（移除 `PayoutEdge`）；截图 `fix_footer.png`。
+- 说明：原生包只验证启动/截图/退出，未在独立进程里做听感或控制台全量日志采集；音频修复在 Editor Play 中验证（0 报错、声部可播）。若实机仍有音频相关报错，请把完整控制台文本发我。

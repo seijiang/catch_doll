@@ -18,8 +18,10 @@ namespace CatchDoll.Audio
     /// 零外部采样的运行时程序化音效引擎（第二版：开卡爽感增强）。
     /// 全部音色在 Awake 中按 44.1kHz 一次性合成并缓存：以圆润的钟琴/木琴泛音、纸卡/金属件、低频冲击为骨架，
     /// 再经“轻微立体声 + 短混响 + 轻压缩/软限幅”的母带阶段，输出立体声 44.1kHz clip（峰值全部 ≤0.9，绝不削波）。
-    /// 运行时另有主总线 DSP（OnAudioFilterRead，对引擎物体上全部声部的混合结果做链接立体声轻压缩 + 软膝限幅），
-    /// 并在 AudioListener 物体上自动挂一个无状态软膝限幅器（AudioMasterLimiter）对最终主混音兜底，叠音再多也不削波。
+    /// 运行时把全部声部（14 路一次性音效 + 电机循环 + BGM）挂在子物体 AudioVoices 的独立 AudioSource 上
+    /// （OnAudioFilterRead 只能归属单个 AudioSource/AudioListener，不能与多个 AudioSource 同物体，否则 Unity 反复报
+    /// "multiple AudioSources and/or AudioListeners" 错）；最终主混音由 AudioListener 物体上的无状态软膝限幅器
+    /// （AudioMasterLimiter）兜底，叠音再多也不削波。
     /// 噪声/闪粉只用固定种子的 System.Random，绝不触碰 UnityEngine.Random（避免污染抽卡随机序列）。
     /// 旧公开方法与旧 clip 键全部保留；新增 hover / coin / flip_soft / rare_5..6 / stage_rise / start / count_tick /
     /// button_back / coin_tick 及最简版程序化 BGM。
@@ -31,11 +33,6 @@ namespace CatchDoll.Audio
         private const int SampleRate = 44100;
         private const int SfxVoiceCount = 14;
 
-        // 主总线（运行时 OnAudioFilterRead）：轻压缩阈值/比率 + 软膝限幅天花板，叠加声部再多也不会削波。
-        private const float MasterThreshold = 0.60f;
-        private const float MasterRatio = 2.4f;
-        private const float MasterKnee = 0.70f;
-        private const float MasterCeiling = 0.92f;
         // 单个 clip 母带阶段的软膝（归一化目标峰值 ≤0.90，软膝 0.78→0.94 仅兜底）。
         private const float ClipKnee = 0.78f;
         private const float ClipCeiling = 0.94f;
@@ -84,11 +81,6 @@ namespace CatchDoll.Audio
         private float _bgmDuckLevel = 0.45f;
         public BgmMood CurrentBgmMood => _bgmMood;
 
-        // 主总线 DSP 状态：仅音频线程读写（_masterFilterActive / _outputSampleRate 在 Awake 写好后只读）。
-        private int _outputSampleRate = 48000;
-        private float _masterEnv;
-        private float _masterGain = 1f;
-        private volatile bool _masterFilterActive = true;
         // 最终保险：在 AudioListener 所在物体上挂一个无状态软膝限幅器（AudioMasterLimiter），对最终主混音再兜底一次。
         private bool _masterLimiterAttached;
         private float _limiterRetryTimer;
@@ -105,24 +97,27 @@ namespace CatchDoll.Audio
             if (_masterVolume > 0) _volumeBeforeMute = _masterVolume;
             AudioListener.volume = _masterVolume / 100f;
             _variationRng = new System.Random(20261216);
-            _outputSampleRate = AudioSettings.outputSampleRate > 0 ? AudioSettings.outputSampleRate : 48000;
 
+            // 全部 AudioSource 挂到子物体 AudioVoices：ProceduralAudioEngine 自身不再挂 AudioSource（本类也不再实现
+            // OnAudioFilterRead）；同物体多 AudioSource 会触发 Unity "multiple AudioSources ... OnAudioFilterRead" 报错。
+            var voicesGo = new GameObject("AudioVoices");
+            voicesGo.transform.SetParent(transform, false);
             for (int i = 0; i < _sfxVoices.Length; i++)
             {
-                var src = gameObject.AddComponent<AudioSource>();
+                var src = voicesGo.AddComponent<AudioSource>();
                 src.playOnAwake = false;
                 src.loop = false;
                 src.spatialBlend = 0f;
                 _sfxVoices[i] = src;
             }
 
-            _loopSource = gameObject.AddComponent<AudioSource>();
+            _loopSource = voicesGo.AddComponent<AudioSource>();
             _loopSource.playOnAwake = false;
             _loopSource.loop = true;
             _loopSource.spatialBlend = 0f;
             _loopSource.volume = 0f;
 
-            _bgmSource = gameObject.AddComponent<AudioSource>();
+            _bgmSource = voicesGo.AddComponent<AudioSource>();
             _bgmSource.playOnAwake = false;
             _bgmSource.loop = true;
             _bgmSource.spatialBlend = 0f;
@@ -273,38 +268,6 @@ namespace CatchDoll.Audio
             else if (key == "victory") { _bgmDuckLevel = 0.25f; _bgmDuckUntil = Mathf.Max(_bgmDuckUntil, Time.unscaledTime + 1.6f); }
             else if (key.StartsWith("burst_", StringComparison.Ordinal)) { _bgmDuckLevel = 0.45f; _bgmDuckUntil = Mathf.Max(_bgmDuckUntil, Time.unscaledTime + 0.7f); }
             else if (key == "crit" || key == "upgrade" || key == "start" || key == "stage_rise") { _bgmDuckLevel = 0.62f; _bgmDuckUntil = Mathf.Max(_bgmDuckUntil, Time.unscaledTime + 0.5f); }
-        }
-
-        /// <summary>
-        /// 主总线 DSP（音频线程）：对本引擎全部声部（音效 + 电机 + BGM）的混合结果做链接立体声轻压缩与软膝限幅。
-        /// 只做浮点运算，不调用 Unity API、不分配内存；首个瞬态由软膝兜底，持续大音量由轻压缩收紧，最终绝对值恒 &lt; 0.92。
-        /// </summary>
-        private void OnAudioFilterRead(float[] data, int channels)
-        {
-            if (data == null || channels <= 0 || !_masterFilterActive) return;
-            int frames = data.Length / channels;
-            if (frames <= 0) return;
-            float sr = _outputSampleRate > 0 ? _outputSampleRate : 48000f;
-            float attack = 1f - (float)Math.Exp(-1.0 / (0.004 * sr));
-            float release = 1f - (float)Math.Exp(-1.0 / (0.180 * sr));
-            float env = _masterEnv;
-            float gain = _masterGain;
-            for (int f = 0; f < frames; f++)
-            {
-                int b = f * channels;
-                float l = data[b];
-                float r = channels > 1 ? data[b + 1] : l;
-                float al = l < 0f ? -l : l;
-                float ar = r < 0f ? -r : r;
-                float peak = al > ar ? al : ar;
-                env += (peak - env) * (peak > env ? attack : release);
-                float desired = env > MasterThreshold ? (MasterThreshold + (env - MasterThreshold) / MasterRatio) / env : 1f;
-                gain += (desired - gain) * (desired < gain ? attack : release);
-                data[b] = SoftKnee(data[b] * gain, MasterKnee, MasterCeiling);
-                if (channels > 1) data[b + 1] = SoftKnee(data[b + 1] * gain, MasterKnee, MasterCeiling);
-            }
-            _masterEnv = env;
-            _masterGain = gain;
         }
 
         private void PrewarmClips()
@@ -1541,8 +1504,8 @@ namespace CatchDoll.Audio
 
     /// <summary>
     /// 最终主混音保险（挂在 AudioListener 物体上，由 ProceduralAudioEngine 在 Awake/Update 自动添加）：
-    /// 无状态软膝限幅，|x| ≤ 0.82 直通，超过后平滑逼近 0.93 天花板；任意声道数、无分配、无状态、音频线程安全。
-    /// 它和引擎物体上的主总线轻压缩/软限幅（OnAudioFilterRead）一起，保证开卡叠音时最终输出也不会削波。
+    /// 它是最终主混音的唯一兜底限幅（ProceduralAudioEngine 已不再用 OnAudioFilterRead，避免多 AudioSource 同物体报错）；
+    /// 无状态软膝限幅，|x| ≤ 0.82 直通，超过后平滑逼近 0.93 天花板；任意声道数、无分配、无状态、音频线程安全，保证开卡叠音不削波。
     /// </summary>
     public class AudioMasterLimiter : MonoBehaviour
     {
