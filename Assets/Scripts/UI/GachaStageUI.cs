@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
@@ -20,8 +20,8 @@ namespace CatchDoll.UI
     /// </summary>
     public static class GachaRevealPacing
     {
-        public const float FlipRare3 = 0.18f, HoldRare3 = 0.035f;
-        public const float FlipEpic4 = 0.30f, HoldEpic4 = 0.22f;
+        public const float FlipRare3 = 0.10f, HoldRare3 = 0.015f;
+        public const float FlipEpic4 = 0.30f, HoldEpic4 = 0.18f;
         public const float FlipLegend5 = 0.44f, HoldLegend5 = 0.90f;
         public const float FlipMythic6 = 0.54f, HoldMythic6 = 1.42f;
         public static float Flip(RarityTier rarity)
@@ -45,8 +45,8 @@ namespace CatchDoll.UI
             }
         }
         // 百连第 13 张起：加速但仍可见的逐张翻牌（约 55–63% 时长 + 更短停顿；5/6★ 仍聚光/粒子/闪光）。
-        public const float QuickFlipRare3 = 0.10f, QuickHoldRare3 = 0.015f;
-        public const float QuickFlipEpic4 = 0.15f, QuickHoldEpic4 = 0.04f;
+        public const float QuickFlipRare3 = 0.08f, QuickHoldRare3 = 0.010f;
+        public const float QuickFlipEpic4 = 0.12f, QuickHoldEpic4 = 0.03f;
         public const float QuickFlipLegend5 = 0.24f, QuickHoldLegend5 = 0.30f;
         public const float QuickFlipMythic6 = 0.34f, QuickHoldMythic6 = 0.55f;
         public static float QuickFlip(RarityTier rarity)

@@ -137,8 +137,8 @@ foreach (var c in g.Cards)
     if (UnityEngine.Mathf.Abs(c.FlipDuration() - want) > 0.001f) { flipDurationOk = false; if (flipBad.Length < 40) flipBad += " [★" + (int)c.Result.rarity + "=" + c.FlipDuration().ToString("F2") + "]"; }
 }
 var RT = CatchDoll.Data.RarityTier.Rare3;
-bool paceOk = CatchDoll.UI.GachaRevealPacing.Hold(RT) == 0.035f && CatchDoll.UI.GachaRevealPacing.Hold(CatchDoll.Data.RarityTier.Mythic6) == 1.42f && CatchDoll.UI.GachaRevealPacing.Hold(CatchDoll.Data.RarityTier.Legend5) == 0.90f && CatchDoll.UI.GachaRevealPacing.Flip(RT) == 0.18f;
-lines.Add((flipDurationOk && paceOk ? "PASS" : "FAIL") + " 翻牌节奏 .18/.30/.44/.54 + 停顿" + flipBad);
+bool paceOk = CatchDoll.UI.GachaRevealPacing.Hold(RT) == 0.015f && CatchDoll.UI.GachaRevealPacing.Hold(CatchDoll.Data.RarityTier.Mythic6) == 1.42f && CatchDoll.UI.GachaRevealPacing.Hold(CatchDoll.Data.RarityTier.Legend5) == 0.90f && CatchDoll.UI.GachaRevealPacing.Flip(RT) == 0.10f;
+lines.Add((flipDurationOk && paceOk ? "PASS" : "FAIL") + " 翻牌节奏 .10/.30/.44/.54(3★快) + 停顿" + flipBad);
 bool displayFont = CatchDoll.UI.ArcadeFonts.Display != null;
 lines.Add((displayFont ? "PASS" : "FAIL") + " 展示字体站酷快乐体已加载" + (displayFont && g.Cards.Count > 0 && g.Cards[0].nameText.font == CatchDoll.UI.ArcadeFonts.Display ? "（卡片名称用 KuaiLe）" : "（卡片名称字体未对齐）"));
 lines.Add(g.Diagnostic());
@@ -348,7 +348,7 @@ if (openTabTf0 != null) foreach (var tx in openTabTf0.GetComponentsInChildren<TM
 var badgeGo = safe != null ? safe.Find("EntryDock/BoxEntry/BoxBadge") : null;
 var stashCountT = stashCountTf != null ? stashCountTf.GetComponent<TMPro.TMP_Text>() : null;
 var rcT = openTabTf0 != null ? findText(openTabTf0, "RareCount") : null; var tcT = openTabTf0 != null ? findText(openTabTf0, "TreasureCount") : null;
-int erN = 0, etN = 0; if (store != null && store.State != null && store.State.dollStash != null) foreach (var sd in store.State.dollStash) { if (sd == null) continue; if (sd.tier >= 2) erN++; else if (sd.tier == 1) etN++; }
+int erN = 0, etN = 0; if (store != null && store.State != null && store.State.dollStash != null) foreach (var sd in store.State.dollStash) { if (sd == null) continue; if (sd.tier == 1) erN++; else if (sd.tier >= 2) etN++; }
 var stashIconImg = stashIconTf != null ? stashIconTf.GetComponent<UnityEngine.UI.Image>() : null;
 bool openStateOk = stashCountTf != null && stashIconTf != null && stashCountT != null && stashIconImg != null && stashIconImg.sprite == CatchDoll.UI.GachaVisualStyle.PlushDollIcon && !stashIconImg.raycastTarget && stashIconTf.gameObject.activeSelf
     && stashCountTf.gameObject.activeSelf && stashCountT.text == "× " + pendingNow && badgeGo != null && badgeGo.gameObject.activeSelf == (pendingNow > 0)

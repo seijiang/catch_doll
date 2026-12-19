@@ -342,7 +342,7 @@ namespace CatchDoll.UI
             if (_rareCountText != null || _treasureCountText != null)
             {
                 int rareN = 0, treasureN = 0;
-                if (state.dollStash != null) foreach (var sd in state.dollStash) { if (sd == null) continue; if (sd.tier >= 2) rareN++; else if (sd.tier == 1) treasureN++; }
+                if (state.dollStash != null) foreach (var sd in state.dollStash) { if (sd == null) continue; if (sd.tier == 1) rareN++; else if (sd.tier >= 2) treasureN++; }
                 if (_rareCountText != null) { string rt = "稀有娃娃 × " + rareN; if (_rareCountText.text != rt) _rareCountText.text = rt; }
                 if (_treasureCountText != null) { string tt = "珍品娃娃 × " + treasureN; if (_treasureCountText.text != tt) _treasureCountText.text = tt; }
             }
@@ -2227,14 +2227,14 @@ namespace CatchDoll.UI
             var rareTip = GalleryUI.Panel(ticket.transform, "RareTip", GalleryUI.A(GalleryUI.CreamWhite, 0.99f), false, true);
             GalleryUI.Place(rareTip.rectTransform, 0.10f, 0.245f, 0.60f, 0.355f);
             GalleryUI.Frame(rareTip.transform, "RareTipBorder", GalleryUI.A(GachaVisualStyle.RareInk, 0.85f), 1.5f);
-            var rareTipText = GalleryUI.Text(rareTip.transform, "RareTipText", "稀有品相：开卡 5★ 起，高星珍品概率更高", 18, GalleryUI.Cocoa, TextAlignmentOptions.Center, true, false);
+            var rareTipText = GalleryUI.Text(rareTip.transform, "RareTipText", "稀有品相：开卡 4★ 起", 18, GalleryUI.Cocoa, TextAlignmentOptions.Center, true, false);
             GalleryUI.Place(rareTipText.rectTransform, 0.04f, 0.10f, 0.96f, 0.90f);
             rareTip.gameObject.SetActive(false);
             var rareHover = _rareCountText.gameObject.AddComponent<TipHover>(); rareHover.tip = rareTip.gameObject;
             var treasTip = GalleryUI.Panel(ticket.transform, "TreasureTip", GalleryUI.A(GalleryUI.CreamWhite, 0.99f), false, true);
             GalleryUI.Place(treasTip.rectTransform, 0.42f, 0.245f, 0.88f, 0.355f);
             GalleryUI.Frame(treasTip.transform, "TreasureTipBorder", GalleryUI.A(GachaVisualStyle.TreasureInk, 0.85f), 1.5f);
-            var treasTipText = GalleryUI.Text(treasTip.transform, "TreasureTipText", "优质品相：开卡 4★ 起", 18, GalleryUI.Cocoa, TextAlignmentOptions.Center, true, false);
+            var treasTipText = GalleryUI.Text(treasTip.transform, "TreasureTipText", "珍品品相：开卡 5★ 起", 18, GalleryUI.Cocoa, TextAlignmentOptions.Center, true, false);
             GalleryUI.Place(treasTipText.rectTransform, 0.04f, 0.10f, 0.96f, 0.90f);
             treasTip.gameObject.SetActive(false);
             var treasHover = _treasureCountText.gameObject.AddComponent<TipHover>(); treasHover.tip = treasTip.gameObject;
