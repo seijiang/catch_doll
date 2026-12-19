@@ -314,9 +314,11 @@ namespace CatchDoll.UI
             if (cardsPanel != null) cardsPanel.SetActive(true);
             Populate(); NotifyReceiptOnce();
             ProceduralAudioEngine.Instance?.PlayBurst((int)_max);
-            presentationFX?.Burst(_max, 0); // 形态参数兼容保留、忽略：只按星级
+            presentationFX?.Burst(_max, 0); // 拆封爆开按最高品质分档（N 轻闪/R 轻紫/SSR 金+金雨/UR 彩虹+金+金雨）
+            // 拆封瞬间的短闪也按最高品质：仅 5★/6★ 闪屏（6★ 更强）；3★/4★ 只靠光束/粒子区分，不闪屏。
+            if (_max >= RarityTier.Legend5) PlayRareFlash(_max);
             if (stageRaysImage != null) stageRaysImage.color = GachaVisualStyle.A(Color.Lerp(_burstAccent, GachaVisualStyle.CreamWhite, 0.35f), 0.28f);
-            // F1 四拍统一：单抽也先蓄力亮起中心光柱（单抽 0.36s / 多抽 0.70s），随后翻牌/飞入；十连/百连同光柱后飞入归位逐张翻开。
+            // F1 四拍统一：单抽也先蓄力亮起中心光柱（时长按最高品质：3★ .22s（单抽）/.36s（多抽）→ 6★ .56s/.90s），随后翻牌/飞入；十连/百连同光柱后飞入归位逐张翻开。
             if (presentationFX != null) presentationFX.ShortBeam = _batch.Count == 1;
             presentationFX?.PlayBeam(_max, 0);
             _presentation = StartCoroutine(PresentCards());
@@ -408,8 +410,8 @@ namespace CatchDoll.UI
         }
         private IEnumerator PresentCards()
         {
-            // 单开：光柱 0.70s + 0.10s 余韵后翻牌（四拍：爆发→光柱→翻牌→落定）。十连/百连：光柱后卡片从中心飞入并逐张翻开。
-            yield return new WaitForSecondsRealtime(_cards.Count > 1 ? GachaPresentationFX.BeamDuration : 0.36f);
+            // 单开/多开：拆封光柱时长按本批最高品质分档（3★ .36s / 4★ .54s / 5★ .72s / 6★ .90s；单抽 ×0.62），光柱后单抽直接翻、多抽卡片从中心飞入并逐张翻开。
+            yield return new WaitForSecondsRealtime(GachaPresentationFX.OpenDuration(_max, _cards.Count == 1));
             if (_cards.Count == 1)
             {
                 _cards[0].TriggerFlip();

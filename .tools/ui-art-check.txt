@@ -4,7 +4,7 @@ PASS 开盒按钮/票面（库存 8）：三键等大32；十连禁用置暗 α=
 PASS 商店行：8 行图标徽章+5 格等级点/按钮高光底影/字号(24/22/24/26/24)/禁用与满级深可可字/无底栏白罩与箭头（底部行文字完整）（rows=8 badge=8 pips=6 buy=8 font=8 color=8 fade=True pip0=True pip1=True same=True after=True）
 PASS 质感层/主焦点：顶栏+进度+入口+暂停(继续置顶主按钮34)+帮助/图鉴(完成度条)/确认/胜利/详情(内描边+药丸高光)高光底影+淡入+TabMark随选中（top=True sheet=True modal=True detail=True tab=True pause=True resume=True）
 PASS 拆封页盲盒化：101 礼盒替换灰泰迪/待机星芒+底座+环形星光/主 CTA「点击拆开」可点触发拆封/提示「点击礼盒…」（gift=True cta=True hint=True art=True fired=True）
-PASS 卡面/卡背/全息：100 张全部带柔光+卡背扫光+金环+星饰+图窗描边+角标星+扫光;光环统一 4★紫/5★金/6★彩虹 ArtHalo/ArtHaloGlow 常亮、星屑仅 5★/6★、3★ 无光;5★金箔/6★虹彩仅高星启用(满强度>0.5)（cards=100 halo=100 foil=100 active=15 5★=10 6★=5）
+PASS 卡面/卡背/全息：100 张全部带柔光+卡背扫光+金环+星饰+图窗描边+角标星+扫光;光环统一 4★紫/5★金/6★彩虹 ArtHalo/ArtHaloGlow 常亮、星屑仅 5★/6★、3★ 无光;5★金箔/6★虹彩仅高星启用(满强度>0.5)（cards=100 halo=100 foil=100 active=19 5★=14 6★=5）
 PASS 5★/6★ 专属展示：RareFocus 压暗挡误点+专属色框/双圈星环/大卡/星级药丸/名/价/标题「神话出货！」+6★ 金粉雨（停留 1.36s；focus=True hold=True art=True txt=True dim=True noForm=True）
-PASS 特效池化/上限：池复用(首次202→池27→27)、活动≤320且层子物体≤上限(320/320)、金币飞顶栏(4)、光柱四层(91)、Clear 归零/震幅复位（clear=True names=True）
+PASS 特效池化/上限/拆封分档：池复用(首次203→池27→27)、活动≤320且层子物体≤上限(320/320)、金币飞顶栏(4)、光柱(3★20 < 4★36 < 5★67 < 6★102，N无光线/星徽、R有光线无星徽、SSR有星徽)、拆封时长递增/单抽更短(True)、Clear 归零/震幅复位（clear=True tier=True names=True）
 PASS 收尾：关闭后 RareFocus/CTA 隐藏、HUD.Diagnostic 无 FAIL（closed=True）

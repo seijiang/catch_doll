@@ -14,15 +14,15 @@ PASS 100连可见文字溢出=0
 PASS 全开/100连滚到底最后一张完整可见 bottom=-314.7 top=82.2 view=(x:-901.44, y:-332.73, width:1802.88, height:665.46)
 PASS 圆角9-slice[抽卡/100连]：圆角Image=725 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
 PASS 单抽一次结算/重复OpenBatch被拒/关闭两次不重付 spentOpened=1
-PASS 保底计数仍推进（不显示，仅数值）：5★/6★ 计数 6/9→0/10（本次★5，10抽5★/45抽6★规则保留）
+PASS 保底计数仍推进（不显示，仅数值）：5★/6★ 计数 2/12→0/13（本次★5，10抽5★/45抽6★规则保留）
 PASS 关闭后旧卡片已清理
 PASS 单抽卡在视口垂直居中 偏移=-0.05
-PASS 单抽卡保留完整描述与类别（=item.category，无形态/品相）=50字/绝世名钻
+PASS 单抽卡保留完整描述与类别（=item.category，无形态/品相）=46字/当代艺术
 PASS 单抽字号：星级/名/价/描述/类别 24.1/41.6/50.3/20.8（min 14.6）/19.7
 PASS 点击已翻开卡片打开详情浮层
 PASS 详情只保留关闭按钮（buttons=Close, 空白无按钮=True 无提示=True）
 PASS 详情关闭按钮位于面板右上角
-PASS 详情：无形/品相/药丸宽/字体；字号 20/22(min15)/33/20/19 无形态=True Meta=绝世名钻 药丸加宽=True）
+PASS 详情：无形/品相/药丸宽/字体；字号 20/22(min15)/33/20/19 无形态=True Meta=当代艺术 药丸加宽=True）
 PASS 详情关闭后收起
 PASS 顶栏仅品牌/资金/目标（无按钮、Escape 已删/无副题与全景/商店/图鉴/音效按钮）
 PASS 全 HUD 无「午夜玻璃珍品店」小字/副题
@@ -88,12 +88,12 @@ PASS ESC/HandleEscape 先关操作说明回暂停（paused=True timeScale=0）
 PASS 操作说明「关闭」按钮收起并回到暂停（timeScale 保持 0）
 PASS 操作说明层级：MenuRoot 下、暂停菜单之上（关闭/ESC 回暂停）
 PASS 暂停字号 34/24/24/26/26）
-PASS 暂停「图鉴」：中文快乐体 + 数量(43/48) Noto 粗体
+PASS 暂停「图鉴」：中文快乐体 + 数量(41/48) Noto 粗体
 PASS 暂停中打开图鉴：图鉴盖在暂停菜单上且 timeScale 仍为 0
 PASS 圆角9-slice[图鉴]：圆角Image=269 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
 PASS 图鉴内无「重新开始…」按钮
 PASS 图鉴字号 20/24/21/22/22）
-PASS 图鉴数字（记录=最高 ¥4,660 · ×8）
+PASS 图鉴数字（记录=最高 ¥4,660 · ×5）
 PASS 图鉴详情只保留关闭按钮且无形态/品相（buttons=Close, 无形态=True），关闭后回图鉴、暂停保持
 PASS 关闭图鉴后回到暂停菜单（timeScale 仍为 0）
 PASS 暂停菜单重开确认框显示在最上层、取消后恢复游戏（paused=False timeScale=1）

@@ -1,4 +1,4 @@
-﻿// 美术升级验收（task-28）：新程序化资产/开始页 v2/按钮质感与禁用可读性/暂停重排/商店图标+等级点+底栏渐隐/图鉴进度/拆封盲盒+CTA/5★6★专属展示/全息箔/粒子池化与上限/金币飞顶栏。
+// 美术升级验收（task-28）：新程序化资产/开始页 v2/按钮质感与禁用可读性/暂停重排/商店图标+等级点+底栏渐隐/图鉴进度/拆封盲盒+CTA/5★6★专属展示/全息箔/粒子池化与上限/金币飞顶栏。
 // 前置：setup-100.csx；建议顺序 check-run → check-menu → check-collect → check-shop → check-roam → check-art（本脚本会 ResetSave 并自行补娃娃，独立可重复运行）。
 // 运行方式：可执行同目录 check-art-run.csx（make-check-run.py 生成）。
 var go = UnityEngine.GameObject.Find("UI最终验收");
@@ -417,12 +417,18 @@ fx.PlayBeam(CatchDoll.Data.RarityTier.Mythic6, 0);
 int beamN = fx.ActiveBitCount; string beamNames = "";
 if (fxLayer != null) for (int i = 0; i < fxLayer.childCount; i++) { var im = fxLayer.GetChild(i).GetComponent<UnityEngine.UI.Image>(); if (im != null && im.gameObject.activeSelf && im.sprite != null) beamNames += im.name + ","; }
 bool beamOk = beamN >= 20 && beamNames.Contains("BeamWide") && beamNames.Contains("LightRay") && beamNames.Contains("EmblemStar") && beamNames.Contains("Shockwave");
+string b3n = ""; string b4n = ""; string b5n = "";
+fx.Clear(); fx.PlayBeam(CatchDoll.Data.RarityTier.Rare3, 0); int n3 = fx.ActiveBitCount; if (fxLayer != null) for (int i = 0; i < fxLayer.childCount; i++) { var im = fxLayer.GetChild(i).GetComponent<UnityEngine.UI.Image>(); if (im != null && im.gameObject.activeSelf && im.sprite != null) b3n += im.name + ","; }
+fx.Clear(); fx.PlayBeam(CatchDoll.Data.RarityTier.Epic4, 0); int n4 = fx.ActiveBitCount; if (fxLayer != null) for (int i = 0; i < fxLayer.childCount; i++) { var im = fxLayer.GetChild(i).GetComponent<UnityEngine.UI.Image>(); if (im != null && im.gameObject.activeSelf && im.sprite != null) b4n += im.name + ","; }
+fx.Clear(); fx.PlayBeam(CatchDoll.Data.RarityTier.Legend5, 0); int n5 = fx.ActiveBitCount; if (fxLayer != null) for (int i = 0; i < fxLayer.childCount; i++) { var im = fxLayer.GetChild(i).GetComponent<UnityEngine.UI.Image>(); if (im != null && im.gameObject.activeSelf && im.sprite != null) b5n += im.name + ","; }
+bool tierBeamOk = n3 > 0 && n3 < n4 && n4 < n5 && n5 < beamN && !b3n.Contains("LightRay") && !b3n.Contains("EmblemStar") && !b3n.Contains("BeamWide") && b4n.Contains("LightRay") && !b4n.Contains("EmblemStar") && b5n.Contains("EmblemStar") && b5n.Contains("LightRay");
+bool openPaceOk = CatchDoll.UI.GachaPresentationFX.OpenDuration(CatchDoll.Data.RarityTier.Rare3, false) < CatchDoll.UI.GachaPresentationFX.OpenDuration(CatchDoll.Data.RarityTier.Epic4, false) && CatchDoll.UI.GachaPresentationFX.OpenDuration(CatchDoll.Data.RarityTier.Epic4, false) < CatchDoll.UI.GachaPresentationFX.OpenDuration(CatchDoll.Data.RarityTier.Legend5, false) && CatchDoll.UI.GachaPresentationFX.OpenDuration(CatchDoll.Data.RarityTier.Legend5, false) < CatchDoll.UI.GachaPresentationFX.OpenDuration(CatchDoll.Data.RarityTier.Mythic6, false) && CatchDoll.UI.GachaPresentationFX.OpenDuration(CatchDoll.Data.RarityTier.Mythic6, true) < CatchDoll.UI.GachaPresentationFX.OpenDuration(CatchDoll.Data.RarityTier.Mythic6, false);
 fx.Clear();
 bool clearOk = fx.ActiveBitCount == 0 && g.stageShakeRoot.anchoredPosition == UnityEngine.Vector2.zero;
 bool poolOk = a1 >= 80 && a1 <= CatchDoll.UI.GachaPresentationFX.MaxBits && a0 == 0 && a2 >= 80 && pool2 >= a1 && pool3 <= pool1 && baseActive == 0;
 bool namesOk = names1.Contains("金币") && names1.Contains("星芒射线") && names1.Contains("流光");
-lines.Add((poolOk && capOk && flyOk && beamOk && clearOk && namesOk && baseActive == 0 ? "PASS" : "FAIL")
-    + " 特效池化/上限：池复用(首次" + a1 + "→池" + pool1 + "→" + pool3 + ")、活动≤" + CatchDoll.UI.GachaPresentationFX.MaxBits + "且层子物体≤上限(" + aMax + "/" + layerCount + ")、金币飞顶栏(" + flyN + ")、光柱四层(" + beamN + ")、Clear 归零/震幅复位（clear=" + clearOk + " names=" + namesOk + "）");
+lines.Add((poolOk && capOk && flyOk && beamOk && tierBeamOk && openPaceOk && clearOk && namesOk && baseActive == 0 ? "PASS" : "FAIL")
+    + " 特效池化/上限/拆封分档：池复用(首次" + a1 + "→池" + pool1 + "→" + pool3 + ")、活动≤" + CatchDoll.UI.GachaPresentationFX.MaxBits + "且层子物体≤上限(" + aMax + "/" + layerCount + ")、金币飞顶栏(" + flyN + ")、光柱(3★" + n3 + " < 4★" + n4 + " < 5★" + n5 + " < 6★" + beamN + "，N无光线/星徽、R有光线无星徽、SSR有星徽)、拆封时长递增/单抽更短(" + openPaceOk + ")、Clear 归零/震幅复位（clear=" + clearOk + " tier=" + tierBeamOk + " names=" + namesOk + "）");
 
 // 10) 收尾：关闭态复位 + 诊断
 bool closedOk = !g.IsOpen && rareFocus != null && !rareFocus.gameObject.activeInHierarchy && burstCta != null && !burstCta.gameObject.activeInHierarchy
