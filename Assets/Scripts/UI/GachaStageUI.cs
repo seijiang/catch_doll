@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
@@ -144,6 +144,8 @@ namespace CatchDoll.UI
         /// <summary>6★ 专属星冠角标（RareFocus 用）。</summary>
         public GameObject rareFocusCrown;
         private CardDetailOverlay _detail;
+        private CanvasGroup _overlayGroup;
+        private float _sealAge;
         private enum Phase { Closed, Sealed, Revealing, Results }
         private Phase _phase;
 
@@ -168,6 +170,9 @@ namespace CatchDoll.UI
             _burstRing = ChildImage(burstPanel, "PlushRing");
             if (overlayRoot != null)
             {
+                _overlayGroup = overlayRoot.GetComponent<CanvasGroup>();
+                if (_overlayGroup == null) _overlayGroup = overlayRoot.AddComponent<CanvasGroup>();
+                _overlayGroup.alpha = 1f; _overlayGroup.interactable = true; _overlayGroup.blocksRaycasts = true;
                 if (_detail == null) _detail = CardDetailOverlay.Create(overlayRoot.transform);
                 _detail.transform.SetAsLastSibling();
                 _detail.Hide();
@@ -227,6 +232,12 @@ namespace CatchDoll.UI
                 _presented = _notified = _moneyStarted = _rareCelebrated = false;
                 _phase = Phase.Sealed;
                 overlayRoot.SetActive(true);
+                // 开盒过渡：面板收起 → 舞台 0.16s 淡入 + 拆封页入场（礼盒弹入/星芒展开/CTA 回弹）；只做视觉层，按钮保持即时可点。
+                _sealAge = 0f;
+                if (_overlayGroup != null) _overlayGroup.alpha = 0f;
+                if (burstCta != null) burstCta.transform.localScale = Vector3.one * 0.82f;
+                if (burstRaysImage != null) burstRaysImage.rectTransform.localScale = Vector3.one * 0.62f;
+                if (_burstRing != null) _burstRing.rectTransform.localScale = Vector3.one * 0.62f;
                 _detail?.Hide();
                 if (burstPanel != null) burstPanel.SetActive(true);
                 if (cardsPanel != null) cardsPanel.SetActive(false);
@@ -294,7 +305,10 @@ namespace CatchDoll.UI
             if (_phase != Phase.Sealed || !IsOpen) return;
             _phase = Phase.Revealing; _presented = true;
             if (burstPanel != null) burstPanel.SetActive(false);
-            if (burstCta != null) burstCta.gameObject.SetActive(false);
+            if (burstCta != null) { burstCta.transform.localScale = Vector3.one; burstCta.gameObject.SetActive(false); }
+            if (burstRaysImage != null) burstRaysImage.rectTransform.localScale = Vector3.one;
+            if (_burstRing != null) _burstRing.rectTransform.localScale = Vector3.one;
+            if (_overlayGroup != null) _overlayGroup.alpha = 1f;
             if (burstDollImage != null) { burstDollImage.rectTransform.localScale = Vector3.one; burstDollImage.rectTransform.localRotation = Quaternion.identity; }
             HideRareFocus();
             if (cardsPanel != null) cardsPanel.SetActive(true);
@@ -709,6 +723,11 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
         {
             if (_phase == Phase.Closed) return;
             _phase = Phase.Closed;
+            _sealAge = 0f;
+            if (_overlayGroup != null) _overlayGroup.alpha = 1f;
+            if (burstCta != null) burstCta.transform.localScale = Vector3.one;
+            if (burstRaysImage != null) burstRaysImage.rectTransform.localScale = Vector3.one;
+            if (_burstRing != null) _burstRing.rectTransform.localScale = Vector3.one;
             StopPresentation(); NotifyReceiptOnce(); ClearCards();
             if (overlayRoot != null) overlayRoot.SetActive(false);
             if (notifyClosed) _onClosed?.Invoke();
@@ -933,6 +952,8 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
         private void Update()
         {
             if (!IsOpen) return;
+            _sealAge += Time.unscaledDeltaTime;
+            if (_overlayGroup != null) _overlayGroup.alpha = _phase == Phase.Sealed ? Mathf.Clamp01(_sealAge / 0.16f) : 1f;
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (_detail != null && _detail.IsOpen) { _detail.Hide(); return; }
@@ -943,28 +964,43 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
             if (_phase == Phase.Sealed && burstPanel != null && burstPanel.activeSelf)
             {
                 float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 2.6f);
-                if (burstDollImage != null) burstDollImage.rectTransform.localRotation = Quaternion.Euler(0, Mathf.Sin(Time.unscaledTime * 1.8f) * 2.4f, 0);
-                if (burstAuraImage != null) burstAuraImage.color = new Color(_burstAuraBase.r, _burstAuraBase.g, _burstAuraBase.b, _burstAuraBase.a * (0.78f + 0.22f * pulse));
+                // 开盒入场：舞台淡入后，礼盒从 0.6 弹入（0.36s 三次缓出+过冲）、星芒/光环由 0.6 展开、CTA 0.82→1 回弹；随后接原有待机呼吸。
+                float intro = Mathf.Clamp01(_sealAge / 0.36f);
+                float introE = 1f - Mathf.Pow(1f - intro, 3f);
+                float introFade = Mathf.Clamp01(_sealAge / 0.22f);
+                float idleW = Mathf.Clamp01((_sealAge - 0.18f) / 0.30f);
+                float ctaIn = Mathf.Clamp01((_sealAge - 0.06f) / 0.24f);
+                float ctaE = 1f - Mathf.Pow(1f - ctaIn, 3f);
+                float ctaOver = 1f + 0.10f * Mathf.Sin(ctaIn * Mathf.PI);
+                float rayIn = Mathf.Clamp01(_sealAge / 0.30f);
+                if (burstDollImage != null) burstDollImage.rectTransform.localRotation = Quaternion.Euler(0, Mathf.Sin(Time.unscaledTime * 1.8f) * 2.4f * idleW, 0);
+                if (burstAuraImage != null) burstAuraImage.color = new Color(_burstAuraBase.r, _burstAuraBase.g, _burstAuraBase.b, _burstAuraBase.a * (0.78f + 0.22f * pulse) * introFade);
                 if (_burstRing != null)
                 {
-                    _burstRing.rectTransform.localScale = Vector3.one * (0.94f + 0.08f * pulse);
-                    _burstRing.color = new Color(_burstAccent.r, _burstAccent.g, _burstAccent.b, 0.32f + 0.30f * pulse);
+                    _burstRing.rectTransform.localScale = Vector3.one * (0.94f + 0.08f * pulse) * Mathf.Lerp(0.55f, 1f, introE);
+                    _burstRing.color = new Color(_burstAccent.r, _burstAccent.g, _burstAccent.b, (0.32f + 0.30f * pulse) * introFade);
                 }
                 // 拆封待机：星芒慢转 + 星光环绕 + 光晕呼吸（只按最高星级染色）。
                 if (burstRaysImage != null)
                 {
                     burstRaysImage.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Time.unscaledTime * 10f);
-                    var rc = burstRaysImage.color; rc.a = 0.34f + 0.16f * pulse; burstRaysImage.color = rc;
+                    burstRaysImage.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.62f, 1f, introE);
+                    var rc = burstRaysImage.color; rc.a = (0.34f + 0.16f * pulse) * rayIn; burstRaysImage.color = rc;
                 }
                 if (burstOrbitRt != null) burstOrbitRt.localRotation = Quaternion.Euler(0f, 0f, -Time.unscaledTime * 26f);
-                // F2 待机：礼盒呼吸弹跳 + 轻微摇摆（只动拆封按钮视觉，不改布局尺寸）。
+                // F2 待机：礼盒呼吸弹跳 + 轻微摇摆（只动拆封按钮视觉，不改布局尺寸）；入场时从 0.6 弹入。
                 if (burstDollImage != null)
                 {
-                    float b = 1f + 0.022f * Mathf.Sin(Time.unscaledTime * 2.5f);
-                    burstDollImage.rectTransform.localScale = new Vector3(b * 0.99f, 1f + 0.034f * Mathf.Sin(Time.unscaledTime * 2.5f + 0.4f), 1f);
-                    burstDollImage.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.unscaledTime * 1.35f) * 2.4f);
+                    float b = 1f + 0.022f * Mathf.Sin(Time.unscaledTime * 2.5f) * idleW;
+                    float pop = Mathf.Lerp(0.60f, 1f, introE) + 0.10f * Mathf.Sin(intro * Mathf.PI);
+                    burstDollImage.rectTransform.localScale = new Vector3(b * 0.99f * pop, (1f + 0.034f * Mathf.Sin(Time.unscaledTime * 2.5f + 0.4f) * idleW) * pop, 1f);
+                    burstDollImage.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.unscaledTime * 1.35f) * 2.4f * idleW);
                 }
-                if (burstCta != null && !burstCta.gameObject.activeSelf) burstCta.gameObject.SetActive(true);
+                if (burstCta != null)
+                {
+                    if (!burstCta.gameObject.activeSelf) burstCta.gameObject.SetActive(true);
+                    burstCta.transform.localScale = Vector3.one * Mathf.Lerp(0.82f, 1f, ctaE) * ctaOver;
+                }
             }
             // F3 稀有展示（压暗 + 该卡放大居中 + 专属框/放射光/星环；停留 5★≈1.05s / 6★≈1.35s 后自动淡出）。
             if (_rareFocusActive) AnimateRareFocus();
