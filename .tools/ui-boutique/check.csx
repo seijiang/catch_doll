@@ -1,4 +1,4 @@
-﻿// HUD/抽卡 UI 逻辑检查（隔离 HUD，不改正式存档）。前置：setup-100.csx。
+// HUD/抽卡 UI 逻辑检查（隔离 HUD，不改正式存档）。前置：setup-100.csx。
 // 运行方式：本文件为可读源；execute_code 运行同目录 check-run.csx（make-check-run.py 生成的紧凑版，task-28 约 46.7K 字符）。
 // 只做去注释/空白 + 局部变量短名化 + 高频前缀换短调用（FC/TS/MN/MX/AB/RI/AP/IN/IX），字符串与断言逻辑逐字不变。
 // 拆分（task-19 起多份 run，各 ≤47K 字符，建议同一 Play 内按顺序跑）：
@@ -355,7 +355,7 @@ bool openStateOk = stashCountTf != null && stashIconTf != null && stashCountT !=
     && findText(openTabTf0, "OpenHint") == null && findText(openTabTf0, "QualitySummary") == null && findText(openTabTf0, "RecentObtain") == null && findText(openTabTf0, "StashEmpty") == null && findText(openTabTf0, "StashKicker") == null
     && !openTabWords.Contains("待开启") && !openTabWords.Contains("在仓品质") && !openTabWords.Contains("最近获得")
     && rcT != null && tcT != null && rcT.text == "稀有娃娃 × " + erN && tcT.text == "珍品娃娃 × " + etN && rcT.color == CatchDoll.UI.GachaVisualStyle.RareInk && tcT.color == CatchDoll.UI.GachaVisualStyle.TreasureInk && rcT.raycastTarget && tcT.raycastTarget
-    && findDeep(openTabTf0, "RareTip") != null && findDeep(openTabTf0, "TreasureTip") != null;
+    && findDeep(go.transform, "RareTip") != null && findDeep(go.transform, "TreasureTip") != null;
 lines.Add((openStateOk ? "PASS" : "FAIL") + " 票面×" + pendingNow);
 bool openPityGone = pityTf == null && openPityTextGone && findDeep(openTabTf0, "TicketRule") == null;
 lines.Add((openPityGone ? "PASS" : "FAIL") + " 无保底");

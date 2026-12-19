@@ -146,6 +146,10 @@ namespace CatchDoll.UI
         private CardDetailOverlay _detail;
         private CardHoverTip _hoverTip;
         private HoloCardItem _hoverCard;
+        private HoloCardItem _hoverPendingCard;
+        private float _hoverPendingAt;
+        private Vector2 _hoverPendingPos;
+        private const float HoverDelay = 0.3f;
         private CanvasGroup _overlayGroup;
         private float _sealAge;
         private enum Phase { Closed, Sealed, Revealing, Results }
@@ -743,32 +747,41 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
             HideCardHoverTip();
             _detail.ShowPull(card.Result);
         }
-        /// <summary>已翻开卡片 hover：靠近鼠标显示紧凑介绍（内容用卡面图标/名称/星级/类别/描述/成交价），随鼠标移动；未翻开/翻牌中/聚光/未开始不显示。</summary>
+        /// <summary>已翻开卡片 hover：停留 0.3s 后靠近鼠标显示紧凑介绍（随鼠标移动）；未翻开/翻牌中/聚光/未开始不显示。</summary>
         private void HandleCardHover(HoloCardItem card, Vector2 screenPos)
         {
             if (_hoverTip == null || card == null || card.Result == null) return;
             if (_phase == Phase.Sealed || _phase == Phase.Closed) return;
-            if (_rareFocusActive || !card.IsRevealed || card.IsFlipping || card.IsEntering) return;
-            if (_hoverCard != card)
+            if (_rareFocusActive || !card.IsRevealed || card.IsFlipping || card.IsEntering)
             {
-                _hoverCard = card;
-                _hoverTip.Show(card.Result, screenPos);
+                if (_hoverPendingCard == card) _hoverPendingCard = null;
+                return;
             }
-            else
+            if (_hoverCard == card)
             {
-                if (!_hoverTip.IsShown) _hoverTip.Show(card.Result, screenPos);
-                else _hoverTip.MoveTo(screenPos);
+                _hoverPendingCard = null;
+                _hoverTip.MoveTo(screenPos);
+                return;
             }
+            if (_hoverPendingCard == card) { _hoverPendingPos = screenPos; return; }
+            // 换卡：正在显示旧卡的提示先收起；新卡进入 0.3s 等待，期间鼠标移动只更新位置。
+            if (_hoverTip.IsShown) _hoverTip.Hide();
+            _hoverCard = null;
+            _hoverPendingCard = card;
+            _hoverPendingPos = screenPos;
+            _hoverPendingAt = Time.unscaledTime;
         }
         private void HandleCardHoverExit(HoloCardItem card)
         {
-            if (card != null && _hoverCard != card) return;
+            if (card != null && _hoverCard != card && _hoverPendingCard != card) return;
             _hoverCard = null;
+            _hoverPendingCard = null;
             if (_hoverTip != null) _hoverTip.Hide();
         }
         private void HideCardHoverTip()
         {
             _hoverCard = null;
+            _hoverPendingCard = null;
             if (_hoverTip != null) _hoverTip.Hide();
         }
         private void OpenAgain()
@@ -1019,6 +1032,19 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
             if (!IsOpen) return;
             _sealAge += Time.unscaledDeltaTime;
             if (_overlayGroup != null) _overlayGroup.alpha = _phase == Phase.Sealed ? Mathf.Clamp01(_sealAge / 0.16f) : 1f;
+            // 翻牌舞台悬停卡：0.3s 延迟到点后显示；期间卡被翻走/聚光/阶段变化则取消。
+            if (_hoverPendingCard != null)
+            {
+                var pc = _hoverPendingCard;
+                bool valid = pc != null && pc.Result != null && pc.IsRevealed && !pc.IsFlipping && !pc.IsEntering && _phase != Phase.Sealed && _phase != Phase.Closed && !_rareFocusActive;
+                if (!valid) _hoverPendingCard = null;
+                else if (Time.unscaledTime - _hoverPendingAt >= HoverDelay)
+                {
+                    _hoverPendingCard = null;
+                    _hoverCard = pc;
+                    _hoverTip?.Show(pc.Result, _hoverPendingPos);
+                }
+            }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (_detail != null && _detail.IsOpen) { _detail.Hide(); return; }

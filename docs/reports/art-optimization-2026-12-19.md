@@ -483,4 +483,31 @@
 
 - git 标签 **`v0.1.6`**；新包 `Builds/PlushReserve-v0.1.6-Windows-20261219.zip`（**58,694,755 字节**，SHA256 `6AB51B9A639CCAEB0F2619505D5D0A643C62E3A082028A3BD562780A27E54092`）；构建 **0 错误 0 警告 / 115,535,064 字节**（首轮 0 错 1 警，复建即 0/0）；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 59228、工作集 352.7MB）；物理 26/26、世界 7/7；6 份 **170 PASS**；存档恢复 3,038,867/42/42/0；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
 - 文件：`ProceduralAudioEngine.cs`（AudioVoices 子物体 + 移除无效主总线回调）、`GameHUDController.cs`（移除 `PayoutEdge`）；截图 `fix_footer.png`。
-- 说明：原生包只验证启动/截图/退出，未在独立进程里做听感或控制台全量日志采集；音频修复在 Editor Play 中验证（0 报错、声部可播）。若实机仍有音频相关报错，请把完整控制台文本发我。
+- 说明：原生包只验证启动/截图/退出，未在独立进程里做听感或控制台全量日志采集；音频修复在 Editor Play 中验证（0 报错、声部可播）。若实机仍有音频报错，请把完整控制台文本发我。
+
+## 二十三、第十五轮：开盒票面计数/三键 hover 也改为随鼠标 + 全局 0.3s 悬停延迟（v0.1.7，2026-12-19 晚）
+
+用户：「打开娃娃界面，稀有娃娃X N 珍品娃娃X N的hover也改成hover到鼠标位置吧，单抽、十连、全开的hover也改一下，不过hover现在是无延迟的吗？感觉可以加个0.3s延迟」。
+
+### 23.1 随鼠标 + 屏幕避让
+
+- 新增全屏顶层 **`HoverTipLayer`**（`GalleryUICanvas` 最上层之一，位于 SafeArea/TopOverlay 之上、仅低于非射线的 ScreenFade）；`BuildEntireUI` 末尾把 5 个已有气泡（`RareTip`、`TreasureTip`、`SingleTip`、`TenTip`、`AllTip`）从票面/按钮容器重挂到该层（`SetupFloatingTips`/`FloatTip`），固定尺寸：计数气泡 **320×52**、按钮气泡 **230×52**（原来固定在票面/按钮上方）；节点名/文案/组件引用不变。
+- 新增 `CursorTipPlacement.Place(tip, screenPos)`（`TenHoverTip.cs`）：与翻牌悬停卡同一套算法——鼠标右下优先（+14 单位）、右放不下翻到左侧、下放不下翻到上方，最后把整个气泡夹在画布 `[12, 尺寸-12]` 内；`TenHoverTip`/`TipHover` 同时实现 `IPointerMoveHandler`，气泡显示后随鼠标移动；`OnPointerMove` 仅在 `_hovering` 时更新，不抢鼠标、不挡按钮。
+- 开盒票面计数（稀有/珍品）与单抽/十连/全开三键的 hover 全部走上述悬浮层；面板/标签页隐藏时宿主 `OnDisable` 自动隐藏气泡，不会残留。
+
+### 23.2 0.3s 悬停延迟（全局 hover）
+
+- `TenHoverTip.delaySeconds = 0.3`、`TipHover.delaySeconds = 0.3`；`OnPointerEnter` 只记录开始时间/位置，`Update` 到 0.3s 才显示；期间移动只更新位置，移出/按钮恢复可用/面板隐藏立即取消；`ForceShowNow(pos)` 仅供自动化测试跳过延迟。
+- **翻牌卡悬停**同样加 **0.3s**（`GachaStageUI.HoverDelay=0.3`，`_hoverPendingCard/_hoverPendingAt/_hoverPendingPos`，Update 到点显示；换卡/移出/翻走/聚光/跳过/关闭取消）；`CardHoverTip` 位置/避让逻辑不变。
+- 实测（Play）：
+  - 计数 `RareTip`：`OnPointerEnter` 后**同帧 active=False**、`delaySeconds=0.3`；450ms 后 active=True 并位于鼠标旁（锚点 714,386；画布内）；`OnPointerMove` 后随鼠标移动；`hover_count.png` 可见悬浮气泡在鼠标处。
+  - `TenHoverTip`（禁用态临时置灰）：进入后同帧 `active=False`；450ms 后 active=True、锚点 (974,292)、文本「仓库需 10 只」；`hover_ten2.png` 可见气泡在鼠标旁/按钮右侧；退出隐藏并恢复按钮。
+  - 翻牌卡：切到另一张已翻开卡后同帧 `immediateShown=False`；420ms 后 `afterDelayShown=True`；移到屏幕左下 (5,5) 时 bounds (-939,-519)-(-509,-305) 全在画布 (-960..960,-540..540) 内；`hover_delay_bl.png`/`hover_card_delay.png`。
+- 自动化：`check-art` 计数/tip 检查改为先断言 **0.3s 延迟期间隐藏** → `ForceShowNow(960,540)` → 显示，并验证 `RareTip` 挂在 `HoverTipLayer` 且矩形在层内；`check-menu` 空仓三键同样先验延迟隐藏再 `ForceShowNow`；`check.csx` 票面条的 `RareTip/TreasureTip` 查找根改为 HUD 根（已移到悬浮层）；6 份 **170 PASS**。
+- 说明：`ForceShowNow` 只用于 CSX 同步测试（execute_code 阻塞主线程，Update 不会滴答）；真实鼠标仍为 0.3s 延迟。悬浮气泡验证用 PointerEventData 调用组件回调（与真实 uGUI 路径一致），不是自动移动真实鼠标。
+
+### 23.3 v0.1.7 交付
+
+- git 标签 **`v0.1.7`**；新包 `Builds/PlushReserve-v0.1.7-Windows-20261219.zip`（**58,696,632 字节**，SHA256 `4BE402A022872C5250552590376ED4B2E729492DFD5999358C7409F3E1324222`）；构建 **0 错误 0 警告 / 115,537,792 字节**（首轮 0 错 48 警/3 警缓存，复建即 0/0）；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 57760、工作集 344.6MB）；物理 26/26、世界 7/7；6 份 **170 PASS**；存档恢复 3,038,867/42/42/0；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
+- 文件：`TenHoverTip.cs`（CursorTipPlacement + TenHoverTip/TipHover 延迟/跟随/IPointerMove）、`GameHUDController.cs`（HoverTipLayer/SetupFloatingTips/FloatTip）、`GachaStageUI.cs`（卡片 0.3s 延迟）、`HoloCardItem.cs`（悬停回调沿用）、`check-art.csx`/`check-menu.csx`/`check.csx`/run；截图 `hover_count.png`、`hover_ten2.png`、`hover_delay_bl.png`、`hover_card_delay.png`。
+- 说明：开盒面板按钮/计数气泡在 Level 上位于 `HoverTipLayer`（画布 index 5/7，ScreenFade 在其上但不接射线）；真实鼠标悬停会按 0.3s 延迟显示并随鼠标移动。

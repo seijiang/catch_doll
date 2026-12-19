@@ -110,12 +110,12 @@ UnityEngine.Canvas.ForceUpdateCanvases();
 var openTab = findDeep(go.transform, "OpenTabContent");
 var openOne = btnOf(go.transform, "OpenOne"); var openTen = btnOf(go.transform, "OpenTen"); var openAll = btnOf(go.transform, "OpenHundred");
 var oneCg = openOne != null ? openOne.GetComponent<UnityEngine.CanvasGroup>() : null; var tenCg = openTen != null ? openTen.GetComponent<UnityEngine.CanvasGroup>() : null; var allCg = openAll != null ? openAll.GetComponent<UnityEngine.CanvasGroup>() : null;
-var tenReason = txtOf(openTab, "TenReason");
+var tenReason = txtOf(go.transform, "TenReason");
 var ticketImg = imgOf(openTab, "StashTicketFrame");
 var stashIcon = imgOf(openTab, "StashDollIcon"); var stashTxt = txtOf(openTab, "StashCount");
 var rareT = txtOf(openTab, "RareCount"); var treasT = txtOf(openTab, "TreasureCount");
-var rareTipGo = findDeep(openTab, "RareTip"); var treasTipGo = findDeep(openTab, "TreasureTip");
-var rareTipLb = txtOf(openTab, "RareTipText"); var treasTipLb = txtOf(openTab, "TreasureTipText");
+var rareTipGo = findDeep(go.transform, "RareTip"); var treasTipGo = findDeep(go.transform, "TreasureTip");
+var rareTipLb = txtOf(go.transform, "RareTipText"); var treasTipLb = txtOf(go.transform, "TreasureTipText");
 var rareHover = rareT != null ? rareT.GetComponent<CatchDoll.UI.TipHover>() : null; var treasHover = treasT != null ? treasT.GetComponent<CatchDoll.UI.TipHover>() : null;
 string rareTipStr = "稀有品相：开卡 4★ 起"; string treasTipStr = "珍品品相：开卡 5★ 起";
 var openTabRt = openTab as UnityEngine.RectTransform;
@@ -130,14 +130,20 @@ bool ticketInfoOk = ticketImg != null && openTabRt != null && ticketImg.rectTran
     && rareT.raycastTarget && treasT.raycastTarget && rareT.fontSizeMax >= 22f && rareT.fontSizeMax <= 24f && treasT.fontSizeMax >= 22f && treasT.fontSizeMax <= 24f
     && rareTipGo != null && treasTipGo != null && !rareTipGo.gameObject.activeSelf && !treasTipGo.gameObject.activeSelf
     && rareTipLb != null && treasTipLb != null && rareTipLb.text == rareTipStr && treasTipLb.text == treasTipStr && rareHover != null && treasHover != null;
-bool tipHoverOk = false;
+bool tipHoverOk = false; bool tipInsideOk = false;
 if (rareHover != null && treasHover != null && rareTipGo != null && treasTipGo != null)
 {
     rareHover.OnPointerEnter(null); UnityEngine.Canvas.ForceUpdateCanvases();
-    tipHoverOk = rareTipGo.gameObject.activeSelf && !treasTipGo.gameObject.activeSelf;
+    bool rareDelayHidden = !rareTipGo.gameObject.activeSelf && !treasTipGo.gameObject.activeSelf;
+    rareHover.ForceShowNow(new UnityEngine.Vector2(960f, 540f)); UnityEngine.Canvas.ForceUpdateCanvases();
+    tipHoverOk = rareDelayHidden && rareTipGo.gameObject.activeSelf && !treasTipGo.gameObject.activeSelf;
+    var tipLayer = rareTipGo.transform.parent as UnityEngine.RectTransform;
+    if (tipLayer != null) { var bb = UnityEngine.RectTransformUtility.CalculateRelativeRectTransformBounds(tipLayer, rareTipGo.transform); tipInsideOk = tipLayer.name == "HoverTipLayer" && bb.min.x >= tipLayer.rect.xMin - 1f && bb.max.x <= tipLayer.rect.xMax + 1f && bb.min.y >= tipLayer.rect.yMin - 1f && bb.max.y <= tipLayer.rect.yMax + 1f; }
     rareHover.OnPointerExit(null);
     treasHover.OnPointerEnter(null); UnityEngine.Canvas.ForceUpdateCanvases();
-    tipHoverOk = tipHoverOk && !rareTipGo.gameObject.activeSelf && treasTipGo.gameObject.activeSelf;
+    bool treasDelayHidden = !rareTipGo.gameObject.activeSelf && !treasTipGo.gameObject.activeSelf;
+    treasHover.ForceShowNow(new UnityEngine.Vector2(960f, 540f)); UnityEngine.Canvas.ForceUpdateCanvases();
+    tipHoverOk = tipHoverOk && treasDelayHidden && !rareTipGo.gameObject.activeSelf && treasTipGo.gameObject.activeSelf;
     treasHover.OnPointerExit(null); UnityEngine.Canvas.ForceUpdateCanvases();
     tipHoverOk = tipHoverOk && !rareTipGo.gameObject.activeSelf && !treasTipGo.gameObject.activeSelf;
 }
@@ -154,14 +160,16 @@ bool tenHoverOk = tenTipComp != null && tenTipComp.tip != null && !tenTipComp.ti
 if (tenTipComp != null)
 {
     tenTipComp.OnPointerEnter(null); UnityEngine.Canvas.ForceUpdateCanvases();
-    tenHoverOk = tenHoverOk && tenTipComp.tip.activeSelf && tenReason != null && tenReason.gameObject.activeInHierarchy && tenReason.text == "仓库需 10 只";
+    bool tenDelayHidden = !tenTipComp.tip.activeSelf;
+    tenTipComp.ForceShowNow(new UnityEngine.Vector2(960f, 540f)); UnityEngine.Canvas.ForceUpdateCanvases();
+    tenHoverOk = tenHoverOk && tenDelayHidden && tenTipComp.tip.activeSelf && tenReason != null && tenReason.gameObject.activeInHierarchy && tenReason.text == "仓库需 10 只";
     tenTipComp.OnPointerExit(null); UnityEngine.Canvas.ForceUpdateCanvases();
     tenHoverOk = tenHoverOk && !tenTipComp.tip.activeSelf && tenReason != null && !tenReason.gameObject.activeInHierarchy;
 }
 var oneHover = openOne != null ? openOne.GetComponent<CatchDoll.UI.TenHoverTip>() : null;
 var allHover = openAll != null ? openAll.GetComponent<CatchDoll.UI.TenHoverTip>() : null;
-var singleTipGo = findDeep(openTab, "SingleTip"); var allTipGo = findDeep(openTab, "AllTip");
-var singleTipLb = txtOf(openTab, "SingleTipText"); var allTipLb = txtOf(openTab, "AllTipText");
+var singleTipGo = findDeep(go.transform, "SingleTip"); var allTipGo = findDeep(go.transform, "AllTip");
+var singleTipLb = txtOf(go.transform, "SingleTipText"); var allTipLb = txtOf(go.transform, "AllTipText");
 var oneBorder = findDeep(openOne.transform, "GhostBorder"); var allBorder = findDeep(openAll.transform, "GhostBorder");
 bool tipStructOk = oneHover != null && allHover != null && singleTipGo != null && allTipGo != null && singleTipLb != null && allTipLb != null
     && !singleTipGo.gameObject.activeSelf && !allTipGo.gameObject.activeSelf && singleTipLb.text == "仓库暂无娃娃" && allTipLb.text == "仓库暂无娃娃"
@@ -174,7 +182,7 @@ bool openState8 = openOne != null && openTen != null && openAll != null && oneCg
     && tenHidden && tenHoverOk && openEqual && tipStructOk
     && oneImg != null && oneImg.color == CatchDoll.UI.GalleryUI.A(CatchDoll.UI.GalleryUI.Cream, 0.92f) && tenImg != null && tenImg.color == CatchDoll.UI.GalleryUI.PinkMid && allImg != null && allImg.color == CatchDoll.UI.GalleryUI.Strawberry
     && openTen.GetComponentInChildren<TMPro.TMP_Text>(true).color == CatchDoll.UI.GalleryUI.Cocoa;
-lines.Add((openState8 && ticketInfoOk && tipHoverOk ? "PASS" : "FAIL") + " 开盒按钮/票面（库存 8）：三键等大32；十连禁用置暗 α=0.74 无边框/深可可字；全开可用即红主；三键 hover 气泡；票面=娃娃图标+×8+「稀有娃娃×2(紫) 珍品娃娃×0(深金)」计数行与各自 hover 说明（state=" + openState8 + " ticket=" + ticketInfoOk + " tipHover=" + tipHoverOk + " equal=" + openEqual + " hover=" + tenHoverOk + " hidden=" + tenHidden + " α=" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + "）");
+lines.Add((openState8 && ticketInfoOk && tipHoverOk && tipInsideOk ? "PASS" : "FAIL") + " 开盒按钮/票面（库存 8）：三键等大32；十连禁用置暗 α=0.74 无边框/深可可字；全开可用即红主；三键 hover 气泡（0.3s 延迟）；票面=娃娃图标+×8+「稀有娃娃×2(紫) 珍品娃娃×0(深金)」计数行与各自 hover 说明（0.3s 延迟+随鼠标+画布内：inside=" + tipInsideOk + " state=" + openState8 + " ticket=" + ticketInfoOk + " tipHover=" + tipHoverOk + " equal=" + openEqual + " hover=" + tenHoverOk + " hidden=" + tenHidden + " α=" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + "）");
 
 // 4) 商店：行图标 + 5 格等级点（升级变色）+ 禁用/满级可读配色 + 按钮高光/底影 + 字号 + 底栏渐隐
 var tabShop = btnOf(go.transform, "TabShop"); if (tabShop != null) tabShop.onClick.Invoke();

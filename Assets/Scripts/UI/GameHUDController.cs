@@ -64,6 +64,7 @@ namespace CatchDoll.UI
         private Image _open1Border, _open100Border;
         private TMP_Text _qualityText, _recentText;
         private TMP_Text _rareCountText, _treasureCountText, _shopGrabHint;
+        private RectTransform _hoverTipLayer;
         private Image _screenFade;
         private float _screenFadeAlpha;
         private float _hudMoneyPop;
@@ -1508,6 +1509,8 @@ namespace CatchDoll.UI
             var scaler = _canvasRoot.gameObject.AddComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080); scaler.matchWidthOrHeight = 0.5f;
             _canvasRoot.gameObject.AddComponent<GraphicRaycaster>();
+            // 悬浮提示层（最后置顶）：开盒票面的稀有/珍品计数与单抽/十连/全开 hover 气泡挂在这里，随鼠标移动并夹在屏幕内。
+            _hoverTipLayer = GalleryUI.Node(_canvasRoot, "HoverTipLayer"); GalleryUI.Stretch(_hoverTipLayer);
             _safeRoot = GalleryUI.Node(_canvasRoot, "SafeArea"); GalleryUI.Stretch(_safeRoot);
             BuildHeader(); BuildControls(); BuildEntryDock(); BuildKeyBadge();
             // 1 亿钥匙飞入层：在 HUD（顶栏/入口/钥匙槽）之上、开盒/商店/抽卡/结算弹层之下，弹层打开时 token 被盖住不穿模。
@@ -1538,6 +1541,27 @@ namespace CatchDoll.UI
             var stack = _toastRoot.gameObject.AddComponent<VerticalLayoutGroup>(); stack.spacing = 8; stack.childControlHeight = true; stack.childForceExpandHeight = false;
             // 入仓飞入 token 层：盖在 HUD 与弹层之上（只含飞行的金币 token，不拦点击）。
             _flyLayer = GalleryUI.Node(_safeRoot, "FlyTokens"); GalleryUI.Stretch(_flyLayer); _flyLayer.SetAsLastSibling();
+            SetupFloatingTips();
+            _hoverTipLayer.SetAsLastSibling();
+        }
+        /// <summary>把开盒票面计数/按钮的 hover 气泡移到全屏顶层，按鼠标位置显示（原本固定在票面/按钮上方）。</summary>
+        private void SetupFloatingTips()
+        {
+            if (_hoverTipLayer == null) return;
+            FloatTip(_tenHoverTip != null ? _tenHoverTip.tip : null, 230f, 52f);
+            FloatTip(_open1 != null && _open1.GetComponent<TenHoverTip>() != null ? _open1.GetComponent<TenHoverTip>().tip : null, 230f, 52f);
+            FloatTip(_open100 != null && _open100.GetComponent<TenHoverTip>() != null ? _open100.GetComponent<TenHoverTip>().tip : null, 230f, 52f);
+            FloatTip(_rareCountText != null && _rareCountText.GetComponent<TipHover>() != null ? _rareCountText.GetComponent<TipHover>().tip : null, 320f, 52f);
+            FloatTip(_treasureCountText != null && _treasureCountText.GetComponent<TipHover>() != null ? _treasureCountText.GetComponent<TipHover>().tip : null, 320f, 52f);
+        }
+        private void FloatTip(GameObject tip, float width, float height)
+        {
+            if (tip == null) return;
+            tip.transform.SetParent(_hoverTipLayer, false);
+            var rt = (RectTransform)tip.transform;
+            rt.anchorMin = rt.anchorMax = Vector2.zero; rt.pivot = new Vector2(0f, 1f);
+            rt.sizeDelta = new Vector2(width, height); rt.anchoredPosition = Vector2.zero;
+            tip.SetActive(false);
         }
         private void BuildStartMenu()
         {
