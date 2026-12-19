@@ -359,7 +359,7 @@
 - git 标签 **`v0.1.1`**；新包 `Builds/PlushReserve-v0.1.1-Windows-20261219.zip`（**58,690,701 字节**，SHA256 `78C74BE786067205AA6FD0498C2F8B5BB172C82593B56C2EB637595E211C4A7F`）；构建 0 错误 0 警告 / 115,531,480 字节（首轮 0 错 4 警，复建即 0/0）；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 44188、工作集 347.7MB）；6 份 **170 PASS**；物理 26/26、世界 7/7；存档恢复 3,038,867/42/42/0；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
 - 证据：`z3single_seq_*`、`z5single_seq_*`、`z6_seq_*`、`z6_beam2.png`；`check-art.csx`/run 已同步拆封分档断言。
 
-## 十八、第十一轮：测试工具（直接加仓库娃娃：普通/稀有/珍品）+ v0.1.2（2026-12-19 晚）
+## 十八、第十一轮（已撤销，见第十九节）：测试工具（直接加仓库娃娃：普通/稀有/珍品）+ v0.1.2（2026-12-19 晚）
 
 用户：「给我个测试工具，可以直接添加库里的娃娃数量（普通娃娃、稀有、珍品）」。
 
@@ -381,3 +381,32 @@
 
 - git 标签 **`v0.1.2`**；新包 `Builds/PlushReserve-v0.1.2-Windows-20261219.zip`（**58,693,101 字节**，SHA256 `6CCF4DF49DD0F7F2F65D0053FB98A806C8C13DC298FA2A01662312A146548A45`）；构建 **0 错误 0 警告 / 115,535,576 字节**；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 42068、工作集 349.8MB）；物理 26/26、世界 7/7；6 份 **170 PASS**；存档恢复 3,038,867/42/42/0；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
 - 文件：新增 `Assets/Scripts/UI/StashTestTools.cs`；`GameHUDController.cs`（标题页入口按钮、HandleEscape 优先关闭、工具层初始化）；`check-art.csx`/run（收尾 toolOk）；`Assets/Screenshots/t2_tool_open.png`、`t2_tool_added.png`、`t2_open_counts.png`。
+
+## 十九、纠正：测试工具改为**编辑器专用**、从运行时/包体中彻底移除（v0.1.3，2026-12-19 晚）
+
+用户指出：「测试工具进包干嘛？肯定是编辑器里用啊，你改成编辑器工具吧」——上一轮把测试面板做进了游戏 UI/标题页/F9 并打进了 v0.1.2，属判断错误；v0.1.3 全部撤回运行时部分，改为 Unity 编辑器工具。
+
+### 19.1 撤销的运行时内容
+
+- 删除 `Assets/Scripts/UI/StashTestTools.cs`（+meta）；`GameHUDController.cs` 移除 `_stashTestTools` 字段、`TestToolsLayer` 初始化、`HandleEscape` 中的优先关闭、标题页 `StartTestTools`「测试工具」按钮（标题页恢复：开始游戏 / 设置 / 退出游戏 三按钮）。
+- 删除运行时工具截图 `t2_tool_open.png`、`t2_tool_added.png`；`check-art.csx` 删除测试工具断言（收尾条恢复原样）；重新生成 run；**170 PASS**。
+- 包体核验：`Builds/Windows/PlushReserve_Data/Managed/Assembly-CSharp.dll` 中 **不存在** `StashTestTools`/`StartTestTools`/`TestToolsLayer`/`CloseTestTools`/`测试工具`/`直接添加待开启仓库娃娃`（UTF-8 与 UTF-16 双查均 False）；原生启动截图 `docs/reports/windows-player-startup.png` 标题页已无「测试工具」按钮（仅 开始游戏/设置/退出游戏）。`git rm` 掉运行时脚本；`StashTestToolWindow.cs` 位于 `Assets/Scripts/Editor/`，只进编辑器程序集，不进 Player 构建。
+
+### 19.2 编辑器专用「仓库测试工具」（`Assets/Scripts/Editor/StashTestToolWindow.cs`，新增）
+
+- 打开方式：Unity 菜单 **`CatchDoll/测试工具/仓库娃娃`**（菜单项已注册，`ExecuteMenuItem` 验证 True）。
+- 窗口：标题「仓库测试工具（仅编辑器，不进包体）」；三行 **普通娃娃（3★ 起）/ 稀有娃娃（4★ 起）/ 珍品娃娃（5★ 起）**，每行显示当前数量 + `+1` / `+10` / `+100`；底部「刷新」「清空仓库」「关闭」；状态栏提示当前写入目标。
+- 写入目标/口径：
+  - **Play 中且 GameBootstrap 就绪**：直接写入当前运行的 `GameBootstrap.Instance.Store.State.dollStash` → `Store.Notify()` 保存 → `HUD.RefreshHUD()`（票面/计数/按钮立即生效）；`RuntimeReady` 检测。
+  - **非 Play（编辑模式）**：读写 Editor 的 `PlayerPrefs["BigCatchDoll_UnitySave_v1"]` 存档（`SaveData.dollStash`），`PlayerPrefs.Save()`；下次 Play/重新打开生效。
+  - 普通 = tier0；稀有 = tier1（4★ 起）；珍品 = tier2（5★ 起）；测试娃娃名 `测试·普通/稀有/珍品娃娃`，`collectionId` 为空；不增加 `totalCaught`；不写运行时 UI / 不改场景 / 不在包内。
+- 实测（Editor）：
+  - 编辑模式：`before=0,0,0` → `Add(0,2)+Add(1,1)+Add(2,1)` → `mid=2,1,1`、PlayerPrefs JSON `dollStash=4`；恢复原存档后 `after=0,0,0`。
+  - Play 模式：`RuntimeReady=True`、`before=0,0,0` → 同样加 2/1/1 → `after=2,1,1`、`Store.dollStash=4`；停止 Play 后恢复 `.tools/round14-*`（3,038,867/42/42/0）。
+- 说明：这是**编辑器菜单/窗口**，不是游戏内 F9/标题按钮；v0.1.2 里的游戏内工具和旧包请弃用。
+
+### 19.3 v0.1.3 交付
+
+- git 标签 **`v0.1.3`**；新包 `Builds/PlushReserve-v0.1.3-Windows-20261219.zip`（**58,692,091 字节**，SHA256 `8AC39847318ECD0F4A785FC37E34644EDE3D9707155C36E489C11590FEFBA2E2`）；构建 **0 错误 0 警告 / 115,531,480 字节**（与 v0.1.1 相同体积：运行时无测试工具代码）；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 15504、工作集 345.2MB）；物理 26/26、世界 7/7；6 份 **170 PASS**；存档恢复 3,038,867/42/42/0；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
+- 文件：`Assets/Scripts/Editor/StashTestToolWindow.cs`（+meta）；`GameHUDController.cs`（移除工具入口/层/Esc）；`check-art.csx`/run；删除运行时脚本与工具截图；`docs/reports/windows-player-startup.png` 更新为无测试工具标题页。
+- **v0.1.2 已撤回**：请勿再用其包；以 v0.1.3 为准。
