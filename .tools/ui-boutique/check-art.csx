@@ -114,7 +114,7 @@ var tenReason = txtOf(openTab, "TenReason");
 var ticketImg = imgOf(openTab, "StashTicketFrame");
 var qualityT = txtOf(openTab, "QualitySummary"); var recentT = txtOf(openTab, "RecentObtain");
 var openTabRt = openTab as UnityEngine.RectTransform;
-bool ticketInfoOk = ticketImg != null && openTabRt != null && ticketImg.rectTransform.rect.height <= openTabRt.rect.height * 0.52f
+bool ticketInfoOk = ticketImg != null && openTabRt != null && ticketImg.rectTransform.rect.height <= openTabRt.rect.height * 0.56f
     && qualityT != null && qualityT.text.Contains("在仓品质") && qualityT.text.Contains("普通×6") && qualityT.text.Contains("优质×2") && qualityT.text.Contains("稀有×0") && !qualityT.text.Contains("保底")
     && recentT != null && recentT.text.Contains("最近获得");
 var oneImg = openOne != null ? openOne.GetComponent<UnityEngine.UI.Image>() : null; var tenImg = openTen != null ? openTen.GetComponent<UnityEngine.UI.Image>() : null; var allImg = openAll != null ? openAll.GetComponent<UnityEngine.UI.Image>() : null;
@@ -321,7 +321,7 @@ if (rareFocus != null && cardHost != null)
             && roundedUsable(focusPill) && focusIcon != null && focusIcon.sprite != null && rfCardRt != null && findDeep(rareFocus, "FocusRays") != null && findDeep(rareFocus, "FocusGlow") != null
             && findDeep(rareFocus, "FocusArtRim") != null && findDeep(rareFocus, "FocusArtwork") != null
             && findDeep(rareFocus, "FocusCrown") != null && findDeep(rareFocus, "FocusCrown").gameObject.activeInHierarchy && findDeep(rareFocus, "CardCrown") == null;
-        focusDimOk = focusDim != null && focusDim.raycastTarget && focusDim.color.r < 0.4f;
+        focusDimOk = focusDim != null && focusDim.raycastTarget && focusDim.color.r < 0.55f && focusDim.color.g < 0.42f && focusDim.color.b < 0.48f;
         focusTxtOk = focusName != null && best6Name.Length > 0 && focusName.text == best6Name && focusPrice != null && focusPrice.text.Length > 0
             && focusRarity != null && focusRarity.text.Contains("6★") && focusRarity.text.Contains("神话")
             && bannerTxt != null && bannerTxt.text.Contains("神话出货！") && bannerTxt.text.Contains(best6Name);

@@ -30,12 +30,13 @@ namespace CatchDoll.UI
         private void Build(RectTransform root)
         {
             // 只挡点击、不响应点击：点空白处不会关闭详情。
-            var dimmer = GalleryUI.Panel(root, "Dimmer", GalleryUI.A(GalleryUI.Cocoa, 0.36f), true);
+            var dimmer = GalleryUI.Panel(root, "Dimmer", GalleryUI.A(GachaVisualStyle.MaskWarm, 0.26f), true);
             dimmer.sprite = null; dimmer.type = Image.Type.Simple;
             GalleryUI.Stretch(dimmer.rectTransform);
 
             GalleryUI.PlaceShadow(dimmer.transform, "SheetShadow", 0.283f, 0.118f, 0.717f, 0.878f, 14f, 8f);
             var frame = GalleryUI.Panel(dimmer.transform, "SheetFrame", GalleryUI.PinkMid, true);
+            { var pop = frame.gameObject.AddComponent<CandyIntro>(); pop.fromScale = 0.94f; pop.duration = 0.15f; }
             GalleryUI.Place(frame.rectTransform, 0.28f, 0.14f, 0.72f, 0.87f);
             var sheet = GalleryUI.Panel(frame.transform, "Sheet", GalleryUI.CreamWhite, true);
             GalleryUI.Stretch(sheet.rectTransform, 3, 3, 3, 3);
@@ -140,7 +141,9 @@ namespace CatchDoll.UI
 
         public void Hide()
         {
-            if (gameObject.activeSelf) gameObject.SetActive(false);
+            if (!gameObject.activeSelf) return;
+            gameObject.SetActive(false);
+            CandyScreenFx.Pulse(); // 详情关闭：全局奶油柔光淡出（不改 active 同步语义）
         }
     }
 }

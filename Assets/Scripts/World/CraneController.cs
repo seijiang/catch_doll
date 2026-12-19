@@ -356,14 +356,14 @@ namespace CatchDoll.World
             if (overlayShader != null) overlay = new Material(overlayShader) { name = "落点叠加材质" };
             _aimOverlayMaterial = overlay != null ? overlay : _aimRingMaterial;
 
-            // 双层高对比落点环：深可可描边 + 奶白亮环 + 草莓粉内环 + 中心准星点 + 四向刻度 + 竖直指引光柱（全部无碰撞、不投影）。
-            _aimRingOutline = MakeAimLine("落点环_描边", 72, true, 0.44f);
-            _aimRingCore = MakeAimLine("落点环_亮环", 72, true, 0.22f);
-            _aimRingAccent = MakeAimLine("落点环_内环", 56, true, 0.115f);
-            _aimDotOutline = MakeAimLine("落点中心_描边", 28, true, 0.25f);
-            _aimDotCore = MakeAimLine("落点中心_亮芯", 28, true, 0.135f);
-            for (int i = 0; i < 4; i++) _aimTicks[i] = MakeAimLine("落点刻度" + i, 2, false, 0.15f);
-            _aimGuide = MakeAimLine("落点指引光柱", 2, false, 0.09f);
+            // 轻薄天蓝半透明落点环：极细青白描边 + 天蓝亮环 + 淡蓝内环 + 中心小点 + 四向短刻度 + 细淡竖直指引线（全部无碰撞、不投影、低不透明度不遮娃娃）。
+            _aimRingOutline = MakeAimLine("落点环_外圈", 64, true, 0.07f);
+            _aimRingCore = MakeAimLine("落点环_亮环", 64, true, 0.11f);
+            _aimRingAccent = MakeAimLine("落点环_内环", 48, true, 0.07f);
+            _aimDotOutline = MakeAimLine("落点中心_外点", 24, true, 0.06f);
+            _aimDotCore = MakeAimLine("落点中心_亮芯", 24, true, 0.05f);
+            for (int i = 0; i < 4; i++) _aimTicks[i] = MakeAimLine("落点刻度" + i, 2, false, 0.07f);
+            _aimGuide = MakeAimLine("落点指引光柱", 2, false, 0.04f);
             SetAimVisible(false);
 
             // 松爪反馈：从爪体到出口的一束绿色下落光 + 出口口沿的扩散环，无碰撞体（保留原有效果）。
@@ -475,10 +475,10 @@ namespace CatchDoll.World
         }
 
         /// <summary>
-        /// 落点/瞄准可视化（不改变物理落点 (_posX,_posZ) 与下探目标）：双层高对比环（深可可描边 + 奶白亮环 + 草莓粉内环）
-        /// + 中心准星点 + 四向刻度 + 从爪底到落点的竖直指引光柱；环抬到「落点足迹内最高娃娃顶 + 0.45m」（禁夹时抬到收货口上方），
-        /// 叠加材质始终绘制在最上层（ZTest Always）→ 16:9 / 4:3、任意爪位都一眼可见、不被娃娃堆遮挡。
-        /// 禁夹（收货口上方）= 红/珊瑚色脉冲 + 刻度转 45° 成 X 警示；正常 = 奶白/草莓粉脉冲。
+        /// 落点/瞄准可视化（不改变物理落点 (_posX,_posZ) 与下探目标）：轻薄天蓝半透明落点环（稍深天蓝外圈 + 天蓝亮环 + 淡蓝内环）
+        /// + 中心小点 + 四向短刻度 + 更细更淡的竖直指引线；环抬到「落点足迹内最高娃娃顶 + 0.45m」（禁夹时抬到收货口上方），
+        /// 叠加材质始终绘制在最上层（ZTest Always）→ 16:9 / 4:3、任意爪位都一眼可见、不被娃娃堆遮挡；整体低不透明度、不遮娃娃。
+        /// 禁夹（收货口上方）= 柔和橙黄/珊瑚半透明 X 警示；正常 = 天蓝/淡蓝半透明脉冲。
         /// </summary>
         private void UpdateAim()
         {
@@ -495,26 +495,30 @@ namespace CatchDoll.World
                 : topY + 0.45f * scale;
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * (blocked ? 8.0f : 4.4f));
             float boost = _aimPulse;
-            float radius = (1.50f + 0.05f * pulse + 0.12f * boost) * scale;
-            Color outline, core, accent;
+            // 评审 rubric v2：落点环直径 1.0–1.4m（半径 ~0.62m）、中心点/十字 ≤0.25m；浅蓝半透明 + 极细青白描边
+            float radius = (0.77f + 0.02f * pulse + 0.04f * boost) * scale;
+            Color rim, core, accent;   // rim=极细青白描边；core=亮天蓝环；accent=淡蓝内环
             if (blocked)
             {
-                outline = new Color(0.30f, 0.08f, 0.12f, 0.95f);
-                core = Color.Lerp(new Color(1.00f, 0.36f, 0.38f, 0.95f), new Color(1.00f, 0.66f, 0.58f, 1f), pulse);
-                accent = new Color(1.00f, 0.86f, 0.80f, 0.50f + 0.35f * pulse);
+                // 禁夹：柔和橙黄/珊瑚半透明 X（非深红/黑），整体再 +半档
+                rim = Color.Lerp(new Color(1.00f, 0.80f, 0.52f, 0.62f), new Color(1.00f, 0.86f, 0.60f, 0.72f), pulse);
+                core = Color.Lerp(new Color(1.00f, 0.76f, 0.40f, 0.74f), new Color(1.00f, 0.84f, 0.52f, 0.82f), pulse);
+                accent = new Color(1.00f, 0.91f, 0.72f, 0.42f + 0.14f * pulse);
             }
             else
             {
-                outline = new Color(0.24f, 0.15f, 0.14f, 0.92f);                                   // 深可可描边（在奶油/浅色娃娃上也高对比）
-                core = Color.Lerp(new Color(1.00f, 0.97f, 0.90f, 0.96f), new Color(1f, 1f, 1f, 1f), pulse);
-                accent = Color.Lerp(new Color(1.00f, 0.52f, 0.62f, 0.72f), new Color(1.00f, 0.80f, 0.84f, 0.98f), Mathf.Clamp01(pulse * 0.7f + 0.3f * boost));
+                // 正常：亮天蓝半透明（#9EE3FF→#C2F0FF α0.80–0.86 + 青白细外描边 α0.68–0.78）→ 娃娃仍透过环清晰可见，全景一眼可辨
+                rim = Color.Lerp(new Color(0.86f, 0.96f, 1.00f, 0.68f), new Color(0.93f, 0.98f, 1.00f, 0.78f), pulse);
+                core = Color.Lerp(new Color(0.62f, 0.89f, 1.00f, 0.80f), new Color(0.76f, 0.94f, 1.00f, 0.86f), pulse);
+                accent = Color.Lerp(new Color(0.80f, 0.93f, 1.00f, 0.40f), new Color(0.86f, 0.95f, 1.00f, 0.52f), Mathf.Clamp01(pulse * 0.7f + 0.3f * boost));
             }
-            SetRing(_aimRingOutline, y, radius + 0.09f * scale, 0.44f * scale, outline);
-            SetRing(_aimRingCore, y, radius, 0.22f * scale, core);
-            SetRing(_aimRingAccent, y, radius * 0.66f, 0.115f * scale, accent);
-            SetRing(_aimDotOutline, y, 0.30f * scale, 0.25f * scale, outline);
-            SetRing(_aimDotCore, y, 0.19f * scale, 0.135f * scale, core);
-            // 四向刻度（正常 = 十字四向；禁夹 = 旋转 45° 成 X 警示）
+            // 线宽：青白细外描边 0.07 / 亮天蓝环 0.11 / 淡蓝内环 0.07（×clawScale；仍轻薄，不遮娃娃）
+            SetRing(_aimRingOutline, y, radius + 0.06f * scale, 0.07f * scale, rim);
+            SetRing(_aimRingCore, y, radius, 0.11f * scale, core);
+            SetRing(_aimRingAccent, y, radius * 0.60f, 0.07f * scale, accent);
+            SetRing(_aimDotOutline, y, 0.13f * scale, 0.06f * scale, core);
+            SetRing(_aimDotCore, y, 0.075f * scale, 0.05f * scale, core);
+            // 四向短刻度（正常 = 十字四向；禁夹 = 旋转 45° 成柔和 X 警示），α 与亮环一致 ~0.86
             Vector3 center = new Vector3(_posX, y, _posZ);
             for (int i = 0; i < 4; i++)
             {
@@ -522,23 +526,23 @@ namespace CatchDoll.World
                 if (lr == null) continue;
                 float ang = (blocked ? 45f : 0f) + i * 90f;
                 float a = ang * Mathf.Deg2Rad;
-                float r0 = radius + 0.20f * scale, r1 = radius + 0.64f * scale;
+                float r0 = radius + 0.10f * scale, r1 = radius + 0.28f * scale;
                 Vector3 dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 lr.SetPosition(0, center + dir * r0);
                 lr.SetPosition(1, center + dir * r1);
-                lr.widthMultiplier = 0.15f * scale;
+                lr.widthMultiplier = 0.07f * scale;
                 SetLineColor(lr, core);
             }
-            // 竖直指引光柱：从爪底到落点环中心（近爪端淡、落点端亮），给落点明确指向
+            // 竖直指引线：细而淡（α≤0.32），只给落点一个轻量指向，不遮娃娃
             if (_aimGuide != null)
             {
                 Vector3 claw = ClawWorldPosition + Vector3.down * (0.55f * scale);
                 Vector3 target = new Vector3(_posX, y + 0.05f, _posZ);
                 _aimGuide.SetPosition(0, claw);
                 _aimGuide.SetPosition(1, target);
-                _aimGuide.widthMultiplier = (0.085f + 0.02f * pulse + 0.03f * boost) * scale;
-                Color g0 = core; g0.a = blocked ? 0.16f : 0.10f;
-                Color g1 = core; g1.a = blocked ? 0.70f : 0.62f;
+                _aimGuide.widthMultiplier = (0.04f + 0.008f * pulse + 0.010f * boost) * scale;
+                Color g0 = core; g0.a = blocked ? 0.10f : 0.08f;
+                Color g1 = core; g1.a = blocked ? 0.40f : 0.32f;
                 _aimGuide.startColor = g0; _aimGuide.endColor = g1;
             }
         }

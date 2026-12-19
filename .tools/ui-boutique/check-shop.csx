@@ -1,4 +1,4 @@
-// 商店原地刷新（升级/购买不重建、其他按钮不闪）+ 提示卡（Toast 深边框/实底/投影高对比）检查（隔离 HUD，不改正式存档）。
+﻿// 商店原地刷新（升级/购买不重建、其他按钮不闪）+ 提示卡（Toast 深边框/实底/投影高对比）检查（隔离 HUD，不改正式存档）。
 // 前置：setup-100.csx；建议顺序：setup-100 → check-run → check-menu → check-collect → check-shop → check-roam（同一 Play）。
 // 本脚本开头 store.ResetSave()（隔离档清空升级/仓库/收集）+ money=10,000,000，可重复运行；结尾恢复 money=5,000,000（<1亿）、关闭面板并清空提示，供 check-roam 继续。
 // 覆盖：商店行只建一次（首次构建/缓存/节点齐备）；钱不足→升级→满钱 的原地刷新（行/按钮/价格/Label/子物体数/层级实例不变、无重建）；
@@ -178,7 +178,7 @@ bool nPills = nFrameImg != null && nFrameImg.sprite == CatchDoll.UI.GachaVisualS
 bool nColors = nFrameImg != null && nFrameImg.color.r < 0.35f && nFrameImg.color.g < 0.32f && nFrameImg.color.b < 0.32f && nFrameImg.color.a > 0.9f
     && nBodyImg != null && nBodyImg.color.r > 0.9f && nBodyImg.color.g > 0.9f && nBodyImg.color.b > 0.85f && nBodyImg.color.a > 0.9f
     && nShadowImg != null && nShadowImg.color.r < 0.35f && nShadowImg.color.g < 0.32f && nShadowImg.color.b < 0.32f && nShadowImg.color.a >= 0.24f && nShadowImg.color.a <= 0.32f
-    && nAccentImg != null && nAccentImg.color.r > 0.7f && nAccentImg.color.g < 0.35f && nAccentImg.color.b < 0.40f && nAccentImg.color == CatchDoll.UI.GalleryUI.Strawberry;
+    && nAccentImg != null && nAccentImg.color.r > 0.8f && nAccentImg.color.g < 0.42f && nAccentImg.color.b < 0.48f && nAccentImg.color == CatchDoll.UI.GalleryUI.Strawberry;
 bool nGeo = false; string nGeoDetail = "";
 if (noticeRt != null && nShadow != null && nFrame != null && nBody != null && nAccent != null && nMsg != null)
 {

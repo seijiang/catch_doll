@@ -36,8 +36,8 @@ namespace CatchDoll.World
 
         // 手套 SDF 采样网格（cell 越小越圆润、三角形越多；0.0038m ≈ 8~10k 三角形/手/指姿）
         private const float GloveCell = 0.0038f;
-        private static readonly Vector3 GloveMin = new Vector3(-0.112f, -0.072f, -0.064f);
-        private static readonly Vector3 GloveMax = new Vector3(0.070f, 0.034f, 0.184f);
+        private static readonly Vector3 GloveMin = new Vector3(-0.114f, -0.080f, -0.064f);
+        private static readonly Vector3 GloveMax = new Vector3(0.080f, 0.036f, 0.186f);
 
         // 手整体姿态（root 局部）：手指略向上、略向内侧，手背略向画面中心倾斜（让手背草莓绣章与袖口更可见）
         private const float HandPitchUp = 6f;
@@ -167,12 +167,12 @@ namespace CatchDoll.World
         /// <summary>按指姿配置 4 指（食指/中指/无名指/小指）+ 拇指的路径与粗细（手型比例：指长 7.0–9.6cm、半径 1.17–1.39cm、指根间距 22–24mm；拇指 2 节加长）。</summary>
         private static void ConfigurePose(FirstPersonHandPose pose)
         {
-            // 指根间距再 +16%（19→22.8mm；4 指不再并成一片）；指尖半径略圆（rt=0.885r）；长度/粗细沿用第二版
-            float[] baseX = { -0.0385f, -0.0128f, 0.0140f, 0.0380f };
+            // 指径 +9%（去掉"细长香肠感"）、指根间距 26–28mm（加粗后仍保留指缝）、指尖更圆
+            float[] baseX = { -0.0415f, -0.0138f, 0.0150f, 0.0408f };
             float[] baseY = { 0.0008f, 0.0024f, 0.0014f, -0.0022f };
             float[] baseZ = { 0.0585f, 0.0625f, 0.0605f, 0.0545f };
             float[] lengths = { 0.086f, 0.096f, 0.088f, 0.070f };
-            float[] radii = { 0.0136f, 0.0141f, 0.0133f, 0.0119f };
+            float[] radii = { 0.0148f, 0.0154f, 0.0145f, 0.0130f };
             float[] yaws, pitches, bend1, bend2;
             switch (pose)
             {
@@ -212,12 +212,12 @@ namespace CatchDoll.World
             float ty1, tp1, ty2, tp2, tl1, tl2, tr0, tr1, trt;
             switch (pose)
             {
-                case FirstPersonHandPose.Ready: ty1 = -57f; tp1 = 4f; ty2 = -40f; tp2 = 16f; tl1 = 0.038f; tl2 = 0.034f; tr0 = 0.0170f; tr1 = 0.0148f; trt = 0.0118f; break;
-                case FirstPersonHandPose.Grip: ty1 = -66f; tp1 = 26f; ty2 = -42f; tp2 = 52f; tl1 = 0.040f; tl2 = 0.036f; tr0 = 0.0172f; tr1 = 0.0150f; trt = 0.0120f; break;
-                case FirstPersonHandPose.Press: ty1 = -52f; tp1 = 24f; ty2 = -32f; tp2 = 46f; tl1 = 0.038f; tl2 = 0.032f; tr0 = 0.0168f; tr1 = 0.0144f; trt = 0.0116f; break;
-                default: ty1 = -55f; tp1 = 8f; ty2 = -36f; tp2 = 24f; tl1 = 0.038f; tl2 = 0.034f; tr0 = 0.0168f; tr1 = 0.0146f; trt = 0.0118f; break;
+                case FirstPersonHandPose.Ready: ty1 = -57f; tp1 = 4f; ty2 = -40f; tp2 = 16f; tl1 = 0.038f; tl2 = 0.034f; tr0 = 0.0185f; tr1 = 0.0161f; trt = 0.0128f; break;
+                case FirstPersonHandPose.Grip: ty1 = -66f; tp1 = 26f; ty2 = -42f; tp2 = 52f; tl1 = 0.040f; tl2 = 0.036f; tr0 = 0.0188f; tr1 = 0.0164f; trt = 0.0130f; break;
+                case FirstPersonHandPose.Press: ty1 = -52f; tp1 = 24f; ty2 = -32f; tp2 = 46f; tl1 = 0.038f; tl2 = 0.032f; tr0 = 0.0183f; tr1 = 0.0157f; trt = 0.0126f; break;
+                default: ty1 = -55f; tp1 = 8f; ty2 = -36f; tp2 = 24f; tl1 = 0.038f; tl2 = 0.034f; tr0 = 0.0183f; tr1 = 0.0159f; trt = 0.0128f; break;
             }
-            _thumb.p0 = new Vector3(-0.0350f, -0.0080f, 0.0120f);
+            _thumb.p0 = new Vector3(-0.0380f, -0.0080f, 0.0120f);
             Vector3 td0 = Dir(ty1, tp1), td1 = Dir(ty2, tp2);
             _thumb.p1 = _thumb.p0 + td0 * tl1;
             _thumb.p2 = _thumb.p1 + td1 * tl2;
@@ -240,7 +240,7 @@ namespace CatchDoll.World
             f.p1 = f.p0 + d0 * (length * 0.42f);
             f.p2 = f.p1 + d1 * (length * 0.32f);
             f.p3 = f.p2 + d2 * (length * 0.26f);
-            f.r0 = radius; f.r1 = radius * 0.97f; f.r2 = radius * 0.925f; f.rt = radius * 0.885f;   // 指尖更圆润（不再钝/锥）
+            f.r0 = radius; f.r1 = radius * 0.972f; f.r2 = radius * 0.935f; f.rt = radius * 0.900f;   // 指尖更圆润（不再钝/锥）
             return f;
         }
 
@@ -282,26 +282,26 @@ namespace CatchDoll.World
 
         private static float PalmSdf(Vector3 p)
         {
-            // 掌体（圆角厚板：宽 10.0cm、厚 4.0cm、长 8.9cm；与拉宽后的指根间距匹配）
-            float d = SdRoundBox(p, new Vector3(0.0005f, 0.0005f, 0.0320f), new Vector3(0.0500f, 0.0200f, 0.0445f), 0.0135f);
+            // 掌体（圆角厚板：宽 10.9cm、厚 4.0cm、长 8.9cm；与加粗后指根/间距匹配）
+            float d = SdRoundBox(p, new Vector3(0.0005f, 0.0005f, 0.0320f), new Vector3(0.0545f, 0.0200f, 0.0445f), 0.0135f);
             // 大鱼际（拇指侧掌丘，给虎口/拇指根过渡；略收小避免掌心轮廓呈"心形"）
-            d = SmMin(d, SdEllipsoid(p, new Vector3(-0.0290f, -0.0040f, 0.0185f), new Vector3(0.0205f, 0.0152f, 0.0240f)), 0.016f);
+            d = SmMin(d, SdEllipsoid(p, new Vector3(-0.0310f, -0.0040f, 0.0185f), new Vector3(0.0215f, 0.0156f, 0.0245f)), 0.016f);
             // 小鱼际（小指侧掌丘）
-            d = SmMin(d, SdEllipsoid(p, new Vector3(0.0320f, -0.0035f, 0.0230f), new Vector3(0.0180f, 0.0140f, 0.0230f)), 0.016f);
+            d = SmMin(d, SdEllipsoid(p, new Vector3(0.0345f, -0.0035f, 0.0230f), new Vector3(0.0188f, 0.0144f, 0.0235f)), 0.016f);
             // 掌根
-            d = SmMin(d, SdEllipsoid(p, new Vector3(0.0f, 0.0005f, -0.0010f), new Vector3(0.0368f, 0.0200f, 0.0235f)), 0.018f);
+            d = SmMin(d, SdEllipsoid(p, new Vector3(0.0f, 0.0005f, -0.0010f), new Vector3(0.0382f, 0.0204f, 0.0240f)), 0.018f);
             // 手腕（穿入袖口；收窄）
             d = SmMin(d, SdCapsule(p, new Vector3(0.0f, 0.0f, -0.006f), new Vector3(0.0f, 0.0f, -0.030f), 0.0300f, 0.0280f), 0.016f);
             // 手背四条浅掌骨/肌腱起伏（让手背从腕到指根有自然的扇形筋骨感）
-            float[] tendonX = { -0.0270f, -0.0132f, 0.0012f, 0.0152f };
-            float[] tendonEndX = { -0.0360f, -0.0126f, 0.0136f, 0.0362f };
+            float[] tendonX = { -0.0290f, -0.0142f, 0.0012f, 0.0165f };
+            float[] tendonEndX = { -0.0390f, -0.0136f, 0.0148f, 0.0395f };
             for (int i = 0; i < 4; i++)
                 d = SmMin(d, SdCapsule(p, new Vector3(tendonX[i] * 0.72f, 0.0128f, 0.0135f), new Vector3(tendonEndX[i], 0.0134f, 0.0510f), 0.0058f, 0.0064f), 0.011f);
             // 手背掌指关节小丘（4 个，让手背有起伏而非一块板；对齐新指根）
-            d = SmMin(d, SdEllipsoid(p, new Vector3(-0.0385f, 0.0110f, 0.0590f), new Vector3(0.0112f, 0.0084f, 0.0110f)), 0.011f);
-            d = SmMin(d, SdEllipsoid(p, new Vector3(-0.0128f, 0.0128f, 0.0630f), new Vector3(0.0114f, 0.0084f, 0.0114f)), 0.011f);
-            d = SmMin(d, SdEllipsoid(p, new Vector3(0.0140f, 0.0118f, 0.0610f), new Vector3(0.0112f, 0.0082f, 0.0110f)), 0.011f);
-            d = SmMin(d, SdEllipsoid(p, new Vector3(0.0380f, 0.0082f, 0.0550f), new Vector3(0.0104f, 0.0078f, 0.0102f)), 0.011f);
+            d = SmMin(d, SdEllipsoid(p, new Vector3(-0.0415f, 0.0110f, 0.0590f), new Vector3(0.0120f, 0.0086f, 0.0110f)), 0.011f);
+            d = SmMin(d, SdEllipsoid(p, new Vector3(-0.0138f, 0.0128f, 0.0630f), new Vector3(0.0122f, 0.0086f, 0.0114f)), 0.011f);
+            d = SmMin(d, SdEllipsoid(p, new Vector3(0.0150f, 0.0118f, 0.0610f), new Vector3(0.0120f, 0.0084f, 0.0110f)), 0.011f);
+            d = SmMin(d, SdEllipsoid(p, new Vector3(0.0408f, 0.0082f, 0.0550f), new Vector3(0.0110f, 0.0080f, 0.0102f)), 0.011f);
             return d;
         }
 
@@ -330,7 +330,7 @@ namespace CatchDoll.World
         {
             float d = PalmSdf(p);
             // 指根并集 k 0.011→0.0075：让 4 指之间保留指缝/轮廓（不再并成一片手套棱），同时通过掌体/掌指关节过渡保持柔和
-            for (int i = 0; i < _fingers.Length; i++) d = SmMin(d, FingerSdf(p, _fingers[i]), 0.0075f);
+            for (int i = 0; i < _fingers.Length; i++) d = SmMin(d, FingerSdf(p, _fingers[i]), 0.0072f);
             d = SmMin(d, ThumbSdf(p), 0.0100f);
             return d;
         }
@@ -507,13 +507,22 @@ namespace CatchDoll.World
 
         private static void BuildPalmLines(PartBuffer lines)
         {
-            // 柔和的掌纹：三条主线铺在掌心表面（样条平滑 + 略嵌入表面，只露出很浅的暖色线）
-            float[][] heart = { new[] { -0.0335f, 0.0520f }, new[] { -0.0190f, 0.0495f }, new[] { -0.0030f, 0.0432f }, new[] { 0.0125f, 0.0386f }, new[] { 0.0295f, 0.0370f } };
-            float[][] head = { new[] { -0.0235f, 0.0418f }, new[] { -0.0100f, 0.0362f }, new[] { 0.0060f, 0.0300f }, new[] { 0.0210f, 0.0236f }, new[] { 0.0325f, 0.0204f } };
-            float[][] life = { new[] { -0.0345f, 0.0370f }, new[] { -0.0326f, 0.0270f }, new[] { -0.0268f, 0.0168f }, new[] { -0.0175f, 0.0095f }, new[] { -0.0060f, 0.0062f }, new[] { 0.0045f, 0.0068f } };
-            AddPalmCurve(lines, heart, 0.00092f);
-            AddPalmCurve(lines, head, 0.00084f);
-            AddPalmCurve(lines, life, 0.00088f);
+            // 柔和的掌纹：三条主线铺在掌心表面（更深嵌入 + 更细 → 读作浅凹/AO 而不是"深棕划痕"）
+            float[][] heart = { new[] { -0.0355f, 0.0525f }, new[] { -0.0200f, 0.0500f }, new[] { -0.0030f, 0.0436f }, new[] { 0.0135f, 0.0390f }, new[] { 0.0315f, 0.0374f } };
+            float[][] head = { new[] { -0.0245f, 0.0422f }, new[] { -0.0105f, 0.0366f }, new[] { 0.0060f, 0.0304f }, new[] { 0.0220f, 0.0240f }, new[] { 0.0345f, 0.0208f } };
+            float[][] life = { new[] { -0.0360f, 0.0374f }, new[] { -0.0340f, 0.0272f }, new[] { -0.0280f, 0.0168f }, new[] { -0.0185f, 0.0094f }, new[] { -0.0065f, 0.0062f }, new[] { 0.0045f, 0.0068f } };
+            AddPalmCurve(lines, heart, 0.00080f);
+            AddPalmCurve(lines, head, 0.00072f);
+            AddPalmCurve(lines, life, 0.00076f);
+            // 虎口/拇指根 AO 弧 + 指根下方浅 AO 弧：让掌/虎口有接触阴影层次
+            float[][] thumbWeb = { new[] { -0.0395f, 0.0440f }, new[] { -0.0420f, 0.0358f }, new[] { -0.0406f, 0.0280f }, new[] { -0.0352f, 0.0216f }, new[] { -0.0284f, 0.0182f } };
+            AddPalmCurve(lines, thumbWeb, 0.00078f);
+            for (int fi = 0; fi < _fingers.Length; fi++)
+            {
+                float bx = _fingers[fi].p0.x;
+                float[][] rootArc = { new[] { bx - 0.0110f, 0.0495f }, new[] { bx - 0.0042f, 0.0468f }, new[] { bx + 0.0042f, 0.0468f }, new[] { bx + 0.0110f, 0.0495f } };
+                AddPalmCurve(lines, rootArc, 0.00068f);
+            }
 
             // 指节浅纹（加深加粗，近拍能读出手指分节）：近指间、远指间各一道短弧（贴指节自身曲面，弯指也正确贴合）
             for (int fi = 0; fi < _fingers.Length; fi++)
@@ -549,8 +558,8 @@ namespace CatchDoll.World
                 float x = CatmullRom(xz[i0][0], xz[i1][0], xz[i2][0], xz[i3][0], t);
                 float z = CatmullRom(xz[i0][1], xz[i1][1], xz[i2][1], xz[i3][1], t);
                 Vector3 hit = PalmarPoint(x, z, out Vector3 n);
-                // 略嵌入掌心（只露出约 0.4mm 的柔和线条，而不是浮在表面的细棍）
-                pts.Add(hit - n * 0.00055f);
+                // 嵌入掌心 70% 半径（只露出 ~0.2–0.3mm 的柔和浅凹线/AO，不再像浮在表面的深棕细棍）
+                pts.Add(hit - n * (radius * 0.70f));
                 rxs.Add(radius);
                 upHint = -n;
             }
@@ -741,9 +750,10 @@ namespace CatchDoll.World
                 var rr = new List<float> { 0.0004f, 0.0285f, 0.0328f, 0.0398f, 0.0462f, 0.0502f, 0.0516f, 0.0510f, 0.0486f, 0.0432f, 0.0330f };
                 AddLoft(roll, armDir, e1, e2, rt, rr, 52);
             }
-            // ---- 接触阴影层次（AO 近似）：袖口起口处奶油唇边下的深粉折影环 + 袖口/衣袖交界深粉褶环 ----
-            AddTorus(fold, armDir * 0.0205f, armDir, e1, 0.0488f, 0.0024f, 56, 8);
-            AddTorus(fold, armDir * 0.0735f, armDir, e1, 0.0472f, 0.0024f, 56, 8);
+            // ---- 接触阴影层次（AO 近似，加强）：手套腕口/奶油唇边夹缝 + 奶油唇边下深粉折影 + 袖口/衣袖交界褶环 ----
+            AddTorus(fold, armDir * -0.0020f, armDir, e1, 0.0305f, 0.0036f, 48, 8);
+            AddTorus(fold, armDir * 0.0205f, armDir, e1, 0.0488f, 0.0031f, 56, 8);
+            AddTorus(fold, armDir * 0.0735f, armDir, e1, 0.0472f, 0.0029f, 56, 8);
 
             // ---- 草莓粉宽罗纹袖口：外翻圆唇 → 鼓起 → 向袖口末端收拢；18 道细罗纹（起伏更细更柔，不再齿状）----
             float[] ct = { 0.0080f, 0.0130f, 0.0190f, 0.0250f, 0.0340f, 0.0460f, 0.0570f, 0.0640f, 0.0690f, 0.0730f, 0.0770f };

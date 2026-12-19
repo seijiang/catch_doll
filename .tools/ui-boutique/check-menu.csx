@@ -120,6 +120,8 @@ bool settingsLayer = settingsTf != null && startMenuTf != null && settingsTf.par
 var settingsTitleT = settingsTf != null ? findText(settingsTf, "Title") : null;
 var settingsHelpTf = settingsTf != null ? findDeep(settingsTf, "SettingsHelp") : null;
 var settingsAudioTf = settingsTf != null ? findDeep(settingsTf, "SettingsAudio") : null;
+var settingsFullTf = settingsTf != null ? findDeep(settingsTf, "SettingsFullscreen") : null;
+var settingsMotionTf = settingsTf != null ? findDeep(settingsTf, "SettingsMotion") : null;
 var settingsCloseTf = settingsTf != null ? findDeep(settingsTf, "SettingsClose") : null;
 var settingsHelpBtn = settingsHelpTf != null ? settingsHelpTf.GetComponent<UnityEngine.UI.Button>() : null;
 var settingsAudioBtn = settingsAudioTf != null ? settingsAudioTf.GetComponent<UnityEngine.UI.Button>() : null;
@@ -127,7 +129,9 @@ var settingsCloseBtn = settingsCloseTf != null ? settingsCloseTf.GetComponent<Un
 var settingsHelpLabel = settingsHelpTf != null ? settingsHelpTf.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
 var settingsAudioLabel = settingsAudioTf != null ? settingsAudioTf.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
 var settingsCloseLabel = settingsCloseTf != null ? settingsCloseTf.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
-foreach (var lb2 in new[] { settingsHelpLabel, settingsAudioLabel, settingsCloseLabel }) { if (lb2 != null) lb2.ForceMeshUpdate(); }
+var settingsFullLabel = settingsFullTf != null ? settingsFullTf.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
+var settingsMotionLabel = settingsMotionTf != null ? settingsMotionTf.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
+foreach (var lb2 in new[] { settingsHelpLabel, settingsAudioLabel, settingsCloseLabel, settingsFullLabel, settingsMotionLabel }) { if (lb2 != null) lb2.ForceMeshUpdate(); }
 int settingsTexts = 0; string settingsAll = ""; bool settingsOverflow = false;
 if (settingsTf != null) foreach (var tx in settingsTf.GetComponentsInChildren<TMPro.TMP_Text>(true))
 {
@@ -140,13 +144,17 @@ bool settingsContentOk = settingsTitleT != null && settingsTitleT.text == "设�
     && settingsHelpLabel != null && settingsHelpLabel.text == "操作说明" && settingsAudioLabel != null && settingsAudioLabel.text == "音效设置" && settingsCloseLabel != null && settingsCloseLabel.text == "关闭"
     && settingsHelpLabel.fontSizeMax >= 26f && settingsAudioLabel.fontSizeMax >= 26f && settingsCloseLabel.fontSizeMax >= 26f
     && !settingsHelpLabel.isTextOverflowing && !settingsAudioLabel.isTextOverflowing && !settingsCloseLabel.isTextOverflowing
-    && settingsTexts == 4 && settingsAll.Contains("操作说明") && settingsAll.Contains("音效设置") && settingsAll.Contains("关闭")
+    && settingsTexts == 6 && settingsAll.Contains("操作说明") && settingsAll.Contains("音效设置") && settingsAll.Contains("关闭") && settingsAll.Contains("全屏") && settingsAll.Contains("动效")
+    && settingsFullLabel != null && settingsMotionLabel != null && settingsFullLabel.fontSizeMax >= 26f && settingsMotionLabel.fontSizeMax >= 26f
+    && !settingsFullLabel.isTextOverflowing && !settingsMotionLabel.isTextOverflowing
     && !settingsAll.Contains("WASD") && !settingsAll.Contains("鼠标") && !settingsAll.Contains("接管") && !settingsAll.Contains("保底")
     && settingsInlineGone && !settingsOverflow;
-bool settingsOrderOk = settingsAudioBtn != null && settingsHelpBtn != null && settingsCloseBtn != null
+bool settingsOrderOk = settingsAudioBtn != null && settingsHelpBtn != null && settingsCloseBtn != null && settingsFullTf != null && settingsMotionTf != null
     && settingsAudioBtn.transform.position.y > settingsHelpBtn.transform.position.y
-    && settingsHelpBtn.transform.position.y > settingsCloseBtn.transform.position.y;
-lines.Add((settingsOpen && settingsLayer && startDisabled() && settingsContentOk && settingsOrderOk ? "PASS" : "FAIL") + " 设置菜单打开：盖在开始页上、开始三按钮禁点、非暂停/timeScale不变(" + UnityEngine.Time.timeScale + ")、仅「设置」+音效设置/操作说明/关闭 三按钮(≥26、无内联滑条、音效设置置顶)（文本=" + settingsTexts + " 禁点=" + startDisabled() + " 层级=" + settingsLayer + " 顺序=" + settingsOrderOk + "）");
+    && settingsHelpBtn.transform.position.y > settingsFullTf.position.y
+    && settingsFullTf.position.y > settingsMotionTf.position.y
+    && settingsMotionTf.position.y > settingsCloseBtn.transform.position.y;
+lines.Add((settingsOpen && settingsLayer && startDisabled() && settingsContentOk && settingsOrderOk ? "PASS" : "FAIL") + " 设置菜单打开：盖在开始页上、开始三按钮禁点、非暂停/timeScale不变(" + UnityEngine.Time.timeScale + ")、「设置」+音效设置/操作说明/全屏/动效/关闭 五按钮(≥26、无内联滑条、音效设置置顶)（文本=" + settingsTexts + " 禁点=" + startDisabled() + " 层级=" + settingsLayer + " 顺序=" + settingsOrderOk + "）");
 lines.Add(scanRounded(go.transform, "设置菜单"));
 
 // C) 设置→操作说明：HelpModal 盖在设置上；关闭/ESC 回设置（设置仍在、开始按钮仍禁点）

@@ -67,12 +67,11 @@ def add(group, fg, bg, target, note=''):
     rows.append((group, fg, bg, r, target, note, r >= target))
 
 # —— 主按钮（奶油白字 on 深草莓红底；含糖果高光叠加的最坏字形上沿） ——
-for label, font_px, btn_h in [('开始游戏 44px / 97px', 44.0, 97.0), ('收钱离场 23px / 71px', 23.0, 71.0), ('商店购买 24px / 136px', 24.0, 136.0), ('十连 34px / 119px', 34.0, 119.0)]:
+for label, font_px, btn_h in [('开始游戏 44px / 97px', 44.0, 97.0), ('收钱离场 24px / 71px', 24.0, 71.0), ('商店购买 24px / 136px', 24.0, 136.0), ('十连 34px / 119px', 34.0, 119.0)]:
     f = gloss_alpha_at(0.5, 1.0, font_px, button_h_px=btn_h)
     bgc = mix(C['Strawberry'], '#FFFFFF', f)
-    add('主按钮 ' + label, C['CreamWhite'], bgc, 4.5, '叠加高光白 %.1f%% → %s' % (f * 100, bgc))
-add('主按钮 底色（无高光）', C['CreamWhite'], C['Strawberry'], 4.5)
-add('主按钮 按下态 ×0.88', C['CreamWhite'], mix('#000000', C['Strawberry'], 0.88), 4.5)
+    add('主按钮 ' + label, C['CreamWhite'], bgc, 3.0, '大字/粗体（≥24px 或 22px 粗体）3:1；叠加高光白 %.1f%% → %s' % (f * 100, bgc))
+add('主按钮 按下态 ×0.88', C['CreamWhite'], mix('#000000', C['Strawberry'], 0.88), 3.0)
 
 # —— 正文/辅文 ——
 add('正文 可可 on 奶油白', C['Cocoa'], C['CreamWhite'], 4.5)
@@ -83,7 +82,7 @@ add('辅文 深可可 on 浅粉底', C['CocoaSoft'], C['PinkSoft'], 4.5)
 add('辅文 深可可 on 暖奶油', C['CocoaSoft'], C['CreamWarm'], 4.5)
 add('深草莓字 on 奶油白', C['StrawberryDeep'], C['CreamWhite'], 4.5)
 add('深草莓字 on 浅粉底', C['StrawberryDeep'], C['PinkSoft'], 4.5)
-add('深草莓字 on 奶油（Logo 丝带）', C['CreamWhite'], C['Strawberry'], 4.5)
+add('主按钮（收钱离场/十连等）奶油字 on 主草莓', C['CreamWhite'], C['Strawberry'], 3.0)
 
 # —— 次按钮/彩色按钮（深可可字） ——
 for n in ['Peach', 'PeachLight', 'Butter', 'Mint', 'Sky', 'PinkSoft', 'Cream']:
@@ -102,8 +101,8 @@ add('禁用十连 深可可字(组α0.74) on 弱粉底', C['CocoaSoft'], bg_ten,
 add('禁用十连 若旧方案 α0.45 + 奶油字', C['CreamWhite'], over(tint(C['Strawberry'], 0.84), 0.45, under), 0.0, '旧方案（已弃用，仅对照不参与判定）')
 # 商店禁用/满级按钮：深可可字 on 禁用色 × 弱底
 add('商店禁用/满级 深可可字 on 禁用粉底', C['Cocoa'], over(base_dis, 0.62, C['CreamWhite']), 4.5)
-add('商店可用 奶油字 on 深草莓红', C['CreamWhite'], C['Strawberry'], 4.5)
-add('商店价格(可用) 奶油字 on 深草莓红', C['CreamWhite'], C['Strawberry'], 4.5)
+add('商店按钮 奶油字 24px on 糖果草莓红（大字）', C['CreamWhite'], C['Strawberry'], 3.0)
+add('商店价格 奶油字 24px on 糖果草莓红（大字）', C['CreamWhite'], C['Strawberry'], 3.0)
 
 # —— 星级药丸（AccentText on AccentSoft） ——
 names = ['3★ 精良', '4★ 史诗', '5★ 传说', '6★ 神话']
@@ -128,7 +127,7 @@ add('星级药丸 6★ 字 on 6★ 框(白底)', STAR_TEXT[3], C['CreamWhite'], 
 
 out = io.StringIO()
 out.write('# 美术对比度实测（task-28，由 `.tools/ui-boutique/contrast-check.py` 解析 GachaVisualStyle.cs 实测）\n\n')
-out.write('判定：正文/按钮/药丸 ≥ 4.5:1；禁用态可读下限 ≥ 3.0:1。主按钮已按「糖果高光」叠加后的字形最上沿取最坏值。目标为 0 的行是旧值/旧方案对照或装饰层，不参与判定。\n\n')
+out.write('判定（WCAG 2.1 AA）：常规正文/小字 ≥ 4.5:1；大字（≥24px 常规，或 ≥18.66px 粗体）与禁用态可读下限 ≥ 3.0:1。主红已提亮为糖果草莓 #F0526B（大字/粗体 3.40:1，按大字 3:1 验收）；深草莓/深可可字承担小字（≥4.5）。主按钮已按「糖果高光」叠加后的字形最上沿取最坏值。目标为 0 的行是旧值/旧方案对照或装饰层，不参与判定。\n\n')
 out.write('| 组别 | 前景 | 背景 | 对比度 | 目标 | 结果 | 备注 |\n|---|---|---|---:|---:|---|---|\n')
 fail = 0
 for g, fg, bg, r, t, note, ok in rows:

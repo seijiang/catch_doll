@@ -137,20 +137,21 @@ namespace CatchDoll.UI
             float colY = burstY - colH * 0.5f + 40f;
 
             // 1) 局部径向压暗（中心 26–36%，Disc 柔边，向四周淡出）：浅粉底上把光柱/星芒/星徽衬出来。
-            var dim = Make("BeamDim", GachaVisualStyle.Disc, GachaVisualStyle.A(GalleryUI.Cocoa, six ? 0.36f : (five ? 0.32f : 0.27f)), Vector2.zero);
+            // 暖玫瑰可可局部压暗（6★ 0.28 / 5★ 0.25 / 其余 0.20）：保持“聚光”但不发黑，浅粉底仍透亮。
+            var dim = Make("BeamDim", GachaVisualStyle.Disc, GachaVisualStyle.A(GachaVisualStyle.MaskWarm, six ? 0.34f : (five ? 0.31f : 0.26f)), Vector2.zero);
             if (dim != null)
             {
-                dim.kind = 10; dim.life = 0.92f * k; dim.gravity = 0.56f;
+                dim.kind = 10; dim.life = 0.94f * k; dim.gravity = 0.62f; // 0.10s 压入 + 保持，比粒子早一点“垫底”
                 float side = Mathf.Max(_layer.rect.width > 1f ? _layer.rect.width : 1920f, _layer.rect.height > 1f ? _layer.rect.height : 1080f) * 1.85f;
                 dim.image.rectTransform.sizeDelta = new Vector2(side, side);
                 dim.image.transform.SetAsFirstSibling();
             }
 
             // 2) 竖向 4 层光柱（外晕 860→940 / 主束 420→470 / 亮芯 150→175 / 细芯 54→64，高 990）：高 alpha 才压得住浅底。
-            SpawnBeamLayer("BeamWide", GachaVisualStyle.A(main, 0.64f), 860f, 940f, colH, 0.86f * k, colY);
-            SpawnBeamLayer("BeamMid", GachaVisualStyle.A(band, 0.88f), 420f, 470f, colH, 0.84f * k, colY);
-            SpawnBeamLayer("BeamCore", GachaVisualStyle.A(GalleryUI.CreamWhite, 0.97f), 150f, 175f, colH, 0.80f * k, colY);
-            SpawnBeamLayer("BeamCore2", new Color(1f, 1f, 1f, 1f), 54f, 64f, colH, 0.76f * k, colY);
+            SpawnBeamLayer("BeamWide", GachaVisualStyle.A(main, 0.74f), 900f, 1000f, colH, 0.86f * k, colY);
+            SpawnBeamLayer("BeamMid", GachaVisualStyle.A(band, 0.97f), 460f, 520f, colH, 0.84f * k, colY);
+            SpawnBeamLayer("BeamCore", new Color(1f, 1f, 1f, 1f), 176f, 206f, colH, 0.80f * k, colY);
+            SpawnBeamLayer("BeamCore2", new Color(1f, 1f, 1f, 1f), 64f, 78f, colH, 0.76f * k, colY);
 
             // 3) 2 道旋转光带（斜向大光带，方向相反，边转边扩散淡出）。
             SpawnBand(new Vector2(0f, burstY), GachaVisualStyle.A(band, 0.78f), 210f, 1120f, 16f, 34f, 0.82f * k);
@@ -159,10 +160,10 @@ namespace CatchDoll.UI
             // 4) 放射星芒（大而亮）/ 星徽 / 中心柔光 / 地面光斑 / 礼盒碎片 / 光环（缩小为辅助）。
             SpawnRay(new Vector2(0f, burstY), Color.Lerp(main, GachaVisualStyle.CreamWhite, 0.18f), 0.86f, 240f, 1020f + power * 180f, 0.84f * k, 46f);
             if (six) SpawnRay(new Vector2(0f, burstY), gold, 0.72f, 180f, 900f, 0.80f * k, -38f);
-            SpawnEmblem(new Vector2(0f, burstY + 10f), Color.Lerp(gold, accent, six ? 0.25f : 0.15f), 0.97f, 130f, 390f + power * 80f, 0.74f * k);
+            SpawnEmblem(new Vector2(0f, burstY + 10f), Color.Lerp(gold, accent, six ? 0.25f : 0.15f), 0.97f, 150f, 470f + power * 90f, 0.74f * k);
             SpawnGlow(new Vector2(0f, burstY - 16f), main, 0.60f, 320f, 940f + power * 160f, 0.82f * k);
             SpawnGlow(new Vector2(0f, -350f), Color.Lerp(band, gold, 0.35f), 0.66f, 190f, 1220f + power * 120f, 0.84f * k);
-            SpawnGift(new Vector2(0f, burstY - 4f), rarity, six ? 1.18f : 1f, 0.68f * k);
+            SpawnGift(new Vector2(0f, burstY - 4f), rarity, six ? 1.42f : 1.22f, 0.68f * k);
             SpawnRing(new Vector2(0f, burstY), band, 0.55f, 70f, 560f + power * 120f, 0.10f, 0.62f * k);
             SpawnRing(new Vector2(0f, burstY), GachaVisualStyle.Butter, 0.42f, 50f, 440f + power * 100f, 0.26f, 0.64f * k);
             if (six)
@@ -463,13 +464,16 @@ namespace CatchDoll.UI
 
         private void StartShake(float time, float strength)
         {
+            if (CandyMotion.Reduced) return; // 动效减弱：不震屏
             // 以「时长×强度」取更强者（重叠触发时不让弱震盖掉强震），并重置震幅。
             if (time * strength >= _shakeTime * _shakeStrength) { _shakeTime = time; _shakeTotal = time; _shakeStrength = strength; }
         }
 
         private Bit Make(string name, Sprite sprite, Color color, Vector2 origin)
         {
-            if (_bits.Count >= MaxBits || _layer == null) return null;
+            if (_layer == null) return null;
+            // 动效减弱：活动图元上限从 320 降到 72（仍保留星芒/金币/光柱主形，减少密铺粒子）。
+            if (_bits.Count >= (CandyMotion.Reduced ? 72 : MaxBits)) return null;
             Image image = null;
             while (_pool.Count > 0 && image == null) { var cand = _pool.Pop(); if (cand != null) image = cand; }
             if (image == null)

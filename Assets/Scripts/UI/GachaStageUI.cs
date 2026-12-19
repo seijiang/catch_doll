@@ -404,6 +404,7 @@ namespace CatchDoll.UI
         }
         private void PlayRareFlash(RarityTier rarity)
         {
+            if (CandyMotion.Reduced) return; // 动效减弱：不闪屏（保留 RareFocus/粒子缩减）
             if (flashOverlay == null || !isActiveAndEnabled) return;
             if (_flashRoutine != null) StopCoroutine(_flashRoutine);
             _flashRoutine = StartCoroutine(RareFlash(rarity));
@@ -621,7 +622,7 @@ namespace CatchDoll.UI
             _rareFocusHold = result.rarity == RarityTier.Mythic6 ? 1.36f : 1.06f;
             rareFocusRoot.SetActive(true);
             if (rareFocusCrown != null) rareFocusCrown.SetActive(result.rarity == RarityTier.Mythic6);
-            if (rareFocusDim != null) rareFocusDim.color = GachaVisualStyle.A(GalleryUI.Cocoa, 0f);
+            if (rareFocusDim != null) rareFocusDim.color = GachaVisualStyle.A(GachaVisualStyle.MaskWarm, 0f);
             if (rareFocusGlow != null) rareFocusGlow.color = GachaVisualStyle.A(Color.Lerp(accent, GachaVisualStyle.Butter, 0.35f), 0.55f);
             if (rareFocusRays != null) { rareFocusRays.color = GachaVisualStyle.A(Color.Lerp(accent, GachaVisualStyle.CreamWhite, 0.25f), 0.58f); rareFocusRays.rectTransform.localRotation = Quaternion.identity; }
             if (rareFocusFrame != null) rareFocusFrame.color = accent;
@@ -655,7 +656,7 @@ namespace CatchDoll.UI
                 rareFocusCardRt.localScale = Vector3.one * (Mathf.Lerp(0.84f, 1f, ease) * settle * breathe);
                 rareFocusCardRt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 2.0f) * 1.2f * Mathf.Clamp01((t - pause - 0.3f) / 0.3f));
             }
-            if (rareFocusDim != null) rareFocusDim.color = GachaVisualStyle.A(GalleryUI.Cocoa, 0.50f * fade);
+            if (rareFocusDim != null) rareFocusDim.color = GachaVisualStyle.A(GachaVisualStyle.MaskWarm, 0.34f * fade);
             if (rareFocusRays != null)
             {
                 rareFocusRays.rectTransform.localRotation = Quaternion.Euler(0f, 0f, t * 24f);
@@ -672,7 +673,7 @@ namespace CatchDoll.UI
             _rareFocusActive = false; _rareFocusAge = 0f;
             if (rareFocusRoot != null && rareFocusRoot.activeSelf) rareFocusRoot.SetActive(false);
             if (rareFocusCardRt != null) { rareFocusCardRt.localScale = Vector3.one; rareFocusCardRt.localRotation = Quaternion.identity; }
-            if (rareFocusDim != null) rareFocusDim.color = GachaVisualStyle.A(GalleryUI.Cocoa, 0f);
+            if (rareFocusDim != null) rareFocusDim.color = GachaVisualStyle.A(GachaVisualStyle.MaskWarm, 0f);
         }
         /// <summary>回收/清空卡阵：HoloCardItem 回收到隐藏卡池（不销毁、不重建），非卡节点才销毁。</summary>
         private void ClearCards()

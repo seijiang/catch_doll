@@ -356,7 +356,7 @@ namespace CatchDoll.Editor
             p.clawPink = Lit("Cream_ClawPink", "#FF8FA0", 0.05f, 0.50f);
             // 第一人称手部（奶油草莓风·第二版）：暖奶白软手套（低高光、柔雾感）+ 掌纹/指尖同色缝线 + 暖粉绣章缝线 + 袖口折影
             p.glove = Lit("Cream_Glove", "#FFEDE1", 0f, 0.30f);
-            p.gloveShade = Lit("Cream_GloveShade", "#EDC7B2", 0f, 0.24f);
+            p.gloveShade = Lit("Cream_GloveShade", "#F3D4C1", 0f, 0.20f);   // 掌纹/指节纹/指尖缝线：更浅更柔（浅凹/AO 感，不像深棕划痕）
             p.stitch = Lit("Cream_Stitch", "#E2A094", 0f, 0.22f);
             p.ribShade = Lit("Cream_RibShade", "#E07586", 0f, 0.26f);   // 袖口折影/接触阴影层次（AO 近似）
             p.bow = Lit("Cream_BowPink", "#FF96A4", 0f, 0.26f);          // 蝴蝶结：哑光草莓粉缎带（不再亮塑料）
@@ -988,15 +988,28 @@ namespace CatchDoll.Editor
             Primitive(parent, "陈列柜展台" + tag, PrimitiveType.Cylinder, new Vector3(vx, 1.16f, vz), new Vector3(0.95f, 0.09f, 0.95f), p.white, false);
 
             // 展示娃：直接用场景娃娃网格 + 顶点绒面材质，站姿面向门厅中央。
+            // 按 mesh.bounds 自动适配（修复旧版 depth 1.21m > 柜内宽 1.02m、底部低于展台导致的穿出玻璃/背板）：
+            // 绕 Y ±90° 后世界 X 深度 = mesh.size.z、Z 宽度 = mesh.size.x；缩放到 AABB 宽(X)≤0.82m（rubric v2：完全落在 [vx-0.41,vx+0.41]、
+            // 距玻璃/背板各留 ≥5cm/≥3cm）、高≤2.30m、Z 长≤2.70m；柜内居中（AABB 中心 x=vx、z=vz），底 = 展台顶(1.25)+0.01；
+            // 整体必在玻璃罩内：x∈[vx-0.41,vx+0.41]、y∈[1.26,3.56]、z∈[vz-1.35,vz+1.35]。
             var fabric = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/PlushFabric.mat");
             if (fabric != null)
             {
+                Mesh dollMesh = PlushMeshFactory.Get(theme, tier);
                 var doll = new GameObject("展示珍品_" + tag);
                 doll.transform.SetParent(parent, false);
-                doll.transform.localPosition = new Vector3(vx - sign * 0.02f, 2.08f, vz);
-                doll.transform.localRotation = Quaternion.Euler(0f, sign * 90f, 0f);
-                doll.transform.localScale = Vector3.one * 1.15f;
-                doll.AddComponent<MeshFilter>().sharedMesh = PlushMeshFactory.Get(theme, tier);
+                Bounds b = dollMesh != null ? dollMesh.bounds : new Bounds(Vector3.zero, new Vector3(0.8f, 1.8f, 1.05f));
+                Vector3 size = b.size;
+                if (size.x < 0.05f || size.y < 0.05f || size.z < 0.05f) size = new Vector3(0.8f, 1.8f, 1.05f);
+                float fitScale = Mathf.Min(0.82f / size.z, Mathf.Min(2.30f / size.y, 2.70f / size.x));
+                fitScale = Mathf.Clamp(fitScale, 0.05f, 1.5f);
+                Quaternion rot = Quaternion.Euler(0f, sign * 90f, 0f);
+                doll.transform.localRotation = rot;
+                doll.transform.localScale = Vector3.one * fitScale;
+                Vector3 rotatedCenter = rot * (b.center * fitScale);        // mesh.bounds 中心经旋转+缩放后的世界偏移
+                Vector3 targetCenter = new Vector3(vx, 1.26f + size.y * fitScale * 0.5f, vz);   // x=vx 居中；底=展台顶 1.25+0.01
+                doll.transform.localPosition = targetCenter - rotatedCenter;
+                doll.AddComponent<MeshFilter>().sharedMesh = dollMesh;
                 var r = doll.AddComponent<MeshRenderer>();
                 r.sharedMaterial = fabric;
                 r.shadowCastingMode = ShadowCastingMode.On;

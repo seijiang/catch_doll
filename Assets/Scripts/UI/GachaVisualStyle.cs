@@ -10,26 +10,27 @@ namespace CatchDoll.UI
     public static class GachaVisualStyle
     {
         // ===== 奶油草莓色板（与 docs 及 scene-avatar 对齐的定稿 hex）=====
-        public static readonly Color Cream = H("#FFF7EE");         // 奶油白（主底/面板）
-        public static readonly Color CreamWarm = H("#FFEFE2");     // 暖奶油
-        public static readonly Color CreamWhite = H("#FFFCF8");    // 卡片白
-        public static readonly Color PinkSoft = H("#FFE9E6");      // 浅粉底
-        public static readonly Color PinkMid = H("#FFD7D4");       // 浅粉中（描边/轨道）
-        public static readonly Color Line = H("#F2DAD4");          // 浅粉线
-        public static readonly Color Strawberry = H("#BE3248");    // 深草莓红（主按钮/强调；与奶油白字对比 5.49:1，叠加高光后仍 ≥4.5）
-        public static readonly Color StrawberryDeep = H("#9E2539");// 深草莓（文字/警示；奶油白 6.6:1 / 浅粉 5.0:1）
-        public static readonly Color StrawberryLight = H("#FF8FA0");// 浅草莓（光晕/高光）
-        public static readonly Color StrawberryPale = H("#FFD3D8"); // 浅草莓柔光（背景块）
-        public static readonly Color Peach = H("#FFB48A");         // 蜜桃
-        public static readonly Color PeachLight = H("#FFD3BB");    // 浅蜜桃
-        public static readonly Color PeachDeep = H("#D9775A");     // 蜜桃深字
-        public static readonly Color Butter = H("#FFE08A");        // 奶黄
-        public static readonly Color Mint = H("#86DCC8");          // 薄荷
-        public static readonly Color Sky = H("#9AD8F5");           // 天蓝
+        public static readonly Color Cream = H("#FFFBF6");         // 奶油白（主底/面板）
+        public static readonly Color CreamWarm = H("#FFF4EA");     // 暖奶油
+        public static readonly Color CreamWhite = H("#FFFEFB");    // 卡片白
+        public static readonly Color PinkSoft = H("#FFEFF0");      // 浅粉底
+        public static readonly Color PinkMid = H("#FFDEE2");       // 浅粉中（描边/轨道）
+        public static readonly Color Line = H("#F9E4E2");          // 浅粉线
+        public static readonly Color Strawberry = H("#F0526B");    // 糖果草莓红（主按钮/强调；奶油白大字/粗体 3.40:1，按 WCAG 大字 3:1 验收；小字用深草莓/深可可）
+        public static readonly Color StrawberryDeep = H("#C43A55");// 深草莓（小字/强调文字；新奶油白 5.10:1 / 新浅粉 4.62:1）
+        public static readonly Color StrawberryLight = H("#FF93A6");// 浅草莓（光晕/高光）
+        public static readonly Color StrawberryPale = H("#FFE2E8"); // 浅草莓柔光（背景块）
+        public static readonly Color Peach = H("#FFBE9A");         // 蜜桃
+        public static readonly Color PeachLight = H("#FFDCC6");    // 浅蜜桃
+        public static readonly Color PeachDeep = H("#DD8A66");     // 蜜桃深字
+        public static readonly Color Butter = H("#FFE89A");        // 奶黄
+        public static readonly Color Mint = H("#9BE8D6");          // 薄荷
+        public static readonly Color Sky = H("#A9E0FA");           // 天蓝
         public static readonly Color Cocoa = H("#4B3630");         // 可可深字
-        public static readonly Color CocoaSoft = H("#6F5750");     // 可可次要字（奶油白 6.51:1 / 浅粉 5.72:1）
-        public static readonly Color CocoaWindow = H("#6B4A58");   // 图窗（衬托图稿）
-        public static readonly Color CocoaWindowDeep = H("#5B3D4A");
+        public static readonly Color CocoaSoft = H("#7A5F56");     // 暖可可次要字（新奶油白 5.79:1 / 新浅粉 5.24:1）
+        public static readonly Color MaskWarm = H("#7A4E5A");    // 暖玫瑰可可遮罩（替代发黑的纯可可遮罩；背景仍可辨）
+        public static readonly Color CocoaWindow = H("#7A5666");   // 图窗（衬托图稿）
+        public static readonly Color CocoaWindowDeep = H("#6A4757");
 
         // ===== 旧字段保留给既有调用方（GameBootstrap 等），含义映射到新色板 =====
         public static readonly Color EmeraldBlack = Cocoa;
@@ -61,7 +62,7 @@ namespace CatchDoll.UI
         // 星级色：3★ 薄荷 / 4★ 葡萄紫 / 5★ 奶黄金 / 6★ 草莓红。
         private static readonly Color[] StarColors =
         {
-            H("#6CC5B4"), H("#9B8CE0"), H("#F2B33D"), H("#E0455B")
+            H("#74D6C4"), H("#AA9CEC"), H("#F6BE4F"), H("#F0526B")
         };
         private static readonly Color[] StarTextColors =
         {
@@ -69,7 +70,7 @@ namespace CatchDoll.UI
         };
         private static readonly Color[] StarSoftColors =
         {
-            H("#DDF5F0"), H("#ECE7FB"), H("#FFF0CF"), H("#FFE0E4")
+            H("#E2FAF5"), H("#F1EDFF"), H("#FFF5DD"), H("#FFE7EC")
         };
 
         public static Sprite RoundedPanel { get { if (_roundedPanel == null) _roundedPanel = CreateShape(0); return _roundedPanel; } }
@@ -286,7 +287,7 @@ namespace CatchDoll.UI
                 if (sealedBack)
                 {
                     // 草莓粉卡背：浅草莓 → 草莓红渐变，顶部奶油柔光，四角奶油圆点与细星屑。
-                    Color top = H("#FFA9B7"), mid = H("#F86C7E"), bottom = H("#E95268");
+                    Color top = H("#FFB8C4"), mid = H("#FF8093"), bottom = H("#F25C74");
                     c = t < 0.45f ? Color.Lerp(top, mid, Mathf.SmoothStep(0f, 1f, t / 0.45f))
                                   : Color.Lerp(mid, bottom, Mathf.SmoothStep(0f, 1f, (t - 0.45f) / 0.55f));
                     float halo = Mathf.Exp(-((u - 0.5f) * (u - 0.5f) * 7f + (t - 0.34f) * (t - 0.34f) * 9f));
@@ -303,12 +304,12 @@ namespace CatchDoll.UI
                     }
                     c = Color.Lerp(c, CreamWhite, dot * 0.55f);
                     // 底部略压深，保证星星/文字对比。
-                    c = Color.Lerp(c, H("#D84159"), Mathf.SmoothStep(0.70f, 1f, t) * 0.35f);
+                    c = Color.Lerp(c, H("#E2526A"), Mathf.SmoothStep(0.70f, 1f, t) * 0.35f);
                 }
                 else
                 {
                     // 奶油白卡纸：奶油白 → 暖奶油，顶部星色轻染与细纸纹。
-                    Color top = H("#FFFDF9"), mid = H("#FFF8F0"), bottom = H("#FFF0E4");
+                    Color top = H("#FFFEFC"), mid = H("#FFFBF5"), bottom = H("#FFF2E9");
                     c = t < 0.45f ? Color.Lerp(top, mid, Mathf.SmoothStep(0f, 1f, t / 0.45f))
                                   : Color.Lerp(mid, bottom, Mathf.SmoothStep(0f, 1f, (t - 0.45f) / 0.55f));
                     c = Color.Lerp(c, accent, (1f - Mathf.Clamp01(t * 2.2f)) * 0.10f);
@@ -316,7 +317,7 @@ namespace CatchDoll.UI
                     float shade = 1f + grain * 0.025f;
                     c = new Color(c.r * shade, c.g * shade, c.b * shade, 1f);
                     float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(t, 1f - t));
-                    c = Color.Lerp(c, H("#FFE7DC"), Mathf.SmoothStep(0.09f, 0f, edge) * 0.35f);
+                    c = Color.Lerp(c, H("#FFE9DF"), Mathf.SmoothStep(0.09f, 0f, edge) * 0.30f);
                 }
                 float dx = x + 0.5f - w * 0.5f, dy = y + 0.5f - h * 0.5f;
                 float qx = Mathf.Abs(dx) - (w * 0.5f - radius);

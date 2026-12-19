@@ -45,7 +45,7 @@ namespace CatchDoll.World
         public Vector3 rightPressRotation = new Vector3(8f, -8f, 5f);
         [Tooltip("落点屏幕对齐的微调（相机局部，米；x 右 / y 上 / z 前）：把手的可见中心对准球心/按钮顶中心（±20px 内）。")]
         public Vector3 joystickGripOffset = new Vector3(0.014f, 0.002f, 0f);
-        public Vector3 buttonPressOffset = new Vector3(0.000f, 0.004f, 0f);
+        public Vector3 buttonPressOffset = new Vector3(0.007f, 0.004f, 0f);
         [Tooltip("按键时按钮下沉量（米）：0.003–0.004；离开操控台/接管后恢复。")]
         public float buttonPressSink = 0.004f;
 
@@ -56,10 +56,12 @@ namespace CatchDoll.World
         public Transform[] rightPoseGroups;
         [Tooltip("指姿切换过渡时长（秒）：手臂位置/朝向先平滑，指姿在过渡中点切换并带轻微收放。")]
         public float poseSwitchDuration = 0.12f;
-        [Tooltip("待机时指姿组纵向微缩放幅度（手指慢伸/收，模拟慢张合；与横向/腕摆叠加；两帧间隔 0.3s 可读）。")]
-        public float idleFingerStretch = 0.060f;
+        [Tooltip("待机时指姿组纵向微缩放幅度（手指慢伸/收，模拟慢张合；与横向/腕摆/前臂轻摆叠加；两帧间隔 0.3s 可读）。")]
+        public float idleFingerStretch = 0.072f;
         [Tooltip("待机时指姿组横向微缩放幅度（手指轻微张开/并拢）。")]
-        public float idleFingerSpread = 0.040f;
+        public float idleFingerSpread = 0.050f;
+        [Tooltip("待机时前臂/手整体轻摆幅度（米；随手部上下浮动）。")]
+        public float idleForearmBob = 0.007f;
 
         [Header("视角")]
         public float lookSensitivity = 2.1f;
@@ -362,7 +364,10 @@ namespace CatchDoll.World
                     Quaternion restRot = Quaternion.Euler(
                         Mathf.Sin(t * 1.35f + 0.95f) * armIdleTilt * idleW, 0f,
                         Mathf.Sin(t * 0.92f + 1.85f) * 1.6f * idleW);
-                    leftArm.localPosition = Vector3.Lerp(_leftArmBaseLocal + leftArmRestOffset * rest, leftAligned, align);
+                    // 待机前臂/手轻摆（上下浮动 + 轻微内外摆）：与指张合叠加，两帧间隔 0.3s 更可见（落手对齐时收敛为 0）
+                    Vector3 restPos = _leftArmBaseLocal + leftArmRestOffset * rest
+                        + new Vector3(Mathf.Sin(t * 1.35f + 1.25f) * idleForearmBob * 0.45f, Mathf.Sin(t * 1.35f + 0.95f) * idleForearmBob, 0f) * rest;
+                    leftArm.localPosition = Vector3.Lerp(restPos, leftAligned, align);
                     leftArm.localRotation = Quaternion.Slerp(restRot, leftGripRot, align);
                     leftArm.localScale = new Vector3(armScale, armScale, armScale);
                 }
@@ -371,7 +376,9 @@ namespace CatchDoll.World
                     Quaternion restRot = Quaternion.Euler(
                         Mathf.Sin(t * 1.35f + 0.35f) * armIdleTilt * idleW, 0f,
                         Mathf.Sin(t * 0.92f + 1.10f) * 1.6f * idleW);
-                    rightArm.localPosition = Vector3.Lerp(_rightArmBaseLocal + rightArmRestOffset * rest, rightAligned, align);
+                    Vector3 restPos = _rightArmBaseLocal + rightArmRestOffset * rest
+                        + new Vector3(Mathf.Sin(t * 1.35f + 0.65f) * idleForearmBob * 0.45f, Mathf.Sin(t * 1.35f + 0.35f) * idleForearmBob, 0f) * rest;
+                    rightArm.localPosition = Vector3.Lerp(restPos, rightAligned, align);
                     rightArm.localRotation = Quaternion.Slerp(restRot, rightPressRot, align);
                     rightArm.localScale = new Vector3(armScale, armScale, armScale);
                 }

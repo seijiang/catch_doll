@@ -3,6 +3,19 @@ using UnityEngine.UI;
 
 namespace CatchDoll.UI
 {
+    /// <summary>全局关闭/切换柔光淡出钩子（由 HUD 注册；详情等非 HUD 持有的弹层关闭时也可触发；不改 active 同步语义）。</summary>
+    public static class CandyScreenFx
+    {
+        public static System.Action OnPulse;
+        public static void Pulse() { try { OnPulse?.Invoke(); } catch { } }
+    }
+
+    /// <summary>全局动效偏好（设置面板「动效：开/关」；关闭后大幅减少粒子/闪光/常驻呼吸，保留可读性；纯运行时状态，不写存档键）。</summary>
+    public static class CandyMotion
+    {
+        public static bool Reduced;
+    }
+
     /// <summary>
     /// 弹层/菜单淡入（只改 CanvasGroup.alpha，不改 RectTransform/文本/层级，保证几何与文本断言稳定；关闭仍即时隐藏）。
     /// 挂在弹层根节点；SetActive(true) 时从 0 淡入到 1（约 0.16s，真实时间）。
@@ -24,8 +37,8 @@ namespace CatchDoll.UI
         {
             if (_group == null) _group = GetComponent<CanvasGroup>();
             if (_group == null) _group = gameObject.AddComponent<CanvasGroup>();
-            _t = 0f;
-            _group.alpha = fromAlpha;
+            _t = CandyMotion.Reduced ? 1f : 0f;
+            _group.alpha = CandyMotion.Reduced ? 1f : fromAlpha;
         }
 
         private void OnDisable()
@@ -36,6 +49,7 @@ namespace CatchDoll.UI
         private void Update()
         {
             if (_group == null) return;
+            if (CandyMotion.Reduced) { _t = 1f; if (_group.alpha != 1f) _group.alpha = 1f; return; }
             if (_t >= 1f) { if (_group.alpha != 1f) _group.alpha = 1f; return; }
             _t = Mathf.Min(1f, _t + Mathf.Min(Time.unscaledDeltaTime, 0.05f) / Mathf.Max(0.01f, duration));
             float e = 1f - Mathf.Pow(1f - _t, 2f);
@@ -56,8 +70,12 @@ namespace CatchDoll.UI
         public bool backOut = true;
         public bool useAlpha = false;
         public float fromAlpha = 0f;
+        /// <summary>可选：入场纵向位移（像素，负值=从下往上 6px 滑入；不改锚点，结束复位）。</summary>
+        public float slideY = 0f;
         private CanvasGroup _group;
         private Vector3 _baseScale = Vector3.one;
+        private RectTransform _rt;
+        private Vector2 _basePos;
         private float _t;
         private bool _done;
         /// <summary>入场是否已结束（同物体上的 CandyButtonFx 在入场期间不接管 scale，避免互相拉扯）。</summary>
@@ -66,25 +84,32 @@ namespace CatchDoll.UI
         private void Awake()
         {
             _baseScale = transform.localScale;
+            _rt = transform as RectTransform;
+            if (_rt != null) _basePos = _rt.anchoredPosition;
             if (useAlpha) { _group = GetComponent<CanvasGroup>(); if (_group == null) _group = gameObject.AddComponent<CanvasGroup>(); }
         }
 
         private void OnEnable()
         {
             _t = 0f; _done = false;
+            if (_rt == null) _rt = transform as RectTransform;
+            if (_rt != null) _basePos = _rt.anchoredPosition;
             if (useAlpha) { _group = GetComponent<CanvasGroup>(); if (_group == null) _group = gameObject.AddComponent<CanvasGroup>(); }
+            if (CandyMotion.Reduced) { _done = true; Apply(1f); return; }
             Apply(0f);
         }
 
         private void OnDisable()
         {
             transform.localScale = _baseScale;
+            if (_rt != null) _rt.anchoredPosition = _basePos;
             if (_group != null) _group.alpha = 1f;
         }
 
         private void Update()
         {
             if (_done) return;
+            if (CandyMotion.Reduced) { _done = true; Apply(1f); return; }
             _t += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             float u = Mathf.Clamp01((_t - delay) / Mathf.Max(0.01f, duration));
             if (_t >= delay + duration) { _done = true; u = 1f; }
@@ -110,6 +135,11 @@ namespace CatchDoll.UI
             {
                 float e = u * u * (3f - 2f * u);
                 _group.alpha = Mathf.Lerp(fromAlpha, 1f, e);
+            }
+            if (slideY != 0f && _rt != null)
+            {
+                float e = u * u * (3f - 2f * u);
+                _rt.anchoredPosition = _basePos + new Vector2(0f, slideY * (1f - e));
             }
         }
     }
@@ -156,6 +186,12 @@ namespace CatchDoll.UI
         private void Update()
         {
             Cache();
+            if (CandyMotion.Reduced)
+            {
+                transform.localScale = _baseScale; transform.localRotation = _baseRot;
+                if (_graphic != null) _graphic.color = _baseColor;
+                return;
+            }
             float t = Time.unscaledTime;
             if (scaleAmp != 0f) transform.localScale = _baseScale * (1f + scaleAmp * Mathf.Sin(t * speed + phase));
             if (rotate) transform.localRotation = _baseRot * Quaternion.Euler(0f, 0f, (rotateReverse ? -1f : 1f) * t * rotateSpeed);
