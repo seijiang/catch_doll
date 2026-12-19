@@ -410,3 +410,28 @@
 - git 标签 **`v0.1.3`**；新包 `Builds/PlushReserve-v0.1.3-Windows-20261219.zip`（**58,692,091 字节**，SHA256 `8AC39847318ECD0F4A785FC37E34644EDE3D9707155C36E489C11590FEFBA2E2`）；构建 **0 错误 0 警告 / 115,531,480 字节**（与 v0.1.1 相同体积：运行时无测试工具代码）；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 15504、工作集 345.2MB）；物理 26/26、世界 7/7；6 份 **170 PASS**；存档恢复 3,038,867/42/42/0；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
 - 文件：`Assets/Scripts/Editor/StashTestToolWindow.cs`（+meta）；`GameHUDController.cs`（移除工具入口/层/Esc）；`check-art.csx`/run；删除运行时脚本与工具截图；`docs/reports/windows-player-startup.png` 更新为无测试工具标题页。
 - **v0.1.2 已撤回**：请勿再用其包；以 v0.1.3 为准。
+
+## 二十、第十二轮：翻卡时左下角金额逐张累加（v0.1.4，2026-12-19 晚）
+
+用户：「翻卡时左下角的金额也随着翻出的卡增加吧」。
+
+### 20.1 实现（`GachaStageUI.cs`）
+
+- 新增 `_moneyLive`（当前已显示金额），`Populate` 清零、金额文本清空（沿用原逻辑）。
+- **每翻出一张**：`OnRevealed` → `AddRevealedMoney(result)`：`_moneyLive += result.finalPrice`（不超过 `_earned`）；左下角 `totalMoneyText` 立即显示 `+ ¥累计`；`_moneyPop=1` 弹跳；在金额处 `MoneyBurst` 小簇金币（5★/6★ 6 枚、4★ 3 枚、3★ 2 枚，5/6★ 用 rich）。
+- **全部揭晓后的收尾**：`RollMoney` 起点改为 `_moneyLive`（正常顺序翻完时 = 所有面价之和），只把**整批加价 `_critBonus`**（若有）从当前值滚到 `_earned`，并保留原有收尾金币雨/飞顶栏/整批加价徽标；无加价时金额保持总额，只做收尾特效与弹跳。
+- **跳过/全翻/关闭**：`StopPresentation` 直接把 `_moneyLive` 与显示补到 `_earned`（总额含整批加价）；`RevealAllCards` 后 `RollMoney` 起点为 `_earned`，不再从 0 重滚。
+- 不改总额口径（`_earned = Σ面价 + 整批加价`）、顶部资金入账时机、`_onMoneyAwarded` 一次性回调、底部按钮/进度逻辑。
+
+### 20.2 实测（1920×1080，Play，10 连）
+
+- 中途（3.2s）查询：`revealed=2/10`，两张面价之和 `526,728`，`_moneyLive=526,728`，左下角文本 **`+ ¥526,728`**，`_earned=8,070,427`；对应实拍 `money_seq_26.png`（画面仅翻出 2 张，左下角已显示 +¥526,728，旁边金币飞起）。
+- 结束：`revealed=10/10`，面价和=8,070,427，`_moneyLive=8,070,427`，`_earned=8,070,427`，文本 **`+ ¥8,070,427`**；`money_final.png`（终态与旧版一致）。
+- 逐帧 `money_seq_01..36.png`（0.10s/帧）；`money_seq_18.png` 为金额尚未开始/全未翻时。
+- 自动验收：6 份 **170 PASS**（本轮未改断言；金额口径/字体断言沿用）。
+
+### 20.3 v0.1.4 交付
+
+- git 标签 **`v0.1.4`**；新包 `Builds/PlushReserve-v0.1.4-Windows-20261219.zip`（**58,692,974 字节**，SHA256 `98417AD8B24D411D3362CDEBAF5ECEC0C1C6D81C0B39EE1744A43A49B4223E24`）；构建 **0 错误 0 警告 / 115,531,992 字节**（首轮 0 错 1 警，复建即 0/0）；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 67492、工作集 351.3MB）；物理 26/26、世界 7/7；6 份 **170 PASS**；存档恢复 3,038,867/42/42/0；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
+- 文件：`GachaStageUI.cs`（`_moneyLive`、`AddRevealedMoney`、`RollMoney` 起点/收尾、`StopPresentation` 补总额）；截图 `money_seq_*`、`money_seq_26.png`、`money_final.png`。
+- 说明：整批加价（`整批加价 +X`）仍只在全部揭晓后的收尾一次性补入；逐张累加期间不提前显示该加价。奖励/顶部资金仍按既有一次性入账，不变。

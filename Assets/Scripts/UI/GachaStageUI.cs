@@ -109,7 +109,7 @@ namespace CatchDoll.UI
         private List<PullResult> _batch = new List<PullResult>();
         private readonly List<string> _savedOrder = new List<string>();
         private readonly List<HoloCardItem> _cards = new List<HoloCardItem>();
-        private long _earned, _critBonus;
+        private long _earned, _critBonus, _moneyLive;
         private bool _crit, _opening, _presented, _notified, _syncing, _revealingAll;
         private int _mode;
         private RarityTier _max;
@@ -338,7 +338,8 @@ namespace CatchDoll.UI
                 bannerTitleText.color = Color.white;
             }
             // 抽卡顶部稀有度统计条已按用户要求删除（summaryCountsText 字段保留为 null，不创建节点）。
-            // 金额在全部揭晓后由 RollMoney 滚动展示；未揭晓期间不显示占位文案。
+            // 金额逐张累加：每翻出一张由 OnRevealed/AddRevealedMoney 加上该卡面价；全部揭晓后 RollMoney 只补整批加价并做收尾金币雨。
+            _moneyLive = 0;
             if (totalMoneyText != null) { totalMoneyText.text = string.Empty; totalMoneyText.rectTransform.localScale = Vector3.one; }
             _moneyPop = 0f;
             if (critBadgeText != null) { critBadgeText.gameObject.SetActive(false); critBadgeText.text = _critBonus > 0 ? $"整批加价 +{CollectibleDatabase.FormatMoney(_critBonus)}" : string.Empty; }
@@ -541,11 +542,25 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
             flashOverlay.gameObject.SetActive(false);
             _flashRoutine = null;
         }
+        /// <summary>翻出一张卡：左下角金额立即累加该卡面价 + 弹跳 + 一小簇金币（整批加价留到全部揭晓后的 RollMoney 收尾）。</summary>
+        private void AddRevealedMoney(PullResult result)
+        {
+            if (result == null) return;
+            _moneyLive += result.finalPrice;
+            if (_moneyLive > _earned) _moneyLive = _earned;
+            if (totalMoneyText != null) totalMoneyText.text = "+ " + CollectibleDatabase.FormatMoney(_moneyLive);
+            _moneyPop = 1f;
+            Vector2 origin = presentationFX != null && totalMoneyText != null ? presentationFX.LocalPoint(totalMoneyText.transform) : new Vector2(-700f, -460f);
+            bool high = result.rarity >= RarityTier.Legend5;
+            presentationFX?.MoneyBurst(origin, high ? 6 : (result.rarity == RarityTier.Epic4 ? 3 : 2), high);
+        }
         private void OnRevealed(HoloCardItem card)
         {
             if (_revealingAll) return;
             if (card == null || card.Result == null) return;
             var result = card.Result;
+            // 翻出一张就把这张的面价累加到左下角金额（不等到最后统一滚动）。
+            AddRevealedMoney(result);
             Vector2 origin = presentationFX != null ? presentationFX.LocalPoint(card.transform) : Vector2.zero;
             bool high = result.rarity >= RarityTier.Legend5;
             bool tailCard = _cards.IndexOf(card) >= 12;
@@ -683,6 +698,8 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
             presentationFX?.MoneyBurst(payoutOrigin, rich ? 8 : 5, rich);
             // F6：金币沿弧线飞向顶栏资金（每 3 枚一发），到账瞬间顶部金额弹跳（OnReceipt 触发 _hudMoneyPop）。
             presentationFX?.MoneyFly(payoutOrigin, moneyTarget, rich ? 6 : 4, rich);
+            // 逐张累加后：起点是已显示的金额（= 已翻出面价之和），这里只把整批加价（若有）滚出来；没有加价时保持总额只做收尾金币雨。
+            long start = _moneyLive < 0 ? 0 : (_moneyLive > _earned ? _earned : _moneyLive);
             UISound.Coin();
             float elapsed = 0;
             while (elapsed < .58f)
@@ -698,9 +715,12 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
                     UISound.CoinTick();
                 }
                 double ease = 1 - Mathf.Pow(1 - Mathf.Clamp01(elapsed / .58f), 3);
-                if (totalMoneyText != null) totalMoneyText.text = "+ " + CollectibleDatabase.FormatMoney((long)(_earned * ease));
+                long shown = start + (long)((_earned - start) * ease);
+                _moneyLive = shown;
+                if (totalMoneyText != null) totalMoneyText.text = "+ " + CollectibleDatabase.FormatMoney(shown);
                 yield return null;
             }
+            _moneyLive = _earned;
             if (totalMoneyText != null) totalMoneyText.text = "+ " + CollectibleDatabase.FormatMoney(_earned);
             _moneyPop = 1f;
             presentationFX?.MoneyBurst(payoutOrigin, rich ? 8 : 5, rich);
@@ -741,7 +761,10 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
             if (_autoScroll != null) { StopCoroutine(_autoScroll); _autoScroll = null; }
             if (_flashRoutine != null) StopCoroutine(_flashRoutine);
             _flashRoutine = null;
-            if (_moneyRoll != null) { StopCoroutine(_moneyRoll); _moneyRoll = null; if (totalMoneyText != null) totalMoneyText.text = "+ " + CollectibleDatabase.FormatMoney(_earned); }
+            if (_moneyRoll != null) { StopCoroutine(_moneyRoll); _moneyRoll = null; }
+            // 跳过/全翻/关闭：金额直接补到最终总额（整批加价也一并显示）。
+            _moneyLive = _earned;
+            if (totalMoneyText != null) totalMoneyText.text = "+ " + CollectibleDatabase.FormatMoney(_earned);
             _moneyPop = 0f; _critPop = 0f; _bannerPop = 0f; _celebrateGlow = 0f;
             if (totalMoneyText != null) totalMoneyText.rectTransform.localScale = Vector3.one;
             if (critBadgeText != null) critBadgeText.rectTransform.localScale = Vector3.one;
