@@ -317,7 +317,13 @@ namespace CatchDoll.World
             if (_collected.Count > 0)
             {
                 ProceduralAudioEngine.Instance?.PlayCollect();
-                OnFeedback?.Invoke(Mathf.Min(0.38f, 0.20f + 0.08f * _collected.Count), -(1.5f + 0.35f * Mathf.Min(_collected.Count, 3)));
+                // 入仓镜头反馈：普通维持原强度；优质/稀有珍品按批次最高品质增强震动与轻推 FOV（用户：珍品/优质进入时反馈更明显）。
+                int tierMax = 0; foreach (var sd in _collected) if (sd != null) tierMax = Mathf.Max(tierMax, Mathf.Clamp(sd.tier, 0, 2));
+                float tierTrauma = tierMax >= 2 ? 0.26f : tierMax == 1 ? 0.14f : 0f;
+                float tierFov = tierMax >= 2 ? 2.2f : tierMax == 1 ? 1.2f : 0f;
+                float collectTrauma = Mathf.Min(0.72f, 0.20f + 0.08f * _collected.Count + tierTrauma);
+                float collectFov = -(1.5f + 0.35f * Mathf.Min(_collected.Count, 3) + tierFov);
+                OnFeedback?.Invoke(collectTrauma, collectFov);
                 OnDollsCollected?.Invoke(new List<StashedDoll>(_collected));
                 // 入仓：出口口沿升起奶黄/粉星屑 + 落点环一次性脉冲（3D 反馈，不参与计分/物理）。
                 _aimPulse = Mathf.Max(_aimPulse, 0.85f);

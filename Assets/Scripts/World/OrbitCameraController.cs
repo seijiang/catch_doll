@@ -321,11 +321,11 @@ namespace CatchDoll.World
             float shake = _trauma * _trauma;
             float t = Time.unscaledTime * 44f;
             Vector3 localOffset = new Vector3(
-                (Mathf.Sin(t * 1.7f) + Mathf.Sin(t * 2.9f + 0.7f) * 0.4f) * 0.9f,
-                (Mathf.Sin(t * 2.3f + 1.1f) + Mathf.Sin(t * 3.1f + 0.3f) * 0.35f) * 0.6f,
+                (Mathf.Sin(t * 1.7f) + Mathf.Sin(t * 2.9f + 0.7f) * 0.4f) * 1.15f,
+                (Mathf.Sin(t * 2.3f + 1.1f) + Mathf.Sin(t * 3.1f + 0.3f) * 0.35f) * 0.75f,
                 0f) * shake;
-            float yawOffset = Mathf.Sin(t * 2.1f + 0.5f) * 0.9f * shake;
-            float rollOffset = Mathf.Sin(t * 1.3f + 0.9f) * 0.6f * shake;
+            float yawOffset = Mathf.Sin(t * 2.1f + 0.5f) * 1.05f * shake;
+            float rollOffset = Mathf.Sin(t * 1.3f + 0.9f) * 0.75f * shake;
 
             transform.position = basePosition;
             transform.rotation = Quaternion.LookRotation(_lookTarget - basePosition, Vector3.up);

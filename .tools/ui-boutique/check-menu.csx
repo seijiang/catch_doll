@@ -363,11 +363,21 @@ store.State.dollStash.Clear(); hud.RefreshHUD(); UnityEngine.Canvas.ForceUpdateC
 openBoxPanel();
 bool emptyPanel = hud.IsBoxShopOpen && hud.BoxShopTab == 0;
 bool emptyDim = labelsOk && dimOk(oneBtn, oneCg) && dimOk(tenBtn, tenCg) && dimOk(allBtn, allCg);
+bool emptyTips = false;
+var oneTipC = oneTf != null ? oneTf.GetComponent<CatchDoll.UI.TenHoverTip>() : null; var tenTipC = tenTf != null ? tenTf.GetComponent<CatchDoll.UI.TenHoverTip>() : null; var allTipC = allTf != null ? allTf.GetComponent<CatchDoll.UI.TenHoverTip>() : null;
+if (oneTipC != null && tenTipC != null && allTipC != null && oneTipC.tip != null && tenTipC.tip != null && allTipC.tip != null)
+{
+    oneTipC.OnPointerEnter(null); tenTipC.OnPointerEnter(null); allTipC.OnPointerEnter(null);
+    var oneTipLb = findText(oneTipC.tip.transform, "SingleTipText"); var tenTipLb = findText(tenTipC.tip.transform, "TenReason"); var allTipLb = findText(allTipC.tip.transform, "AllTipText");
+    emptyTips = oneTipC.tip.activeSelf && tenTipC.tip.activeSelf && allTipC.tip.activeSelf && oneTipLb != null && oneTipLb.text == "仓库暂无娃娃" && tenTipLb != null && tenTipLb.text == "仓库需 10 只" && allTipLb != null && allTipLb.text == "仓库暂无娃娃";
+    oneTipC.OnPointerExit(null); tenTipC.OnPointerExit(null); allTipC.OnPointerExit(null);
+    emptyTips = emptyTips && !oneTipC.tip.activeSelf && !tenTipC.tip.activeSelf && !allTipC.tip.activeSelf;
+}
 if (tenBtn != null) tenBtn.onClick.Invoke();
 if (allBtn != null) allBtn.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
 bool emptyNoOpen = !g.IsOpen && store.State.dollStash.Count == 0;
-lines.Add((emptyPanel && emptyDim && emptyNoOpen ? "PASS" : "FAIL") + " 开盒空仓：OpenOne/OpenTen/OpenHundred=单抽/十连/全开，全禁用+变暗(α≈0.74)，触发十连/全开不开卡（文本=" + oneText + "/" + tenText + "/" + allText + " α=" + (oneCg != null ? oneCg.alpha.ToString("F2") : "?") + "/" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + "/" + (allCg != null ? allCg.alpha.ToString("F2") : "?") + " 打开=" + g.IsOpen + "）");
+lines.Add((emptyPanel && emptyDim && emptyNoOpen && emptyTips ? "PASS" : "FAIL") + " 开盒空仓/hover：三键全禁用置暗(α≈0.74)无边框；单抽「仓库暂无娃娃」、十连「仓库需 10 只」、全开「仓库暂无娃娃」气泡显示/移出隐藏=" + emptyTips + "；触发十连/全开不开卡（文本=" + oneText + "/" + tenText + "/" + allText + " α=" + (oneCg != null ? oneCg.alpha.ToString("F2") : "?") + "/" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + "/" + (allCg != null ? allCg.alpha.ToString("F2") : "?") + " 打开=" + g.IsOpen + "）");
 closeBoxPanel();
 
 // G2) 待开启=1：单抽/全开亮可用、十连暗禁用；直接触发十连不放行；单抽开 1 张（完整描述）
@@ -411,7 +421,10 @@ lines.Add((nineState && tenBlocked9 && nineOpened && nineCards == 9 && nineMode 
 // G4) 待开启=10：十连恢复亮/可点；暂停/大门序列时三按钮禁用变暗，恢复后回到可用；十连开 10 张（剩余 0 → 再拆隐藏）
 addDolls(10, "十连验收");
 openBoxPanel();
-bool tenRestored = labelsOk && litOk(oneBtn, oneCg) && litOk(tenBtn, tenCg) && litOk(allBtn, allCg);
+var oneImgG = oneTf != null ? oneTf.GetComponent<UnityEngine.UI.Image>() : null; var tenImgG = tenTf != null ? tenTf.GetComponent<UnityEngine.UI.Image>() : null; var allImgG = allTf != null ? allTf.GetComponent<UnityEngine.UI.Image>() : null;
+var tenLbG = tenTf != null ? tenTf.GetComponentInChildren<TMPro.TMP_Text>(true) : null; var allLbG = allTf != null ? allTf.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
+bool redBoth = oneImgG != null && tenImgG != null && allImgG != null && oneImgG.color == CatchDoll.UI.GalleryUI.A(CatchDoll.UI.GalleryUI.Cream, 0.92f) && tenImgG.color == CatchDoll.UI.GalleryUI.Strawberry && allImgG.color == CatchDoll.UI.GalleryUI.Strawberry && tenLbG != null && tenLbG.color == CatchDoll.UI.GalleryUI.CreamWhite && allLbG != null && allLbG.color == CatchDoll.UI.GalleryUI.CreamWhite;
+bool tenRestored = labelsOk && litOk(oneBtn, oneCg) && litOk(tenBtn, tenCg) && litOk(allBtn, allCg) && redBoth;
 closeBoxPanel();
 hud.PauseGame(); UnityEngine.Canvas.ForceUpdateCanvases();
 bool pauseDim = dimOk(oneBtn, oneCg) && dimOk(tenBtn, tenCg) && dimOk(allBtn, allCg);
@@ -435,7 +448,7 @@ if (tenOpened)
     g.Close();
 }
 UnityEngine.Canvas.ForceUpdateCanvases();
-lines.Add((tenRestored && pauseDim && resumeLit && gateDim && afterState && tenClickable && tenOpened && tenCards == 10 && tenMode == 10 && tenDiag && tenAgainHidden ? "PASS" : "FAIL") + " 待开启=10：十连恢复亮可点；暂停/大门序列全禁用变暗→恢复可用；十连开 10 张（卡片=" + tenCards + " 模式=" + tenMode + " 诊断=" + tenDiag + " 再拆隐藏=" + tenAgainHidden + " pause暗=" + pauseDim + " gate暗=" + gateDim + "）");
+lines.Add((tenRestored && pauseDim && resumeLit && gateDim && afterState && tenClickable && tenOpened && tenCards == 10 && tenMode == 10 && tenDiag && tenAgainHidden ? "PASS" : "FAIL") + " 待开启=10：十连恢复亮可点+十连/全开双红主；暂停/大门序列全禁用变暗→恢复可用；十连开 10 张（卡片=" + tenCards + " 模式=" + tenMode + " 诊断=" + tenDiag + " 再拆隐藏=" + tenAgainHidden + " pause暗=" + pauseDim + " gate暗=" + gateDim + "）");
 
 // G5) 待开启=12：十连开 10 → 再拆显示「2 件」且可用、收钱离场在右(.78–.975)；再全开 2 张（实际全部数，模式=2、再拆隐藏/收钱加宽）
 addDolls(12, "余二验收");

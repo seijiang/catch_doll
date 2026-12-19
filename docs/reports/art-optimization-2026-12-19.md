@@ -203,3 +203,47 @@
 - **检查**：base 97 条票面极简断言改为 `StashDollIcon` + `×N` + 无旧文案/旧节点（图标/数量用 `activeSelf`，面板未打开时也成立）；`check-art` 票面/hover/等大/禁用 α 0.74/shopFade 同步；`check-menu`/`check-roam` 禁用 α 同步；**6 份 170 PASS / 0 FAIL**（97+23+11+12+17+10；run：art 25,442 / base 46,989 / menu 24,889 / shop 21,339 / collect 17,948 / roam 19,675，均 <47K）。物理 26/26、世界 7/7。
 - **交付**：构建 **0 错误 0 警告 / 115,353,256 字节**；新包 `Builds/PlushReserve-Windows-GachaFeel-20261219.zip`（覆盖上一版，**58,699,086 字节**，SHA256 `21C45BD47E88E9DD484345983BA0524FE0FA5E7826D4A2E223545041E3ED7739`）；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 49324、工作集 348.7MB）；存档恢复 3,038,867/42/42/0；相机 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`；落点预览仍关闭；镜头无侧倾。
 - 本轮相关文件：`GameHUDController.cs`（票面/禁用 α/移除 ShopFade/ShopFadeArrow）、`GachaVisualStyle.cs`（`PlushDollIcon`）、`GachaStageUI.cs`（恢复原始顺序）、`check.csx`、`check-art.csx`、`check-menu.csx`、`check-roam.csx`（+run）。
+
+## 十三、第六轮：禁用无边框/hover + 3D 图标 + 双红主按钮 + N/R/SSR/UR 抽卡 + 彩虹/发光/震动 + 入仓提示 + 翻牌自动滚动（2026-12-19 晚）
+
+用户反馈：「单抽和十连置暗时为什么有边框，而且为什么没有hover提示，还有娃娃图标不太对啊，应该是和实际的3d娃娃建模匹配的图标。还有我发现不能十连，但能全开的时候，全开这边按钮会变红？但是能十连时，十连按钮会变红，全开按钮重新变白，你要么就两个都变红啊，别只有一个变红。珍品、优质娃娃进入的时候，UI提示的样式颜色可以变一下，并且加点发光特效之类的，屏幕震动等反馈也要更明显点。抽卡的话那种彩虹特效、发光更明显的感觉没有整出来啊，你有好好参考这个网站吗？三星就是 https://ani.linxy.dev/ 的N卡，四星是R卡，五星是SSR卡，六星是UR卡。还有就是翻卡的过程中现在翻到对应卡的时候，滑动条是会滑到这个卡底下的吗，就是这个卡底和显示的区域底部对齐差不多，不然会看不到，你可以考虑考虑怎么样更舒服合理」。
+
+### 13.1 参考 ani.linxy.dev（已抓取其 CSS/HTML 证据）
+
+- 参考站：4★ `R` aura 0.28；5★ `SSR` 金框 `#f1c253`、glow `#ffb53a/#ffe59a` + rays + aura 0.6 呼吸；6★ `UR` **彩虹**（框/芯片渐变 粉 #ffd9ea→金 #fff3c9→薄荷 #d5f7e6→蓝 #d6e4ff→紫 #ecd9ff；glow #ff9fd4/#fff6c9；aura/rays 0.6 呼吸；reveal 1.05s）。映射到本项目：3★=N、4★=R、5★=SSR（金）、6★=UR（彩虹）。
+
+### 13.2 开盒按钮（边框/hover/双红逻辑）
+
+- **禁用无边框**：`GhostBorder` 仅单抽可用时显示；全开红主/禁用隐藏；十连本无；禁用统一粉底+深可可字+组 α **0.74**（整块置暗、无边框）。
+- **真实 hover**：`CanvasGroup.interactable=true`、`blocksRaycasts=true`（仅 `Button.interactable=false`），修复真实鼠标无法触发 pointer 的问题；`TenHoverTip` 同逻辑给单抽/全开加 `SingleTip`/`AllTip`（按钮上方奶油小药丸）：单抽/全开禁用时「仓库暂无娃娃」，十连禁用时「仓库需 10 只」；移出/恢复可用隐藏。证据 `u_00_open_empty.png`（空仓三键置暗无边框）、`u_01_empty_hover_single.png`、`u_02_empty_hover_ten.png`、`u_03_open8.png`、`u_04_open10_dualred.png`。
+- **红主逻辑**：全开只要可用就红主；十连可买也红主 → **≥10 时十连+全开双红**；单抽始终幽灵；1–9 时十连禁用置暗、全开红；空仓全禁用。`check-art`（8 只：全开红/十连暗；10 只：双红）与 `check-menu` G1 hover、G4 双红已断言。
+
+### 13.3 娃娃图标（真实 3D 模型渲染）
+
+- `Assets/Resources/PlushDollIcon.png`：512×512 RGBA 透明底，直接导出真实 `PlushMeshFactory.Get(4, 0)`（theme4 蜂蜜熊 tier0，与「优质珍品」同款黄熊；无皇冠/金身/光环；1361 顶点/1534 三角），正脸略 3/4、哑光绒面柔光+接触 AO+淡暖棕轮廓；`GachaVisualStyle.PlushDollIcon` 改为 `Resources.Load<Sprite>("PlushDollIcon")` 优先、失败回退旧程序化图标。预览 `.tools/doll-icon/out/icon_preview.png`；UI 实拍 `u_00/u_03/u_04`（娃娃头像 + ×N）。工具 `.tools/doll-icon/` 留工作区未入库。
+
+### 13.4 入仓（优质/珍品）提示与镜头反馈
+
+- `ShowToast(message, accent, tier)`/`BuildNotice`：普通结构不变；**优质**=天空蓝边/底 + 蓝光晕 `NoticeGlow` + 星饰 `NoticeStarL/R` + 21px；**稀有**=金/草莓金边底 + 金色光晕 + 星饰 + 21px 深莓字；`OnDollsCollected` 传最高 tier。证据 `u_05_toast_tier1.png`、`u_06_toast_tier2.png`。
+- 镜头震动加强（Lead）：`CraneController.CollectAtExit` 按批次最高品质加 trauma/FOV：普通原强度、优质 +0.14/+1.2、稀有 +0.26/+2.2（trauma 上限 0.72）；`OrbitCameraController` 位移/偏航/滚转幅度上调（1.15/0.75/1.05/0.75）。`check-collect` 稀有 Toast 色条断言改 Butter（新金样式），11/11 PASS。
+
+### 13.5 抽卡 5★=SSR 金 / 6★=UR 彩虹 + 更明显发光/提示/震动
+
+- **6★ 静态“同时多色”彩虹**（新增程序化资源）：`GachaVisualStyle.RainbowRing`（512：透明中心、同时 5 段粉/金/薄荷/蓝/紫粗柔边圆环+高光+外柔光）、`RainbowBand`（256×64 5 色带）。
+  - RareFocus 6★：新增 `FocusRainbowRing`（FocusCard 后、Rays/Glow 之上；旋转 14°/s+呼吸；5★ 无，保持纯金）；6★ 边框/底光/星环/图窗色相循环保留；`v_seq_48/52` 可见粉金薄荷蓝紫大彩虹环。
+  - 卡面 6★：新增 `CardRainbowGlow`（多色环，外圈旋转+呼吸；5★/3-4★ 隐藏）；`RainbowBand` 多色扫光替换单色扫光；`ArtHalo/ArtHaloGlow/ArtSparkA`、`_aura`、全息色相循环、`CardCrown` 保留；结果/开卡/重复卡/池化均生效。`v_result100.png` 可见 6★ 彩虹环与结果卡；5★ 仍是金。
+- **横幅/提示样式**：5★ 金系（金 aura/奶油金丝带/金星）；6★ 粉紫金（粉 aura + 金、粉金丝带、粉/金星、深莓紫标题）；4★ 淡紫备用；RareFocus 入场 pop 0.80→1 过冲；6★ 闪屏峰值 0.20→0.22（每批 1 次）。
+- **屏幕震动加强**（`GachaPresentationFX`）：burst 5★ 9px/0.26s、6★ 16px/0.40s；celebrate 8/0.24、14/0.38；reveal 6.5/0.22、11/0.32。
+- 证据：`u_seq_15`（5★ 聚光金）、`u_seq_80/83`（6★ 聚光 + 金粉/金币/星雨，与 5★ 对比）、`u_seq_92`/`u_result100`（结果卡）、`v_seq_48/52`（6★ 静态多色大彩虹环）、`v_result100`（结果）。
+- 说明：6★ 的多色彩虹为**程序化多色环/带**；没有使用参考站原素材/角色/代码（仅参考其配色与效果结构），无许可问题。
+
+### 13.6 翻牌自动滚动
+
+- `GachaStageUI.ScrollToCard/AutoScrollToCard`：每张翻牌前计算卡片行相对视口；行底部低于视口底（留 6px 余量）或高于顶部时，用 **0.26s smoothstep** 将 `verticalNormalizedPosition` 滚到该行底部与视口底部对齐；已在视口内不滚；单抽不滚；`StopPresentation`/`Skip`/`RevealAll` 停止并 100 连回顶；不锁用户输入（程序写值可被拖动覆盖）；RareFocus 期间当前卡保持可见。1024 百连逐帧 `u_seq_01..96`（标准 1024/1920 下前 12 张的两行均在视口内，所以不触发滚动；窗口更矮/放大 UI/行超出视口时生效；若希望每张都强制滚动可再调）。无独立可测字段。
+- 边界：自动滚动未做“忽略用户拖动 0.25s”；无法在 1024/1920 默认布局下实拍到滚动发生（前 12 张全在视口内）；代码逻辑已按上述条件实现。
+
+### 13.7 验收/交付（第六轮）
+
+- 编译 0 错；6 份 **170 PASS / 0 FAIL**（base 97、menu 23、collect 11 含 Butter 新样式断言、shop 12、roam 17、art 10；run：art 26,173 / menu 26,325 / base 46,976 / collect 17,933 / shop 21,339 / roam 19,675，均 <47K）；物理 26/26、世界 7/7；存档恢复 3,038,867/42/42/0；落点预览仍关闭、镜头无侧倾；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
+- 构建 **0 错误 0 警告 / 115,524,824 字节**；新包 `Builds/PlushReserve-Windows-GachaFeel-20261219.zip`（覆盖，**58,684,629 字节**，SHA256 `404C0D2D70E7FC10EE9C3B096A7D29B4F338B5CD549204A5AD10052CBF8F440E`）；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 19292、工作集 342MB）。
+- 本轮文件：`GachaVisualStyle.cs`（RainbowRing/RainbowBand/PlushDollIcon Resources）、`GachaStageUI.cs`（RareFocus 彩虹环/滚动/震动/横幅）、`HoloCardItem.cs`（CardRainbowGlow/RainbowBand）、`GameHUDController.cs`（按钮/hover/双红/入仓 Toast/3D 角色关联）、`CraneController.cs` + `OrbitCameraController.cs`（入仓震动加强）、`Assets/Resources/PlushDollIcon.png`、`check-*.csx`（+run）。

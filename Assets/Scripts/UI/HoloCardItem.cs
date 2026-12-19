@@ -52,6 +52,7 @@ namespace CatchDoll.UI
         private GameObject _cardCrown;
         // 5★/6★ 物品本体“全部发光”：图窗后光晕 + 亮芯 + 星屑（3★/4★ 隐藏）。
         private Image _artHalo, _artHaloGlow, _artSparkA, _artSparkB;
+        private Image _rainbowSweep, _cardRainbowGlow;
 
         public void Bind(PullResult result, Shader holoShader, bool startRevealed, Action<HoloCardItem> onRevealed)
         {
@@ -63,6 +64,7 @@ namespace CatchDoll.UI
             ResetPose();
             if (priceText != null) priceText.rectTransform.localScale = Vector3.one;
             if (_frontSheen != null) { var zc = _frontSheen.color; zc.a = 0f; _frontSheen.color = zc; _frontSheen.rectTransform.anchoredPosition = new Vector2(-9999f, 0f); }
+            if (_rainbowSweep != null) { var rw = _rainbowSweep.color; rw.a = 0f; _rainbowSweep.color = rw; _rainbowSweep.rectTransform.anchoredPosition = new Vector2(-9999f, 0f); }
             if (_group != null) _group.alpha = 1f;
             var cfg = CollectibleDatabase.Rarities[result.rarity];
             _accent = GachaVisualStyle.Accent(result.rarity);
@@ -108,6 +110,14 @@ namespace CatchDoll.UI
             if (_artSparkA != null) { if (_artSparkA.gameObject.activeSelf != haloOn) _artSparkA.gameObject.SetActive(haloOn); _artSparkA.color = GachaVisualStyle.A(Color.Lerp(GalleryUI.Butter, GalleryUI.CreamWhite, 0.30f), 0.9f); _artSparkA.rectTransform.localRotation = Quaternion.identity; _artSparkA.rectTransform.localScale = Vector3.one; }
             if (_artSparkB != null) { if (_artSparkB.gameObject.activeSelf != haloOn) _artSparkB.gameObject.SetActive(haloOn); _artSparkB.color = GachaVisualStyle.A(GalleryUI.CreamWhite, 0.9f); _artSparkB.rectTransform.localRotation = Quaternion.identity; _artSparkB.rectTransform.localScale = Vector3.one; }
             if (_artRim != null) _artRim.color = GachaVisualStyle.A(highTier ? Color.Lerp(_accent, GalleryUI.CreamWhite, 0.45f) : Color.Lerp(_accent, GalleryUI.Butter, 0.35f), highTier ? 0.95f : 0.62f);
+            if (_cardRainbowGlow != null)
+            {
+                bool sixGlow = result.rarity == RarityTier.Mythic6;
+                if (_cardRainbowGlow.gameObject.activeSelf != sixGlow) _cardRainbowGlow.gameObject.SetActive(sixGlow);
+                _cardRainbowGlow.rectTransform.localRotation = Quaternion.identity;
+                _cardRainbowGlow.rectTransform.localScale = Vector3.one;
+                _cardRainbowGlow.color = new Color(1f, 1f, 1f, sixGlow ? 0.78f : 0f);
+            }
 
             if (rarityBadgeBg != null) rarityBadgeBg.color = GachaVisualStyle.AccentSoft(result.rarity);
             if (rarityText != null) { rarityText.text = CompactLabel(cfg); rarityText.color = GachaVisualStyle.AccentText(result.rarity); }
@@ -330,6 +340,11 @@ namespace CatchDoll.UI
             if (_aura != null)
             {
                 var ac = _aura.color;
+                if (IsRevealed && Result != null && Result.rarity == RarityTier.Mythic6)
+                {
+                    var rbA = Color.HSVToRGB(Mathf.Repeat(now * 0.22f + _auraPhase, 1f), 0.55f, 1f);
+                    ac.r = rbA.r; ac.g = rbA.g; ac.b = rbA.b;
+                }
                 float target = IsRevealed ? _auraBase * (0.78f + 0.22f * Mathf.Sin(now * 2.1f + _auraPhase)) : 0f;
                 ac.a = Mathf.Lerp(ac.a, target, 1f - Mathf.Exp(-8f * dt));
                 if (Mathf.Abs(ac.a - target) < 0.002f) ac.a = target;
@@ -340,17 +355,20 @@ namespace CatchDoll.UI
             {
                 bool sixG = Result.rarity == RarityTier.Mythic6;
                 float gp = CandyMotion.Reduced ? 0.70f : (0.5f + 0.5f * Mathf.Sin(now * (sixG ? 4.2f : 3.0f) + _auraPhase));
-                var hc = _artHalo.color; hc.a = (sixG ? 0.66f : 0.48f) * (0.70f + 0.30f * gp); _artHalo.color = hc;
-                _artHalo.rectTransform.localScale = Vector3.one * (1f + (sixG ? 0.10f : 0.06f) * gp);
+                Color rbH = sixG ? Color.HSVToRGB(Mathf.Repeat(now * 0.30f + _auraPhase, 1f), 0.58f, 1f) : Color.white;
+                var hc = _artHalo.color; if (sixG) { hc.r = rbH.r; hc.g = rbH.g; hc.b = rbH.b; } hc.a = (sixG ? 0.74f : 0.48f) * (0.70f + 0.30f * gp); _artHalo.color = hc;
+                _artHalo.rectTransform.localScale = Vector3.one * (1f + (sixG ? 0.13f : 0.06f) * gp);
                 if (_artHaloGlow != null)
                 {
-                    var gc = _artHaloGlow.color; gc.a = (sixG ? 0.54f : 0.36f) * (0.62f + 0.38f * (1f - gp)); _artHaloGlow.color = gc;
-                    _artHaloGlow.rectTransform.localScale = Vector3.one * (1f + (sixG ? 0.13f : 0.08f) * (1f - gp));
+                    var gc = _artHaloGlow.color;
+                    if (sixG) { var rbG = Color.Lerp(rbH, GalleryUI.CreamWhite, 0.45f); gc.r = rbG.r; gc.g = rbG.g; gc.b = rbG.b; }
+                    gc.a = (sixG ? 0.62f : 0.36f) * (0.62f + 0.38f * (1f - gp)); _artHaloGlow.color = gc;
+                    _artHaloGlow.rectTransform.localScale = Vector3.one * (1f + (sixG ? 0.16f : 0.08f) * (1f - gp));
                 }
                 if (_artSparkA != null)
                 {
                     float sa = CandyMotion.Reduced ? 0.80f : (0.50f + 0.50f * Mathf.Sin(now * 3.8f + 0.6f + _auraPhase));
-                    _artSparkA.color = GachaVisualStyle.A(Color.Lerp(GalleryUI.Butter, GalleryUI.CreamWhite, 0.30f), 0.55f + 0.40f * sa);
+                    _artSparkA.color = GachaVisualStyle.A(sixG ? Color.HSVToRGB(Mathf.Repeat(now * 0.34f + 0.15f, 1f), 0.52f, 1f) : Color.Lerp(GalleryUI.Butter, GalleryUI.CreamWhite, 0.30f), 0.55f + 0.40f * sa);
                     _artSparkA.rectTransform.localRotation = Quaternion.Euler(0f, 0f, CandyMotion.Reduced ? 0f : Mathf.Sin(now * 2.0f + _auraPhase) * 16f);
                     _artSparkA.rectTransform.localScale = Vector3.one * (0.86f + 0.30f * sa);
                 }
@@ -398,11 +416,28 @@ namespace CatchDoll.UI
             // 6★：虹彩边框（色相循环）+ 星冠角标呼吸；5★/4★ 保持固定星色。
             if (Result != null && Result.rarity == RarityTier.Mythic6 && frontFrameImage != null)
             {
-                float hueF = Mathf.Repeat(now * 0.085f + _auraPhase * 0.08f, 1f);
-                Color hc = Color.Lerp(Color.HSVToRGB(hueF, 0.50f, 1f), new Color(1f, 0.84f, 0.48f), 0.28f);
+                float hueF = Mathf.Repeat(now * 0.16f + _auraPhase * 0.08f, 1f);
+                Color hc = Color.Lerp(Color.HSVToRGB(hueF, 0.58f, 1f), GalleryUI.CreamWhite, 0.10f);
                 frontFrameImage.color = hc;
                 if (backGlowBorder != null) backGlowBorder.color = hc;
                 if (_cardCrown != null && _cardCrown.activeSelf) _cardCrown.transform.localScale = Vector3.one * (1f + 0.06f * Mathf.Sin(now * 3.0f + _auraPhase));
+                // 彩虹扫光：持续从上到下/横向掠过（彩虹色 + 强于普通粉霜扫光）。
+                if (_rainbowSweep != null)
+                {
+                    float rw = cardRoot.rect.width > 1f ? cardRoot.rect.width : 220f;
+                    float cyc = 1.7f; float u = Mathf.Repeat(now + _sheenPhase, cyc) / cyc;
+                    _rainbowSweep.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-0.72f, 0.72f, u) * rw, 0f);
+                    // 多色彩虹带（粉/金/薄荷/蓝/紫一条带内同时可见）：白色 tint 只改 alpha，色带整体扫过卡面。
+                    _rainbowSweep.color = new Color(1f, 1f, 1f, 0.62f * Mathf.Sin(Mathf.Clamp01(u) * Mathf.PI));
+                }
+                // 静态多色彩虹外圈：缓慢旋转 + 呼吸（多色同时可见；不遮文字）。
+                if (_cardRainbowGlow != null)
+                {
+                    float gr = CandyMotion.Reduced ? 0f : now * 12f;
+                    _cardRainbowGlow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -gr);
+                    _cardRainbowGlow.color = new Color(1f, 1f, 1f, 0.74f + 0.18f * Mathf.Sin(now * 2.8f + _auraPhase));
+                    _cardRainbowGlow.rectTransform.localScale = Vector3.one * (1f + 0.035f * Mathf.Sin(now * 2.8f + _auraPhase));
+                }
             }
             // F4 全息扫光：5★ 金箔（跟手倾斜微动）/ 6★ 虹彩色相循环。
             if (holoFoilOverlay != null && holoFoilOverlay.gameObject.activeSelf && _foilMat != null)
@@ -525,6 +560,9 @@ namespace CatchDoll.UI
 
             // 卡面柔光（最底层，随卡片一起淡入/翻转；Bind 时按星级染色）。
             card._aura = GalleryUI.ArtLayer(card.cardRoot, "CardAura", GachaVisualStyle.Disc, GachaVisualStyle.A(GachaVisualStyle.StrawberryLight, 0f), -0.09f, -0.06f, 1.09f, 1.06f);
+            // 6★ UR 静态多色彩虹外圈（CardAura 之上、卡框之下；粉/金/薄荷/蓝/紫同时可见，缓慢旋转+呼吸；5★/3-4★ 隐藏）。
+            card._cardRainbowGlow = GalleryUI.ArtLayer(card.cardRoot, "CardRainbowGlow", GachaVisualStyle.RainbowRing, new Color(1f, 1f, 1f, 0f), -0.075f, -0.075f, 1.075f, 1.075f);
+            card._cardRainbowGlow.preserveAspect = true; card._cardRainbowGlow.raycastTarget = false; card._cardRainbowGlow.gameObject.SetActive(false);
             // 贴纸感柔和投影（随卡片一起淡入/翻转）。
             var shadow = GalleryUI.Shadow(card.cardRoot, "CardShadow", GachaVisualStyle.A(GachaVisualStyle.Cocoa, 0.22f));
             GalleryUI.Stretch(shadow.rectTransform, -7, -11, -7, -3);
@@ -629,6 +667,12 @@ namespace CatchDoll.UI
             sheen.rectTransform.anchorMin = sheen.rectTransform.anchorMax = new Vector2(0.5f, 0.5f); sheen.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             sheen.rectTransform.sizeDelta = new Vector2(110f, 300f); sheen.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 16f);
             sheen.rectTransform.anchoredPosition = new Vector2(-9999f, 0f);
+            // 6★ UR 专属彩虹扫光（在 SheenClip 内；平时 alpha 0，6★ 翻开后持续彩虹扫过）。
+            var rainbow = GalleryUI.ArtLayer(sheenClip, "RainbowSweep", GachaVisualStyle.RainbowBand, new Color(1f, 1f, 1f, 0f), 0.30f, 0.0f, 0.70f, 1.0f);
+            rainbow.rectTransform.anchorMin = rainbow.rectTransform.anchorMax = new Vector2(0.5f, 0.5f); rainbow.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            rainbow.rectTransform.sizeDelta = new Vector2(210f, 360f); rainbow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -16f);
+            rainbow.rectTransform.anchoredPosition = new Vector2(-9999f, 0f);
+            card._rainbowSweep = rainbow;
             card._sheenClip = sheenClip; card._frontSheen = sheen;
             return card;
         }

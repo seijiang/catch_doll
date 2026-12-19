@@ -1,4 +1,4 @@
-// 入仓品质区分检查（隔离 HUD，不改正式存档）：普通/优质/稀有/混合的文案、Toast accent、token 颜色/尺寸/形状/数量、入口光晕/光环/外圈/脉冲时长与放大、脉冲结束回常驻、仓库/徽标。预计 11 PASS；run 约 17.8K 字符。
+﻿// 入仓品质区分检查（隔离 HUD，不改正式存档）：普通/优质/稀有/混合的文案、Toast accent、token 颜色/尺寸/形状/数量、入口光晕/光环/外圈/脉冲时长与放大、脉冲结束回常驻、仓库/徽标。预计 11 PASS；run 约 17.8K 字符。
 // 前置：setup-100.csx；建议顺序 setup-100 → check-run → check-menu → check-collect → check-shop → check-roam（本脚本开头 ResetSave 清空库存/仓库；结尾清空在飞 token/提示并保留已入仓娃娃，check-shop 会再 ResetSave）。
 var go = UnityEngine.GameObject.Find("UI最终验收");
 if (go == null) return "先运行 ui-boutique/setup-100.csx";
@@ -142,8 +142,8 @@ collectTiers(new[] { 2 });
 int stash3 = store.State.dollStash.Count;
 bool c5 = hud.LastCollectTier == 2 && hud.LastCollectTitle == "入仓 +1 只（含稀有娃娃）" && near(hud.LastCollectAccent, CatchDoll.UI.GalleryUI.Strawberry)
     && stash3 == stash2b + 1 && badgeText != null && badgeText.text == stash3.ToString()
-    && newestMsg() == "入仓 +1 只（含稀有娃娃）" && newestAccentIs(CatchDoll.UI.GalleryUI.Strawberry) && noticesTf != null && noticesTf.childCount <= 2;
-lines.Add((c5 ? "PASS" : "FAIL") + " 稀有入仓（1 只 tier2）：文案「" + hud.LastCollectTitle + "」（含稀有娃娃）、accent=" + hex(hud.LastCollectAccent) + "=Strawberry、仓库=" + stash3 + "、徽标=" + (badgeText != null ? badgeText.text : "?") + "、提示卡 accent=Strawberry、Notices=" + (noticesTf != null ? noticesTf.childCount : -1));
+    && newestMsg() == "入仓 +1 只（含稀有娃娃）" && newestAccentIs(CatchDoll.UI.GalleryUI.Butter) && noticesTf != null && noticesTf.childCount <= 2;
+lines.Add((c5 ? "PASS" : "FAIL") + " 稀有入仓（1 只 tier2）：文案「" + hud.LastCollectTitle + "」（含稀有娃娃）、accent=" + hex(hud.LastCollectAccent) + "=Strawberry、仓库=" + stash3 + "、徽标=" + (badgeText != null ? badgeText.text : "?") + "、提示卡色条=Butter（稀有金）、Notices=" + (noticesTf != null ? noticesTf.childCount : -1));
 
 // 6) 稀有 token/入口：5 枚（更多）52px 根、光晕 StrawberryLight100(α0.78)、金星星形 Butter46、内星 Strawberry32、★ CreamWhite20 + TokenSparkle/TokenSparkle2 星光；入口光晕 Strawberry/光环 Butter(α0.92)+外圈 StrawberryLight(α0.55)扩散、放大 1.20、脉冲 0.90s=1.00
 var items3 = tokenItems();
@@ -214,7 +214,7 @@ for (int ti = 0; ti < items4.Count; ti++)
 }
 bool c9 = hud.LastCollectTier == 2 && hud.LastCollectTitle == "入仓 +3 只（含优质、稀有娃娃）" && near(hud.LastCollectAccent, CatchDoll.UI.GalleryUI.Strawberry)
     && stash4 == stash3b + 3 && badgeText != null && badgeText.text == stash4.ToString()
-    && newestMsg() == "入仓 +3 只（含优质、稀有娃娃）" && newestAccentIs(CatchDoll.UI.GalleryUI.Strawberry) && noticesTf != null && noticesTf.childCount >= 1 && noticesTf.childCount <= 2
+    && newestMsg() == "入仓 +3 只（含优质、稀有娃娃）" && newestAccentIs(CatchDoll.UI.GalleryUI.Butter) && noticesTf != null && noticesTf.childCount >= 1 && noticesTf.childCount <= 2
     && mixTok && UnityEngine.Mathf.Abs(hud.LastCollectPulseDuration - 0.90f) <= 0.001f && UnityEngine.Mathf.Abs(scaleMix - 1.20f) <= 0.01f
     && boxGlowImg != null && near(boxGlowImg.color, CatchDoll.UI.GalleryUI.Strawberry) && boxRingImg != null && near(boxRingImg.color, CatchDoll.UI.GalleryUI.Butter)
     && boxRingOuterImg != null && boxRingOuterImg.color.a >= 0.50f && boxRingOuterImg.color.a <= 0.60f;
@@ -235,7 +235,7 @@ for (int ti = 0; ti < items5.Count; ti++)
 }
 bool c10 = hud.LastCollectTier == 2 && hud.LastCollectTitle == "入仓 +2 只（含稀有娃娃）" && !hud.LastCollectTitle.Contains("优质") && near(hud.LastCollectAccent, CatchDoll.UI.GalleryUI.Strawberry)
     && stash5 == stash4b + 2 && badgeText != null && badgeText.text == stash5.ToString()
-    && newestMsg() == "入仓 +2 只（含稀有娃娃）" && newestAccentIs(CatchDoll.UI.GalleryUI.Strawberry) && noticesTf != null && noticesTf.childCount <= 2 && rare5Ok
+    && newestMsg() == "入仓 +2 只（含稀有娃娃）" && newestAccentIs(CatchDoll.UI.GalleryUI.Butter) && noticesTf != null && noticesTf.childCount <= 2 && rare5Ok
     && boxRingOuterImg != null && boxRingOuterImg.color.a >= 0.50f && boxRingOuterImg.color.a <= 0.60f;
 lines.Add((c10 ? "PASS" : "FAIL") + " 稀有+普通（无优质）：文案「" + hud.LastCollectTitle + "」（含稀有、不列优质）、N=2、token=" + items5.Count + " 枚（clamp(2+3,5,6)）/52px 星形+星光、外圈 α=" + (boxRingOuterImg != null ? boxRingOuterImg.color.a.ToString("F2") : "?") + "、accent=Strawberry、仓库=" + stash5 + "、徽标=" + (badgeText != null ? badgeText.text : "?"));
 

@@ -138,13 +138,23 @@ if (tenTipComp != null)
     tenTipComp.OnPointerExit(null); UnityEngine.Canvas.ForceUpdateCanvases();
     tenHoverOk = tenHoverOk && !tenTipComp.tip.activeSelf && tenReason != null && !tenReason.gameObject.activeInHierarchy;
 }
+var oneHover = openOne != null ? openOne.GetComponent<CatchDoll.UI.TenHoverTip>() : null;
+var allHover = openAll != null ? openAll.GetComponent<CatchDoll.UI.TenHoverTip>() : null;
+var singleTipGo = findDeep(openTab, "SingleTip"); var allTipGo = findDeep(openTab, "AllTip");
+var singleTipLb = txtOf(openTab, "SingleTipText"); var allTipLb = txtOf(openTab, "AllTipText");
+var oneBorder = findDeep(openOne.transform, "GhostBorder"); var allBorder = findDeep(openAll.transform, "GhostBorder");
+bool tipStructOk = oneHover != null && allHover != null && singleTipGo != null && allTipGo != null && singleTipLb != null && allTipLb != null
+    && !singleTipGo.gameObject.activeSelf && !allTipGo.gameObject.activeSelf && singleTipLb.text == "仓库暂无娃娃" && allTipLb.text == "仓库暂无娃娃"
+    && oneHover.tip == singleTipGo.gameObject && allHover.tip == allTipGo.gameObject && oneHover.button == openOne && allHover.button == openAll
+    && oneBorder != null && oneBorder.gameObject.activeInHierarchy && allBorder != null && !allBorder.gameObject.activeInHierarchy && findDeep(openTen.transform, "GhostBorder") == null
+    && oneCg.interactable && tenCg.interactable && allCg.interactable && tenCg.blocksRaycasts && oneCg.blocksRaycasts && allCg.blocksRaycasts;
 bool openState8 = openOne != null && openTen != null && openAll != null && oneCg != null && tenCg != null && allCg != null
     && openOne.interactable && !openTen.interactable && openAll.interactable
     && oneCg.alpha > 0.98f && allCg.alpha > 0.98f && tenCg.alpha >= 0.71f && tenCg.alpha <= 0.77f
-    && tenHidden && tenHoverOk && openEqual
+    && tenHidden && tenHoverOk && openEqual && tipStructOk
     && oneImg != null && oneImg.color == CatchDoll.UI.GalleryUI.A(CatchDoll.UI.GalleryUI.Cream, 0.92f) && tenImg != null && tenImg.color == CatchDoll.UI.GalleryUI.PinkMid && allImg != null && allImg.color == CatchDoll.UI.GalleryUI.Strawberry
     && openTen.GetComponentInChildren<TMPro.TMP_Text>(true).color == CatchDoll.UI.GalleryUI.Cocoa;
-lines.Add((openState8 && ticketInfoOk ? "PASS" : "FAIL") + " 开盒按钮/票面（库存 8）：三键等宽等高同字号32（十连不再更大）+配色不变（十连禁用 α=0.74/深可可字；全开红主；单抽幽灵）；TenReason 默认隐藏、仅 hover 禁用十连显示「仓库需 10 只」、移出隐藏；票面减高≤56%+在仓品质(普通×6 优质×2 稀有×0)+最近获得（state=" + openState8 + " ticket=" + ticketInfoOk + " equal=" + openEqual + " hover=" + tenHoverOk + " hidden=" + tenHidden + " α=" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + "）");
+lines.Add((openState8 && ticketInfoOk ? "PASS" : "FAIL") + " 开盒按钮/票面（库存 8）：三键等大32；十连禁用置暗 α=0.74 无边框/深可可字；全开可用即红主；单抽幽灵（仅可用时有描边）；三键均有 hover 气泡（单抽/全开「仓库暂无娃娃」、十连「仓库需 10 只」）；票面=娃娃图标+×8（state=" + openState8 + " ticket=" + ticketInfoOk + " equal=" + openEqual + " hover=" + tenHoverOk + " hidden=" + tenHidden + " α=" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + "）");
 
 // 4) 商店：行图标 + 5 格等级点（升级变色）+ 禁用/满级可读配色 + 按钮高光/底影 + 字号 + 底栏渐隐
 var tabShop = btnOf(go.transform, "TabShop"); if (tabShop != null) tabShop.onClick.Invoke();

@@ -54,7 +54,7 @@ namespace CatchDoll.UI
 
         private static Sprite _roundedPanel, _pill, _keycap, _capsule, _circle, _disc, _ring, _innerGlow, _frame, _shadow;
         private static Sprite _star, _petal, _heart, _beam, _boxIcon, _shopIcon, _strawberryIcon, _mouseIcon, _dragIcon, _wheelIcon, _keyIcon;
-        private static Sprite _glossBand, _shadeBand, _sheen, _rays, _streak, _coin, _paper, _vignette, _plushDollIcon;
+        private static Sprite _glossBand, _shadeBand, _sheen, _rays, _streak, _coin, _paper, _vignette, _plushDollIcon, _rainbowRing, _rainbowBand;
         private static readonly Sprite[] _giftBoxes = new Sprite[4];
         private static readonly Sprite[] _cardGradients = new Sprite[4];
         private static readonly Sprite[] _sealedGradients = new Sprite[4];
@@ -121,8 +121,12 @@ namespace CatchDoll.UI
         public static Sprite Streak { get { if (_streak == null) _streak = CreateStreak(); return _streak; } }
         /// <summary>金币（64×64 奶黄金币：金边 + 渐变面 + 浮雕四角星，用于结算/出货粒子）。</summary>
         public static Sprite Coin { get { if (_coin == null) _coin = CreateCoin(); return _coin; } }
+        /// <summary>多色彩虹环（512×512：透明中心、较粗柔边圆环，粉→金→薄荷→蓝→紫 5 段同时可见；6★ UR 外圈/聚光环用，白 tint）。</summary>
+        public static Sprite RainbowRing { get { if (_rainbowRing == null) _rainbowRing = CreateRainbowRing(); return _rainbowRing; } }
+        /// <summary>横向 5 色彩虹带（256×64，粉/金/薄荷/蓝/紫渐变+上下柔边；6★ 彩虹扫光 RainbowSweep 用，白 tint）。</summary>
+        public static Sprite RainbowBand { get { if (_rainbowBand == null) _rainbowBand = CreateRainbowBand(); return _rainbowBand; } }
         /// <summary>可爱娃娃头像（256×256：奶油熊/兔耳+腮红+草莓蝴蝶结；开盒票面「×N」用，烘焙色、白 tint 直接显示）。</summary>
-        public static Sprite PlushDollIcon { get { if (_plushDollIcon == null) _plushDollIcon = CreatePlushDollIcon(); return _plushDollIcon; } }
+        public static Sprite PlushDollIcon { get { if (_plushDollIcon == null) { _plushDollIcon = Resources.Load<Sprite>("PlushDollIcon"); if (_plushDollIcon == null) _plushDollIcon = CreatePlushDollIcon(); } return _plushDollIcon; } }
         /// <summary>纸纹（128×128 暖奶油纤维/颗粒，低 alpha 叠加；用于卡纸/面板的纸感）。</summary>
         public static Sprite Paper { get { if (_paper == null) _paper = CreatePaper(); return _paper; } }
         /// <summary>暗角（256×256 径向，中心透明→边缘不透明可染色；用于开始页/弹层/提示的聚光与压边）。</summary>
@@ -903,6 +907,51 @@ namespace CatchDoll.UI
         }
 
         /// <summary>程序化纸纹：暖奶油底 + 双频颗粒 + 横向纤维（alpha 0.05–0.27，叠加在卡纸/面板上做纸感）。</summary>
+        private static Sprite CreateRainbowRing()
+        {
+            // 512×512：透明中心、粗圆环（r 0.60–0.98），5 段颜色同时可见（粉/金/薄荷/蓝/紫），段间平滑过渡、内外柔边。
+            const int w = 512, h = 512;
+            var pixels = new Color32[w * h];
+            Color[] seg = { H("#FF8FC8"), H("#FFD264"), H("#7FE8C6"), H("#86C8FF"), H("#C3A2FF") };
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float px = (x + 0.5f) / w, py = (y + 0.5f) / h;
+                float dx = px - 0.5f, dy = py - 0.5f;
+                float r = Mathf.Sqrt(dx * dx + dy * dy) * 2f; // 0..1（到画布边）
+                float ring = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.58f, 0.70f, r)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.90f, 0.995f, r)));
+                float softGlow = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.44f, 0.62f, r)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.62f, 0.74f, r)));
+                float ang = Mathf.Atan2(dy, dx) / (2f * Mathf.PI); if (ang < 0f) ang += 1f;
+                float segPos = ang * 5f; int i0 = (int)Mathf.Floor(segPos); float fr = segPos - i0;
+                float blend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.30f, 0.70f, fr));
+                Color c = Color.Lerp(seg[((i0 % 5) + 5) % 5], seg[(((i0 + 1) % 5) + 5) % 5], blend);
+                // 环内缘略亮（奶油高光），让彩虹环更“发光”。
+                c = Color.Lerp(c, H("#FFF8E8"), Mathf.Clamp01(1f - Mathf.Abs(r - 0.72f) / 0.10f) * 0.28f);
+                float a = ring * 0.96f + softGlow * 0.30f;
+                if (a > 0.003f) { c.a = Mathf.Clamp01(a); pixels[y * w + x] = PackColor(c); }
+            }
+            return Finish(pixels, w, h, "彩虹环", Vector4.zero);
+        }
+
+        private static Sprite CreateRainbowBand()
+        {
+            // 256×64：横向粉→金→薄荷→蓝→紫 5 色平滑渐变，上下柔边（扫光带用）。
+            const int w = 256, h = 64;
+            var pixels = new Color32[w * h];
+            Color[] seg = { H("#FFA6D6"), H("#FFE08A"), H("#A6F2DC"), H("#A9D8FF"), H("#D6BEFF") };
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float u = (x + 0.5f) / w; float v = (y + 0.5f) / h;
+                float pos = u * 4f; int i0 = Mathf.Clamp((int)Mathf.Floor(pos), 0, 3); float fr = pos - i0;
+                Color c = Color.Lerp(seg[i0], seg[Mathf.Min(4, i0 + 1)], Mathf.SmoothStep(0f, 1f, fr));
+                float a = 1f - Mathf.Abs(v - 0.5f) * 2f; a = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(a * 1.15f));
+                a *= Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u * 8f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - u) * 8f));
+                if (a > 0.003f) { c.a = Mathf.Clamp01(a * 0.96f); pixels[y * w + x] = PackColor(c); }
+            }
+            return Finish(pixels, w, h, "彩虹带", Vector4.zero);
+        }
+
         private static Sprite CreatePlushDollIcon()
         {
             // 256×256（128 设计坐标 ×2 超采样）：奶油小熊/兔耳娃娃头像 + 腮红 + 草莓蝴蝶结。

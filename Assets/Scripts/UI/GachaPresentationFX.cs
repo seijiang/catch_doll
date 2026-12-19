@@ -296,18 +296,18 @@ namespace CatchDoll.UI
             float shakeTime = 0f, shakeStrength = 0f;
             if (burst)
             {
-                if (rarity == RarityTier.Mythic6) { shakeTime = 0.26f; shakeStrength = 4.8f; }
-                else if (rarity == RarityTier.Legend5) { shakeTime = 0.18f; shakeStrength = 3.2f; }
+                if (rarity == RarityTier.Mythic6) { shakeTime = 0.40f; shakeStrength = 16f; }
+                else if (rarity == RarityTier.Legend5) { shakeTime = 0.26f; shakeStrength = 9f; }
             }
             else if (celebrate)
             {
-                if (rarity == RarityTier.Mythic6) { shakeTime = 0.24f; shakeStrength = 3.6f; }
-                else if (rarity == RarityTier.Legend5) { shakeTime = 0.16f; shakeStrength = 2.4f; }
+                if (rarity == RarityTier.Mythic6) { shakeTime = 0.38f; shakeStrength = 14f; }
+                else if (rarity == RarityTier.Legend5) { shakeTime = 0.24f; shakeStrength = 8f; }
             }
             else
             {
-                if (rarity == RarityTier.Mythic6) { shakeTime = 0.20f; shakeStrength = 3.4f; }
-                else if (rarity == RarityTier.Legend5) { shakeTime = 0.14f; shakeStrength = 2.2f; }
+                if (rarity == RarityTier.Mythic6) { shakeTime = 0.32f; shakeStrength = 11f; }
+                else if (rarity == RarityTier.Legend5) { shakeTime = 0.22f; shakeStrength = 6.5f; }
             }
             if (shakeTime > 0f) StartShake(shakeTime, shakeStrength);
         }
