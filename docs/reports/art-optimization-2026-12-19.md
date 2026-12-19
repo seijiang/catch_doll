@@ -435,3 +435,27 @@
 - git 标签 **`v0.1.4`**；新包 `Builds/PlushReserve-v0.1.4-Windows-20261219.zip`（**58,692,974 字节**，SHA256 `98417AD8B24D411D3362CDEBAF5ECEC0C1C6D81C0B39EE1744A43A49B4223E24`）；构建 **0 错误 0 警告 / 115,531,992 字节**（首轮 0 错 1 警，复建即 0/0）；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 67492、工作集 351.3MB）；物理 26/26、世界 7/7；6 份 **170 PASS**；存档恢复 3,038,867/42/42/0；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
 - 文件：`GachaStageUI.cs`（`_moneyLive`、`AddRevealedMoney`、`RollMoney` 起点/收尾、`StopPresentation` 补总额）；截图 `money_seq_*`、`money_seq_26.png`、`money_final.png`。
 - 说明：整批加价（`整批加价 +X`）仍只在全部揭晓后的收尾一次性补入；逐张累加期间不提前显示该加价。奖励/顶部资金仍按既有一次性入账，不变。
+
+## 二十一、第十三轮：翻出的卡改为悬停即看紧凑介绍（随鼠标、避让屏幕边），v0.1.5（2026-12-19 晚）
+
+用户：「翻出的卡的介绍感觉没必要点击一下再查看，就直接hover到鼠标位置就行（稍微精简下ui占位大小，应该是不用占那么大位置的），不过得注意下hover的ui别超出屏幕」。
+
+### 21.1 实现
+
+- 新增 `Assets/Scripts/UI/CardHoverTip.cs`（独立于点击大详情 `CardDetailOverlay`）：**430×214 的紧凑悬停卡**（对比原点击详情约占屏幕 44%×73%）：左侧小图窗（卡面图标 110×145 区域，preserveAspect）、右侧名称（24px 粗体自动缩）、星级药丸（星色）、类别、描述（17px 自动缩/3 行内省略）、成交价（Noto 粗体；暴击时附「整批加价 +X」）。全部不接射线（`raycastTarget=false` + 根 CanvasGroup blocksRaycasts=false），鼠标贴近也不会被挡。
+- `HoloCardItem` 新增 `onHoverMove(card, screenPos)` / `onHoverExit(card)`：在 `OnPointerEnter/OnPointerMove`（仅已翻开且未在翻牌/入场）与 `OnPointerExit` 触发；**未翻开的卡 hover 不显示**（点击仍是翻牌）；未开始/翻牌中/聚光(RareFocus)/关闭时不显示。
+- `GachaStageUI` 在 `Initialize` 创建 `CardHoverTip`（`overlayRoot` 最上层）；`Populate` 给每张卡挂 `onHoverMove/onHoverExit`；`HandleCardHover` 只在同一卡时 `MoveTo`、换卡时重填内容；`HandleCardHoverExit`/`HideCardHoverTip` 在鼠标离卡、开始新一批、`StopPresentation`（跳过/全翻/关闭）、打开聚光、点击大详情时隐藏。**悬停不需要点击**；点击已翻开卡打开完整大详情（原有能力/图鉴详情）保留作备用，base 检查不动。
+- **避让屏幕**：`MoveTo` 用 `RectTransformUtility.ScreenPointToLocalPointInRectangle(overlayRoot, screenPos, null, ...)` 把鼠标屏幕坐标换到画布内，并转成父级左下角坐标；默认在鼠标右下方（+16,-16）；右侧放不下则翻到左侧、下方放不下则翻到上方，最后把整个矩形夹在父级 `[Margin=14, 尺寸-Margin]` 内（root 锚点左下、pivot 左上）。
+
+### 21.2 实测（1920×1080，10 连翻完后）
+
+- 悬停「银壳拍立得」：`hover=True`，内容 `name=银壳拍立得`、`price=成交价 ¥1.71万`、`descLen=46`；`hover_01.png`（紧凑卡约 430×214，位于鼠标右下，左小图+名称+3★精良/经典器械+描述+价格）。
+- 四角/边缘防越界（把鼠标屏幕坐标分别设为 (1915,1070)、(1915,5)、(5,5)、(5,1070)、(1900,500)，调用指针移动回调后量 `CalculateRelativeRectTransformBounds`）：5 组全部 `inside=True`（父级 -960..960 × -540..540；例如右下 (1915,5) → 提示框 min(509,-519)/max(939,-305)，翻到鼠标上方/左侧；左上 (5,1070) → 翻到右侧/下方）；`hover_br.png`（右下角：悬停框在左下区域、未出屏）、`hover_tl.png`（左上角：在右下区域、未出屏）。
+- 说明：本测试是用 `PointerEventData` 调用 HoloCardItem 的 `OnPointerEnter/OnPointerMove/OnPointerExit`（与真实鼠标同一套 uGUI 回调）验证；不是真实鼠标移动，但路径一致。未翻开卡 hover 无提示（handler 检查 `IsRevealed`）。
+- 自动验收：6 份 **170 PASS**（未改断言；点击详情检查仍走原路径）；编译 0 错。
+
+### 21.3 v0.1.5 交付
+
+- git 标签 **`v0.1.5`**；新包 `Builds/PlushReserve-v0.1.5-Windows-20261219.zip`（**58,694,546 字节**，SHA256 `6071124281C48B51E6C3B6901F09D96490113BA827B94B91E1699A6754CBDEF1`）；构建 **0 错误 0 警告 / 115,535,576 字节**；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 15268、工作集 347.7MB）；物理 26/26、世界 7/7；6 份 **170 PASS**；存档恢复 3,038,867/42/42/0；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
+- 文件：`CardHoverTip.cs`（+meta）、`HoloCardItem.cs`（悬停回调）、`GachaStageUI.cs`（挂接/显示/隐藏/避让）；截图 `hover_01.png`、`hover_br.png`、`hover_tl.png`。
+- 说明：点击大详情（44%×73%）仍保留作完整详情/备用；若希望「已翻开卡点击不再打开大详情」，可下一轮去掉（需同步 base 的两条点击详情断言）。

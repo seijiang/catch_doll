@@ -144,6 +144,8 @@ namespace CatchDoll.UI
         /// <summary>6★ 专属星冠角标（RareFocus 用）。</summary>
         public GameObject rareFocusCrown;
         private CardDetailOverlay _detail;
+        private CardHoverTip _hoverTip;
+        private HoloCardItem _hoverCard;
         private CanvasGroup _overlayGroup;
         private float _sealAge;
         private enum Phase { Closed, Sealed, Revealing, Results }
@@ -176,6 +178,10 @@ namespace CatchDoll.UI
                 if (_detail == null) _detail = CardDetailOverlay.Create(overlayRoot.transform);
                 _detail.transform.SetAsLastSibling();
                 _detail.Hide();
+                if (_hoverTip == null) _hoverTip = CardHoverTip.Create(overlayRoot.transform);
+                _hoverTip.transform.SetAsLastSibling();
+                _hoverTip.Hide();
+                _hoverCard = null;
             }
             EnsureCardPoolRoot();
             ClearCards(); _phase = Phase.Closed;
@@ -304,6 +310,7 @@ namespace CatchDoll.UI
         {
             if (_phase != Phase.Sealed || !IsOpen) return;
             _phase = Phase.Revealing; _presented = true;
+            HideCardHoverTip();
             if (burstPanel != null) burstPanel.SetActive(false);
             if (burstCta != null) { burstCta.transform.localScale = Vector3.one; burstCta.gameObject.SetActive(false); }
             if (burstRaysImage != null) burstRaysImage.rectTransform.localScale = Vector3.one;
@@ -364,6 +371,8 @@ namespace CatchDoll.UI
                 // 全量显示完整卡面（卡壳来自预热池，只做 Bind；池不足时才新建）；全部卡片逐张翻开（第 13 张起用加速节奏）。
                 card.featureCard = _batch.Count == 1;
                 card.onDetailsRequested = ShowCardDetail;
+                card.onHoverMove = HandleCardHover;
+                card.onHoverExit = HandleCardHoverExit;
                 // 所有卡片初始均未翻开（不再预展示第 13 张起；逐张翻完才 IsRevealed=true）。
                 card.Bind(_batch[i], _shader, false, OnRevealed);
                 // 十连/百连：先隐藏（缩放 0.3、透明），等光柱结束后再统一从中心飞入。
@@ -731,7 +740,36 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
         private void ShowCardDetail(HoloCardItem card)
         {
             if (card == null || card.Result == null || _detail == null) return;
+            HideCardHoverTip();
             _detail.ShowPull(card.Result);
+        }
+        /// <summary>已翻开卡片 hover：靠近鼠标显示紧凑介绍（内容用卡面图标/名称/星级/类别/描述/成交价），随鼠标移动；未翻开/翻牌中/聚光/未开始不显示。</summary>
+        private void HandleCardHover(HoloCardItem card, Vector2 screenPos)
+        {
+            if (_hoverTip == null || card == null || card.Result == null) return;
+            if (_phase == Phase.Sealed || _phase == Phase.Closed) return;
+            if (_rareFocusActive || !card.IsRevealed || card.IsFlipping || card.IsEntering) return;
+            if (_hoverCard != card)
+            {
+                _hoverCard = card;
+                _hoverTip.Show(card.Result, screenPos);
+            }
+            else
+            {
+                if (!_hoverTip.IsShown) _hoverTip.Show(card.Result, screenPos);
+                else _hoverTip.MoveTo(screenPos);
+            }
+        }
+        private void HandleCardHoverExit(HoloCardItem card)
+        {
+            if (card != null && _hoverCard != card) return;
+            _hoverCard = null;
+            if (_hoverTip != null) _hoverTip.Hide();
+        }
+        private void HideCardHoverTip()
+        {
+            _hoverCard = null;
+            if (_hoverTip != null) _hoverTip.Hide();
         }
         private void OpenAgain()
         {
@@ -774,6 +812,7 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
             HideRareFocus();
             if (burstCta != null) burstCta.gameObject.SetActive(false);
             if (_detail != null) _detail.Hide();
+            HideCardHoverTip();
             if (rareFocusRoot != null) rareFocusRoot.SetActive(false);
             if (rareFocusCardHost != null) GalleryUI.Clear(rareFocusCardHost);
             if (flashOverlay != null) flashOverlay.gameObject.SetActive(false);
@@ -785,6 +824,7 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
         private void ShowRareFocus(HoloCardItem card, PullResult result, bool tail = false)
         {
             if (rareFocusRoot == null || result == null) return;
+            HideCardHoverTip();
             Color accent = GachaVisualStyle.Accent(result.rarity);
             _rareFocusAccent = accent;
             _rareFocusActive = true; _rareFocusAge = 0f;

@@ -25,6 +25,10 @@ namespace CatchDoll.UI
         public GameObject newTagRoot;
         /// <summary>落定后的卡片被点击时回调（由舞台打开详情）；翻牌由卡片自己处理。</summary>
         public Action<HoloCardItem> onDetailsRequested;
+        /// <summary>已翻开卡片 hover：屏幕坐标随鼠标移动（由翻牌舞台显示紧凑悬停介绍，靠近光标并避让屏幕边）。</summary>
+        public Action<HoloCardItem, Vector2> onHoverMove;
+        /// <summary>鼠标离开卡片（隐藏悬停介绍）。</summary>
+        public Action<HoloCardItem> onHoverExit;
         /// <summary>单开大卡：保留完整描述与类别，字号更大。</summary>
         public bool featureCard;
 
@@ -526,13 +530,18 @@ namespace CatchDoll.UI
             // 已翻开：点击查看完整描述与成交详情。
             onDetailsRequested?.Invoke(this);
         }
-        public void OnPointerEnter(PointerEventData eventData) { _hovering = true; UISound.Hover(); if (IsRevealed && !IsFlipping && !IsEntering) _sheenT = 0f; }
-        public void OnPointerExit(PointerEventData eventData) { _hovering = false; _targetTilt = Vector2.zero; }
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            _hovering = true; UISound.Hover();
+            if (IsRevealed && !IsFlipping && !IsEntering) { _sheenT = 0f; onHoverMove?.Invoke(this, eventData.position); }
+        }
+        public void OnPointerExit(PointerEventData eventData) { _hovering = false; _targetTilt = Vector2.zero; onHoverExit?.Invoke(this); }
         public void OnPointerMove(PointerEventData eventData)
         {
             if (cardRoot == null || !IsRevealed) return;
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(cardRoot, eventData.position, eventData.enterEventCamera, out var pos))
                 _targetTilt = new Vector2(Mathf.Clamp(pos.x / Mathf.Max(1, cardRoot.rect.width / 2), -1, 1), Mathf.Clamp(pos.y / Mathf.Max(1, cardRoot.rect.height / 2), -1, 1));
+            if (!IsFlipping && !IsEntering) onHoverMove?.Invoke(this, eventData.position);
         }
         private void ResetPose()
         {
