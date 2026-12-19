@@ -1,4 +1,4 @@
-// HUD/抽卡 UI 逻辑检查（隔离 HUD，不改正式存档）。前置：setup-100.csx。
+﻿// HUD/抽卡 UI 逻辑检查（隔离 HUD，不改正式存档）。前置：setup-100.csx。
 // 运行方式：本文件为可读源；execute_code 运行同目录 check-run.csx（make-check-run.py 生成的紧凑版，task-28 约 46.7K 字符）。
 // 只做去注释/空白 + 局部变量短名化 + 高频前缀换短调用（FC/TS/MN/MX/AB/RI/AP/IN/IX），字符串与断言逻辑逐字不变。
 // 拆分（task-19 起多份 run，各 ≤47K 字符，建议同一 Play 内按顺序跑）：
@@ -347,29 +347,26 @@ if (labelStyleOk)
 lines.Add((labelStyleOk && labelPosOk && labelClickOk && boxContrast >= 4.5f && oldShopRefs == 0 ? "PASS" : "FAIL") + " 入口标签深底浅字：单入口 BoxEntryLabelBg 深可可 Pill+奶油字 KuaiLe20「按Tab打开商店」172×32 在图标正下方、不挡图标/入口/摇杆/下爪/KeyBadge（" + labelDetail + "）");
 var openTabTf0 = safe != null ? safe.Find("BoxShopModal/Sheet/SheetBody/OpenTabContent") : null;
 var stashCountTf = openTabTf0 != null ? findDeep(openTabTf0, "StashCount") : null;
-var stashEmptyTf = openTabTf0 != null ? findDeep(openTabTf0, "StashEmpty") : null;
-var emptyTextTf = openTabTf0 != null ? findText(openTabTf0, "EmptyText") : null;
-var kickerTf = openTabTf0 != null ? findText(openTabTf0, "StashKicker") : null;
+var stashIconTf = openTabTf0 != null ? findDeep(openTabTf0, "StashDollIcon") : null;
 var pityTf = openTabTf0 != null ? findText(openTabTf0, "Pity") : null;
-bool openPityTextGone = true;
-if (openTabTf0 != null) foreach (var tx in openTabTf0.GetComponentsInChildren<TMPro.TMP_Text>(true)) { if ((tx.text ?? "").Contains("保底")) openPityTextGone = false; }
+bool openPityTextGone = true; string openTabWords = "";
+if (openTabTf0 != null) foreach (var tx in openTabTf0.GetComponentsInChildren<TMPro.TMP_Text>(true)) { var wt = tx.text ?? ""; if (tx.gameObject.activeInHierarchy) openTabWords += wt + "|"; if (wt.Contains("保底")) openPityTextGone = false; }
 var badgeGo = safe != null ? safe.Find("EntryDock/BoxEntry/BoxBadge") : null;
-bool hasDolls = pendingNow > 0;
-bool openStateOk = stashCountTf != null && stashEmptyTf != null && badgeGo != null && emptyTextTf != null && kickerTf != null
-    && stashCountTf.gameObject.activeSelf == hasDolls && stashEmptyTf.gameObject.activeSelf == !hasDolls && badgeGo.gameObject.activeSelf == hasDolls
-    && findText(openTabTf0, "OpenHint") == null;
-lines.Add((openStateOk ? "PASS" : "FAIL") + " 开盒非空态：大号数量显示/空态隐藏/徽标显示/无重复提示（待开启=" + pendingNow + "）");
-// 保底提示整条移除：无 Pity 节点、TMP 无「保底」；票面去掉保底行/分隔线后重排（无 TicketRule 空线）。
+var stashCountT = stashCountTf != null ? stashCountTf.GetComponent<TMPro.TMP_Text>() : null;
+var stashIconImg = stashIconTf != null ? stashIconTf.GetComponent<UnityEngine.UI.Image>() : null;
+bool openStateOk = stashCountTf != null && stashIconTf != null && stashCountT != null && stashIconImg != null && stashIconImg.sprite == CatchDoll.UI.GachaVisualStyle.PlushDollIcon && !stashIconImg.raycastTarget && stashIconTf.gameObject.activeSelf
+    && stashCountTf.gameObject.activeSelf && stashCountT.text == "× " + pendingNow && badgeGo != null && badgeGo.gameObject.activeSelf == (pendingNow > 0)
+    && findText(openTabTf0, "OpenHint") == null && findText(openTabTf0, "QualitySummary") == null && findText(openTabTf0, "RecentObtain") == null && findText(openTabTf0, "StashEmpty") == null && findText(openTabTf0, "StashKicker") == null
+    && !openTabWords.Contains("待开启") && !openTabWords.Contains("在仓品质") && !openTabWords.Contains("最近获得");
+lines.Add((openStateOk ? "PASS" : "FAIL") + " 票面极简：StashDollIcon + ×" + pendingNow + "」；无待开启/空态/品质/最近/重复提示");
 bool openPityGone = pityTf == null && openPityTextGone && findDeep(openTabTf0, "TicketRule") == null;
-lines.Add((openPityGone ? "PASS" : "FAIL") + " 开盒票面无保底提示：无 Pity/TicketRule 节点、TMP 无「保底」（Pity=" + (pityTf != null) + " 文案无保底=" + openPityTextGone + "）");
-var stashCountFontT = stashCountTf != null ? stashCountTf.GetComponent<TMPro.TMP_Text>() : null;
-bool openFontOk = kickerTf != null && kickerTf.fontSizeMax >= 16f && emptyTextTf != null && emptyTextTf.fontSizeMax >= 18f && stashCountFontT != null && stashCountFontT.fontSizeMax >= 80f
+lines.Add((openPityGone ? "PASS" : "FAIL") + " 开盒票面无保底：无 Pity/TicketRule、TMP 无「保底」");
+bool openFontOk = stashCountT != null && stashCountT.fontSizeMax >= 56f && stashCountT.fontSizeMax <= 72f && stashIconTf != null
     && findDeep(openTabTf0, "OpenOne") != null && findDeep(openTabTf0, "OpenOne").GetComponentInChildren<TMPro.TMP_Text>(true).fontSizeMax >= 20f;
-lines.Add((openFontOk ? "PASS" : "FAIL") + " 开盒字号：待开启娃娃≥16 空态≥18 大数字≥80 开盒按钮≥20（实测 " + (kickerTf != null ? kickerTf.fontSizeMax.ToString("F0") : "?") + "/" + (emptyTextTf != null ? emptyTextTf.fontSizeMax.ToString("F0") : "?") + "/" + (stashCountFontT != null ? stashCountFontT.fontSizeMax.ToString("F0") : "?") + "）");
+lines.Add((openFontOk ? "PASS" : "FAIL") + " 开盒字号：×N 56–72 粗体/图标/按钮≥20（" + (stashCountT != null ? stashCountT.fontSizeMax.ToString("F0") : "?") + "）");
 var moneyT = top != null ? findText(top, "Money") : null; var goalT = top != null ? findText(top, "Goal") : null; var brandT = top != null ? findText(top, "Brand") : null;
-var stashCountTextT = stashCountTf != null ? stashCountTf.GetComponent<TMPro.TMP_Text>() : null;
-bool topNumOk = isBoldNum(moneyT) && isBoldNum(goalT) && isKuaiLe(brandT) && isBoldNum(badgeText) && isBoldNum(stashCountTextT) && isKuaiLe(kickerTf) && isKuaiLe(emptyTextTf);
-lines.Add((topNumOk ? "PASS" : "FAIL") + " 顶栏/开盒数字：资金/目标/徽标/大号数量 Noto 粗体；品牌/待开启娃娃/空态文案仍快乐体");
+bool topNumOk = isBoldNum(moneyT) && isBoldNum(goalT) && isKuaiLe(brandT) && isBoldNum(badgeText) && isBoldNum(stashCountT);
+lines.Add((topNumOk ? "PASS" : "FAIL") + " 顶栏/开盒数字：资金/目标/徽标/×N 粗体；品牌快乐体");
 lines.Add(scanRounded(go.transform, "HUD(抓取)"));
 // 4b) 目标进度条 _escapeFill：Sliced 胶囊 + 锚点宽度（不是 Filled）；0% 隐藏；1%/50%/100% 两端圆角=min边/2 不被压扁。
 var goalTrackTf = safe != null ? findDeep(safe, "GoalTrack") : null;

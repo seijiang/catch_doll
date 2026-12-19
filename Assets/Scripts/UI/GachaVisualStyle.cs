@@ -54,7 +54,7 @@ namespace CatchDoll.UI
 
         private static Sprite _roundedPanel, _pill, _keycap, _capsule, _circle, _disc, _ring, _innerGlow, _frame, _shadow;
         private static Sprite _star, _petal, _heart, _beam, _boxIcon, _shopIcon, _strawberryIcon, _mouseIcon, _dragIcon, _wheelIcon, _keyIcon;
-        private static Sprite _glossBand, _shadeBand, _sheen, _rays, _streak, _coin, _paper, _vignette;
+        private static Sprite _glossBand, _shadeBand, _sheen, _rays, _streak, _coin, _paper, _vignette, _plushDollIcon;
         private static readonly Sprite[] _giftBoxes = new Sprite[4];
         private static readonly Sprite[] _cardGradients = new Sprite[4];
         private static readonly Sprite[] _sealedGradients = new Sprite[4];
@@ -121,6 +121,8 @@ namespace CatchDoll.UI
         public static Sprite Streak { get { if (_streak == null) _streak = CreateStreak(); return _streak; } }
         /// <summary>金币（64×64 奶黄金币：金边 + 渐变面 + 浮雕四角星，用于结算/出货粒子）。</summary>
         public static Sprite Coin { get { if (_coin == null) _coin = CreateCoin(); return _coin; } }
+        /// <summary>可爱娃娃头像（256×256：奶油熊/兔耳+腮红+草莓蝴蝶结；开盒票面「×N」用，烘焙色、白 tint 直接显示）。</summary>
+        public static Sprite PlushDollIcon { get { if (_plushDollIcon == null) _plushDollIcon = CreatePlushDollIcon(); return _plushDollIcon; } }
         /// <summary>纸纹（128×128 暖奶油纤维/颗粒，低 alpha 叠加；用于卡纸/面板的纸感）。</summary>
         public static Sprite Paper { get { if (_paper == null) _paper = CreatePaper(); return _paper; } }
         /// <summary>暗角（256×256 径向，中心透明→边缘不透明可染色；用于开始页/弹层/提示的聚光与压边）。</summary>
@@ -901,6 +903,54 @@ namespace CatchDoll.UI
         }
 
         /// <summary>程序化纸纹：暖奶油底 + 双频颗粒 + 横向纤维（alpha 0.05–0.27，叠加在卡纸/面板上做纸感）。</summary>
+        private static Sprite CreatePlushDollIcon()
+        {
+            // 256×256（128 设计坐标 ×2 超采样）：奶油小熊/兔耳娃娃头像 + 腮红 + 草莓蝴蝶结。
+            const int w = 256, h = 256;
+            var pixels = new Color32[w * h];
+            Color outline = H("#E8A6AE"), fur = H("#FFF3E6"), furShade = H("#F7DCC8"), earIn = H("#FFC2CE");
+            Color eye = H("#4B3630"), nose = H("#E2707F"), mouth = H("#B85A66"), blush = H("#FF9EAE");
+            Color bow = H("#F0526B"), bowLight = H("#FF93A6"), knot = H("#FFE89A"), white = H("#FFFFFF");
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float px = (x + 0.5f) * 0.5f, py = (y + 0.5f) * 0.5f;
+                Color dst = new Color(0f, 0f, 0f, 0f);
+                // 耳朵（带描边 + 粉内耳）：左右各一。
+                Over(ref dst, outline, 0.5f - CircleSd(px, py, 32f, 40f, 19f));
+                Over(ref dst, outline, 0.5f - CircleSd(px, py, 96f, 40f, 19f));
+                Over(ref dst, fur, 0.5f - CircleSd(px, py, 32f, 40f, 16.2f));
+                Over(ref dst, fur, 0.5f - CircleSd(px, py, 96f, 40f, 16.2f));
+                Over(ref dst, earIn, 0.5f - CircleSd(px, py, 33f, 39f, 8.6f));
+                Over(ref dst, earIn, 0.5f - CircleSd(px, py, 95f, 39f, 8.6f));
+                // 头（描边 + 奶油毛 + 顶部高光 + 下缘暖影）。
+                Over(ref dst, outline, 0.5f - CircleSd(px, py, 64f, 72f, 43f));
+                Over(ref dst, fur, 0.5f - CircleSd(px, py, 64f, 72f, 40.6f));
+                Over(ref dst, furShade, Mathf.Clamp01(0.5f - CircleSd(px, py, 64f, 102f, 26f)) * 0.45f);
+                Over(ref dst, white, Mathf.Clamp01(1f - Mathf.Abs(CircleSd(px, py, 48f, 52f, 18f)) / 7f) * 0.35f);
+                // 腮红（柔边椭圆）。
+                float bx = (px - 36f) / 8.5f, by = (py - 88f) / 5.8f; Over(ref dst, blush, Mathf.Clamp01(1.6f - Mathf.Sqrt(bx * bx + by * by)) * 0.62f);
+                bx = (px - 92f) / 8.5f; Over(ref dst, blush, Mathf.Clamp01(1.6f - Mathf.Sqrt(bx * bx + by * by)) * 0.62f);
+                // 眼睛（深可可 + 高光）。
+                Over(ref dst, eye, 0.5f - CircleSd(px, py, 47f, 72f, 5.6f));
+                Over(ref dst, eye, 0.5f - CircleSd(px, py, 81f, 72f, 5.6f));
+                Over(ref dst, white, 0.5f - CircleSd(px, py, 45.2f, 70.2f, 1.9f));
+                Over(ref dst, white, 0.5f - CircleSd(px, py, 79.2f, 70.2f, 1.9f));
+                // 鼻子（粉红椭圆）+ 小嘴。
+                float nx = (px - 64f) / 5.2f, ny = (py - 80f) / 4.0f; Over(ref dst, nose, Mathf.Clamp01(1.5f - Mathf.Sqrt(nx * nx + ny * ny)));
+                float mx = (px - 64f) / 7.5f, my = (py - 90f) / 3.2f; Over(ref dst, mouth, Mathf.Clamp01(1.3f - Mathf.Sqrt(mx * mx + my * my)) * 0.9f);
+                // 右上草莓蝴蝶结（两翼 + 亮面 + 奶黄结）。
+                Over(ref dst, outline, 0.5f - CircleSd(px, py, 98f, 29f, 9.4f));
+                Over(ref dst, outline, 0.5f - CircleSd(px, py, 112f, 37f, 9.4f));
+                Over(ref dst, bow, 0.5f - CircleSd(px, py, 98f, 29f, 7.4f));
+                Over(ref dst, bow, 0.5f - CircleSd(px, py, 112f, 37f, 7.4f));
+                Over(ref dst, bowLight, 0.5f - CircleSd(px, py, 96f, 27f, 3.0f));
+                Over(ref dst, knot, 0.5f - CircleSd(px, py, 105f, 33f, 4.2f));
+                pixels[y * w + x] = PackColor(dst);
+            }
+            return Finish(pixels, w, h, "娃娃图标", Vector4.zero);
+        }
+
         private static Sprite CreatePaper()
         {
             const int w = 128, h = 128;

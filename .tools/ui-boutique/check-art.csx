@@ -112,11 +112,15 @@ var openOne = btnOf(go.transform, "OpenOne"); var openTen = btnOf(go.transform, 
 var oneCg = openOne != null ? openOne.GetComponent<UnityEngine.CanvasGroup>() : null; var tenCg = openTen != null ? openTen.GetComponent<UnityEngine.CanvasGroup>() : null; var allCg = openAll != null ? openAll.GetComponent<UnityEngine.CanvasGroup>() : null;
 var tenReason = txtOf(openTab, "TenReason");
 var ticketImg = imgOf(openTab, "StashTicketFrame");
-var qualityT = txtOf(openTab, "QualitySummary"); var recentT = txtOf(openTab, "RecentObtain");
+var stashIcon = imgOf(openTab, "StashDollIcon"); var stashTxt = txtOf(openTab, "StashCount");
 var openTabRt = openTab as UnityEngine.RectTransform;
+string openTabTxt = "";
+if (openTab != null) foreach (var tx in openTab.GetComponentsInChildren<TMPro.TMP_Text>(true)) if (tx.gameObject.activeInHierarchy) openTabTxt += tx.text + "|";
 bool ticketInfoOk = ticketImg != null && openTabRt != null && ticketImg.rectTransform.rect.height <= openTabRt.rect.height * 0.56f
-    && qualityT != null && qualityT.text.Contains("在仓品质") && qualityT.text.Contains("普通×6") && qualityT.text.Contains("优质×2") && qualityT.text.Contains("稀有×0") && !qualityT.text.Contains("保底")
-    && recentT != null && recentT.text.Contains("最近获得");
+    && stashIcon != null && stashIcon.sprite == CatchDoll.UI.GachaVisualStyle.PlushDollIcon && stashIcon.gameObject.activeInHierarchy && !stashIcon.raycastTarget
+    && stashTxt != null && stashTxt.text == "× 8" && stashTxt.gameObject.activeInHierarchy && stashTxt.fontSizeMax >= 56f && stashTxt.fontSizeMax <= 72f
+    && findDeep(openTab, "QualitySummary") == null && findDeep(openTab, "RecentObtain") == null && findDeep(openTab, "StashEmpty") == null && findDeep(openTab, "StashKicker") == null
+    && !openTabTxt.Contains("待开启") && !openTabTxt.Contains("在仓品质") && !openTabTxt.Contains("最近获得") && !openTabTxt.Contains("保底");
 var oneImg = openOne != null ? openOne.GetComponent<UnityEngine.UI.Image>() : null; var tenImg = openTen != null ? openTen.GetComponent<UnityEngine.UI.Image>() : null; var allImg = openAll != null ? openAll.GetComponent<UnityEngine.UI.Image>() : null;
 var oneRt = openOne != null ? (UnityEngine.RectTransform)openOne.transform : null; var tenRt = openTen != null ? (UnityEngine.RectTransform)openTen.transform : null; var allRt = openAll != null ? (UnityEngine.RectTransform)openAll.transform : null;
 var oneLb = openOne != null ? openOne.GetComponentInChildren<TMPro.TMP_Text>(true) : null; var tenLb = openTen != null ? openTen.GetComponentInChildren<TMPro.TMP_Text>(true) : null; var allLb = openAll != null ? openAll.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
@@ -136,11 +140,11 @@ if (tenTipComp != null)
 }
 bool openState8 = openOne != null && openTen != null && openAll != null && oneCg != null && tenCg != null && allCg != null
     && openOne.interactable && !openTen.interactable && openAll.interactable
-    && oneCg.alpha > 0.98f && allCg.alpha > 0.98f && tenCg.alpha >= 0.83f && tenCg.alpha <= 0.89f
+    && oneCg.alpha > 0.98f && allCg.alpha > 0.98f && tenCg.alpha >= 0.71f && tenCg.alpha <= 0.77f
     && tenHidden && tenHoverOk && openEqual
     && oneImg != null && oneImg.color == CatchDoll.UI.GalleryUI.A(CatchDoll.UI.GalleryUI.Cream, 0.92f) && tenImg != null && tenImg.color == CatchDoll.UI.GalleryUI.PinkMid && allImg != null && allImg.color == CatchDoll.UI.GalleryUI.Strawberry
     && openTen.GetComponentInChildren<TMPro.TMP_Text>(true).color == CatchDoll.UI.GalleryUI.Cocoa;
-lines.Add((openState8 && ticketInfoOk ? "PASS" : "FAIL") + " 开盒按钮/票面（库存 8）：三键等宽等高同字号32（十连不再更大）+配色不变（十连禁用 α=0.86/深可可字≈6.0:1；全开红主；单抽幽灵）；TenReason 默认隐藏、仅 hover 禁用十连显示「仓库需 10 只」、移出隐藏；票面减高≤56%+在仓品质(普通×6 优质×2 稀有×0)+最近获得（state=" + openState8 + " ticket=" + ticketInfoOk + " equal=" + openEqual + " hover=" + tenHoverOk + " hidden=" + tenHidden + " α=" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + "）");
+lines.Add((openState8 && ticketInfoOk ? "PASS" : "FAIL") + " 开盒按钮/票面（库存 8）：三键等宽等高同字号32（十连不再更大）+配色不变（十连禁用 α=0.74/深可可字；全开红主；单抽幽灵）；TenReason 默认隐藏、仅 hover 禁用十连显示「仓库需 10 只」、移出隐藏；票面减高≤56%+在仓品质(普通×6 优质×2 稀有×0)+最近获得（state=" + openState8 + " ticket=" + ticketInfoOk + " equal=" + openEqual + " hover=" + tenHoverOk + " hidden=" + tenHidden + " α=" + (tenCg != null ? tenCg.alpha.ToString("F2") : "?") + "）");
 
 // 4) 商店：行图标 + 5 格等级点（升级变色）+ 禁用/满级可读配色 + 按钮高光/底影 + 字号 + 底栏渐隐
 var tabShop = btnOf(go.transform, "TabShop"); if (tabShop != null) tabShop.onClick.Invoke();
@@ -179,8 +183,9 @@ if (shopContent != null)
             if (lblOk) labelColorOk++;
         }
     }
-var shopFade = imgOf(shopContent, "ShopFade"); var shopArrow = imgOf(shopContent, "ShopFadeArrow");
-bool shopFadeOk = shopFade != null && shopArrow != null && !shopFade.raycastTarget && !shopArrow.raycastTarget && spName(shopFade) == "糖果高光";
+var shopTabRoot = findDeep(go.transform, "ShopTabContent");
+var shopFade = shopTabRoot != null ? findDeep(shopTabRoot, "ShopFade") : null; var shopArrow = shopTabRoot != null ? findDeep(shopTabRoot, "ShopFadeArrow") : null;
+bool shopFadeOk = shopTabRoot != null && shopFade == null && shopArrow == null;
 // 升级第一项（clawSize）：等级点 0→1：首格由浅粉转草莓红（只改颜色、不重建）
 bool pipColor0 = false, pipColor1 = false, pipSameInstances = false, labelAfterOk = false;
 var shopRowsField = typeof(CatchDoll.UI.GameHUDController).GetField("_shopRows", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(hud) as System.Collections.IList;
@@ -202,7 +207,7 @@ if (shopRowsField != null && shopRowsField.Count > 0)
     }
 }
 lines.Add((shopRows == 8 && badgeOk == 8 && pipsOk == 6 && buyStyleOk == 8 && fontOk == 8 && labelColorOk == 8 && shopFadeOk && pipColor0 && pipColor1 && pipSameInstances && labelAfterOk ? "PASS" : "FAIL")
-    + " 商店行：8 行图标徽章+5 格等级点/按钮高光底影/字号(24/22/24/26/24)/禁用与满级深可可字/底栏渐隐（rows=" + shopRows + " badge=" + badgeOk + " pips=" + pipsOk + " buy=" + buyStyleOk + " font=" + fontOk + " color=" + labelColorOk + " fade=" + shopFadeOk + " pip0=" + pipColor0 + " pip1=" + pipColor1 + " same=" + pipSameInstances + " after=" + labelAfterOk + "）");
+    + " 商店行：8 行图标徽章+5 格等级点/按钮高光底影/字号(24/22/24/26/24)/禁用与满级深可可字/无底栏白罩与箭头（底部行文字完整）（rows=" + shopRows + " badge=" + badgeOk + " pips=" + pipsOk + " buy=" + buyStyleOk + " font=" + fontOk + " color=" + labelColorOk + " fade=" + shopFadeOk + " pip0=" + pipColor0 + " pip1=" + pipColor1 + " same=" + pipSameInstances + " after=" + labelAfterOk + "）");
 
 // 5) HUD/弹层质感层 + 淡入 + 暂停重排（继续置顶）/Tab 标记
 var top = findDeep(go.transform, "TopHUD"); var entryDock = findDeep(go.transform, "EntryDock");

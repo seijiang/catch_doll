@@ -325,14 +325,13 @@ namespace CatchDoll.UI
             int pending = state.dollStash.Count;
             _pendingDolls = pending;
             bool hasDolls = pending > 0;
-            // 空仓：不显示大号 0（站酷快乐体的 0 是斜方框），隐藏数量与徽标，改显示空态小草莓；
-            // 有待开启：显示大号数字与徽标。空态时不再重复「仓库空了…」提示。
+            // 票面极简：娃娃图标 + 「× N」（空仓 × 0）；数量始终显示，徽标仍按有无待开启显隐。
             if (_stashCount != null)
             {
-                if (_stashCount.gameObject.activeSelf != hasDolls) _stashCount.gameObject.SetActive(hasDolls);
-                if (hasDolls) _stashCount.text = pending.ToString("N0") + "<size=32%> <color=#6F5750>只</color></size>";
+                string stashText = "× " + pending;
+                if (_stashCount.text != stashText) _stashCount.text = stashText;
+                if (!_stashCount.gameObject.activeSelf) _stashCount.gameObject.SetActive(true);
             }
-            if (_stashEmpty != null && _stashEmpty.activeSelf != !hasDolls) _stashEmpty.SetActive(!hasDolls);
             // 保底提示已按用户要求从界面移除（5★/6★ 保底机制与计数仍由 GameStore 在抽卡时维护，不在任何界面显示）。
             if (_feverText != null) _feverText.text = $"幸运加成剩余 {state.feverCharges} 抽";
             if (_feverBadge != null) _feverBadge.SetActive(state.feverCharges > 0);
@@ -370,8 +369,8 @@ namespace CatchDoll.UI
         private static bool ApplyOpenButtonState(Button button, CanvasGroup group, bool enabled)
         {
             if (button != null) button.interactable = enabled;
-            // 禁用态由「0.45 几乎不可读」提升到 0.86：并配深可可字（Cocoa）；组透明度同时压底与字，实测合成对比约 6.0:1（评审复核要求 ≥4.5），可用恢复 1。
-            if (group != null) { group.alpha = enabled ? 1f : 0.86f; group.interactable = enabled; }
+            // 禁用态回到整体置暗 0.74（用户反馈：十连不可用应像之前那样明显变暗）；标签用深可可 Cocoa 保持可读，可用恢复 1。
+            if (group != null) { group.alpha = enabled ? 1f : 0.74f; group.interactable = enabled; }
             return enabled;
         }
         /// <summary>开盒三按钮动态主焦点：库存≥10 十连=主按钮（草莓红）；1–9 只 全开=主按钮；空仓全为弱态。禁用按钮文字转深可可保持可读。</summary>
@@ -2171,36 +2170,18 @@ namespace CatchDoll.UI
             GalleryUI.ArtLayer(ticket.transform, "TicketLeftGlow", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.Butter, 0.30f), 0.02f, 0.06f, 0.62f, 0.92f);
             GalleryUI.Star(ticket.transform, "TicketSparkA", 0.565f, 0.78f, 0.615f, 0.91f, GalleryUI.A(GalleryUI.Butter, 0.92f));
             GalleryUI.Star(ticket.transform, "TicketSparkB", 0.545f, 0.19f, 0.585f, 0.29f, GalleryUI.A(GalleryUI.StrawberryLight, 0.82f));
+            // 票面极简（用户反馈）：一个可爱娃娃图标 + 「× N」（空仓 × 0）——无 kicker/大数字/空态/在仓品质/最近获得/礼盒徽章。
             // 票面不再显示任何保底提示（无 Pity 节点/无「保底」字样；10/45 抽保底机制仍由 GameStore 在抽卡时维护）。
-            // 去掉保底行与分隔线后重排票面：待开启娃娃/大数字/空态占据左侧更饱满的区域，右侧徽章放大居中，不留空洞。
-            var kicker = GalleryUI.Text(ticket.transform, "StashKicker", "待开启娃娃", 24, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, true, false);
-            GalleryUI.Place(kicker.rectTransform, 0.06f, 0.815f, 0.50f, 0.925f);
-            _stashCount = GalleryUI.Number(ticket.transform, "StashCount", "0", 100, GalleryUI.StrawberryDeep, TextAlignmentOptions.MidlineLeft, false);
-            GalleryUI.Place(_stashCount.rectTransform, 0.05f, 0.28f, 0.66f, 0.80f);
-            // 空仓可爱空态：小草莓 + 「还没有待开启的娃娃」，不再显示大号 0、不再有底部重复提示。
-            var empty = GalleryUI.Node(ticket.transform, "StashEmpty");
-            GalleryUI.Place(empty, 0.05f, 0.15f, 0.68f, 0.80f);
-            _stashEmpty = empty.gameObject;
-            var berry = GalleryUI.Panel(empty, "EmptyBerry", Color.white); berry.sprite = GachaVisualStyle.StrawberryIcon; berry.type = Image.Type.Simple; berry.preserveAspect = true; berry.raycastTarget = false;
-            GalleryUI.Place(berry.rectTransform, 0.02f, 0.04f, 0.25f, 0.96f);
-            var emptyText = GalleryUI.Text(empty, "EmptyText", "还没有待开启的娃娃", 24, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, true, false);
-            GalleryUI.Place(emptyText.rectTransform, 0.30f, 0.22f, 0.99f, 0.78f);
-            var emptyHeart = GalleryUI.Panel(empty, "EmptyHeart", GalleryUI.A(GalleryUI.StrawberryLight, 0.9f)); emptyHeart.sprite = GachaVisualStyle.Heart; emptyHeart.type = Image.Type.Simple; emptyHeart.preserveAspect = true; emptyHeart.raycastTarget = false;
-            GalleryUI.Place(emptyHeart.rectTransform, 0.30f, 0.79f, 0.335f, 0.88f);
-            _stashEmpty.SetActive(false);
-            var emblemGlow = GalleryUI.Panel(ticket.transform, "EmblemGlow", GalleryUI.A(GalleryUI.Butter, 0.60f)); emblemGlow.sprite = GachaVisualStyle.Disc; emblemGlow.type = Image.Type.Simple; emblemGlow.raycastTarget = false;
-            GalleryUI.Place(emblemGlow.rectTransform, 0.69f, 0.10f, 0.97f, 0.90f);
-            var emblemDisc = GalleryUI.Panel(ticket.transform, "EmblemDisc", GalleryUI.PinkSoft); emblemDisc.sprite = GachaVisualStyle.Circle; emblemDisc.type = Image.Type.Simple; emblemDisc.preserveAspect = true; emblemDisc.raycastTarget = false;
-            GalleryUI.Place(emblemDisc.rectTransform, 0.72f, 0.15f, 0.94f, 0.85f);
-            var emblem = GalleryUI.Panel(ticket.transform, "EmblemPlush", Color.white); emblem.sprite = GachaVisualStyle.GiftBox(RarityTier.Mythic6); emblem.type = Image.Type.Simple; emblem.preserveAspect = true; emblem.raycastTarget = false;
-            GalleryUI.Place(emblem.rectTransform, 0.758f, 0.25f, 0.902f, 0.75f);
-            AddDecor(ticket.transform, "EmblemHeartA", GachaVisualStyle.Heart, GalleryUI.A(GalleryUI.StrawberryLight, 0.9f), 0.708f, 0.81f, 0.752f, 0.88f);
-            AddDecor(ticket.transform, "EmblemHeartB", GachaVisualStyle.Heart, GalleryUI.A(GalleryUI.Peach, 0.9f), 0.905f, 0.16f, 0.94f, 0.225f);
-            // 在仓品质 / 最近获得并入票面内（底部两行，24px）：填平票面中部/底部留白，票面下不再悬空信息带。
-            _qualityText = GalleryUI.Number(ticket.transform, "QualitySummary", "", 24, GalleryUI.CocoaSoft, TextAlignmentOptions.Center, false);
-            GalleryUI.Place(_qualityText.rectTransform, 0.07f, 0.170f, 0.93f, 0.275f);
-            _recentText = GalleryUI.Text(ticket.transform, "RecentObtain", "", 24, GalleryUI.CocoaSoft, TextAlignmentOptions.Center, true, false);
-            GalleryUI.Place(_recentText.rectTransform, 0.07f, 0.045f, 0.93f, 0.160f);
+            GalleryUI.ArtLayer(ticket.transform, "TicketIconGlow", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.Butter, 0.42f), 0.19f, 0.14f, 0.57f, 0.88f);
+            GalleryUI.Star(ticket.transform, "TicketSparkA", 0.735f, 0.70f, 0.785f, 0.83f, GalleryUI.A(GalleryUI.Butter, 0.95f));
+            GalleryUI.Star(ticket.transform, "TicketSparkB", 0.80f, 0.24f, 0.835f, 0.32f, GalleryUI.A(GalleryUI.StrawberryLight, 0.82f));
+            AddDecor(ticket.transform, "TicketHeart", GachaVisualStyle.Heart, GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 0.875f, 0.46f, 0.93f, 0.57f);
+            var dollGlow = GalleryUI.Panel(ticket.transform, "StashDollGlow", GalleryUI.A(GalleryUI.Butter, 0.50f)); dollGlow.sprite = GachaVisualStyle.Disc; dollGlow.type = Image.Type.Simple; dollGlow.preserveAspect = true; dollGlow.raycastTarget = false;
+            GalleryUI.Place(dollGlow.rectTransform, 0.255f, 0.20f, 0.475f, 0.82f);
+            var dollIcon = GalleryUI.Panel(ticket.transform, "StashDollIcon", Color.white); dollIcon.sprite = GachaVisualStyle.PlushDollIcon; dollIcon.type = Image.Type.Simple; dollIcon.preserveAspect = true; dollIcon.raycastTarget = false;
+            GalleryUI.Place(dollIcon.rectTransform, 0.285f, 0.20f, 0.445f, 0.82f);
+            _stashCount = GalleryUI.Number(ticket.transform, "StashCount", "× 0", 64, GalleryUI.StrawberryDeep, TextAlignmentOptions.MidlineLeft, false);
+            GalleryUI.Place(_stashCount.rectTransform, 0.46f, 0.28f, 0.78f, 0.74f);
 
             // 开盒 Tab 三按钮：单抽（1）/ 十连（10，仓库不足 10 时禁用+变暗）/ 全开（一次开完当前仓库全部，按点击时 pending 数量）。
             // 节点名保持 OpenOne/OpenTen/OpenHundred 兼容脚本；每个按钮挂 CanvasGroup 由 RefreshHUD 控制可用态与变暗。
@@ -2234,10 +2215,7 @@ namespace CatchDoll.UI
             // 余额（金额）用 Noto 粗体。
             _shopMoney = GalleryUI.Number(_shopTabContent, "Balance", "", 27, GalleryUI.StrawberryDeep, TextAlignmentOptions.MidlineLeft, false); GalleryUI.Place(_shopMoney.rectTransform, 0.155f, 0.872f, 0.60f, 0.968f);
             _shopScroll = GalleryUI.ScrollGrid(_shopTabContent, "ShopScroll", out _shopContent, out var grid); GalleryUI.Place((RectTransform)_shopScroll.transform, 0.025f, 0.0f, 0.975f, 0.862f);
-            // 底部渐隐遮罩 + 小箭头：半行裁切变成「可下滑」提示（非射线、不参与圆角扫描）。
-            var shopFade = GalleryUI.ArtLayer(_shopTabContent, "ShopFade", GachaVisualStyle.GlossBand, GalleryUI.A(GalleryUI.CreamWhite, 0.96f), 0.03f, 0.0f, 0.97f, 0.135f);
-            shopFade.rectTransform.localScale = new Vector3(1f, -1f, 1f);
-            GalleryUI.Star(_shopTabContent, "ShopFadeArrow", 0.478f, 0.012f, 0.522f, 0.052f, GalleryUI.A(GalleryUI.Strawberry, 0.85f)).rectTransform.localRotation = Quaternion.Euler(0f, 0f, 180f);
+            // 去掉底部白色渐隐罩/小箭头（用户反馈：遮住最下方两行升级文字）；滚动列表底部行完整可读。
             var responsive = _shopContent.GetComponent<GalleryResponsiveGrid>(); responsive.preferredWidth = 520; responsive.maxColumns = 2; responsive.fixedHeight = 184;
 
             _shopTabContent.gameObject.SetActive(false);
@@ -2575,9 +2553,9 @@ namespace CatchDoll.UI
             System.Func<TMP_Text, bool> boldNumber = t => t != null && (t.fontStyle & FontStyles.Bold) != 0 && t.font != ArcadeFonts.Display;
             bool numbersOk = boldNumber(_moneyText) && boldNumber(_escapePctText) && boldNumber(_stashCount) && boldNumber(_boxBadgeText) && boldNumber(_shopMoney) && boldNumber(_collectionCount) && boldNumber(_audioVolumeLabel);
             lines.Add(numbersOk ? "PASS 金额/计数使用 Noto 粗体（资金/目标/开盒数量/徽标/余额/图鉴数量/音效数值），中文标签仍快乐体" : "FAIL 金额/计数仍使用展示字体（快乐体 0 为斜方框）");
-            lines.Add(_stashEmpty != null && _stashCount != null
-                ? $"PASS 开盒空态/数量切换（待开启={_pendingDolls} 数量={(_stashCount.gameObject.activeSelf ? "显示" : "隐藏")} 空态={(_stashEmpty.activeSelf ? "显示" : "隐藏")} 徽标={(_boxBadgeBg != null && _boxBadgeBg.gameObject.activeSelf ? _boxBadgeText.text : "隐藏")}）"
-                : "FAIL 开盒空态结构缺失");
+            lines.Add(_stashCount != null && _stashCount.text == "× " + _pendingDolls
+                ? $"PASS 开盒票面极简：娃娃图标 + 「{_stashCount.text}」（待开启={_pendingDolls}，无待开启/品质/最近/空态文案；徽标={(_boxBadgeBg != null && _boxBadgeBg.gameObject.activeSelf ? _boxBadgeText.text : "隐藏")}）"
+                : "FAIL 开盒票面结构异常");
             lines.Add(_flyLayer != null && _boxEntryRt != null ? $"PASS 入仓飞行动效层（在飞token={_flyTokens.Count} 最近品质={LastCollectTier} 最近文本=「{LastCollectTitle}」 飞入数={LastCollectTokenCount} 脉冲={LastCollectPulseDuration:F2}s）" : "FAIL 缺少入仓飞行动效层");
             bool noReset = _collectionModal != null && !HasDescendant(_collectionModal.transform, "Reset");
             lines.Add(_topRoot != null && _menuRoot != null && _collectionModal != null && _collectionModal.transform.parent == _menuRoot && noReset ? "PASS 图鉴挂在暂停菜单层（关闭回暂停；无重新开始按钮）" : "FAIL 图鉴层级/按钮异常");

@@ -360,19 +360,10 @@ namespace CatchDoll.UI
                 }
                 yield return new WaitForSecondsRealtime(lastStart + fly + 0.06f);
 
-                // 严格逐张翻牌（参考 ani.linxy.dev）：按星级由低到高（3★ 快 → 4★ 稍停 → 5★ 长停+聚光 → 6★ 压轴），同类保持原卡序；
-                // 每张「翻完 + 星级停顿」后才翻下一张；Skip/RevealAll 仍立即取消（StopPresentation + RevealImmediate）。
+                // 严格逐张翻牌（用户反馈：按卡片原始顺序拆，不按星级重排；3★ 快带过、4★ 稍停、5★ 长停+聚光、6★ 停最久+发光爆发——
+                // 遇到哪张就按哪张的星级节奏停顿/出特效，6★ 不强制压轴；Skip/RevealAll 仍立即取消（StopPresentation + RevealImmediate）。
                 int limit = _cards.Count > 10 ? Mathf.Min(12, _cards.Count) : _cards.Count;
-                var order = new List<int>(limit);
-                for (int i = 0; i < limit; i++) order.Add(i);
-                order.Sort((x, y) =>
-                {
-                    int rx = _cards[x] != null && _cards[x].Result != null ? RankOf(_cards[x].Result) : 0;
-                    int ry = _cards[y] != null && _cards[y].Result != null ? RankOf(_cards[y].Result) : 0;
-                    int c = rx.CompareTo(ry);
-                    return c != 0 ? c : x.CompareTo(y);
-                });
-                foreach (int ci in order)
+                for (int ci = 0; ci < limit; ci++)
                 {
                     var card = _cards[ci];
                     if (card == null || card.IsRevealed) continue;

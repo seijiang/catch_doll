@@ -351,7 +351,7 @@ var allCg = allTf != null ? allTf.GetComponent<UnityEngine.CanvasGroup>() : null
 System.Func<UnityEngine.Transform, string> btnTxt = n => { var t = n != null ? n.GetComponentInChildren<TMPro.TMP_Text>(true) : null; return t != null ? t.text : ""; };
 string oneText = btnTxt(oneTf), tenText = btnTxt(tenTf), allText = btnTxt(allTf);
 var modeField = typeof(CatchDoll.UI.GachaStageUI).GetField("_mode", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-System.Func<UnityEngine.UI.Button, UnityEngine.CanvasGroup, bool> dimOk = (b, cg) => b != null && cg != null && !b.interactable && cg.alpha >= 0.80f && cg.alpha <= 0.92f;
+System.Func<UnityEngine.UI.Button, UnityEngine.CanvasGroup, bool> dimOk = (b, cg) => b != null && cg != null && !b.interactable && cg.alpha >= 0.66f && cg.alpha <= 0.82f;
 System.Func<UnityEngine.UI.Button, UnityEngine.CanvasGroup, bool> litOk = (b, cg) => b != null && cg != null && b.interactable && cg.alpha > 0.98f;
 System.Action<int, string> addDolls = (n, tag) => { var list = new System.Collections.Generic.List<CatchDoll.Data.StashedDoll>(); for (int i = 0; i < n; i++) list.Add(new CatchDoll.Data.StashedDoll { tier = i % 3, name = tag + i }); store.AddCaughtDolls(list); hud.RefreshHUD(); UnityEngine.Canvas.ForceUpdateCanvases(); };
 System.Action openBoxPanel = () => { if (boxEntryBtn != null) boxEntryBtn.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases(); };

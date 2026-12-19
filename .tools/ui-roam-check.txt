@@ -2,7 +2,7 @@ PASS 自由区HUD：SafeArea/TopHUD/EntryDock/FlyTokens/RoamRoot准星显示；M
 PASS 自由区提示 SetRoamPrompt：默认/「F  用钥匙打开大门」/null回默认/隐藏（默认=True gate=True 回默认=True 隐藏=True）
 PASS 自由区点开盒：BoxEntry 打开面板开盒 Tab、关闭后回自由区且顶栏/入口仍在、摇杆/下爪仍隐藏（打开=True 关闭回自由=True）
 PASS 自由区 Tab 开关：关→打开「打开娃娃」Tab；再按→关闭回自由区；礼盒→打开娃娃、切「能力强化」→Tab 关闭；ESC 仍关回自由区（开娃娃=True 再按关=True 礼盒=True 能力强化关=True ESC关=True）
-PASS 自由区开盒按钮：待开启=2 → 十连禁用变暗(α=0.86)、单抽/全开可用（抓取区/自由区一致）
+PASS 自由区开盒按钮：待开启=2 → 十连禁用变暗(α=0.74)、单抽/全开可用（抓取区/自由区一致）
 PASS 自由区开盒抽卡：开盒Tab「全开」一次开完仓库全部（卡片=2/2）并关闭回自由区、顶栏/入口/准星仍在；gacha 打开时 Tab 被忽略=True
 PASS 自由区单入口/标签：无 ShopEntry/购物车入口；礼盒标签「按Tab打开商店」深底浅字 172×32 不溢出、在画布内且不挡图标/摇杆/下爪/KeyBadge（残留=0 画布内=True 不挡摇杆/下爪/KeyBadge/图标=True）
 PASS 钥匙槽结构：KeyBadge/KeyIcon(钥匙图标)/「大门钥匙」/KeyFlightLayer 存在；顶栏无按钮（Escape已删）；未达标默认隐藏
