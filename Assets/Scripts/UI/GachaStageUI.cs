@@ -14,6 +14,38 @@ namespace CatchDoll.UI
     /// 卡片严格保持 ExecuteGachaPull 的开卡顺序（不按价值排序）；翻牌时长/配色/光环/特效/轻震只按星级（形态不再参与展示与表现）；
     /// 暴击的整批加价单独展示（Result.critBonus），单件只显示面价。
     /// </summary>
+    /// <summary>
+    /// 逐张翻牌节奏（参考 ani.linxy.dev 抽卡手感）：普通快速带过、4★ 稍停、5★ 长停+聚光、6★ 压轴最长停顿+发光爆发。
+    /// Flip=翻牌动画时长（IsRevealed 在 50% 处触发），Hold=翻完后的停顿（秒）；总时长受 PresentCards 严格逐张控制。
+    /// </summary>
+    public static class GachaRevealPacing
+    {
+        public const float FlipRare3 = 0.18f, HoldRare3 = 0.035f;
+        public const float FlipEpic4 = 0.30f, HoldEpic4 = 0.22f;
+        public const float FlipLegend5 = 0.44f, HoldLegend5 = 0.90f;
+        public const float FlipMythic6 = 0.54f, HoldMythic6 = 1.42f;
+        public static float Flip(RarityTier rarity)
+        {
+            switch (rarity)
+            {
+                case RarityTier.Epic4: return FlipEpic4;
+                case RarityTier.Legend5: return FlipLegend5;
+                case RarityTier.Mythic6: return FlipMythic6;
+                default: return FlipRare3;
+            }
+        }
+        public static float Hold(RarityTier rarity)
+        {
+            switch (rarity)
+            {
+                case RarityTier.Epic4: return HoldEpic4;
+                case RarityTier.Legend5: return HoldLegend5;
+                case RarityTier.Mythic6: return HoldMythic6;
+                default: return HoldRare3;
+            }
+        }
+    }
+
     public class GachaStageUI : MonoBehaviour
     {
         // 保留旧场景及外部代码使用的字段与公开API。
@@ -328,26 +360,36 @@ namespace CatchDoll.UI
                 }
                 yield return new WaitForSecondsRealtime(lastStart + fly + 0.06f);
 
-                // 逐张 flip：十连每 0.14s 起翻一张；百连前 12 张每 0.075s 起翻一张（其余卡片已正面展示）。
-                // 翻牌时长只按星级（3★ 0.30 / 4★ 0.44 / 5★ 0.62 / 6★ 0.82），形态不再加成；开卡顺序不变。
+                // 严格逐张翻牌（参考 ani.linxy.dev）：按星级由低到高（3★ 快 → 4★ 稍停 → 5★ 长停+聚光 → 6★ 压轴），同类保持原卡序；
+                // 每张「翻完 + 星级停顿」后才翻下一张；Skip/RevealAll 仍立即取消（StopPresentation + RevealImmediate）。
                 int limit = _cards.Count > 10 ? Mathf.Min(12, _cards.Count) : _cards.Count;
-                float gap = _cards.Count > 10 ? 0.075f : 0.14f;
-                for (int i = 0; i < limit; i++)
+                var order = new List<int>(limit);
+                for (int i = 0; i < limit; i++) order.Add(i);
+                order.Sort((x, y) =>
                 {
-                    var card = _cards[i];
-                    if (card != null && !card.IsRevealed)
-                    {
-                        // 每张翻牌都有声（音效评审项）：3★/4★ 轻量 PlayFlipSoft（新引擎未落地时回退完整 PlayFlip）；5★/6★ 完整 PlayFlip。
-                        int flipRarity = card.Result != null ? (int)card.Result.rarity : 3;
-                        bool fullFlip = card.Result != null && card.Result.rarity >= RarityTier.Legend5;
-                        bool softFlip = !fullFlip && UISound.FlipSoft(flipRarity);
-                        card.TriggerFlip(fullFlip || !softFlip);
-                    }
-                    if (i < limit - 1) yield return new WaitForSecondsRealtime(gap);
+                    int rx = _cards[x] != null && _cards[x].Result != null ? RankOf(_cards[x].Result) : 0;
+                    int ry = _cards[y] != null && _cards[y].Result != null ? RankOf(_cards[y].Result) : 0;
+                    int c = rx.CompareTo(ry);
+                    return c != 0 ? c : x.CompareTo(y);
+                });
+                foreach (int ci in order)
+                {
+                    var card = _cards[ci];
+                    if (card == null || card.IsRevealed) continue;
+                    var rr = card.Result != null ? card.Result.rarity : RarityTier.Rare3;
+                    // 每张翻牌都有声：3★/4★ 轻量 PlayFlipSoft（新引擎未落地时回退完整 PlayFlip）；5★/6★ 完整 PlayFlip。
+                    bool fullFlip = rr >= RarityTier.Legend5;
+                    bool softFlip = !fullFlip && UISound.FlipSoft((int)rr);
+                    card.TriggerFlip(fullFlip || !softFlip);
+                    // 等本张翻完（50% 处 OnRevealed 触发：4★ 柔光/小星屑/轻提示音、5★/6★ 聚光/粒子/闪光/音效），再按星级停留。
+                    float waitedFlip = 0f;
+                    while (card != null && card.IsFlipping && waitedFlip < 1.2f) { waitedFlip += Mathf.Min(Time.unscaledDeltaTime, 0.05f); yield return null; }
+                    float hold = GachaRevealPacing.Hold(rr);
+                    if (hold > 0f) yield return new WaitForSecondsRealtime(hold);
                 }
-                // 等前 limit 张翻牌落定（6★ 最长 0.82s），再为"直接展示"的 5★/6★ 补一次出货横幅（若尚未庆祝）。
+                // 等所有翻牌落定（直接展示卡无翻转）；百连超出前 12 张的 5★/6★ 在此补一次出货聚光/横幅。
                 float waited = 0f;
-                while (waited < 1.7f)
+                while (waited < 1.8f)
                 {
                     bool anyFlipping = false;
                     for (int i = 0; i < limit; i++)
@@ -432,12 +474,29 @@ namespace CatchDoll.UI
             if (card == null || card.Result == null) return;
             var result = card.Result;
             Vector2 origin = presentationFX != null ? presentationFX.LocalPoint(card.transform) : Vector2.zero;
+            bool high = result.rarity >= RarityTier.Legend5;
             // 单开/十连逐张给翻牌反馈；百连只在翻出的牌是 5★/6★ 时给，避免 12 连爆（只按星级，无形态加成）。
-            if (_batch.Count <= 10 || result.rarity >= RarityTier.Legend5)
+            if (_batch.Count <= 10 || high)
                 presentationFX?.Reveal(result.rarity, 0, origin);
-            // 只有本批最高星级（5★/6★）的稀有卡才占用唯一出货横幅；先翻出的5★不能挡住后续6★（同星先到先得）。
-            if (!_rareCelebrated && IsCelebratable(result) && RankOf(result) >= _maxRank)
-                CelebrateRare(card);
+            // 4★：柔光/小星屑（Reveal 已发）+ 轻提示音，不闪屏。
+            if (result.rarity == RarityTier.Epic4) UISound.CoinTick();
+            if (high)
+            {
+                // 每张 5★/6★ 都有自己的停顿/聚光/粒子/音效/闪光（不吞第二张 5★）；出货横幅仍每批只一次：
+                // 6★ 压轴优先占横幅；同批多张 5★ 时先翻出的占横幅，其余走“不占横幅但有聚光/粒子/音效”分支。
+                if (!_rareCelebrated && IsCelebratable(result) && RankOf(result) >= _maxRank)
+                {
+                    CelebrateRare(card);
+                }
+                else
+                {
+                    presentationFX?.Celebrate(result.rarity, 0, origin);
+                    UISound.RareStinger((int)result.rarity);
+                    _celebrateGlow = 1f;
+                    PlayRareFlash(result.rarity);
+                    ShowRareFocus(card, result);
+                }
+            }
             RefreshFooter();
         }
         public void RevealAllCards()
@@ -627,7 +686,8 @@ namespace CatchDoll.UI
             if (rareFocusRays != null) { rareFocusRays.color = GachaVisualStyle.A(Color.Lerp(accent, GachaVisualStyle.CreamWhite, 0.25f), 0.58f); rareFocusRays.rectTransform.localRotation = Quaternion.identity; }
             if (rareFocusFrame != null) rareFocusFrame.color = accent;
             if (rareFocusIcon != null) { rareFocusIcon.sprite = CollectibleIconFactory.GetIcon(result.item); rareFocusIcon.color = Color.white; }
-            if (rareFocusArtGlow != null) rareFocusArtGlow.color = GachaVisualStyle.A(Color.Lerp(accent, GachaVisualStyle.Butter, 0.25f), 0.36f);
+            bool sixFocus = result.rarity == RarityTier.Mythic6;
+            if (rareFocusArtGlow != null) rareFocusArtGlow.color = GachaVisualStyle.A(Color.Lerp(accent, GachaVisualStyle.Butter, 0.25f), sixFocus ? 0.60f : 0.44f);
             if (rareFocusRarityBg != null) rareFocusRarityBg.color = GachaVisualStyle.AccentSoft(result.rarity);
             if (rareFocusRarityText != null)
             {
@@ -665,6 +725,13 @@ namespace CatchDoll.UI
             if (rareFocusGlow != null)
             {
                 var gc = rareFocusGlow.color; gc.a = (0.48f + 0.10f * Mathf.Sin(t * 3.2f)) * fade; rareFocusGlow.color = gc;
+            }
+            if (rareFocusArtGlow != null)
+            {
+                // 5★/6★ 聚焦图窗发光呼吸（6★ 更强；CandyMotion.Reduced 静止常亮）。
+                bool sixG = _rareFocusHold > 1.2f;
+                float gp = CandyMotion.Reduced ? 0.7f : (0.5f + 0.5f * Mathf.Sin(t * 4.0f));
+                var ac = rareFocusArtGlow.color; ac.a = (sixG ? 0.64f : 0.46f) * (0.72f + 0.28f * gp) * fade; rareFocusArtGlow.color = ac;
             }
             if (t >= _rareFocusHold) HideRareFocus();
         }

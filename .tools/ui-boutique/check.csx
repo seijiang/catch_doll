@@ -135,14 +135,16 @@ bool bannerNoForm = !bannerNow.Contains("形态") && !bannerNow.Contains("品相
 string burstHintNow = g.burstHintText != null ? g.burstHintText.text : "";
 bool burstNoForm = !burstHintNow.Contains("形态") && !burstHintNow.Contains("品相") && !string.IsNullOrEmpty(burstHintNow);
 lines.Add((bannerNoForm && burstNoForm ? "PASS" : "FAIL") + " 出货横幅/爪机提示只按星级无形态：横幅=" + bannerNow.Replace("\n", " / ").Substring(0, UnityEngine.Mathf.Min(46, bannerNow.Replace("\n", " / ").Length)) + "… 含星级头=" + bannerRarityHead + " 提示无形态=" + burstNoForm);
-// 翻牌时长只按星级：3★ 0.30 / 4★ 0.44 / 5★ 0.62 / 6★ 0.82（同星级不同形态/娃娃应一致）。
+// 逐张节奏只按星级（GachaRevealPacing）：翻牌 .18/.30/.44/.54、停顿 .035/.22/.90/1.42。
 bool flipDurationOk = true; string flipBad = "";
 foreach (var c in g.Cards)
 {
-    float want = c.Result.rarity == CatchDoll.Data.RarityTier.Epic4 ? 0.44f : c.Result.rarity == CatchDoll.Data.RarityTier.Legend5 ? 0.62f : c.Result.rarity == CatchDoll.Data.RarityTier.Mythic6 ? 0.82f : 0.30f;
+    float want = CatchDoll.UI.GachaRevealPacing.Flip(c.Result.rarity);
     if (UnityEngine.Mathf.Abs(c.FlipDuration() - want) > 0.001f) { flipDurationOk = false; if (flipBad.Length < 40) flipBad += " [★" + (int)c.Result.rarity + "=" + c.FlipDuration().ToString("F2") + "]"; }
 }
-lines.Add((flipDurationOk ? "PASS" : "FAIL") + " 翻牌时长只按星级 0.30/0.44/0.62/0.82（无形态加成）" + flipBad);
+var RT = CatchDoll.Data.RarityTier.Rare3;
+bool paceOk = CatchDoll.UI.GachaRevealPacing.Hold(RT) == 0.035f && CatchDoll.UI.GachaRevealPacing.Hold(CatchDoll.Data.RarityTier.Mythic6) == 1.42f && CatchDoll.UI.GachaRevealPacing.Hold(CatchDoll.Data.RarityTier.Legend5) == 0.90f && CatchDoll.UI.GachaRevealPacing.Flip(RT) == 0.18f;
+lines.Add((flipDurationOk && paceOk ? "PASS" : "FAIL") + " 逐张翻牌节奏 .18/.30/.44/.54 + 停顿 .035/.22/.90/1.42" + flipBad);
 bool displayFont = CatchDoll.UI.ArcadeFonts.Display != null;
 lines.Add((displayFont ? "PASS" : "FAIL") + " 展示字体站酷快乐体已加载" + (displayFont && g.Cards.Count > 0 && g.Cards[0].nameText.font == CatchDoll.UI.ArcadeFonts.Display ? "（卡片名称用 KuaiLe）" : "（卡片名称字体未对齐）"));
 lines.Add(g.Diagnostic());

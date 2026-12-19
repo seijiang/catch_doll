@@ -15,7 +15,8 @@ namespace CatchDoll.UI
         public bool IsOpen => gameObject.activeSelf;
 
         private TMP_Text _title, _rarityText, _metaText, _descText, _priceText;
-        private Image _rarityPill, _icon, _artWindow, _artGlow;
+        private Image _rarityPill, _icon, _artWindow, _artGlow, _artHalo, _artRim;
+        private CandyPulse _artHaloPulse;
 
         public static CardDetailOverlay Create(Transform parent)
         {
@@ -64,13 +65,19 @@ namespace CatchDoll.UI
 
             _artWindow = GalleryUI.Panel(sheet.transform, "ArtworkWindow", GachaVisualStyle.CocoaWindow);
             GalleryUI.Place(_artWindow.rectTransform, 0.055f, 0.49f, 0.945f, 0.775f);
+            // 5★/6★ 详情“物品发光”：图窗后光晕（CandyPulse 呼吸；3★/4★/未解锁隐藏）。
+            _artHalo = GalleryUI.Panel(_artWindow.transform, "ArtHalo", Color.white);
+            _artHalo.sprite = GachaVisualStyle.Disc; _artHalo.type = Image.Type.Simple; _artHalo.preserveAspect = true; _artHalo.raycastTarget = false;
+            GalleryUI.Place(_artHalo.rectTransform, 0.02f, -0.06f, 0.98f, 1.06f);
+            _artHaloPulse = _artHalo.gameObject.AddComponent<CandyPulse>(); _artHaloPulse.scaleAmp = 0.06f; _artHaloPulse.alphaAmp = 0.16f; _artHaloPulse.speed = 2.8f;
+            _artHalo.gameObject.SetActive(false);
             _artGlow = GalleryUI.Panel(_artWindow.transform, "ArtGlow", Color.white);
             _artGlow.sprite = GachaVisualStyle.Disc; _artGlow.type = Image.Type.Simple; _artGlow.preserveAspect = true; _artGlow.raycastTarget = false;
             GalleryUI.Place(_artGlow.rectTransform, 0.10f, 0.00f, 0.90f, 1.00f);
             _icon = GalleryUI.Panel(_artWindow.transform, "ItemArtwork", Color.white);
             _icon.type = Image.Type.Simple; _icon.preserveAspect = true; _icon.raycastTarget = false;
             GalleryUI.Stretch(_icon.rectTransform, 14, 10, 14, 10);
-            GalleryUI.Frame(_artWindow.transform, "ArtRim", GalleryUI.A(GalleryUI.Butter, 0.50f), 3f);
+            _artRim = GalleryUI.Frame(_artWindow.transform, "ArtRim", GalleryUI.A(GalleryUI.Butter, 0.50f), 3f);
 
             _metaText = GalleryUI.Text(sheet.transform, "Meta", "", 19, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false, false);
             GalleryUI.Place(_metaText.rectTransform, 0.055f, 0.432f, 0.945f, 0.486f);
@@ -98,7 +105,19 @@ namespace CatchDoll.UI
             _rarityText.text = StarLabel(CollectibleDatabase.Rarities[rarity]);
             _rarityText.color = GachaVisualStyle.AccentText(rarity);
             Color glow = Color.Lerp(GachaVisualStyle.Accent(rarity), GachaVisualStyle.Butter, 0.25f);
-            _artGlow.color = new Color(glow.r, glow.g, glow.b, 0.30f);
+            bool high = rarity >= RarityTier.Legend5;
+            _artGlow.color = new Color(glow.r, glow.g, glow.b, high ? (rarity == RarityTier.Mythic6 ? 0.56f : 0.42f) : 0.30f);
+            if (_artRim != null) _artRim.color = GachaVisualStyle.A(high ? Color.Lerp(GachaVisualStyle.Accent(rarity), GalleryUI.CreamWhite, 0.45f) : GalleryUI.Butter, high ? 0.95f : 0.50f);
+        }
+        /// <summary>5★/6★ 详情光晕：仅已解锁/抽到的 5★/6★ 开启；3★/4★/未解锁剪影保持关闭。</summary>
+        private void ApplyHalo(RarityTier rarity, bool show)
+        {
+            if (_artHalo == null) return;
+            bool six = rarity == RarityTier.Mythic6;
+            Color col = six ? Color.Lerp(GalleryUI.Strawberry, GalleryUI.Butter, 0.42f) : Color.Lerp(GalleryUI.Butter, GalleryUI.CreamWhite, 0.25f);
+            _artHalo.color = GachaVisualStyle.A(col, show ? (six ? 0.64f : 0.46f) : 0f);
+            if (_artHalo.gameObject.activeSelf != show) _artHalo.gameObject.SetActive(show);
+            if (_artHaloPulse != null) _artHaloPulse.RefreshBase();
         }
 
         /// <summary>抽卡卡片详情：展示面价、类别、完整描述与整批加价归属（不读 condition/形态）。</summary>
@@ -106,6 +125,7 @@ namespace CatchDoll.UI
         {
             if (result == null || result.item == null) return;
             ApplyHeader(result.rarity);
+            ApplyHalo(result.rarity, result.rarity >= RarityTier.Legend5);
             _title.text = result.item.name;
             _title.color = GalleryUI.Cocoa;
             _icon.sprite = CollectibleIconFactory.GetIcon(result.item);
@@ -126,6 +146,7 @@ namespace CatchDoll.UI
         {
             if (item == null) return;
             ApplyHeader(item.rarity);
+            ApplyHalo(item.rarity, unlocked && item.rarity >= RarityTier.Legend5);
             _title.text = unlocked ? item.name : "未发现 · " + item.category;
             _title.color = unlocked ? GalleryUI.Cocoa : GalleryUI.CocoaSoft;
             _icon.sprite = CollectibleIconFactory.GetIcon(item);

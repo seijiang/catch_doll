@@ -60,6 +60,7 @@ namespace CatchDoll.UI
         private Button _open1, _open10, _open100, _pauseCollectionButton, _pauseHelpButton;
         private CanvasGroup _open1Group, _open10Group, _open100Group;
         private TMP_Text _tenReason;
+        private TenHoverTip _tenHoverTip;
         private TMP_Text _qualityText, _recentText;
         private Image _screenFade;
         private float _screenFadeAlpha;
@@ -359,11 +360,8 @@ namespace CatchDoll.UI
                 if (_qualityText != null) _qualityText.text = $"在仓品质 · 普通×{q0} 优质×{q1} 稀有×{q2}";
                 if (_recentText != null) _recentText.text = string.IsNullOrEmpty(LastCollectTitle) ? "最近获得：还没有入仓记录" : "最近获得：" + LastCollectTitle;
             }
-            if (_tenReason != null)
-            {
-                bool showReason = _started && !_paused && !_gateSequence && pending < 10;
-                if (_tenReason.gameObject.activeSelf != showReason) _tenReason.gameObject.SetActive(showReason);
-            }
+            // 十连不足提示不再常驻：默认隐藏，仅悬停禁用十连按钮时由 TenHoverTip 显示；按钮恢复可用/离开面板即收起。
+            if (_tenHoverTip != null && !_tenHoverTip.CanShow) _tenHoverTip.HideTip();
             if (Active(_boxShopModal) && _boxShopTab == 1) RefreshShopContentInPlace();
             if (Active(_collectionModal)) RebuildCollectionContent();
             RefreshEntryVisual();
@@ -372,8 +370,8 @@ namespace CatchDoll.UI
         private static bool ApplyOpenButtonState(Button button, CanvasGroup group, bool enabled)
         {
             if (button != null) button.interactable = enabled;
-            // 禁用态由「0.45 几乎不可读」提升到 0.74：仍明显变暗（并配深色字/原因文案），但可辨认；可用恢复 1。
-            if (group != null) { group.alpha = enabled ? 1f : 0.74f; group.interactable = enabled; }
+            // 禁用态由「0.45 几乎不可读」提升到 0.86：并配深可可字（Cocoa）；组透明度同时压底与字，实测合成对比约 6.0:1（评审复核要求 ≥4.5），可用恢复 1。
+            if (group != null) { group.alpha = enabled ? 1f : 0.86f; group.interactable = enabled; }
             return enabled;
         }
         /// <summary>开盒三按钮动态主焦点：库存≥10 十连=主按钮（草莓红）；1–9 只 全开=主按钮；空仓全为弱态。禁用按钮文字转深可可保持可读。</summary>
@@ -381,10 +379,10 @@ namespace CatchDoll.UI
         {
             // 只保留 1 个红主按钮：优先十连；库存 1–9 时全开为主红；其余可用键统一奶油幽灵（浅底+深可可字），禁用为浅粉弱底。
             Color ghost = GalleryUI.A(GalleryUI.Cream, 0.92f);
-            StyleOpenButton(_open1, available, available ? ghost : GalleryUI.PinkMid, available ? GalleryUI.Cocoa : GalleryUI.CocoaSoft);
-            StyleOpenButton(_open10, canTen, canTen ? GalleryUI.Strawberry : GalleryUI.PinkMid, canTen ? GalleryUI.CreamWhite : GalleryUI.CocoaSoft);
+            StyleOpenButton(_open1, available, available ? ghost : GalleryUI.PinkMid, available ? GalleryUI.Cocoa : GalleryUI.Cocoa);
+            StyleOpenButton(_open10, canTen, canTen ? GalleryUI.Strawberry : GalleryUI.PinkMid, canTen ? GalleryUI.CreamWhite : GalleryUI.Cocoa);
             bool allPrimary = available && !canTen;
-            StyleOpenButton(_open100, available, allPrimary ? GalleryUI.Strawberry : (available ? ghost : GalleryUI.PinkMid), allPrimary ? GalleryUI.CreamWhite : (available ? GalleryUI.Cocoa : GalleryUI.CocoaSoft));
+            StyleOpenButton(_open100, available, allPrimary ? GalleryUI.Strawberry : (available ? ghost : GalleryUI.PinkMid), allPrimary ? GalleryUI.CreamWhite : (available ? GalleryUI.Cocoa : GalleryUI.Cocoa));
         }
         private static void StyleOpenButton(Button button, bool enabled, Color background, Color labelColor)
         {
@@ -1432,12 +1430,22 @@ namespace CatchDoll.UI
                 GalleryUI.Place(label.rectTransform, 0.64f, 0.872f, 0.94f, 0.968f);
                 var artWindow = GalleryUI.Panel(body.transform, "ArtworkWindow", unlocked ? GachaVisualStyle.CocoaWindow : Color.Lerp(GachaVisualStyle.CocoaWindow, GalleryUI.PinkSoft, 0.58f));
                 GalleryUI.Place(artWindow.rectTransform, 0.10f, 0.37f, 0.90f, 0.86f);
+                // 5★/6★ 已解锁：图窗后金色/红金发光光晕（CandyPulse 呼吸）；未解锁剪影/3★/4★ 无光晕，一眼分级。
+                if (unlocked && item.rarity >= RarityTier.Legend5)
+                {
+                    bool sixH = item.rarity == RarityTier.Mythic6;
+                    var artHalo = GalleryUI.Panel(artWindow.transform, "ArtHalo", GachaVisualStyle.A(sixH ? Color.Lerp(GalleryUI.Strawberry, GalleryUI.Butter, 0.42f) : Color.Lerp(GalleryUI.Butter, GalleryUI.CreamWhite, 0.25f), sixH ? 0.64f : 0.46f));
+                    artHalo.sprite = GachaVisualStyle.Disc; artHalo.type = Image.Type.Simple; artHalo.preserveAspect = true; artHalo.raycastTarget = false;
+                    GalleryUI.Place(artHalo.rectTransform, 0.0f, -0.06f, 1.0f, 1.06f);
+                    var haloPulse = artHalo.gameObject.AddComponent<CandyPulse>();
+                    haloPulse.scaleAmp = sixH ? 0.07f : 0.05f; haloPulse.alphaAmp = 0.16f; haloPulse.speed = sixH ? 3.0f : 2.4f;
+                }
                 var artGlow = GalleryUI.Panel(artWindow.transform, "ArtGlow", GalleryUI.A(accent, unlocked ? 0.30f : 0.14f));
                 artGlow.sprite = GachaVisualStyle.Disc; artGlow.type = Image.Type.Simple; artGlow.preserveAspect = true; artGlow.raycastTarget = false;
                 GalleryUI.Place(artGlow.rectTransform, 0.08f, 0.05f, 0.92f, 0.95f);
                 var icon = GalleryUI.Panel(artWindow.transform, "Artwork", unlocked ? Color.white : new Color(1f, 1f, 1f, 0.32f));
                 GalleryUI.Stretch(icon.rectTransform, 8, 6, 8, 6); icon.sprite = CollectibleIconFactory.GetIcon(item); icon.type = Image.Type.Simple; icon.preserveAspect = true;
-                GalleryUI.Frame(artWindow.transform, "ArtRim", GalleryUI.A(Color.Lerp(accent, GalleryUI.Butter, 0.35f), unlocked ? 0.60f : 0.24f), 2.5f);
+                GalleryUI.Frame(artWindow.transform, "ArtRim", GalleryUI.A(unlocked && item.rarity >= RarityTier.Legend5 ? Color.Lerp(accent, GalleryUI.CreamWhite, 0.45f) : Color.Lerp(accent, GalleryUI.Butter, 0.35f), unlocked ? (item.rarity >= RarityTier.Legend5 ? 0.95f : 0.60f) : 0.24f), 2.5f);
                 label = GalleryUI.Text(body.transform, "Title", unlocked ? item.name : "未发现 · " + item.category, 22, unlocked ? GalleryUI.Cocoa : GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, true, false);
                 GalleryUI.Place(label.rectTransform, 0.06f, 0.20f, 0.94f, 0.335f);
                 // 记录行含金额/次数 → Noto 粗体；未解锁提示是中文文案 → Noto 常规。
@@ -2196,8 +2204,9 @@ namespace CatchDoll.UI
 
             // 开盒 Tab 三按钮：单抽（1）/ 十连（10，仓库不足 10 时禁用+变暗）/ 全开（一次开完当前仓库全部，按点击时 pending 数量）。
             // 节点名保持 OpenOne/OpenTen/OpenHundred 兼容脚本；每个按钮挂 CanvasGroup 由 RefreshHUD 控制可用态与变暗。
+            // 三个开盒按钮统一同宽同高同字号（.035–.30 / .3675–.6325 / .70–.965，y .185–.325，32px）；仅配色按库存动态主按钮/幽灵。
             _open1 = GalleryUI.Button(_openTabContent, "OpenOne", "单抽", false, 32, true); GalleryUI.Place((RectTransform)_open1.transform, 0.035f, 0.185f, 0.30f, 0.325f); _open1.onClick.AddListener(() => OpenGacha(1));
-            _open10 = GalleryUI.Button(_openTabContent, "OpenTen", "十连", true, 34, true); GalleryUI.Place((RectTransform)_open10.transform, 0.36f, 0.165f, 0.64f, 0.345f); _open10.onClick.AddListener(() => OpenGacha(10));
+            _open10 = GalleryUI.Button(_openTabContent, "OpenTen", "十连", true, 32, true); GalleryUI.Place((RectTransform)_open10.transform, 0.3675f, 0.185f, 0.6325f, 0.325f); _open10.onClick.AddListener(() => OpenGacha(10));
             _open100 = GalleryUI.Button(_openTabContent, "OpenHundred", "全开", false, 32, true); GalleryUI.Place((RectTransform)_open100.transform, 0.70f, 0.185f, 0.965f, 0.325f);
             _open100.onClick.AddListener(() => OpenGacha(_store != null ? _store.State.dollStash.Count : 0));
             StyleButton(_open100, GalleryUI.Mint, GalleryUI.Cocoa);
@@ -2207,9 +2216,15 @@ namespace CatchDoll.UI
             _open1Group = _open1.gameObject.AddComponent<CanvasGroup>();
             _open10Group = _open10.gameObject.AddComponent<CanvasGroup>();
             _open100Group = _open100.gameObject.AddComponent<CanvasGroup>();
-            // 十连禁用原因（库存 <10 时显示；不叫 OpenHint，避免与旧检查命名冲突）。
-            _tenReason = GalleryUI.Text(_openTabContent, "TenReason", "仓库需 10 只", 20, GalleryUI.CocoaSoft, TextAlignmentOptions.Center, true, false);
-            GalleryUI.Place(_tenReason.rectTransform, 0.32f, 0.078f, 0.68f, 0.158f);
+            // 十连不足提示：默认隐藏的奶油小气泡（TenTip，位于按钮上方、不遮按钮/票面）；仅悬停禁用十连时显示（TenHoverTip），移出即隐藏。
+            var tenTip = GalleryUI.Panel(_openTabContent, "TenTip", GalleryUI.A(GalleryUI.CreamWhite, 0.98f), false, true);
+            GalleryUI.Place(tenTip.rectTransform, 0.315f, 0.335f, 0.685f, 0.405f);
+            GalleryUI.Frame(tenTip.transform, "TenTipBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.90f), 1.5f);
+            _tenReason = GalleryUI.Text(tenTip.transform, "TenReason", "仓库需 10 只", 20, GalleryUI.Cocoa, TextAlignmentOptions.Center, true, false);
+            GalleryUI.Place(_tenReason.rectTransform, 0.05f, 0.12f, 0.95f, 0.88f);
+            tenTip.gameObject.SetActive(false);
+            _tenHoverTip = _open10.gameObject.AddComponent<TenHoverTip>();
+            _tenHoverTip.button = _open10; _tenHoverTip.tip = tenTip.gameObject;
 
             // ---------- 商店 Tab（精简：名称/等级/效果/价格；复用原有强化与道具数据） ----------
             _shopTabContent = GalleryUI.Node(sheet.transform, "ShopTabContent");

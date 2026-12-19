@@ -1,4 +1,4 @@
-// 自由区 HUD / 开盒商店入口 / 1亿钥匙槽与大门序列检查（隔离 HUD，不改正式存档）。
+﻿// 自由区 HUD / 开盒商店入口 / 1亿钥匙槽与大门序列检查（隔离 HUD，不改正式存档）。
 // 前置：setup-100.csx；建议顺序 check-run → check-menu → check-collect → check-shop → check-roam（check-shop 会把 money 留在 500 万、仓库清空；本脚本开头固定补足 2 只）；本脚本独立可重复运行，自带状态复位与节点查找。
 // 运行方式：可读源；execute_code 运行同目录 check-roam-run.csx（由 make-check-run.py 生成，紧凑版，task-24 约 19K 字符）。
 // 覆盖：自由区保留顶栏/单入口礼盒+标签「按Tab打开商店」/钥匙槽（隐藏摇杆/下爪）、SetRoamPrompt 文本切换、自由区开盒/全开（十连不足禁用变暗、全开一次开完仓库全部）、Tab 开关（关→打开娃娃、再按→关闭、礼盒→打开娃娃、能力强化→Tab 关闭、ESC 仍关；自由区/抓取区/通关后可用；暂停/帮助/图鉴/重开确认/gacha/开始页/大门/结算忽略）、
@@ -114,7 +114,7 @@ var roamOneCg = openOne != null ? openOne.GetComponent<UnityEngine.CanvasGroup>(
 var roamTenCg = openTen != null ? openTen.GetComponent<UnityEngine.CanvasGroup>() : null;
 var roamAllCg = openHundred != null ? openHundred.GetComponent<UnityEngine.CanvasGroup>() : null;
 bool roamStateOk = openOne != null && openTen != null && openHundred != null && openOne.interactable && openHundred.interactable && !openTen.interactable
-    && roamOneCg != null && roamOneCg.alpha > 0.98f && roamAllCg != null && roamAllCg.alpha > 0.98f && roamTenCg != null && roamTenCg.alpha >= 0.66f && roamTenCg.alpha <= 0.82f
+    && roamOneCg != null && roamOneCg.alpha > 0.98f && roamAllCg != null && roamAllCg.alpha > 0.98f && roamTenCg != null && roamTenCg.alpha >= 0.80f && roamTenCg.alpha <= 0.92f
     && stashBeforeRoamAll < 10;
 lines.Add((roamStateOk ? "PASS" : "FAIL") + " 自由区开盒按钮：待开启=" + stashBeforeRoamAll + " → 十连禁用变暗(α=" + (roamTenCg != null ? roamTenCg.alpha.ToString("F2") : "?") + ")、单抽/全开可用（抓取区/自由区一致）");
 if (openHundred != null && openHundred.interactable) openHundred.onClick.Invoke();

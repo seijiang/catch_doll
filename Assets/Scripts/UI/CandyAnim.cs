@@ -174,6 +174,8 @@ namespace CatchDoll.UI
         }
 
         private void OnEnable() { Cache(); }
+        /// <summary>外部改了 Graphic.color 后刷新基准色（详情弹层按星级切换光晕色时用）。</summary>
+        public void RefreshBase() { _cached = false; Cache(); }
 
         private void OnDisable()
         {
