@@ -430,10 +430,28 @@ bool namesOk = names1.Contains("金币") && names1.Contains("星芒射线") && n
 lines.Add((poolOk && capOk && flyOk && beamOk && tierBeamOk && openPaceOk && clearOk && namesOk && baseActive == 0 ? "PASS" : "FAIL")
     + " 特效池化/上限/拆封分档：池复用(首次" + a1 + "→池" + pool1 + "→" + pool3 + ")、活动≤" + CatchDoll.UI.GachaPresentationFX.MaxBits + "且层子物体≤上限(" + aMax + "/" + layerCount + ")、金币飞顶栏(" + flyN + ")、光柱(3★" + n3 + " < 4★" + n4 + " < 5★" + n5 + " < 6★" + beamN + "，N无光线/星徽、R有光线无星徽、SSR有星徽)、拆封时长递增/单抽更短(" + openPaceOk + ")、Clear 归零/震幅复位（clear=" + clearOk + " tier=" + tierBeamOk + " names=" + namesOk + "）");
 
+// 9.5 测试工具：默认隐藏；打开后 +1/+10/+100 按钮能按 tier 精确入库；测完清理回原状，不影响收尾
+var testTool = UnityEngine.Object.FindObjectOfType<CatchDoll.UI.StashTestTools>();
+bool toolOk = testTool != null && !testTool.IsOpen;
+int beforeStash = store.State.dollStash.Count;
+int tb0 = 0, tb1 = 0, tb2 = 0; foreach (var d in store.State.dollStash) { if (d.tier <= 0) tb0++; else if (d.tier == 1) tb1++; else tb2++; }
+if (testTool != null)
+{
+    System.Func<string, UnityEngine.UI.Button> tb = (nm) => { foreach (var bt in testTool.GetComponentsInChildren<UnityEngine.UI.Button>(true)) if (bt.name == nm) return bt; return null; };
+    var ta0 = tb("Add_T0_1"); var ta1 = tb("Add_T1_1"); var ta2 = tb("Add_T2_1"); var ta10 = tb("Add_T0_10"); var ta100 = tb("Add_T2_100");
+    bool tBtns = ta0 != null && ta1 != null && ta2 != null && ta10 != null && ta100 != null;
+    if (ta0 != null) ta0.onClick.Invoke(); if (ta1 != null) ta1.onClick.Invoke(); if (ta2 != null) ta2.onClick.Invoke();
+    int tc0 = 0, tc1 = 0, tc2 = 0; foreach (var d in store.State.dollStash) { if (d.tier <= 0) tc0++; else if (d.tier == 1) tc1++; else tc2++; }
+    toolOk = toolOk && tBtns && store.State.dollStash.Count == beforeStash + 3 && tc0 == tb0 + 1 && tc1 == tb1 + 1 && tc2 == tb2 + 1;
+    testTool.Open(); toolOk = toolOk && testTool.IsOpen; testTool.Close(); toolOk = toolOk && !testTool.IsOpen;
+    for (int ti = 0; ti < 3; ti++) { if (store.State.dollStash.Count > 0) store.State.dollStash.RemoveAt(store.State.dollStash.Count - 1); }
+    store.Notify(); hud.RefreshHUD();
+    toolOk = toolOk && store.State.dollStash.Count == beforeStash;
+}
 // 10) 收尾：关闭态复位 + 诊断
 bool closedOk = !g.IsOpen && rareFocus != null && !rareFocus.gameObject.activeInHierarchy && burstCta != null && !burstCta.gameObject.activeInHierarchy
-    && findDeep(go.transform, "StartMenu") != null && !hud.IsStartScreenVisible;
+    && findDeep(go.transform, "StartMenu") != null && !hud.IsStartScreenVisible && toolOk;
 string diag = hud.Diagnostic();
 bool diagFail = diag.Contains("FAIL");
-lines.Add((closedOk && !diagFail ? "PASS" : "FAIL") + " 收尾：关闭后 RareFocus/CTA 隐藏、HUD.Diagnostic 无 FAIL（closed=" + closedOk + "）");
+lines.Add((closedOk && !diagFail ? "PASS" : "FAIL") + " 收尾：关闭后 RareFocus/CTA 隐藏、测试工具默认隐藏且+1/+10/+100按tier入库并清理、HUD.Diagnostic 无 FAIL（closed=" + closedOk + " tool=" + toolOk + "）");
 return string.Join("\n", lines);

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
@@ -58,6 +58,7 @@ namespace CatchDoll.UI
         public bool IsKeyBadgeVisible => _keyBadge != null && _keyBadge.activeInHierarchy;
         private Image _escapeFill;
         private Button _open1, _open10, _open100, _pauseCollectionButton, _pauseHelpButton;
+        private StashTestTools _stashTestTools;
         private CanvasGroup _open1Group, _open10Group, _open100Group;
         private TMP_Text _tenReason;
         private TenHoverTip _tenHoverTip;
@@ -272,6 +273,7 @@ namespace CatchDoll.UI
         /// </summary>
         public void HandleEscape()
         {
+            if (_stashTestTools != null && _stashTestTools.IsOpen) { _stashTestTools.Close(); return; }
             if (_gateSequence) return;
             if (_collectionDetail != null && _collectionDetail.IsOpen) _collectionDetail.Hide();
             else if (Active(_confirmModal)) CancelConfirmation();
@@ -1538,6 +1540,10 @@ namespace CatchDoll.UI
             var stack = _toastRoot.gameObject.AddComponent<VerticalLayoutGroup>(); stack.spacing = 8; stack.childControlHeight = true; stack.childForceExpandHeight = false;
             // 入仓飞入 token 层：盖在 HUD 与弹层之上（只含飞行的金币 token，不拦点击）。
             _flyLayer = GalleryUI.Node(_safeRoot, "FlyTokens"); GalleryUI.Stretch(_flyLayer); _flyLayer.SetAsLastSibling();
+            // 测试工具层：最上层、默认隐藏；标题页「测试工具」按钮或游戏中 F9 打开（直接加仓库娃娃；仅测试）。
+            var testLayer = GalleryUI.Node(_canvasRoot, "TestToolsLayer"); GalleryUI.Stretch(testLayer);
+            _stashTestTools = testLayer.gameObject.AddComponent<StashTestTools>();
+            _stashTestTools.Initialize(testLayer, _store, this, () => _gachaStage == null || !_gachaStage.IsOpen);
         }
         private void BuildStartMenu()
         {
@@ -1634,6 +1640,13 @@ namespace CatchDoll.UI
             GalleryUI.Place((RectTransform)quit.transform, 0.52f, 0.085f, 0.75f, 0.19f); quit.onClick.AddListener(QuitGame);
             var introQuit = quit.gameObject.AddComponent<CandyIntro>(); introQuit.useAlpha = true; introQuit.fromAlpha = 0f; introQuit.delay = 0.46f; introQuit.duration = 0.32f; introQuit.fromScale = 1f;
             _startQuitButton = quit;
+            // 测试工具入口（右下角小幽灵按钮）：打开可直接加仓库娃娃的面板；游戏中随时 F9。
+            var testTools = GalleryUI.Button(card.transform, "StartTestTools", "测试工具", false, 20, true);
+            StyleButton(testTools, GalleryUI.A(GalleryUI.Cream, 0.86f), GalleryUI.Cocoa);
+            GalleryUI.Frame(testTools.transform, "GhostBorder", GalleryUI.A(GalleryUI.Butter, 0.85f), 1.5f);
+            GalleryUI.Place((RectTransform)testTools.transform, 0.795f, 0.085f, 0.945f, 0.19f);
+            testTools.onClick.AddListener(() => _stashTestTools?.Open());
+            var introTest = testTools.gameObject.AddComponent<CandyIntro>(); introTest.useAlpha = true; introTest.fromAlpha = 0f; introTest.delay = 0.50f; introTest.duration = 0.32f; introTest.fromScale = 1f;
             SetStartButtonsInteractable(true);
         }
         /// <summary>开始页三按钮的可点状态：设置面板打开时禁点（同时设置全屏遮罩盖住开始页），关闭后恢复。</summary>
