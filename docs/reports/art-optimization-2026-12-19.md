@@ -511,3 +511,39 @@
 - git 标签 **`v0.1.7`**；新包 `Builds/PlushReserve-v0.1.7-Windows-20261219.zip`（**58,696,632 字节**，SHA256 `4BE402A022872C5250552590376ED4B2E729492DFD5999358C7409F3E1324222`）；构建 **0 错误 0 警告 / 115,537,792 字节**（首轮 0 错 48 警/3 警缓存，复建即 0/0）；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 57760、工作集 344.6MB）；物理 26/26、世界 7/7；6 份 **170 PASS**；存档恢复 3,038,867/42/42/0；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
 - 文件：`TenHoverTip.cs`（CursorTipPlacement + TenHoverTip/TipHover 延迟/跟随/IPointerMove）、`GameHUDController.cs`（HoverTipLayer/SetupFloatingTips/FloatTip）、`GachaStageUI.cs`（卡片 0.3s 延迟）、`HoloCardItem.cs`（悬停回调沿用）、`check-art.csx`/`check-menu.csx`/`check.csx`/run；截图 `hover_count.png`、`hover_ten2.png`、`hover_delay_bl.png`、`hover_card_delay.png`。
 - 说明：开盒面板按钮/计数气泡在 Level 上位于 `HoverTipLayer`（画布 index 5/7，ScreenFade 在其上但不接射线）；真实鼠标悬停会按 0.3s 延迟显示并随鼠标移动。
+
+## 二十四、第十六轮：存档位置说明 + 商店强化/道具长文案精简（v0.1.8，2026-12-25）
+
+用户：「游戏存档是放在项目文件夹里面的吗？还是放在C盘？然后我发现一个问题，商店页面有些强化的描述比较长，比如最后一个强化，导致超出两行了，我建议稍微精简点就行」。
+
+### 24.1 存档位置（实测注册表）
+
+- 游戏**没有在项目文件夹/Builds 目录/C 盘磁盘写 save.json**；全部走 Unity `PlayerPrefs`，在 Windows **当前用户注册表**：
+  - **打包版（PlushReserve.exe）**：`HKEY_CURRENT_USER\Software\Plush Reserve\亿万娃娃屋`
+    - 实测值：`BigCatchDoll_UnitySave_v1_h4152227942`（主存档 JSON，3544 字符）、`BigCatchDoll_PhysicalWorld_v2_h586947788`（世界移除娃娃/生成状态）、`CatchDoll_Muted_h...` 等音量/窗口设置。
+  - **编辑器 Play**：`HKEY_CURRENT_USER\Software\Unity\UnityEditor\Plush Reserve\亿万娃娃屋`（独立一套；同一批键名；实测主存档 8605 字符、音量 `CatchDoll_SfxVolume_h...` 也在这里）。
+- 结论：**不在项目文件夹里，也不随包体目录走**；换 exe 位置/删 `Builds` 目录不会删档；换电脑或重装系统不会自动带过去。编辑器测试工具改的是 **Editor 那套**注册表，不会改打包版的档（这也是为什么用编辑器工具加完娃娃，直接开 exe 看不到）。
+- 备份/还原（PowerShell/cmd）：
+  - 备份：`reg export "HKCU\Software\Plush Reserve\亿万娃娃屋" "%USERPROFILE%\Desktop\catch_doll_save.reg" /y`
+  - 还原：`reg import "%USERPROFILE%\Desktop\catch_doll_save.reg"`
+  - 想重置打包版存档：删除 `HKCU\Software\Plush Reserve\亿万娃娃屋` 下的 `BigCatchDoll_UnitySave_v1*`、`BigCatchDoll_PhysicalWorld_v2*`（或整键）后重开游戏。
+- 项目里的 `.tools/round14-save-backup.json` / `round14-world-backup.txt` 只是**验收用备份**，不是游戏运行存档。
+
+### 24.2 商店长文案精简（`Assets/Scripts/Data/GameStore.cs`）
+
+- 问题：商店卡宽 2 列，效果/描述区只允许约 2 行；`神娃点金脉冲`（最后一项）原文 38 字、`狂热幸运券` 30 字，在 1024 宽会折到第 3 行并被省略号裁掉；`富豪竞价加价` 的效果行也接近 3 行。
+- 精简（保留含义）：
+  - **神娃点金脉冲** desc：`将最多24只表层普通娃娃点化为优质或稀有娃；不足24只时提升全部剩余普通娃` → **`表层最多24只普通娃升为优质/稀有`**（17 字）。
+  - **狂热幸运券** desc：`接下来15个实际拆开的娃娃获得幸运权重加成；只影响藏品，不改变物理抓取` → **`下15个拆开的娃娃幸运加成（只影响藏品）`**（19 字）。
+  - **富豪竞价加价** effect：`0.0% 概率整批加价（+该件面价）→ 3.5% 概率整批加价（+该件面价）` → **`整批加价概率 0.0% → 3.5%（+面价）`**（当前/下一级按 `整批加价概率 X%` + `Y%（+面价）` 拼接）。
+  - 其余升级效果行：箭头后不再重复标签，`爪径 ×1.50 · 6 瓣 → ×1.55 · 6 瓣`、`售价 +130% → +156%`、`夹持力 ×1.72 → ×1.80`、`幸运权重 +2.60 → +3.25`、`速度 ×1.72 → ×1.81`。
+- 实测（Play，`ForceMeshUpdate` 读取每行）：**1920 与 1024 宽度下 8 条 Effect 全部 `overflow=False`、行数 ≤2**：
+  - 1920：爪径 1 行、售价/夹持/幸运/速度各 1 行、整批加价 2 行、狂热券 2 行、点金 2 行；
+  - 1024：爪径 2 行、其余升级 1 行、整批加价 2 行、狂热券 2 行、点金 2 行；`preferredHeight` 35/70 ≤ 文字框 81；滚到商店底部截图 `shop_after_trim_1024_bottom.png` 两行完整可见、未裁切。
+  - 截图 `shop_after_trim.png`（1920 精简后）、`shop_after_trim_1024b.png`（1024 顶部）、`shop_after_trim_1024_bottom.png`（1024 底部完整两行）。
+- 自动验收：`check-shop` 用 `def.effectText/nextEffectText` 计算期望，文案变更后 **170 PASS**（shop 12/12）；`check.csx`/`check-art` 的结构/字号断言不变。
+
+### 24.3 v0.1.8 交付
+
+- git 标签 **`v0.1.8`**；新包 `Builds/PlushReserve-v0.1.8-Windows-20261219.zip`（**58,697,167 字节**，SHA256 `9FD59FDF042B46607DA1789FFD5BE989A3DC628F19F493BCFFA5BA141E7F2696`）；构建 **0 错误 0 警告 / 115,537,792 字节**（首轮 0 错 1 警，复建即 0/0）；原生启动 1600×900、非黑 1.0、洋红 0、退出码 0（进程 23860、工作集 345.6MB）；物理 26/26、世界 7/7；6 份 **170 PASS**；存档恢复 3,038,867/42/42/0；相机保持 `(0,4.4,-0.5)/yaw0/(0,28.25,-38.66)/FOV46`。
+- 文件：`GameStore.cs`（文案/效果行）；截图 `shop_after_trim*.png`；本轮另启动了 catch_doll Unity 编辑器用于编译/验收（未触碰另一 PM02 编辑器）。

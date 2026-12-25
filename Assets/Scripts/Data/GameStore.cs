@@ -133,8 +133,9 @@ namespace CatchDoll.Data
                 maxLevel = 12,
                 baseCost = 4000,
                 costScale = 1.80,
+                // 商店效果文案精简：箭头后的下一级不再重复前缀（避免长差量换行到 3 行/被裁切）。
                 effectText = lv => $"爪径 ×{1f + lv * 0.05f:F2} · {GetFingerCount(lv)} 瓣",
-                nextEffectText = lv => $"爪径 ×{1f + (lv + 1) * 0.05f:F2} · {GetFingerCount(lv + 1)} 瓣"
+                nextEffectText = lv => $"×{1f + (lv + 1) * 0.05f:F2} · {GetFingerCount(lv + 1)} 瓣"
             },
             new UpgradeDef
             {
@@ -146,7 +147,7 @@ namespace CatchDoll.Data
                 baseCost = 3500,
                 costScale = 1.72,
                 effectText = lv => $"售价 +{lv * 26}%",
-                nextEffectText = lv => $"售价 +{(lv + 1) * 26}%"
+                nextEffectText = lv => $"+{(lv + 1) * 26}%"
             },
             new UpgradeDef
             {
@@ -158,7 +159,7 @@ namespace CatchDoll.Data
                 baseCost = 4500,
                 costScale = 1.80,
                 effectText = lv => $"夹持力 ×{1f + lv * 0.08f:F2}",
-                nextEffectText = lv => $"夹持力 ×{1f + (lv + 1) * 0.08f:F2}"
+                nextEffectText = lv => $"×{1f + (lv + 1) * 0.08f:F2}"
             },
             new UpgradeDef
             {
@@ -170,7 +171,7 @@ namespace CatchDoll.Data
                 baseCost = 5000,
                 costScale = 1.80,
                 effectText = lv => $"幸运权重 +{lv * 0.65f:F2}",
-                nextEffectText = lv => $"幸运权重 +{(lv + 1) * 0.65f:F2}"
+                nextEffectText = lv => $"+{(lv + 1) * 0.65f:F2}"
             },
             new UpgradeDef
             {
@@ -182,7 +183,7 @@ namespace CatchDoll.Data
                 baseCost = 4000,
                 costScale = 1.78,
                 effectText = lv => $"速度 ×{1f + lv * 0.09f:F2}",
-                nextEffectText = lv => $"速度 ×{1f + (lv + 1) * 0.09f:F2}"
+                nextEffectText = lv => $"×{1f + (lv + 1) * 0.09f:F2}"
             },
             new UpgradeDef
             {
@@ -193,8 +194,8 @@ namespace CatchDoll.Data
                 maxLevel = 10,
                 baseCost = 6000,
                 costScale = 1.82,
-                effectText = lv => $"{lv * 3.5f:F1}% 概率整批加价（+该件面价）",
-                nextEffectText = lv => $"{(lv + 1) * 3.5f:F1}% 概率整批加价（+该件面价）"
+                effectText = lv => $"整批加价概率 {lv * 3.5f:F1}%",
+                nextEffectText = lv => $"{(lv + 1) * 3.5f:F1}%（+面价）"
             }
         };
 
@@ -205,7 +206,7 @@ namespace CatchDoll.Data
                 id = "fever_charm",
                 name = "狂热幸运券 (下15抽)",
                 tag = "FEVER",
-                desc = "接下来15个实际拆开的娃娃获得幸运权重加成；只影响藏品，不改变物理抓取", 
+                desc = "下15个拆开的娃娃幸运加成（只影响藏品）", 
                 baseCost = 8000
             },
             new ConsumableDef
@@ -213,7 +214,7 @@ namespace CatchDoll.Data
                 id = "gold_bless",
                 name = "神娃点金脉冲",
                 tag = "GOLD",
-                desc = "将最多24只表层普通娃娃点化为优质或稀有娃；不足24只时提升全部剩余普通娃", 
+                desc = "表层最多24只普通娃升为优质/稀有", 
                 baseCost = 28000
             }
         };
