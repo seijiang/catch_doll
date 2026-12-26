@@ -1,17 +1,17 @@
 {
-  "generatedAt": "2026-12-26T13:12:37.893Z",
+  "generatedAt": "2026-12-26T14:42:43.122Z",
   "root": "D:\\Own\\unity_project\\catch_doll",
   "node": "v24.24.0",
   "python": "python",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "args": [],
-  "passed": 856,
+  "passed": 947,
   "failed": 0,
   "skipped": 0,
-  "total": 856,
+  "total": 947,
   "fatal": null,
   "notes": [
-    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-e901fs\\api-repo（如 --keep-temp 保留）",
+    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-5P3OuX\\api-repo（如 --keep-temp 保留）",
     "部分提交验证临时仓库：partial-a / partial-b / partial-c / partial-d / partial-e（如 --keep-temp 保留）",
     "push 验证临时仓库：push-repo / push-no-remote 及各自 bare remote（*.git，位于临时目录；如 --keep-temp 保留）",
     "主流程浏览器截图：tools/config-editor/evidence/browser-localization.png, tools/config-editor/evidence/browser-rarity-table.png, tools/config-editor/evidence/browser-ai-translate.png, tools/config-editor/evidence/browser-ai-icon.png, tools/config-editor/evidence/browser-commit-modal.png, tools/config-editor/evidence/browser-after-save.png, tools/config-editor/evidence/browser-push-failed.png, tools/config-editor/evidence/browser-push-synced.png, tools/config-editor/evidence/browser-committed.png",
@@ -29,17 +29,19 @@
     "tools/config-editor/evidence/browser-committed.png",
     "tools/config-editor/evidence/browser-row-context-menu.png",
     "tools/config-editor/evidence/browser-glyph-placeholder.png",
-    "tools/config-editor/evidence/browser-commit-modal-rows.png"
+    "tools/config-editor/evidence/browser-commit-modal-rows.png",
+    "tools/config-editor/evidence/browser-table-revert-menu.png",
+    "tools/config-editor/evidence/browser-cell-revert.png"
   ],
   "realFileHashes": {
-    "catalog": "6a5b7688d3dfae16410f347b1be4d839848b84cfa84c7d64f0980a2575104a9c",
+    "catalog": "316c18410685380293b25f86b853d37f2f1567f7fd62f132c7d51fe1099458ed",
     "config": "3b2354a57b613c7a2b3122839f700db0d2a642593c44affc39b0a12ed551ba97",
-    "localization": "997bcbbbffd72fafa3a0def333ba1e15124eb726ca5b79989dea09c72368be9c",
+    "localization": "46bc63d3b19c0db6db4b58608269bc5223de4d3d38d18c4a2f446a6f692694e0",
     "manifest": "56d2d9661c5953b0aa90b762fc45303e5ff5052ac08d5eb8d30f431930492ed2",
     "memory": "1d6911e9a01a009222580c935532309a0a766d5e8fbf32f256ffcbf335e64e87"
   },
-  "realGitHeadBefore": "af1d59025092f783b551eaa62ce4bc3fb9bff1e2",
-  "realGitHeadAfter": "af1d59025092f783b551eaa62ce4bc3fb9bff1e2",
+  "realGitHeadBefore": "220e87918096e1fad29c359102a26633b5090e77",
+  "realGitHeadAfter": "220e87918096e1fad29c359102a26633b5090e77",
   "checks": [
     {
       "ok": true,
@@ -1411,6 +1413,142 @@
     },
     {
       "ok": true,
+      "name": "v0.2.10 回退矩阵前置：items 19（新增行 16 + i301 name/basePrice 3）/ upgrades 5（name/nameEn/step 3 原生 + 绑定 loc zh/en 2）/ rarities 2 / localization 2 实际 {\"items\":19,\"upgrades\":5,\"consumables\":0,\"rarities\":2,\"localization\":2}，49 件 / 307 loc"
+    },
+    {
+      "ok": true,
+      "name": "revertTable(upgrades)：回退 5 项到 HEAD（upgrades 归零）"
+    },
+    {
+      "ok": true,
+      "name": "revertTable(upgrades)：强化 name/nameEn 绑定的 loc zh/en 回 baseline，step 回 0.05"
+    },
+    {
+      "ok": true,
+      "name": "revertTable(upgrades)：其他表 / 通用 loc / 新增物品 / 星级修改全部保留（items 19 / rarities 2 / localization 2）"
+    },
+    {
+      "ok": true,
+      "name": "revertTable(items)：恢复 HEAD 48 件（新增物品移除 + custom loc 清理）、basePrice/name 及绑定 loc 回 baseline；items 19→0"
+    },
+    {
+      "ok": true,
+      "name": "revertTable(items)：当前星级未提交改动保留（#AA11BB / 80）且物品派生色取当前星级；通用 loc 修改保留；items 回退后剩 rarities 2 + localization 2"
+    },
+    {
+      "ok": true,
+      "name": "revertTable(rarities)：恢复 HEAD 4 行（accent #6FA8A0 / baseWeight 64）→ 派生色同步回 baseline；通用 loc 修改仍保留（localization 2）"
+    },
+    {
+      "ok": true,
+      "name": "revertTable(localization)：只还原未绑定通用词条 zh/en → 开始游戏 回 baseline；全部回退后 diff=0"
+    },
+    {
+      "ok": true,
+      "name": "revertTable：已无 diff 的表再回退 → ok:true changed:false 安全无操作"
+    },
+    {
+      "ok": true,
+      "name": "revertTable：无 Git/baseline 或未知表 → ok:false 明确拒绝"
+    },
+    {
+      "ok": true,
+      "name": "revertTable(items) 恢复被删行：deleteItem(i301) 后回退 → 48 件 / 304 loc / 旧名与独占绑定词恢复 / diff 0"
+    },
+    {
+      "ok": true,
+      "name": "前置：改共享类别 潮流手办 zh（i303 / i404? 两行引用）→ items 3 项（两行 category + 绑定 loc zh）"
+    },
+    {
+      "ok": true,
+      "name": "revertTable(items) 共享 key（两物品行共用 潮流手办）：回退 items → 两行引用格都回 baseline（同一 loc key），diff 0、词条保留"
+    },
+    {
+      "ok": true,
+      "name": "revertTable(localization)：只还原通用词条（开始游戏 zh）；绑定 items 的 loc 及其物品 name 仍为当前未提交值（items 2 保留）"
+    },
+    {
+      "ok": true,
+      "name": "revertTable(rarities)：只还原星级 4 行（accent baseline）；保留 item basePrice 4671 修改（items 1）"
+    },
+    {
+      "ok": true,
+      "name": "revertTable(consumables)：道具表 name/nameEn/baseCost 及绑定 loc 共 5 项回 baseline（狂热幸运券 / Fever Ticket / baseCost 8000）；items 修改 4672 保留（items 1）"
+    },
+    {
+      "ok": true,
+      "name": "revertTable(rarities) 旧 schema 无 rarities 基线：回退为默认 4 行（#6FA8A0 / 64；按现有 baseline 语义）"
+    },
+    {
+      "ok": true,
+      "name": "cellRevertInfo(items.basePrice)：changed / oldValue 4660 / newValue 4680 / fieldLabel"
+    },
+    {
+      "ok": true,
+      "name": "revertCell(basePrice)：只还原 basePrice 4660；同格行的 nameEn 改动保留（items 仍有 nameEn+绑定 loc.en 2 项）"
+    },
+    {
+      "ok": true,
+      "name": "revertCell(nameEn)：还原绑定 loc.en 到 baseline → 该行彻底回退，diff 0"
+    },
+    {
+      "ok": true,
+      "name": "cellRevertInfo：已与 HEAD 一致格 → ok:true changed:false（UI 不弹回退菜单、不劫持原生右键）"
+    },
+    {
+      "ok": true,
+      "name": "cellRevertInfo：只读 / 非可编辑字段（upgrades.id、rarities.rarity、items.accent）→ ok:false"
+    },
+    {
+      "ok": true,
+      "name": "revertCell(共享类别 zh)：只还原该语言的 key zh 到 baseline → 两引用行同步回「潮流手办」；en 仍为未提交值，两行 en 都仍 changed"
+    },
+    {
+      "ok": true,
+      "name": "revertCell(共享类别 en)：再回退该语言 → 两行同步回 baseline；共享 loc key 保留，diff=0"
+    },
+    {
+      "ok": true,
+      "name": "revertCell(rarities.accent)：只还原 accent（#aa11bb→#6FA8A0），baseWeight 81 保留；派生色同步回 baseline；rarities 仍有 1 项"
+    },
+    {
+      "ok": true,
+      "name": "revertCell(rarities.baseWeight)：还原 64 → 星级表 diff 0"
+    },
+    {
+      "ok": true,
+      "name": "revertCell(localization.en)：只回退 en 到 Start Game；zh 仍为修改值（localization 1）"
+    },
+    {
+      "ok": true,
+      "name": "revertCell(localization.zh)：回退 zh → 通用词条 diff 0"
+    },
+    {
+      "ok": true,
+      "name": "cellRevertInfo(新增物品 glyph)：addedRow=true，菜单文案提示整行移除"
+    },
+    {
+      "ok": true,
+      "name": "revertCell(新增物品任意格 glyph)：移除整条新增行 + 独占 custom_1..3 loc（49→48 / 307→304）；其他行 basePrice 4681 仍保留（items 1）"
+    },
+    {
+      "ok": true,
+      "name": "cellRevertInfo(新增通用词条 en)：addedRow=true / key=custom_1"
+    },
+    {
+      "ok": true,
+      "name": "revertCell(新增通用词条任意格 en)：移除整条自定义词条（305→304），已有通用词条 en 修改保留（localization 1）"
+    },
+    {
+      "ok": true,
+      "name": "cellRevertInfo(改 id 的旧行)：按 nameKey 识别为旧行（不是 addedRow），oldValue=i301"
+    },
+    {
+      "ok": true,
+      "name": "revertCell(id)：恢复 i301（保留整行），diff 0"
+    },
+    {
+      "ok": true,
       "name": "resolveEnTarget：items.nameEn → key 复古游戏卡带；localization.en → key 开始游戏；非法目标返回 ok=false"
     },
     {
@@ -1523,7 +1661,7 @@
     },
     {
       "ok": true,
-      "name": "serve.py 启动（端口 60420，仅 127.0.0.1）"
+      "name": "serve.py 启动（端口 62944，仅 127.0.0.1）"
     },
     {
       "ok": true,
@@ -3015,7 +3153,7 @@
     },
     {
       "ok": true,
-      "name": "浏览器：只提交所选表成功 → 弹窗关闭、toast「已提交并推送」含新 HEAD 短 hash：已提交并推送：df07ce9 · 配表更新 · 浏览器部分提交 物品+星级（已推送到 origin/master）"
+      "name": "浏览器：只提交所选表成功 → 弹窗关闭、toast「已提交并推送」含新 HEAD 短 hash：已提交并推送：3d2d2e0 · 配表更新 · 浏览器部分提交 物品+星级（已推送到 origin/master）"
     },
     {
       "ok": true,
@@ -3452,6 +3590,234 @@
     {
       "ok": true,
       "name": "增删流程：无 pageerror / console error / 失败请求"
+    },
+    {
+      "ok": true,
+      "name": "回退流程：初始 baseline diff=0、校验通过、侧栏无变更表"
+    },
+    {
+      "ok": true,
+      "name": "回退流程前置：改物品 name+basePrice、强化 name+step、星级 accent+baseWeight、通用 loc zh+en、新增物品 1 行 → diff 26（items 19 / upgrades 3 / rarities 2 / loc 2），49 件 / 307 loc"
+    },
+    {
+      "ok": true,
+      "name": "回退流程前置：侧栏只列有变更的 4 张逻辑表（items,upgrades,rarities,localization），计数 26"
+    },
+    {
+      "ok": true,
+      "name": "表级右键：侧栏「强化表」→ #git-table-context-menu 显示「↩ 一键回退『强化表』到 HEAD」+ 该表 3 项变更提示；菜单在视口内且不误触其他菜单"
+    },
+    {
+      "ok": true,
+      "name": "表级右键：Esc 关闭 #git-table-context-menu"
+    },
+    {
+      "ok": true,
+      "name": "表级右键：点击外部关闭 #git-table-context-menu"
+    },
+    {
+      "ok": true,
+      "name": "表级右键：滚动关闭 #git-table-context-menu"
+    },
+    {
+      "ok": true,
+      "name": "表级右键：切页签关闭 #git-table-context-menu"
+    },
+    {
+      "ok": true,
+      "name": "表级右键：靠视口右下边缘的菜单位置被 clamp 回视口内（不溢出）"
+    },
+    {
+      "ok": true,
+      "name": "表级回退强化表 → 仅 upgrades 3 项归零（总 diff 26→23）；items 19 / rarities 2 / localization 2 保留；校验通过"
+    },
+    {
+      "ok": true,
+      "name": "表级回退强化表：强化 name/nameEn 绑定 loc 与 step 全回 baseline（0.05）；物品修改 / 新增物品 / 星级 / 通用 loc 均保留"
+    },
+    {
+      "ok": true,
+      "name": "表级回退强化表：toast「已回退 强化表 的 3 项更改到 HEAD」；侧栏移除强化表（剩 items,rarities,localization）"
+    },
+    {
+      "ok": true,
+      "name": "表级回退强化表：重渲染后 DOM 显示 baseline（name 巨型钛金爪 / step 0.05）"
+    },
+    {
+      "ok": true,
+      "name": "回退强化表后保存：磁盘 upgrades 回到 baseline（巨型钛金爪 / 0.05），其他表修改仍落盘（items 49 件/4677、星级 #AA22CC/80、通用 loc 修改）"
+    },
+    {
+      "ok": true,
+      "name": "回退强化表后保存：diff 仍 23（未提交），与磁盘一致，提交按钮可用（可再次提交）"
+    },
+    {
+      "ok": true,
+      "name": "表级右键物品表：提示「物品表 · 19 项变更」+ 回退按钮"
+    },
+    {
+      "ok": true,
+      "name": "表级回退物品表 → 48 件 / 304 loc、items 19 归零；仅剩 rarities 2 + localization 2 = 4（新增行移除，items 绑定 loc 清理）"
+    },
+    {
+      "ok": true,
+      "name": "表级回退物品表：恢复 i301 baseline name/basePrice、移除新增行与 custom_1..3；星级修改 #AA22CC/80 与通用 loc 修改保留；catalog accent 派生自当前星级 #AA22CC"
+    },
+    {
+      "ok": true,
+      "name": "表级回退物品表：toast「已回退 物品表 的 19 项更改到 HEAD」；侧栏剩 rarities,localization"
+    },
+    {
+      "ok": true,
+      "name": "表级右键星级表：提示「星级表 · 2 项变更」+ 回退按钮"
+    },
+    {
+      "ok": true,
+      "name": "表级回退星级表：恢复 4 行 baseline（#6FA8A0 / 64），派生 accent 同步回 #6FA8A0；diff 2 只剩 localization；通用 loc 修改保留"
+    },
+    {
+      "ok": true,
+      "name": "表级回退星级表：toast「已回退 星级表 的 2 项更改到 HEAD」"
+    },
+    {
+      "ok": true,
+      "name": "表级右键本地化文本：提示「本地化文本 · 2 项变更」+ 回退按钮"
+    },
+    {
+      "ok": true,
+      "name": "表级回退本地化文本：通用 loc 2 项归 baseline（开始游戏 / Start Game），diff=0、304 loc / 48 件、校验通过；磁盘仍是上次保存版本所以 dirty=true（回退不写盘）"
+    },
+    {
+      "ok": true,
+      "name": "表级回退全部完成：侧栏无变更表 → 显示「与 HEAD 一致」，计数 0，toast「已回退 本地化文本 的 2 项更改到 HEAD」"
+    },
+    {
+      "ok": true,
+      "name": "回退后保存 baseline：catalog 48 件 / i301 4660、rarities #6FA8A0、开始游戏 en Start Game、304 loc 全部落盘；isDirty=false"
+    },
+    {
+      "ok": true,
+      "name": "回退后再次修改：i301 basePrice 4660→4665 → diff 1，侧栏 items"
+    },
+    {
+      "ok": true,
+      "name": "回退后再次提交：弹窗默认预览物品表 1 行 · 1 列（basePrice）"
+    },
+    {
+      "ok": true,
+      "name": "回退后再次提交成功：HEAD 前进、catalog basePrice 4665、toast「已提交并推送」、临时 bare remote 同步（自动 push 回归通过）"
+    },
+    {
+      "ok": true,
+      "name": "再次提交后：与磁盘/HEAD 一致、校验通过、侧栏与 HEAD 一致"
+    },
+    {
+      "ok": true,
+      "name": "单元格回退前置：i301 改 basePrice 4665→4677 + nameEn（原生+绑定 loc.en）→ items 3 项"
+    },
+    {
+      "ok": true,
+      "name": "单元格回退菜单：靠视口右下边缘仍被 clamp 到视口内"
+    },
+    {
+      "ok": true,
+      "name": "单元格右键 basePrice（已改）：#cell-revert-menu 显示「↩ 一键回退该单元格到 HEAD」+ 固定价值 basePrice 旧→当前提示；不误触 EN/行号/表级菜单；视口内"
+    },
+    {
+      "ok": true,
+      "name": "单元格回退菜单：Esc 关闭"
+    },
+    {
+      "ok": true,
+      "name": "单元格回退菜单：点击外部关闭"
+    },
+    {
+      "ok": true,
+      "name": "单元格回退 basePrice：只还原 basePrice → 4665（DOM 同步），同行的 nameEn 仍为 Changed Cell Name（items 剩 2 项）"
+    },
+    {
+      "ok": true,
+      "name": "EN 单元格右键：现有 #en-context-menu 保留「↻ 按中文同步英文…」且追加可用回退项「↩ 一键回退该单元格到 HEAD」；不显示通用 #cell-revert-menu"
+    },
+    {
+      "ok": true,
+      "name": "EN 回退项：只还原 loc.en → Retro Game Cartridge（DOM 同步），basePrice 保持 baseline 4665；diff 0；toast 已回退 English name"
+    },
+    {
+      "ok": true,
+      "name": "未改的 EN 单元格右键：仍显示同步菜单（不丢同步功能），回退项隐藏"
+    },
+    {
+      "ok": true,
+      "name": "未改的非 EN 单元格右键：不进回退菜单 / 不 preventDefault（dispatchEvent 返回 true，原生右键不被劫持）"
+    },
+    {
+      "ok": true,
+      "name": "单元格共享类别：改 i303.category zh + categoryEn（潮流手办 被 i303 / i404 两行共用）→ items 6 项（2 行×2 字段 + loc zh/en）"
+    },
+    {
+      "ok": true,
+      "name": "共享类别回退 zh：仅 loc.zh 回 baseline 潮流手办 → i303 与 i404 的 category DOM 同步回 baseline；categoryEn 仍 Trendy Custom；diff 6→3"
+    },
+    {
+      "ok": true,
+      "name": "共享类别 EN 右键：回退项可见"
+    },
+    {
+      "ok": true,
+      "name": "共享类别回退 en：loc.en 同步回 baseline Designer Toys（两行 DOM 一致），diff 0"
+    },
+    {
+      "ok": true,
+      "name": "星级单元格前置：accent + baseWeight 两格 → rarities 2 项"
+    },
+    {
+      "ok": true,
+      "name": "星级 accent 单格回退：accent 回 baseline #6FA8A0（DOM/派生色同步）；baseWeight 81 仍保留（rarities 剩 1 项）"
+    },
+    {
+      "ok": true,
+      "name": "星级 baseWeight 单格回退：回 baseline 64 → rarities diff 0；toast 已回退 baseWeight"
+    },
+    {
+      "ok": true,
+      "name": "通用 loc 单元格前置：开始游戏 zh+en → localization 2 项"
+    },
+    {
+      "ok": true,
+      "name": "通用 loc zh 单格回退：zh 回 baseline 开始游戏；en 仍 Start Game Cell（localization 剩 1 项）"
+    },
+    {
+      "ok": true,
+      "name": "通用 loc en 单格回退：回 baseline Start Game → diff 0；toast 已回退 English en"
+    },
+    {
+      "ok": true,
+      "name": "新增物品任意格回退前置：i301 basePrice 4677 + 新增 1 行物品 → items 17 项 / 49 件"
+    },
+    {
+      "ok": true,
+      "name": "新增物品任意格右键：菜单按钮为「↩ 回退此新增行（移除整行）」+ 新增行说明"
+    },
+    {
+      "ok": true,
+      "name": "新增物品任意格回退：移除整条新增行 + 清理 custom_1..3（49→48 / 307→304）；i301 basePrice 4677 保留（diff 17→1），校验通过"
+    },
+    {
+      "ok": true,
+      "name": "新增通用词条前置：custom_1 zh/en → localization 2 项 / 305 条"
+    },
+    {
+      "ok": true,
+      "name": "新增通用词条任意格右键：回退按钮为「↩ 回退此新增行（移除整行）」+ key=custom_1"
+    },
+    {
+      "ok": true,
+      "name": "新增通用词条任意格回退：整条 custom_1 移除（305→304），diff 0；toast 已回退新增行"
+    },
+    {
+      "ok": true,
+      "name": "回退流程：全程无 pageerror / console error / 失败请求"
     },
     {
       "ok": true,

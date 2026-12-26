@@ -599,6 +599,13 @@ code {
 }
 .context-menu-item:hover { background: #f4ecda; }
 .context-menu-item:focus-visible { outline: 2px solid #b4863c; outline-offset: -1px; }
+.context-menu-item[hidden], .context-menu-label[hidden] { display: none; }
+.context-menu-label {
+  max-width: 320px; padding: 5px 10px 6px; border-bottom: 1px solid #eadfc9; color: #776a54;
+  font-size: 11px; line-height: 1.5; overflow-wrap: anywhere;
+}
+.context-menu-item.context-menu-revert { color: #7a3a2d; }
+.context-menu-item.context-menu-revert:hover { background: #f7e8df; }
 
 /* ---------- Glyph 图标预览 ---------- */
 

@@ -1,9 +1,10 @@
-// 亿万娃娃屋 · 配表工坊 · 页面交互（v0.2.9）
+// 亿万娃娃屋 · 配表工坊 · 页面交互（v0.2.10）
 // 数据模型：localization = [{key, zh, en}]；表格只存 *Key 绑定，文本来自 localization 对应条目（单一数据源）。
 // v0.2.7：左侧栏按逻辑表汇总 / 提交到 Git 弹窗（按表部分提交）/ 任意物品可删 + # 行号右键菜单 /
 //         英文同步未命中走 deepseek-flash 翻译 / glyph 列 deepseek-flash 生成 icon（唯一模型）。
 // v0.2.8：提交成功后自动 git push（失败保留本地 commit + 侧栏「推送到远端」重试）；新行自动唯一占位 glyph（custom_icon_N）。
 // v0.2.9：提交弹窗左栏表清单 + 右栏 DT 风格按行差异网格（每行一条记录，只列原生改动列；绑定本地化仅计数提示）。
+// v0.2.10：侧栏逻辑表右键「一键回退该表到 HEAD」+ 可编辑单元格右键「一键回退该单元格」（新增行任意格移除整行；EN 右键菜单保留同步 + 条件回退）。
 (function () {
   'use strict';
 
@@ -100,6 +101,8 @@
   var toastTimer = null;
   var ctxTarget = null;
   var rowCtxTarget = null;
+  var cellRevertTarget = null;
+  var gitTableCtxTarget = null;
   var syncBusy = {};
   var iconBusy = [];
 
@@ -772,6 +775,8 @@
     els.commitModal.hidden = false;
     hideCtxMenu();
     hideRowCtxMenu();
+    hideCellRevertMenu();
+    hideGitTableCtxMenu();
     updateCommitControls();
     setTimeout(function () {
       if (els.commitMessage && !els.commitMessage.disabled) els.commitMessage.focus();
@@ -1273,6 +1278,8 @@
     renderCurrentTab(false);
     hideCtxMenu();
     hideRowCtxMenu();
+    hideCellRevertMenu();
+    hideGitTableCtxMenu();
   }
 
   function updateEffectHint(index) {
@@ -1627,14 +1634,77 @@
     ctxTarget = null;
   }
 
-  function showCtxMenu(x, y, target) {
-    ctxTarget = target;
-    els.enContextMenu.hidden = false;
-    var rect = els.enContextMenu.getBoundingClientRect();
+  function hideCellRevertMenu() {
+    if (els.cellRevertMenu && !els.cellRevertMenu.hidden) els.cellRevertMenu.hidden = true;
+    cellRevertTarget = null;
+  }
+
+  function hideGitTableCtxMenu() {
+    if (els.gitTableContextMenu && !els.gitTableContextMenu.hidden) els.gitTableContextMenu.hidden = true;
+    gitTableCtxTarget = null;
+  }
+
+  function positionContextMenu(menu, x, y) {
+    var rect = menu.getBoundingClientRect();
     var left = Math.min(x, window.innerWidth - rect.width - 8);
     var top = Math.min(y, window.innerHeight - rect.height - 8);
-    els.enContextMenu.style.left = Math.max(4, left) + 'px';
-    els.enContextMenu.style.top = Math.max(4, top) + 'px';
+    menu.style.left = Math.max(4, left) + 'px';
+    menu.style.top = Math.max(4, top) + 'px';
+  }
+
+  function revertValuePreview(v) {
+    var s = (v === null || v === undefined) ? '—' : String(v);
+    if (s === '') s = '（空）';
+    return s.length > 42 ? s.slice(0, 42) + '…' : s;
+  }
+
+  function showCtxMenu(x, y, target) {
+    ctxTarget = target;
+    var info = Core.cellRevertInfo(state, gitInfo, target.table, target.index, target.field);
+    if (els.ctxEnRevert) {
+      if (info && info.ok && info.changed) {
+        els.ctxEnRevert.hidden = false;
+        els.ctxEnRevert.textContent = info.addedRow ? '↩ 回退此新增行（移除整行）' : '↩ 一键回退该单元格到 HEAD';
+        els.ctxEnRevert.title = info.rowLabel + ' · ' + info.fieldLabel + (info.addedRow ? '（新增行：任意可编辑格回退会移除整行）' : '');
+      } else {
+        els.ctxEnRevert.hidden = true;
+        els.ctxEnRevert.textContent = '↩ 一键回退该单元格到 HEAD';
+        els.ctxEnRevert.title = '';
+      }
+    }
+    hideCellRevertMenu();
+    hideGitTableCtxMenu();
+    els.enContextMenu.hidden = false;
+    positionContextMenu(els.enContextMenu, x, y);
+  }
+
+  function showCellRevertMenu(x, y, target, info) {
+    cellRevertTarget = { table: target.table, index: target.index, field: target.field };
+    els.cellRevertTarget.textContent = info.addedRow
+      ? (info.rowLabel + ' · ' + info.fieldLabel + ' · 新增行：任意可编辑格回退会移除整行')
+      : (info.rowLabel + ' · ' + info.fieldLabel + ' · 旧：' + revertValuePreview(info.oldValue) + ' → 当前：' + revertValuePreview(info.newValue));
+    els.cellRevertTarget.title = els.cellRevertTarget.textContent;
+    els.ctxCellRevert.textContent = info.addedRow ? '↩ 回退此新增行（移除整行）' : '↩ 一键回退该单元格到 HEAD';
+    els.ctxCellRevert.title = info.addedRow
+      ? 'HEAD 中不存在该新增行：回退任意可编辑格将移除整行（物品同时清理独占绑定本地化）'
+      : ('只把该格恢复为 HEAD 值（' + info.fieldLabel + '），同行其他改动保留');
+    hideCtxMenu();
+    hideRowCtxMenu();
+    hideGitTableCtxMenu();
+    els.cellRevertMenu.hidden = false;
+    positionContextMenu(els.cellRevertMenu, x, y);
+  }
+
+  function showGitTableCtxMenu(x, y, target) {
+    gitTableCtxTarget = { table: target.table, label: target.label, count: target.count };
+    els.gitTableRevertTarget.textContent = target.label + ' · ' + target.count + ' 项变更（含绑定本地化）';
+    els.ctxGitTableRevert.textContent = '↩ 一键回退「' + target.label + '」到 HEAD';
+    els.ctxGitTableRevert.title = '只回退该逻辑表的全部未提交改动；其他表与通用词条等保留';
+    hideCtxMenu();
+    hideRowCtxMenu();
+    hideCellRevertMenu();
+    els.gitTableContextMenu.hidden = false;
+    positionContextMenu(els.gitTableContextMenu, x, y);
   }
 
   function onHostContextMenu(e) {
@@ -1642,18 +1712,35 @@
     if (rowNum) {
       e.preventDefault();
       hideCtxMenu();
+      hideCellRevertMenu();
+      hideGitTableCtxMenu();
       var ri = parseInt(rowNum.dataset.rowNum, 10);
       if (!isNaN(ri)) showRowCtxMenu(e.clientX, e.clientY, ri);
       return;
     }
     var cell = e.target && e.target.closest ? e.target.closest('.en-cell') : null;
-    if (!cell) return;
+    if (cell) {
+      e.preventDefault();
+      hideRowCtxMenu();
+      showCtxMenu(e.clientX, e.clientY, {
+        table: cell.dataset.enTable,
+        index: parseInt(cell.dataset.enIndex, 10),
+        field: cell.dataset.enField
+      });
+      return;
+    }
+    var edit = e.target && e.target.closest ? e.target.closest('input[data-table][data-index][data-field], textarea[data-table][data-index][data-field], select[data-table][data-index][data-field]') : null;
+    if (!edit) return;
+    var idx = parseInt(edit.dataset.index, 10);
+    if (isNaN(idx)) return;
+    var t = edit.dataset.table, f = edit.dataset.field;
+    var info = Core.cellRevertInfo(state, gitInfo, t, idx, f);
+    if (!info || !info.ok || !info.changed) return; // 未改格 / 只读派生格不劫持原生右键
     e.preventDefault();
-    showCtxMenu(e.clientX, e.clientY, {
-      table: cell.dataset.enTable,
-      index: parseInt(cell.dataset.enIndex, 10),
-      field: cell.dataset.enField
-    });
+    hideCtxMenu();
+    hideRowCtxMenu();
+    hideGitTableCtxMenu();
+    showCellRevertMenu(e.clientX, e.clientY, { table: t, index: idx, field: f }, info);
   }
 
   function hideRowCtxMenu() {
@@ -1664,11 +1751,60 @@
   function showRowCtxMenu(x, y, index) {
     rowCtxTarget = index;
     els.rowContextMenu.hidden = false;
-    var rect = els.rowContextMenu.getBoundingClientRect();
-    var left = Math.min(x, window.innerWidth - rect.width - 8);
-    var top = Math.min(y, window.innerHeight - rect.height - 8);
-    els.rowContextMenu.style.left = Math.max(4, left) + 'px';
-    els.rowContextMenu.style.top = Math.max(4, top) + 'px';
+    positionContextMenu(els.rowContextMenu, x, y);
+  }
+
+  function revertTableToHead(table) {
+    if (!state || !gitInfo || !gitInfo.available || !gitInfo.baseline) {
+      showErrorBanner('没有可用的 HEAD 基线（Git 不可用），无法回退该表。');
+      showToast('没有可用的 HEAD 基线，无法回退', 'error');
+      return;
+    }
+    var result = Core.revertTable(state, gitInfo, table);
+    if (!result || !result.ok) {
+      var why = (result && result.error) ? result.error : '未知错误';
+      showErrorBanner('回退失败：' + why);
+      showToast('回退失败：' + why, 'error');
+      return;
+    }
+    if (!result.changed) {
+      showToast('「' + result.label + '」已经与 HEAD 一致，无需回退', '');
+      return;
+    }
+    hideErrorBanner();
+    recompute();
+    renderCurrentTab(true);
+    var msg = '已回退 ' + result.label + ' 的 ' + result.revertedCount + ' 项更改到 HEAD';
+    if (result.remainingCount > 0) msg += '（该表仍有 ' + result.remainingCount + ' 项，可能与他表共享本地化词条）';
+    showToast(msg, 'ok');
+  }
+
+  function revertCellToHead(table, index, field) {
+    if (!state || !gitInfo || !gitInfo.available || !gitInfo.baseline) {
+      showErrorBanner('没有可用的 HEAD 基线（Git 不可用），无法回退该单元格。');
+      showToast('没有可用的 HEAD 基线，无法回退', 'error');
+      return;
+    }
+    var info = Core.cellRevertInfo(state, gitInfo, table, index, field);
+    if (!info || !info.ok || !info.changed) {
+      showToast('该单元格已与 HEAD 一致，无需回退', '');
+      return;
+    }
+    var result = Core.revertCell(state, gitInfo, table, index, field);
+    if (!result || !result.ok) {
+      var why = (result && result.error) ? result.error : '未知错误';
+      showErrorBanner('回退失败：' + why);
+      showToast('回退失败：' + why, 'error');
+      return;
+    }
+    hideErrorBanner();
+    recompute();
+    renderCurrentTab(true);
+    if (result.removedRow) {
+      showToast('已回退新增行（移除整行）' + (result.rowLabel ? '：' + result.rowLabel : ''), 'ok');
+    } else {
+      showToast('已回退「' + result.fieldLabel + '」到 HEAD', 'ok');
+    }
   }
 
   function onHostClick(e) {
@@ -1998,6 +2134,13 @@
       btnCommit: $('btn-commit'),
       enContextMenu: $('en-context-menu'),
       ctxSyncEn: $('ctx-sync-en'),
+      ctxEnRevert: $('ctx-en-revert'),
+      cellRevertMenu: $('cell-revert-menu'),
+      cellRevertTarget: $('cell-revert-target'),
+      ctxCellRevert: $('ctx-cell-revert'),
+      gitTableContextMenu: $('git-table-context-menu'),
+      gitTableRevertTarget: $('git-table-revert-target'),
+      ctxGitTableRevert: $('ctx-git-table-revert'),
       rowContextMenu: $('row-context-menu'),
       ctxRowDelete: $('ctx-row-delete'),
       ctxRowInsertNext: $('ctx-row-insert-next'),
@@ -2040,20 +2183,39 @@
     els.tableHost.addEventListener('mousedown', function (e) {
       if (e.button === 2 && e.target && e.target.closest && e.target.closest('td.row-num[data-row-num]')) e.preventDefault();
     });
-    els.tableScroll.addEventListener('scroll', function () { hideCtxMenu(); hideRowCtxMenu(); }, { passive: true });
-    window.addEventListener('scroll', function () { hideCtxMenu(); hideRowCtxMenu(); }, { passive: true });
-    window.addEventListener('resize', function () { hideCtxMenu(); hideRowCtxMenu(); });
+    els.tableScroll.addEventListener('scroll', function () { hideCtxMenu(); hideRowCtxMenu(); hideCellRevertMenu(); hideGitTableCtxMenu(); }, { passive: true });
+    window.addEventListener('scroll', function () { hideCtxMenu(); hideRowCtxMenu(); hideCellRevertMenu(); hideGitTableCtxMenu(); }, { passive: true });
+    window.addEventListener('resize', function () { hideCtxMenu(); hideRowCtxMenu(); hideCellRevertMenu(); hideGitTableCtxMenu(); });
 
     document.addEventListener('mousedown', function (e) {
       var insideEn = !!(e.target && e.target.closest && e.target.closest('#en-context-menu'));
       var insideRow = !!(e.target && e.target.closest && e.target.closest('#row-context-menu'));
+      var insideCell = !!(e.target && e.target.closest && e.target.closest('#cell-revert-menu'));
+      var insideGitTable = !!(e.target && e.target.closest && e.target.closest('#git-table-context-menu'));
       if (!els.enContextMenu.hidden && !insideEn) hideCtxMenu();
       if (!els.rowContextMenu.hidden && !insideRow) hideRowCtxMenu();
+      if (!els.cellRevertMenu.hidden && !insideCell) hideCellRevertMenu();
+      if (!els.gitTableContextMenu.hidden && !insideGitTable) hideGitTableCtxMenu();
     }, true);
     els.ctxSyncEn.addEventListener('click', function () {
       var t = ctxTarget;
       hideCtxMenu();
       if (t && !isNaN(t.index)) performSync(t.table, t.index, t.field);
+    });
+    els.ctxEnRevert.addEventListener('click', function () {
+      var t = ctxTarget;
+      hideCtxMenu();
+      if (t && !isNaN(t.index)) revertCellToHead(t.table, t.index, t.field);
+    });
+    els.ctxCellRevert.addEventListener('click', function () {
+      var t = cellRevertTarget;
+      hideCellRevertMenu();
+      if (t && !isNaN(t.index)) revertCellToHead(t.table, t.index, t.field);
+    });
+    els.ctxGitTableRevert.addEventListener('click', function () {
+      var t = gitTableCtxTarget;
+      hideGitTableCtxMenu();
+      if (t && t.table) revertTableToHead(t.table);
     });
     els.ctxRowDelete.addEventListener('click', function () {
       var i = rowCtxTarget;
@@ -2076,6 +2238,24 @@
       var tab = btn.dataset.gitTable;
       if (tab && TAB_META[tab]) switchTab(tab);
     });
+    els.gitTableList.addEventListener('contextmenu', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.git-table-btn[data-git-table]') : null;
+      if (!btn) return;
+      e.preventDefault();
+      hideCtxMenu();
+      hideRowCtxMenu();
+      hideCellRevertMenu();
+      if (!gitInfo || !gitInfo.available || !gitInfo.baseline) {
+        showToast('没有可用的 HEAD 基线，无法回退该表', 'error');
+        return;
+      }
+      var table = btn.dataset.gitTable;
+      var lg = logicalGroupsNow();
+      var g = null;
+      for (var gi = 0; gi < lg.groups.length; gi++) if (lg.groups[gi].id === table) g = lg.groups[gi];
+      if (!g || g.count === 0) return;
+      showGitTableCtxMenu(e.clientX, e.clientY, { table: table, label: g.label, count: g.count });
+    });
 
     els.tableTools.addEventListener('input', function (e) {
       if (e.target && e.target.id === 'loc-filter') handleFilterInput(e.target.value);
@@ -2095,6 +2275,8 @@
       if (e.key === 'Escape') {
         hideCtxMenu();
         hideRowCtxMenu();
+        hideCellRevertMenu();
+        hideGitTableCtxMenu();
         if (els.commitModal && !els.commitModal.hidden) closeCommitModal();
       }
       if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 's' || e.key === 'S')) {

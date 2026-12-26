@@ -1,4 +1,4 @@
-// 亿万娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.9；浏览器与 Node 共用；零第三方依赖，不发网络请求）
+// 亿万娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.10；浏览器与 Node 共用；零第三方依赖，不发网络请求）
 // 数据模型：
 //   localization.json = { entries: [{ key, zh, en }] } —— key 稳定；zh 可编辑；en 可编辑。
 //   物品 / 强化 / 道具表不存文本，只用 *Key 绑定到 localization 条目；catalog.json / game-config.json 写盘时中文取绑定 zh。
@@ -1404,6 +1404,261 @@
     return { available: grouped.available, count: grouped.count, groups: groups };
   }
 
+  // ===================== v0.2.10：按表 / 按单元格回退到 HEAD =====================
+
+  var CELL_REVERT_NATIVE = {
+    items: ['id', 'rarity', 'basePrice', 'glyph', 'icon'],
+    upgrades: ['tag', 'maxLevel', 'baseCost', 'costScale', 'step'],
+    consumables: ['tag', 'baseCost'],
+    rarities: ['accent', 'sub', 'baseWeight', 'priceWeightExponent']
+  };
+
+  function cloneRevertValue(v) { return JSON.parse(JSON.stringify(v)); }
+
+  function baselineStateForRevert(state, git) {
+    if (!git || !git.available || !git.baseline) return null;
+    try {
+      return hydrateRaw(git.baseline.catalog, git.baseline.config, git.baseline.localization,
+        (state && state.meta && state.meta.builtinKeys) || [], state && state.glyphMap, (state && state.translationMemory) || []);
+    } catch (e) { return null; }
+  }
+
+  function owningTablesForRevert(state) {
+    var owners = {};
+    ['items', 'upgrades', 'consumables'].forEach(function (t) {
+      var pairs = EN_PAIRS_BY_TABLE[t] || [];
+      (state[t] || []).forEach(function (row) {
+        pairs.forEach(function (p) {
+          var k = text(row && row[p.keyField]);
+          if (k === '') return;
+          if (!owners[k]) owners[k] = {};
+          owners[k][t] = true;
+        });
+      });
+    });
+    return owners;
+  }
+
+  function locateBaselineLocEntry(baseState, key) {
+    var k = text(key);
+    for (var i = 0; i < baseState.loc.length; i++) if (text(baseState.loc[i].key) === k) return baseState.loc[i];
+    return null;
+  }
+
+  function baselineLocEntryForRevert(baseState, key) { return locateBaselineLocEntry(baseState, key); }
+
+  // 按稳定 id 找基线行；items 的 id 被改时再用不可编辑的 nameKey 兜底（避免把改 id 的旧行误当新增行）。
+  function baselineRowForRevert(state, baseState, table, index) {
+    var row = (table === 'localization' ? state.loc : state[table]) && (table === 'localization' ? state.loc : state[table])[index];
+    if (!row) return null;
+    if (table === 'localization') return locateBaselineLocEntry(baseState, row.key);
+    if (table === 'rarities') {
+      var rr = toInt(row.rarity);
+      for (var r = 0; r < baseState.rarities.length; r++) if (toInt(baseState.rarities[r].rarity) === rr) return baseState.rarities[r];
+      return null;
+    }
+    var rows = baseState[table] || [];
+    var id = text(row.id);
+    for (var i = 0; i < rows.length; i++) if (text(rows[i].id) === id) return rows[i];
+    if (table === 'items' && row.nameKey) {
+      for (var j = 0; j < rows.length; j++) if (text(rows[j].nameKey) === text(row.nameKey)) return rows[j];
+    }
+    return null;
+  }
+
+  function cellFieldDescriptor(table, field) {
+    field = text(field);
+    if (table === 'localization') {
+      if (field === 'zh') return { type: 'loc', locField: 'zh', fieldLabel: '中文文本 zh' };
+      if (field === 'en') return { type: 'loc', locField: 'en', fieldLabel: 'English en' };
+      return null;
+    }
+    var pairs = EN_PAIRS_BY_TABLE[table];
+    if (pairs) {
+      for (var i = 0; i < pairs.length; i++) {
+        if (pairs[i].zhField === field) return { type: 'loc', keyField: pairs[i].keyField, locField: 'zh', fieldLabel: pairs[i].zhLabel };
+        if (pairs[i].enField === field) return { type: 'loc', keyField: pairs[i].keyField, locField: 'en', fieldLabel: pairs[i].enLabel };
+      }
+    }
+    var natives = CELL_REVERT_NATIVE[table] || [];
+    if (natives.indexOf(field) < 0) return null;
+    var defs = DIFF_FIELDS[table] || [];
+    for (var j = 0; j < defs.length; j++) if (defs[j].field === field) return { type: 'native', field: field, fieldLabel: defs[j].label };
+    return { type: 'native', field: field, fieldLabel: field };
+  }
+
+  function revertComparable(table, field, value) {
+    if (table === 'rarities' && (field === 'accent' || field === 'sub')) return text(value).toUpperCase();
+    return (value === null || value === undefined) ? '' : String(value);
+  }
+
+  function revertRowLabel(state, table, index) {
+    var row = (table === 'localization' ? state.loc : state[table]) && (table === 'localization' ? state.loc : state[table])[index];
+    if (!row) return '';
+    if (table === 'localization') return 'key=' + text(row.key);
+    if (table === 'rarities') { var rv = text(row.rarity); return 'rarity=' + rv + ' · ' + rv + '★'; }
+    var id = text(row.id), nm = row.nameKey ? getZhForKey(state, row.nameKey) : '';
+    return id + (nm ? ' · ' + nm : '');
+  }
+
+  // 描述某可编辑单元格相对 HEAD 的未提交状态：{ok, changed, addedRow, fieldLabel, rowLabel, oldValue, newValue, key?}。
+  // 只读 / 非可编辑字段返回 ok:false（UI 不劫持其右键）。用于菜单显示与 revertCell 判定。
+  function cellRevertInfo(state, git, table, index, field) {
+    if (!state) return { ok: false, reason: 'no-state' };
+    var spec = cellFieldDescriptor(table, field);
+    if (!spec) return { ok: false, reason: 'not-editable' };
+    var idx = toInt(index);
+    if (!Number.isInteger(idx) || idx < 0) return { ok: false, reason: 'bad-index' };
+    var row = (table === 'localization' ? state.loc : state[table]) && (table === 'localization' ? state.loc : state[table])[idx];
+    if (!row) return { ok: false, reason: 'no-row' };
+    var baseState = baselineStateForRevert(state, git);
+    if (!baseState) return { ok: false, reason: 'no-baseline' };
+    var fieldLabel = spec.fieldLabel;
+    var rowLabel = revertRowLabel(state, table, idx);
+    if (table === 'localization') {
+      var baseEntry = locateBaselineLocEntry(baseState, row.key);
+      var curText = text(row[field]);
+      if (!baseEntry) return { ok: true, changed: true, addedRow: true, table: table, index: idx, field: field, fieldLabel: fieldLabel, rowLabel: rowLabel, oldValue: null, newValue: curText };
+      var baseText = text(baseEntry[field]);
+      return { ok: true, changed: curText !== baseText, addedRow: false, table: table, index: idx, field: field, fieldLabel: fieldLabel, rowLabel: rowLabel, oldValue: baseText, newValue: curText, key: text(row.key) };
+    }
+    var baseRow = baselineRowForRevert(state, baseState, table, idx);
+    if (!baseRow) {
+      var cv;
+      if (spec.type === 'loc') { var li = findLocIndexByKey(state, text(row[spec.keyField])); cv = li >= 0 ? text(state.loc[li][spec.locField]) : ''; }
+      else cv = (row[field] === null || row[field] === undefined) ? '' : row[field];
+      return { ok: true, changed: true, addedRow: true, table: table, index: idx, field: field, fieldLabel: fieldLabel, rowLabel: rowLabel, oldValue: null, newValue: cv };
+    }
+    if (spec.type === 'loc') {
+      var key = text(row[spec.keyField]);
+      var curLi = findLocIndexByKey(state, key);
+      var curVal = curLi >= 0 ? text(state.loc[curLi][spec.locField]) : '';
+      var bLoc = locateBaselineLocEntry(baseState, key);
+      if (!bLoc) return { ok: false, reason: 'no-baseline-loc' };
+      var bVal = text(bLoc[spec.locField]);
+      return { ok: true, changed: curVal !== bVal, addedRow: false, table: table, index: idx, field: field, fieldLabel: fieldLabel, rowLabel: rowLabel, oldValue: bVal, newValue: curVal, key: key, locField: spec.locField };
+    }
+    var oldVal = (baseRow[field] === undefined) ? null : baseRow[field];
+    var newVal = (row[field] === undefined) ? null : row[field];
+    return { ok: true, changed: revertComparable(table, field, oldVal) !== revertComparable(table, field, newVal), addedRow: false, table: table, index: idx, field: field, fieldLabel: fieldLabel, rowLabel: rowLabel, oldValue: oldVal, newValue: newVal };
+  }
+
+  function cleanupOrphanLocKeys(state, keys) {
+    var usage = locUsage(state);
+    var remove = [];
+    keys.forEach(function (raw) {
+      var k = text(raw);
+      if (k === '' || isBuiltinKey(state, k)) return;
+      if ((usage[k] || 0) > 0) return;
+      var li = findLocIndexByKey(state, k);
+      if (li >= 0 && remove.indexOf(li) < 0) remove.push(li);
+    });
+    remove.sort(function (a, b) { return b - a; });
+    remove.forEach(function (li) { state.loc.splice(li, 1); });
+  }
+
+  // 单元格级一键回退：只改该格对应的规范源（loc zh/en 或原生字段）。
+  // 新增行（HEAD 无此行）任意可编辑格 → 移除整行（items 同时清理独占绑定 loc；通用 loc 新增词条移除整条）。
+  function revertCell(state, git, table, index, field) {
+    var info = cellRevertInfo(state, git, table, index, field);
+    if (!info.ok) return info;
+    if (!info.changed) return { ok: true, changed: false, addedRow: false, removedRow: false, table: table, index: index, field: field, fieldLabel: info.fieldLabel, rowLabel: info.rowLabel };
+    var idx = info.index;
+    if (info.addedRow) {
+      if (table === 'items') {
+        var okDel = deleteItem(state, idx);
+        if (!okDel) return { ok: false, reason: 'remove-failed', error: '移除新增物品行失败' };
+      } else if (table === 'localization') {
+        var k = text(state.loc[idx] && state.loc[idx].key);
+        if ((locUsage(state)[k] || 0) > 0) return { ok: false, reason: 'still-bound', error: '该词条仍被表引用，请在对应物品 / 强化 / 道具表回退' };
+        state.loc.splice(idx, 1);
+      } else {
+        var row = state[table] && state[table][idx];
+        if (!row) return { ok: false, reason: 'no-row' };
+        var keys = [];
+        var pairs = EN_PAIRS_BY_TABLE[table] || [];
+        pairs.forEach(function (p) { keys.push(row[p.keyField]); });
+        state[table].splice(idx, 1);
+        cleanupOrphanLocKeys(state, keys);
+      }
+      return { ok: true, changed: true, addedRow: true, removedRow: true, table: table, index: idx, field: field, fieldLabel: info.fieldLabel, rowLabel: info.rowLabel };
+    }
+    var spec = cellFieldDescriptor(table, field);
+    if (table === 'localization') {
+      state.loc[idx][field] = info.oldValue;
+    } else if (spec.type === 'loc') {
+      var currentRow = state[table][idx];
+      var key = text(currentRow[spec.keyField]);
+      var li = findLocIndexByKey(state, key);
+      if (li < 0) return { ok: false, reason: 'no-loc', error: '该单元格未绑定本地化词条，无法回退' };
+      state.loc[li][spec.locField] = info.oldValue;
+    } else {
+      state[table][idx][field] = info.oldValue;
+    }
+    return { ok: true, changed: true, addedRow: false, removedRow: false, table: table, index: idx, field: field, fieldLabel: info.fieldLabel, rowLabel: info.rowLabel, oldValue: info.oldValue, newValue: info.newValue };
+  }
+
+  // 表级一键回退：把 table 对应的原生表恢复为 HEAD；loc 按「等价逆合并」规则选择当前或基线：
+  // use_current(key) = 该 key 的 owning 表（base ∪ current 的引用集合）中存在 table 之外的 owning 表；
+  // 若没有 owning（通用词条），仅当 table !== 'localization' 时保留当前（即仅回退本地化文本表时才还原通用词条）。
+  // 这样只回退该逻辑表的改动；共享给其它表的 key 保留当前值；items-only 的共享 key（同表多行）回退到基线。
+  function revertTable(state, git, table) {
+    if (!state) return { ok: false, error: '未加载配表数据' };
+    var meta = null;
+    for (var mi = 0; mi < LOGICAL_TABLES.length; mi++) if (LOGICAL_TABLES[mi].id === table) meta = LOGICAL_TABLES[mi];
+    if (!meta) return { ok: false, error: '未知逻辑表：' + table };
+    var baseState = baselineStateForRevert(state, git);
+    if (!baseState) return { ok: false, error: '没有可用的 HEAD 基线（Git 不可用），无法回退' };
+    var beforeRows = groupDiff(state, git);
+    var beforeGroup = null;
+    for (var gi = 0; gi < beforeRows.groups.length; gi++) if (beforeRows.groups[gi].id === table) beforeGroup = beforeRows.groups[gi];
+    var beforeCount = beforeGroup ? beforeGroup.count : 0;
+    if (beforeCount === 0) return { ok: true, changed: false, table: table, label: meta.label, revertedCount: 0, remainingCount: 0 };
+    var baseOwners = owningTablesForRevert(baseState);
+    var curOwners = owningTablesForRevert(state);
+    var allOwners = {};
+    [baseOwners, curOwners].forEach(function (om) {
+      Object.keys(om).forEach(function (k) {
+        if (!allOwners[k]) allOwners[k] = {};
+        Object.keys(om[k]).forEach(function (t) { allOwners[k][t] = true; });
+      });
+    });
+    function useCurrentKey(key) {
+      var owners = allOwners[key] || {};
+      var others = Object.keys(owners).filter(function (t) { return t !== table; });
+      if (others.length > 0) return true;
+      if (Object.keys(owners).length > 0) return false;
+      return table !== 'localization';
+    }
+    var oldLoc = state.loc;
+    var curLocByKey = {};
+    oldLoc.forEach(function (e) { curLocByKey[text(e.key)] = e; });
+    var baseKeys = {};
+    baseState.loc.forEach(function (e) { baseKeys[text(e.key)] = true; });
+    var finalLoc = [];
+    baseState.loc.forEach(function (be) {
+      var k = text(be.key);
+      if (useCurrentKey(k)) { if (curLocByKey[k]) finalLoc.push(cloneRevertValue(curLocByKey[k])); }
+      else finalLoc.push(cloneRevertValue(be));
+    });
+    oldLoc.forEach(function (ce) {
+      var k = text(ce.key);
+      if (baseKeys[k]) return;
+      if (useCurrentKey(k)) finalLoc.push(cloneRevertValue(ce));
+    });
+
+    if (table === 'items') state.items = cloneRevertValue(baseState.items);
+    else if (table === 'upgrades') state.upgrades = cloneRevertValue(baseState.upgrades);
+    else if (table === 'consumables') state.consumables = cloneRevertValue(baseState.consumables);
+    else if (table === 'rarities') state.rarities = cloneRevertValue(baseState.rarities);
+    state.loc = finalLoc;
+    var afterRows = groupDiff(state, git);
+    var afterGroup = null;
+    for (var ai = 0; ai < afterRows.groups.length; ai++) if (afterRows.groups[ai].id === table) afterGroup = afterRows.groups[ai];
+    var remainingCount = afterGroup ? afterGroup.count : 0;
+    return { ok: true, changed: true, table: table, label: meta.label, revertedCount: beforeCount, remainingCount: remainingCount };
+  }
+
   // 供 computeDiff 使用：当前行各文本字段的 zh/en 与（若绑定缺失）空值。
   function buildRowTexts(state, maps, pairs, row) {
     var byField = {};
@@ -1532,6 +1787,9 @@
     computeDiff: computeDiff,
     groupDiff: groupDiff,
     diffRows: diffRows,
+    cellRevertInfo: cellRevertInfo,
+    revertCell: revertCell,
+    revertTable: revertTable,
     serializeCatalog: serializeCatalog,
     serializeConfig: serializeConfig,
     serializeLocalization: serializeLocalization,
