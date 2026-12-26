@@ -27,13 +27,13 @@ namespace CatchDoll.World
                 return sum / fingers.Length;
             }
         }
-        private Material _metal, _dark, _gold, _rubber;
+        private Material _metal, _rubber;
         private float _grip = 1f;
 
         /// <summary>按升级构建机械爪；fingerCount 由 clawSize 阶段决定（3/6/9瓣），grip 决定承托垫面积与弹簧扭矩。</summary>
         public void Build(Vector3 position, float scale, Material metal, Material dark, Material gold, Material rubber, int fingerCount = 3, float grip = 1f)
         {
-            _metal = metal; _dark = dark; _gold = gold; _rubber = rubber;
+            _metal = metal; _rubber = rubber;
             RigScale = Mathf.Clamp(scale, 0.9f, 1.85f);
             int fingerTotal = Mathf.Clamp(fingerCount, 3, 9);
             float buildGrip = Mathf.Clamp(grip, 1f, 3f);
@@ -81,9 +81,6 @@ namespace CatchDoll.World
             suspension.projectionMode = JointProjectionMode.PositionAndRotation;
             suspension.projectionDistance = 0.06f;
             suspension.projectionAngle = 8f;
-            VisualPrimitive(hub.transform, "钛合金爪座", PrimitiveType.Cylinder, new Vector3(0, 0.03f, 0), new Vector3(1.22f, 0.32f, 1.22f), _metal);
-            VisualPrimitive(hub.transform, "深色液压环", PrimitiveType.Cylinder, new Vector3(0, -0.23f, 0), new Vector3(1.35f, 0.12f, 1.35f), _dark);
-            VisualPrimitive(hub.transform, "铜质缆索接头", PrimitiveType.Cylinder, new Vector3(0, 0.45f, 0), new Vector3(0.5f, 0.2f, 0.5f), _gold);
 
             var gripMaterial = new PhysicMaterial("爪尖橡胶")
             {
@@ -163,20 +160,6 @@ namespace CatchDoll.World
                 for (int a = 0; a < supportPads.Count; a++)
                     for (int b = a + 1; b < supportPads.Count; b++) Physics.IgnoreCollision(supportPads[a], supportPads[b], false);
             SetClosed(false, 1f);
-        }
-
-        private void VisualPrimitive(Transform parent, string name, PrimitiveType primitive, Vector3 pos, Vector3 size, Material mat)
-        {
-            var part = GameObject.CreatePrimitive(primitive);
-            part.name = name;
-            part.layer = ClawLayer;
-            part.transform.SetParent(parent, false);
-            part.transform.localPosition = pos * RigScale;
-            part.transform.localScale = size * RigScale;
-            part.GetComponent<Renderer>().sharedMaterial = mat;
-            var collider = part.GetComponent<Collider>();
-            collider.enabled = false;
-            if (Application.isPlaying) Destroy(collider); else DestroyImmediate(collider);
         }
 
         public void SetClosed(bool close, float grip)

@@ -1,4 +1,4 @@
-﻿// 自由区 HUD / 开盒商店入口 / 1亿钥匙槽与大门序列检查（隔离 HUD，不改正式存档）。
+// 自由区 HUD / 开盒商店入口 / 1亿钥匙槽与大门序列检查（隔离 HUD，不改正式存档）。
 // 前置：setup-100.csx；建议顺序 check-run → check-menu → check-collect → check-shop → check-roam（check-shop 会把 money 留在 500 万、仓库清空；本脚本开头固定补足 2 只）；本脚本独立可重复运行，自带状态复位与节点查找。
 // 运行方式：可读源；execute_code 运行同目录 check-roam-run.csx（由 make-check-run.py 生成，紧凑版，task-24 约 19K 字符）。
 // 覆盖：自由区保留顶栏/单入口礼盒+标签「按Tab打开商店」/钥匙槽（隐藏摇杆/下爪）、SetRoamPrompt 文本切换、自由区开盒/全开（十连不足禁用变暗、全开一次开完仓库全部）、Tab 开关（关→打开娃娃、再按→关闭、礼盒→打开娃娃、能力强化→Tab 关闭、ESC 仍关；自由区/抓取区/通关后可用；暂停/帮助/图鉴/重开确认/gacha/开始页/大门/结算忽略）、
@@ -165,7 +165,8 @@ var keyIconImg = keyIconTf != null ? keyIconTf.GetComponent<UnityEngine.UI.Image
 var keyLabelT = safe != null ? findText(safe, "KeyBadgeLabel") : null;
 var keyFlightLayerTf = safe != null ? findDeep(safe, "KeyFlightLayer") : null;
 bool noEscapeBtn2 = findDeep(go.transform, "Escape") == null && top != null && top.GetComponentsInChildren<UnityEngine.UI.Button>(true).Length == 0;
-bool keyStructOk = keyBadgeTf != null && keyIconImg != null && keyIconImg.sprite == CatchDoll.UI.GachaVisualStyle.KeyIcon && CatchDoll.UI.GachaVisualStyle.KeyIcon != null && CatchDoll.UI.GachaVisualStyle.KeyIcon.name == "钥匙图标"
+var goalIcon = findDeep(top,"GoalKey")?.GetComponent<UnityEngine.UI.Image>();
+bool keyStructOk = keyBadgeTf != null && keyIconImg != null && keyIconImg.sprite == CatchDoll.UI.GachaVisualStyle.KeyIcon && goalIcon != null && goalIcon.sprite == keyIconImg.sprite && goalIcon.preserveAspect && goalIcon.sprite.name == "GateKey"
     && keyLabelT != null && keyLabelT.text == "大门钥匙" && keyFlightLayerTf != null && noEscapeBtn2 && keyBadgeTf != null && !keyBadgeTf.gameObject.activeInHierarchy && !hud.IsKeyBadgeVisible;
 lines.Add((keyStructOk ? "PASS" : "FAIL") + " 钥匙槽结构：KeyBadge/KeyIcon(钥匙图标)/「大门钥匙」/KeyFlightLayer 存在；顶栏无按钮（Escape已删）；未达标默认隐藏");
 // 达标飞入：money=GoalMoney → Update 启动 KeyFlightToken（含 KeyFlightKey=KeyIcon）→ SkipKeyFlightImmediate 立即显示 KeyBadge

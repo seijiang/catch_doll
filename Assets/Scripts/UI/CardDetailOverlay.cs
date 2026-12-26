@@ -31,7 +31,7 @@ namespace CatchDoll.UI
         private void Build(RectTransform root)
         {
             // 只挡点击、不响应点击：点空白处不会关闭详情。
-            var dimmer = GalleryUI.Panel(root, "Dimmer", GalleryUI.A(GachaVisualStyle.MaskWarm, 0.26f), true);
+            var dimmer = GalleryUI.Panel(root, "Dimmer", GalleryUI.A(GachaVisualStyle.Cocoa, 0.46f), true);
             dimmer.sprite = null; dimmer.type = Image.Type.Simple;
             GalleryUI.Stretch(dimmer.rectTransform);
 
@@ -63,7 +63,7 @@ namespace CatchDoll.UI
             _rarityText = GalleryUI.Text(_rarityPill.transform, "Rarity", "", 20, GachaVisualStyle.AccentText(RarityTier.Rare3), TextAlignmentOptions.Center, true, false);
             GalleryUI.Stretch(_rarityText.rectTransform, 8, 0, 8, 0);
 
-            _artWindow = GalleryUI.Panel(sheet.transform, "ArtworkWindow", GachaVisualStyle.CocoaWindow);
+            _artWindow = GalleryUI.Panel(sheet.transform, "ArtworkWindow", GachaVisualStyle.CreamWhite);
             GalleryUI.Place(_artWindow.rectTransform, 0.055f, 0.49f, 0.945f, 0.775f);
             // 5★/6★ 详情“物品发光”：图窗后光晕（CandyPulse 呼吸；3★/4★/未解锁隐藏）。
             _artHalo = GalleryUI.Panel(_artWindow.transform, "ArtHalo", Color.white);
@@ -76,7 +76,8 @@ namespace CatchDoll.UI
             GalleryUI.Place(_artGlow.rectTransform, 0.10f, 0.00f, 0.90f, 1.00f);
             _icon = GalleryUI.Panel(_artWindow.transform, "ItemArtwork", Color.white);
             _icon.type = Image.Type.Simple; _icon.preserveAspect = true; _icon.raycastTarget = false;
-            GalleryUI.Stretch(_icon.rectTransform, 14, 10, 14, 10);
+            GalleryUI.Stretch(_icon.rectTransform, 14, 3, 14, 3);
+            var intro = _icon.gameObject.AddComponent<CandyIntro>(); intro.fromScale = 0.82f; intro.duration = 0.24f;
             _artRim = GalleryUI.Frame(_artWindow.transform, "ArtRim", GalleryUI.A(GalleryUI.Butter, 0.50f), 3f);
 
             _metaText = GalleryUI.Text(sheet.transform, "Meta", "", 19, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false, false);
@@ -102,6 +103,7 @@ namespace CatchDoll.UI
         private void ApplyHeader(RarityTier rarity)
         {
             _rarityPill.color = GachaVisualStyle.AccentSoft(rarity);
+            _artWindow.color = Color.Lerp(GachaVisualStyle.CreamWhite, _rarityPill.color, 0.82f);
             _rarityText.text = StarLabel(CollectibleDatabase.Rarities[rarity]);
             _rarityText.color = GachaVisualStyle.AccentText(rarity);
             Color glow = Color.Lerp(GachaVisualStyle.Accent(rarity), GachaVisualStyle.Butter, 0.25f);

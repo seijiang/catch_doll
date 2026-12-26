@@ -1,4 +1,4 @@
-/* 午夜玻璃珍品店 · 藏品配表工坊
+/* 亿万娃娃屋 · 藏品配表工坊
    色板：墨绿黑 #0B1412 / 松绿 #12211D / 抬升 #1B302A / 酒红 #4C2028 / 黄铜 #C9A35B / 亮铜 #E4C47E
         奶油 #F2E7D3 / 暖灰 #A99E8A / 铜绿 #4F9C88 / 血红 #8E3A44 / 线 #3A4A42 */
 :root {
@@ -368,7 +368,7 @@ main { max-width: 1680px; margin: 0 auto; padding: 18px 26px 8px; }
 
 .data-table {
   width: 100%;
-  min-width: 1300px;
+  min-width: 1400px;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 13px;
@@ -413,6 +413,7 @@ main { max-width: 1680px; margin: 0 auto; padding: 18px 26px 8px; }
 .data-table td.col-category { width: 96px; }
 .data-table td.col-price { width: 104px; }
 .data-table td.col-desc { width: 360px; }
+.data-table td.col-icon { width: 132px; }
 .data-table td.col-glyph { width: 92px; }
 .data-table td.col-color { width: 124px; }
 
@@ -452,6 +453,26 @@ select.cell-input option { background: #12211D; color: var(--cream); }
 .color-cell input[type="color"]::-webkit-color-swatch { border: none; border-radius: 3px; }
 .color-cell .hex { width: 70px; }
 .color-cell input[type="color"].invalid { border-color: var(--star6); box-shadow: 0 0 0 2px rgba(194, 76, 88, 0.24); }
+
+.icon-cell { display: flex; align-items: center; gap: 5px; }
+.item-icon { display: inline-block; flex: 0 0 auto; width: 52px; height: 52px; border-radius: 9px; border: 1px solid rgba(201, 163, 91, 0.52); background-color: #14251f; background-repeat: no-repeat; background-size: 800% 600%; box-shadow: inset 0 0 0 1px rgba(242, 231, 211, 0.05), 0 4px 10px rgba(0, 0, 0, 0.24); }
+.item-icon canvas { display: block; width: 100%; height: 100%; }
+.icon-option[aria-pressed="true"] { outline: 2px solid var(--brass-bright); }
+.icon-action { white-space: nowrap; }
+.item-icon.missing::after { content: '缺图'; display: grid; place-items: center; height: 100%; color: var(--fail); font-size: 11px; }
+.icon-action { appearance: none; padding: 4px 6px; border-radius: 5px; border: 1px solid rgba(201, 163, 91, 0.42); background: rgba(201, 163, 91, 0.08); color: var(--brass-bright); font-size: 11px; cursor: pointer; }
+.icon-action:hover { border-color: var(--brass-bright); background: rgba(201, 163, 91, 0.16); }
+.icon-action.subtle { color: var(--warm-gray); border-color: var(--line); background: rgba(11, 20, 18, 0.5); }
+
+.icon-picker { position: fixed; inset: 0; z-index: 55; display: grid; place-items: center; padding: 24px; background: rgba(4, 9, 8, 0.78); backdrop-filter: blur(5px); }
+.icon-picker[hidden] { display: none; }
+.icon-picker-card { width: min(900px, 96vw); max-height: min(760px, 92vh); overflow: auto; padding: 18px; border: 1px solid rgba(201, 163, 91, 0.58); border-radius: 14px; background: linear-gradient(180deg, #1B302A, #0E1A17); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.52); }
+.icon-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.icon-picker-head h2 { margin: 0; color: var(--brass-bright); font-size: 18px; }
+.icon-picker-grid { display: grid; grid-template-columns: repeat(8, minmax(70px, 1fr)); gap: 9px; margin-top: 14px; }
+.icon-option { display: grid; justify-items: center; gap: 4px; padding: 7px 5px; border: 1px solid rgba(58, 74, 66, 0.9); border-radius: 9px; background: rgba(8, 16, 14, 0.72); color: var(--warm-gray); font-family: var(--mono); font-size: 10px; cursor: pointer; }
+.icon-option:hover, .icon-option:focus-visible { border-color: var(--brass-bright); color: var(--brass-bright); background: rgba(201, 163, 91, 0.1); outline: none; }
+.icon-option .item-icon { width: 70px; height: 70px; }
 
 .empty-row td { padding: 26px 14px !important; text-align: center; color: var(--warm-gray); font-size: 13px; }
 
@@ -498,6 +519,7 @@ select.cell-input option { background: #12211D; color: var(--cream); }
   .topbar { padding: 12px 14px; }
   main { padding: 14px 14px 6px; }
   .brand h1 { font-size: 17px; white-space: normal; }
+  .icon-picker-grid { grid-template-columns: repeat(4, minmax(64px, 1fr)); }
   .summary-grid { grid-template-columns: minmax(0, 1fr); }
   .metric { font-size: 23px; }
   .page-footer { padding: 4px 14px 18px; }

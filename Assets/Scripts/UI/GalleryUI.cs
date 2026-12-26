@@ -6,8 +6,7 @@ using CatchDoll.Data;
 namespace CatchDoll.UI
 {
     /// <summary>
-    /// 「可爱简约 · 奶油草莓」的构建语言：奶油白/浅粉底、草莓红/蜜桃按钮、薄荷/天蓝/奶黄点缀、
-    /// 大圆角与柔和投影、少装饰。标题/按钮/卡片名称与价格用站酷快乐体，正文用 Noto Sans SC 且整体放大。
+    /// 游园会界面组件。文字与数字分用展示字体和正文字体，图案不阻挡点击。
     /// </summary>
     public static class GalleryUI
     {
@@ -180,13 +179,15 @@ namespace CatchDoll.UI
             colors.fadeDuration = 0.08f;
             button.colors = colors;
             // 糖果质感：按钮面加顶部柔光（糖果高光）+ 底部暖影（糖果底影），非射线、不改布局；Label 画在其上。
-            float glossAlpha = primary ? 0.40f : 0.58f, shadeAlpha = primary ? 0.34f : 0.24f;
+            float glossAlpha = primary ? 0.38f : 0.24f, shadeAlpha = primary ? 0.30f : 0.15f;
+            image.sprite = FairgroundArt.Load("Key") ?? image.sprite;
+            RoundedSliceFitter.Ensure(image);
             var btnGloss = ArtLayer(image.transform, "BtnGloss", GachaVisualStyle.GlossBand, new Color(1f, 1f, 1f, glossAlpha), 0.012f, 0.46f, 0.988f, 0.985f);
-            var btnShade = ArtLayer(image.transform, "BtnShade", GachaVisualStyle.ShadeBand, new Color(0.32f, 0.17f, 0.14f, shadeAlpha), 0.012f, 0.015f, 0.988f, 0.46f);
+            var btnShade = ArtLayer(image.transform, "BtnShade", GachaVisualStyle.ShadeBand, A(Cocoa, shadeAlpha), 0.055f, 0.035f, 0.945f, 0.46f);
             if (!string.IsNullOrEmpty(label))
             {
                 var text = Text(image.transform, "Label", label, size, primary ? CreamWhite : Cocoa, TextAlignmentOptions.Center, display && size >= 15f, false);
-                Stretch(text.rectTransform, 12, 5, 12, 5);
+                Stretch(text.rectTransform, 12, 8, 12, 4);
             }
             var fx = image.gameObject.AddComponent<CandyButtonFx>();
             fx.gloss = btnGloss; fx.shade = btnShade; fx.baseGlossAlpha = glossAlpha; fx.baseShadeAlpha = shadeAlpha;

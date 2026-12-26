@@ -1,11 +1,11 @@
 {
-  "when": "2026-12-16T10:04:34.832Z",
-  "passes": 58,
+  "when": "2026-12-25T15:35:47.457Z",
+  "passes": 63,
   "failures": 0,
   "checks": [
     {
       "ok": true,
-      "name": "本地服务器（临时副本）启动成功：http://127.0.0.1:49425/",
+      "name": "本地服务器（临时副本）启动成功：http://127.0.0.1:50727/",
       "detail": null
     },
     {
@@ -55,7 +55,27 @@
     },
     {
       "ok": true,
-      "name": "编辑表 10 列且已移除「档内位置」列（固定价值）",
+      "name": "编辑表含图标预览列（共 11 列）",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "表格中 48 件藏品均有可见图像像素",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "换图面板的 48 幅游戏图标均有可见图像像素",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "点击图标后同步更新当前物品 Glyph",
+      "detail": null
+    },
+    {
+      "ok": true,
+      "name": "已下载 384×384 的图标 PNG",
       "detail": null
     },
     {
@@ -225,6 +245,11 @@
     },
     {
       "ok": true,
+      "name": "服务器模式下 48 个选项均已绘制",
+      "detail": null
+    },
+    {
+      "ok": true,
       "name": "修改后出现未保存标记",
       "detail": null
     },
@@ -236,7 +261,7 @@
     {
       "ok": true,
       "name": "写回的工程 catalog.json（临时副本）内容与格式正确（逐字）",
-      "detail": "写入 18962 字节"
+      "detail": "写入 18828 字节"
     },
     {
       "ok": true,

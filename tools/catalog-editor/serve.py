@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""午夜玻璃珍品店 · 藏品配表工坊 本地服务器（仅标准库，离线可用）。
+"""亿万娃娃屋 · 藏品配表工坊 本地服务器（仅标准库，离线可用）。
 
 功能：
   * 在 http://127.0.0.1:8765/ 提供 tools/catalog-editor 静态页面；
@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import re
@@ -174,6 +175,13 @@ def sync_outputs(catalog: Path, mirror: Path, data_js: Path):
     if mirror.resolve() != catalog.resolve():
         write_text_atomic(mirror, text)
     write_text_atomic(data_js, data_js_text(text))
+    atlas = DEFAULT_CATALOG.parent.parent / 'FairgroundIcons' / 'Treasures.png'
+    if atlas.exists():
+        target = HERE / 'catalog-atlas.js'
+        data = base64.b64encode(atlas.read_bytes()).decode('ascii')
+        script = 'window.CATALOG_ATLAS_DATA = "data:image/png;base64,' + data + '";\n'
+        if not target.exists() or target.read_text('utf-8') != script:
+            write_text_atomic(target, script)
     return text
 
 
@@ -275,6 +283,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="藏品配表工坊本地服务器（仅标准库）")
     parser.add_argument("--host", default="127.0.0.1", help="监听地址，默认 127.0.0.1")
     parser.add_argument("--port", type=int, default=8765, help="监听端口，默认 8765")
+    parser.add_argument("--open", action="store_true", help="启动成功后打开系统浏览器")
     parser.add_argument("--catalog", default=str(DEFAULT_CATALOG), help="写回的 catalog.json 路径（默认指向工程 Assets/Resources/Catalog/catalog.json）")
     parser.add_argument("--mirror", default=str(DEFAULT_MIRROR), help="同步的镜像 catalog.json 路径（默认本目录）")
     parser.add_argument("--data-js", default=str(DEFAULT_DATA_JS), help="同步的离线内嵌数据 catalog-data.js（默认本目录）")
@@ -307,9 +316,12 @@ def main(argv=None):
 
     server = EditorServer((args.host, args.port), EditorHandler, catalog, mirror, data_js)
     actual_port = server.server_address[1]
-    print(f"午夜玻璃珍品店 · 藏品配表工坊：http://{args.host}:{actual_port}/")
+    print(f"亿万娃娃屋 · 藏品配表工坊：http://{args.host}:{actual_port}/")
     print(f"写回目标：{catalog}")
     print("按 Ctrl+C 停止。")
+    if args.open:
+        import webbrowser
+        webbrowser.open(f"http://127.0.0.1:{actual_port}/")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

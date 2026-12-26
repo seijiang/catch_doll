@@ -16,7 +16,7 @@ namespace CatchDoll.UI
     /// </summary>
     /// <summary>
     /// 逐张翻牌节奏（参考 ani.linxy.dev 抽卡手感）：普通快速带过、4★ 稍停、5★ 长停+聚光、6★ 压轴最长停顿+发光爆发。
-    /// Flip=翻牌动画时长（IsRevealed 在 50% 处触发），Hold=翻完后的停顿（秒）；总时长受 PresentCards 严格逐张控制。
+    /// Flip 为翻牌总时长，背面转出时间固定，正面展示和翻完后的停顿随星级变化。
     /// </summary>
     public static class GachaRevealPacing
     {
@@ -112,10 +112,11 @@ namespace CatchDoll.UI
         private long _earned, _critBonus, _moneyLive;
         private bool _crit, _opening, _presented, _notified, _syncing, _revealingAll;
         private int _mode;
+        // 拆封前可以预告这批的最高星级，具体哪张牌属于该星级仍要翻开才知道。
         private RarityTier _max;
-        private int _maxRank;
+        private int _bannerRank;
         private Coroutine _presentation, _moneyRoll, _flashRoutine;
-        private bool _moneyStarted, _rareCelebrated;
+        private bool _moneyStarted;
         private GalleryResponsiveGrid _responsive;
         private Image _burstRing;
         private Color _burstAccent = Color.white, _burstAuraBase = Color.white;
@@ -223,23 +224,18 @@ namespace CatchDoll.UI
                 _savedOrder.Clear();
                 foreach (var result in _batch) _savedOrder.Add(OrderKey(result));
                 _mode = requestedCount; _earned = receipt.totalEarned; _crit = receipt.critApplied;
-                _max = RarityTier.Rare3; _maxRank = int.MinValue;
-                int bestRank = int.MinValue;
+                _max = RarityTier.Rare3; _bannerRank = 0;
                 _critBonus = 0;
                 long faceSum = 0;
                 foreach (var result in _batch)
                 {
                     if (result.rarity > _max) _max = result.rarity;
-                    int rank = RankOf(result);
-                    if (rank > bestRank) bestRank = rank;
-                    // 出货横幅只给可庆祝的最高档（5★/6★，只看星级）；先翻出的低档不占横幅。
-                    if (IsCelebratable(result) && rank > _maxRank) _maxRank = rank;
                     if (result.critBonus > 0) _critBonus += result.critBonus;
                     faceSum += result.finalPrice;
                 }
                 // 兼容回执口径：totalEarned = Σ面价 + 整批加价。
                 if (_critBonus <= 0 && _crit && _earned > faceSum) _critBonus = _earned - faceSum;
-                _presented = _notified = _moneyStarted = _rareCelebrated = false;
+                _presented = _notified = _moneyStarted = false;
                 _phase = Phase.Sealed;
                 overlayRoot.SetActive(true);
                 // 开盒过渡：面板收起 → 舞台 0.16s 淡入 + 拆封页入场（礼盒弹入/星芒展开/CTA 回弹）；只做视觉层，按钮保持即时可点。
@@ -259,7 +255,6 @@ namespace CatchDoll.UI
                 ResetBannerArt();
                 if (burstRaysImage != null) { burstRaysImage.color = GachaVisualStyle.A(accent, 0.42f); burstRaysImage.rectTransform.localRotation = Quaternion.identity; }
                 if (stageRaysImage != null) stageRaysImage.color = GachaVisualStyle.A(Color.Lerp(accent, GachaVisualStyle.CreamWhite, 0.45f), 0.20f);
-                // F2 盲盒化：按本批最高星级换四档奶油草莓礼盒（3★ 薄荷 / 4★ 葡萄紫 / 5★ 奶黄金 / 6★ 草莓红），并显示「点击拆开」主 CTA。
                 if (burstDollImage != null) { burstDollImage.sprite = GachaVisualStyle.GiftBox(_max); burstDollImage.color = Color.white; burstDollImage.rectTransform.localRotation = Quaternion.identity; burstDollImage.rectTransform.localScale = Vector3.one; }
                 if (burstCta != null) burstCta.gameObject.SetActive(true);
                 HideRareFocus();
@@ -272,13 +267,12 @@ namespace CatchDoll.UI
                 }
                 if (burstHintText != null)
                 {
-                    // 爪机提示只按最高星级给一句气氛文案；不再出现「普通/优质/稀有形态」。
-                    string mood = _max == RarityTier.Mythic6 ? "<color=#A3203A>草莓奶油下，藏着一件了不得的宝贝！</color>"
-                        : _max == RarityTier.Legend5 ? "<color=#8A5C08>咦，有件藏品在闪闪发光～</color>"
-                        : _max == RarityTier.Epic4 ? "<color=#523CA8>软乎乎的，好像藏着惊喜。</color>"
-                        : "<color=#0E6F60>拆开看看，里面藏着什么？</color>";
-                    burstHintText.text = mood + "\n<color=#4B3630>点击礼盒或下方按钮，拆开这一批</color>";
-                    burstHintText.color = Color.white;
+                    string mood = _max == RarityTier.Mythic6 ? "草莓奶油下，藏着一件了不得的宝贝！"
+                        : _max == RarityTier.Legend5 ? "咦，有件藏品在闪闪发光～"
+                        : _max == RarityTier.Epic4 ? "软乎乎的，好像藏着惊喜。"
+                        : "拆开看看，里面藏着什么？";
+                    burstHintText.text = mood + "\n点击礼盒或按回车拆开";
+                    burstHintText.color = GachaVisualStyle.Cocoa;
                 }
                 if (flashOverlay != null) { flashOverlay.color = new Color(0, 0, 0, 0); flashOverlay.gameObject.SetActive(false); }
                 ProceduralAudioEngine.Instance?.PlayCharge(0.28f);
@@ -325,11 +319,8 @@ namespace CatchDoll.UI
             if (cardsPanel != null) cardsPanel.SetActive(true);
             Populate(); NotifyReceiptOnce();
             ProceduralAudioEngine.Instance?.PlayBurst((int)_max);
-            presentationFX?.Burst(_max, 0); // 拆封爆开按最高品质分档（N 轻闪/R 轻紫/SSR 金+金雨/UR 彩虹+金+金雨）
-            // 拆封瞬间的短闪也按最高品质：仅 5★/6★ 闪屏（6★ 更强）；3★/4★ 只靠光束/粒子区分，不闪屏。
-            if (_max >= RarityTier.Legend5) PlayRareFlash(_max);
+            presentationFX?.Burst(_max, 0);
             if (stageRaysImage != null) stageRaysImage.color = GachaVisualStyle.A(Color.Lerp(_burstAccent, GachaVisualStyle.CreamWhite, 0.35f), 0.28f);
-            // F1 四拍统一：单抽也先蓄力亮起中心光柱（时长按最高品质：3★ .22s（单抽）/.36s（多抽）→ 6★ .56s/.90s），随后翻牌/飞入；十连/百连同光柱后飞入归位逐张翻开。
             if (presentationFX != null) presentationFX.ShortBeam = _batch.Count == 1;
             presentationFX?.PlayBeam(_max, 0);
             _presentation = StartCoroutine(PresentCards());
@@ -340,9 +331,6 @@ namespace CatchDoll.UI
             _bannerPop = 0f; _critPop = 0f; _celebrateGlow = 0f;
             ResetBannerArt();
             HideRareFocus();
-            if (burstDollImage != null) { burstDollImage.sprite = GachaVisualStyle.GiftBox(_max); burstDollImage.color = Color.white; burstDollImage.rectTransform.localScale = Vector3.one; burstDollImage.rectTransform.localRotation = Quaternion.identity; }
-            if (burstCta != null) burstCta.gameObject.SetActive(true);
-            if (burstHintText != null) burstHintText.text = "<color=#4B3630>点击礼盒或下方按钮，拆开这一批</color>";
             if (bannerTitleText != null)
             {
                 bannerTitleText.text = $"<color=#{Hex(GachaVisualStyle.Cocoa)}>本批藏品</color> <color=#{Hex(GachaVisualStyle.StrawberryDeep)}>×{_batch.Count}</color>";
@@ -424,7 +412,6 @@ namespace CatchDoll.UI
         }
         private IEnumerator PresentCards()
         {
-            // 单开/多开：拆封光柱时长按本批最高品质分档（3★ .36s / 4★ .54s / 5★ .72s / 6★ .90s；单抽 ×0.62），光柱后单抽直接翻、多抽卡片从中心飞入并逐张翻开。
             yield return new WaitForSecondsRealtime(GachaPresentationFX.OpenDuration(_max, _cards.Count == 1));
             if (_cards.Count == 1)
             {
@@ -460,11 +447,8 @@ namespace CatchDoll.UI
                     var rr = card.Result != null ? card.Result.rarity : RarityTier.Rare3;
                     bool tailCard = ci >= 12;
                     float flipDur = tailCard ? GachaRevealPacing.QuickFlip(rr) : 0f;
-                    // 每张翻牌都有声：3★/4★ 轻量 PlayFlipSoft（新引擎未落地时回退完整 PlayFlip）；5★/6★ 完整 PlayFlip。
-                    bool fullFlip = rr >= RarityTier.Legend5;
-                    bool softFlip = !fullFlip && UISound.FlipSoft((int)rr);
-                    card.TriggerFlip(fullFlip || !softFlip, flipDur);
-                    // 等本张翻完（50% 处 OnRevealed 触发：4★ 柔光/小星屑/轻提示音、5★/6★ 聚光/粒子/闪光/音效），再按星级停留。
+                    card.TriggerFlip(true, flipDur);
+                    // 正面出现时触发 OnRevealed，翻完后按星级停留。
                     float waitedFlip = 0f;
                     while (card != null && card.IsFlipping && waitedFlip < 1.2f) { waitedFlip += Mathf.Min(Time.unscaledDeltaTime, 0.05f); yield return null; }
                     float hold = tailCard ? GachaRevealPacing.QuickHold(rr) : GachaRevealPacing.Hold(rr);
@@ -484,7 +468,7 @@ namespace CatchDoll.UI
                 if (_cards.Count > 10)
                 {
                     yield return new WaitForSecondsRealtime(.22f);
-                    if (!_rareCelebrated && _phase != Phase.Sealed) CelebrateRare(BestRareCard());
+                    if (_bannerRank == 0 && _phase != Phase.Sealed) CelebrateRare(BestRareCard());
                 }
             }
             _presentation = null; RefreshFooter();
@@ -494,16 +478,16 @@ namespace CatchDoll.UI
             HoloCardItem best = null;
             foreach (var card in _cards)
             {
-                if (card == null || card.Result == null || !IsCelebratable(card.Result)) continue;
+                if (card == null || !card.IsRevealed || card.Result == null || !IsCelebratable(card.Result)) continue;
                 if (best == null || RankOf(card.Result) > RankOf(best.Result)) best = card;
             }
             return best;
         }
-        /// <summary>5★/6★ 出货：横幅只按星级写"品质 + 出货！ + 物品名"（如「6★ 神话出货！」），配短促柔光与轻震；每批只庆祝一次。</summary>
+        /// <summary>翻出更高星级的藏品时更新本批横幅。</summary>
         private void CelebrateRare(HoloCardItem card, bool tail = false)
         {
-            if (_rareCelebrated || card == null || card.Result == null || !IsCelebratable(card.Result)) return;
-            _rareCelebrated = true;
+            if (card == null || !card.IsRevealed || card.Result == null || !IsCelebratable(card.Result) || RankOf(card.Result) <= _bannerRank) return;
+            _bannerRank = RankOf(card.Result);
             var result = card.Result;
             var cfg = CollectibleDatabase.Rarities[result.rarity];
             bool sixB = result.rarity == RarityTier.Mythic6;
@@ -517,7 +501,7 @@ namespace CatchDoll.UI
             if (bannerTitleRt != null) bannerTitleRt.localScale = Vector3.one;
             if (bannerAuraImage != null) bannerAuraImage.color = GachaVisualStyle.A(Color.Lerp(GachaVisualStyle.Accent(result.rarity), GachaVisualStyle.Butter, 0.35f), 0f);
             Color ribbonCol = sixB ? Color.Lerp(GalleryUI.CreamWhite, new Color(1f, 0.86f, 0.94f), 0.92f) : (fiveB ? Color.Lerp(GalleryUI.CreamWhite, GalleryUI.Butter, 0.85f) : Color.Lerp(GalleryUI.CreamWhite, GachaVisualStyle.AccentSoft(result.rarity), 0.88f));
-if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
+            if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
             if (bannerStarL != null) bannerStarL.color = GachaVisualStyle.A(GachaVisualStyle.Accent(result.rarity), 0.95f);
             if (bannerStarR != null) bannerStarR.color = GachaVisualStyle.A(GachaVisualStyle.Accent(result.rarity), 0.95f);
             if (bannerTitleText != null)
@@ -584,9 +568,8 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
             if (result.rarity == RarityTier.Epic4) UISound.CoinTick();
             if (high)
             {
-                // 每张 5★/6★ 都有自己的停顿/聚光/粒子/音效/闪光（不吞第二张 5★）；出货横幅仍每批只一次：
-                // 6★ 压轴优先占横幅；同批多张 5★ 时先翻出的占横幅，其余走“不占横幅但有聚光/粒子/音效”分支。
-                if (!_rareCelebrated && IsCelebratable(result) && RankOf(result) >= _maxRank)
+                // 横幅只比较已翻出的牌，尚未揭晓的高星不会压掉本张反馈。
+                if (RankOf(result) > _bannerRank)
                 {
                     CelebrateRare(card, tailCard);
                 }
@@ -1059,17 +1042,17 @@ if (bannerRibbonImage != null) bannerRibbonImage.color = ribbonCol;
                 float intro = Mathf.Clamp01(_sealAge / 0.36f);
                 float introE = 1f - Mathf.Pow(1f - intro, 3f);
                 float introFade = Mathf.Clamp01(_sealAge / 0.22f);
-                float idleW = Mathf.Clamp01((_sealAge - 0.18f) / 0.30f);
+                float idleW = CandyMotion.Reduced ? 0f : Mathf.Clamp01((_sealAge - 0.18f) / 0.30f);
                 float ctaIn = Mathf.Clamp01((_sealAge - 0.06f) / 0.24f);
                 float ctaE = 1f - Mathf.Pow(1f - ctaIn, 3f);
                 float ctaOver = 1f + 0.10f * Mathf.Sin(ctaIn * Mathf.PI);
                 float rayIn = Mathf.Clamp01(_sealAge / 0.30f);
-                if (burstDollImage != null) burstDollImage.rectTransform.localRotation = Quaternion.Euler(0, Mathf.Sin(Time.unscaledTime * 1.8f) * 2.4f * idleW, 0);
                 if (burstAuraImage != null) burstAuraImage.color = new Color(_burstAuraBase.r, _burstAuraBase.g, _burstAuraBase.b, _burstAuraBase.a * (0.78f + 0.22f * pulse) * introFade);
                 if (_burstRing != null)
                 {
                     _burstRing.rectTransform.localScale = Vector3.one * (0.94f + 0.08f * pulse) * Mathf.Lerp(0.55f, 1f, introE);
-                    _burstRing.color = new Color(_burstAccent.r, _burstAccent.g, _burstAccent.b, (0.32f + 0.30f * pulse) * introFade);
+                    _burstRing.color = GachaVisualStyle.A(Color.Lerp(Color.white,_burstAccent,.14f),.95f * introFade);
+                    _burstRing.rectTransform.localRotation = Quaternion.Euler(0,0,CandyMotion.Reduced ? 0 : _sealAge * 12f);
                 }
                 // 拆封待机：星芒慢转 + 星光环绕 + 光晕呼吸（只按最高星级染色）。
                 if (burstRaysImage != null)

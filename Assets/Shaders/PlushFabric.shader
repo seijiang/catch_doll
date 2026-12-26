@@ -54,6 +54,7 @@ Shader "CatchDoll/PlushFabric"
                 half3 vertexLight : TEXCOORD2;
                 half4 color : COLOR;
                 half fogFactor : TEXCOORD3;
+                float3 local : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -69,6 +70,7 @@ Shader "CatchDoll/PlushFabric"
                 output.positionWS = positionInputs.positionWS;
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.color = input.color;
+                output.local = input.positionOS.xyz;
                 // 非重要附加灯（Per Vertex 模式）在顶点阶段算好；逐像素模式下为空。
                 #if defined(_ADDITIONAL_LIGHTS_VERTEX)
                     output.vertexLight = VertexLighting(positionInputs.positionWS, output.normalWS);
@@ -114,22 +116,35 @@ Shader "CatchDoll/PlushFabric"
                 directLight += input.vertexLight;
 
                 // 环境：场景三色环境光打底，再用很低的靛紫底光兜底，保证暗面仍保有颜色而不是死黑或灰白。
-                half3 ambient = max(SampleSH(normalWS), half3(0.050, 0.055, 0.095));
-                half3 color = albedo * (ambient + directLight);
+                half3 ambient = max(SampleSH(normalWS), half3(0.285, 0.30, 0.355));
+                half3 color = albedo * (ambient + directLight * .86);
 
-                // 细密纤维噪声：轻微明暗颗粒，模拟短绒；成本一条 hash。
-                half fiber = frac(sin(dot(floor(input.positionWS * 340.0), float3(12.9898, 78.233, 41.35))) * 43758.5453);
-                color *= 1.0 + (fiber - 0.5) * _FiberStrength * 0.20;
+                // 短绒跟随娃娃旋转，像素足迹大于绒束时逐渐消隐，远景不闪烁。
+                float3 p = input.local;
+                float3 footprint = fwidth(p);
+                float pixelSize = max(footprint.x, max(footprint.y, footprint.z));
+                float3 grain = frac(floor(p * float3(106, 68, 103)) * float3(.1031, .1030, .0973));
+                grain += dot(grain, grain.yzx + 33.33);
+                half fiber = frac((grain.x + grain.y) * grain.z) - .5;
+                half fade = 1 - smoothstep(.004, .022, pixelSize);
+                color *= 1 + fiber * _FiberStrength * .96 * fade;
+
+                // 在后脑和后背压一道带短针脚的中缝，保持正脸干净。
+                float seam = abs(p.x);
+                half stitch = smoothstep(.30, .44, abs(frac(p.y * 20) - .5));
+                half back = smoothstep(.22, .33, p.z) * (1 - smoothstep(.008, .033, pixelSize));
+                color *= 1 - back * (1 - smoothstep(.001, .013, seam)) * (.21 + stitch * .32);
 
                 // 柔和菲涅尔绒边：掠射角处把布面自身颜色与受光色轻轻托起，让娃娃在深色夜景里有毛茸茸的轮廓光。
-                half fresnel = pow(1.0 - saturate(dot(normalWS, viewDirWS)), 3.0);
-                half3 fuzz = (albedo * 0.75 + 0.25) * (ambient * 1.5 + directLight * 0.65 + 0.05);
-                color += fuzz * (fresnel * _FiberStrength * _FuzzStrength * 1.3);
+                half rim = 1.0 - saturate(dot(normalWS, viewDirWS));
+                half3 fuzz = (albedo * .63 + .37) * (ambient + directLight * .44 + .18);
+                color += fuzz * (rim * rim * _FiberStrength * _FuzzStrength * 1.65);
 
                 // 微高光：宽而弱，带一点底色，避免高光变成塑料镜面。
                 half3 halfDir = normalize(mainLight.direction + viewDirWS);
                 half sheen = pow(saturate(dot(normalWS, halfDir)), 16.0) * mainLight.shadowAttenuation * _SheenStrength * 0.16;
-                color += (mainLight.color * sheen + additionalSheen) * lerp(half3(1.0, 1.0, 1.0), albedo, 0.35);
+                color += (mainLight.color * sheen + additionalSheen) * lerp(half3(1.0, 1.0, 1.0), albedo, .68);
+                color *= input.color.a;
 
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1.0);

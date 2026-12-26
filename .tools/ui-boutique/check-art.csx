@@ -52,38 +52,29 @@ var sh = CatchDoll.UI.GachaVisualStyle.Sheen; var ry = CatchDoll.UI.GachaVisualS
 var gift3 = CatchDoll.UI.GachaVisualStyle.GiftBox(CatchDoll.Data.RarityTier.Rare3); var gift4 = CatchDoll.UI.GachaVisualStyle.GiftBox(CatchDoll.Data.RarityTier.Epic4);
 var gift5 = CatchDoll.UI.GachaVisualStyle.GiftBox(CatchDoll.Data.RarityTier.Legend5); var gift6 = CatchDoll.UI.GachaVisualStyle.GiftBox(CatchDoll.Data.RarityTier.Mythic6);
 bool spritesOk = gb != null && gb.name == "糖果高光" && sb != null && sb.name == "糖果底影" && sh != null && sh.name == "糖霜斜光" && ry != null && ry.name == "星芒射线"
-    && st != null && st.name == "流光" && cn != null && cn.name == "金币" && cn.rect.width == 128f && gift3 != null && gift6 != null && gift3.name == "盲盒礼盒" && gift6.rect.width == 400f
+    && st != null && st.name == "流光" && cn != null && cn.name == "金币" && cn.rect.width == 128f && gift3 != null && gift6 != null && gift3.name == "Gift3" && gift6.name == "Gift6" && gift6.rect.width == 640f
     && !ReferenceEquals(gift3.texture, gift4.texture) && !ReferenceEquals(gift4.texture, gift5.texture) && !ReferenceEquals(gift5.texture, gift6.texture);
-lines.Add((spritesOk ? "PASS" : "FAIL") + " 美术资产：糖果高光/糖果底影/糖霜斜光/星芒射线/流光/金币(128)+四档盲盒礼盒(400，贴图互异)=" + spritesOk);
+lines.Add((spritesOk ? "PASS" : "FAIL") + " 美术资产：糖果高光/糖果底影/糖霜斜光/星芒射线/流光/金币(128)+四档盲盒礼盒(640，贴图互异)=" + spritesOk);
 
 // 2) 开始页 v2：丝带立体字标 + 主 CTA + 幽灵次按钮 + 轻动效 + 半透明 live 底
 var startMenu = findDeep(go.transform, "StartMenu");
 var startCard = findDeep(go.transform, "StartCard");
-var titleBow = imgOf(startMenu, "TitleBow"); var logoGroup = findDeep(startMenu, "LogoGroup"); var frameImg = imgOf(startMenu, "StartCardFrame");
-var logo = txtOf(startMenu, "Logo"); var logoFar = txtOf(startMenu, "LogoShadowFar"); var logoNear = txtOf(startMenu, "LogoShadowNear"); var tagline = txtOf(startMenu, "Tagline");
+var logo = imgOf(startMenu,"亿万娃娃屋"); var tagline = txtOf(startMenu,"Tagline");
+var sky = imgOf(startMenu,"Sky"); var craneArt = imgOf(startMenu,"SkyHook"); var friends = imgOf(startMenu,"Friends");
 var startGame = findDeep(startMenu, "StartGame"); var startSettings = findDeep(startMenu, "StartSettings"); var startQuit = findDeep(startMenu, "StartQuit");
 var startGameImg = startGame != null ? startGame.GetComponent<UnityEngine.UI.Image>() : null;
 var startBtnOk = startGame != null && startSettings != null && startQuit != null
     && roundedUsable(imgOf(startSettings, "GhostBorder")) && roundedUsable(imgOf(startQuit, "GhostBorder"))
     && findDeep(startGame, "BtnGloss") != null && findDeep(startGame, "BtnShade") != null && spName(imgOf(startGame, "BtnGloss")) == "糖果高光"
     && startGameImg != null && startGameImg.color == CatchDoll.UI.GalleryUI.Strawberry && startGame.GetComponentInChildren<TMPro.TMP_Text>(true).color == CatchDoll.UI.GalleryUI.CreamWhite;
-bool startArtOk = artOk(imgOf(startMenu, "StartRays")) && artOk(imgOf(startMenu, "StartVignette")) && artOk(imgOf(startMenu, "StartCardVeil"))
-    && noTmp(findDeep(startMenu, "StartRays")) && noTmp(findDeep(startMenu, "TitleSeal")) && noTmp(findDeep(startMenu, "StartCtaGlow")) && noTmp(findDeep(startMenu, "TitleBow"))
-    && noTmp(findDeep(startMenu, "TitleHeart")) && noTmp(findDeep(startMenu, "StartCardPaper")) && noTmp(findDeep(startMenu, "StartVignette")) && noTmp(findDeep(startMenu, "StartCardVeil"));
+bool startArtOk = artOk(sky) && artOk(craneArt) && artOk(friends) && artOk(logo)
+    && spName(sky)=="Sky" && spName(craneArt)=="StarBunny" && spName(friends)=="Friends" && spName(logo)=="Marquee"
+    && craneArt.GetComponent("FairgroundSway")!=null && craneArt.preserveAspect && friends.preserveAspect && logo.preserveAspect;
 bool startFadeOk = startMenu != null && startMenu.GetComponent<CatchDoll.UI.CandyFadeIn>() != null && startMenu.GetComponent<UnityEngine.CanvasGroup>() != null;
-bool startLookOk = titleBow != null && roundedUsable(titleBow)
-    && logo != null && isKuaiLe(logo) && logo.text == "亿万娃娃屋" && logo.color == CatchDoll.UI.GalleryUI.CreamWhite
-    && logoFar != null && logoNear != null && logoFar.color.r < 0.55f && logoFar.color.g < 0.2f && logoNear.color.r < 0.65f
-    && findDeep(startMenu, "LogoEdge0") != null && findDeep(startMenu, "LogoEdge7") != null
-    && findDeep(startMenu, "TaglineRibbon") == null && findDeep(startMenu, "LogoRibbon") == null && findDeep(startMenu, "StartTitleGlow") == null
-    && tagline != null && tagline.color == CatchDoll.UI.GalleryUI.Cocoa
-    && logoGroup != null && UnityEngine.Mathf.Abs(logoGroup.localRotation.eulerAngles.z - 2f) < 0.6f
-    && frameImg != null && frameImg.color == CatchDoll.UI.GalleryUI.A(CatchDoll.UI.GalleryUI.StrawberryLight, 0.95f) && roundedUsable(frameImg)
-    && startCard != null && ((UnityEngine.RectTransform)startCard).rect.width <= ((UnityEngine.RectTransform)startMenu).rect.width * 0.44f && ((UnityEngine.RectTransform)startCard).rect.width >= ((UnityEngine.RectTransform)startMenu).rect.width * 0.39f
-    && titleBow.rectTransform.rect.width <= ((UnityEngine.RectTransform)startCard).rect.width * 0.55f
-    && findDeep(startMenu, "StartCardFrame").GetComponent<CatchDoll.UI.CandyIntro>() != null && logoGroup.GetComponent<CatchDoll.UI.CandyIntro>() != null
-    && startGame != null && startGame.GetComponent<CatchDoll.UI.CandyIntro>() != null && findDeep(startMenu, "Tagline").GetComponent<CatchDoll.UI.CandyIntro>() != null
-    && findDeep(startMenu, "StartCtaGlow").GetComponent<CatchDoll.UI.CandyPulse>() != null
+bool startLookOk = logo != null && logo.gameObject.activeInHierarchy && logo.sprite != null && logo.sprite.rect.width>=1200f
+    && tagline != null && tagline.color == CatchDoll.UI.GalleryUI.Cocoa && tagline.GetComponent<CatchDoll.UI.CandyIntro>() != null
+    && startCard!=null && ((UnityEngine.RectTransform)startCard).anchorMax.x < .57f && craneArt.rectTransform.anchorMin.x > .5f
+    && logo.GetComponent<CatchDoll.UI.CandyIntro>()!=null && startGame.GetComponent<CatchDoll.UI.CandyIntro>()!=null
     && startGame != null && startGame.GetComponentInChildren<TMPro.TMP_Text>(true).fontSizeMax >= 40f
     && startSettings.GetComponentInChildren<TMPro.TMP_Text>(true).fontSizeMax >= 26f && startQuit.GetComponentInChildren<TMPro.TMP_Text>(true).fontSizeMax >= 26f;
 var startGeomOk = false;
@@ -98,9 +89,9 @@ if (startCard != null && startGame != null && startSettings != null && startQuit
 }
 int startTexts = 0; string startAll = ""; bool startOverflow = false;
 if (startMenu != null) foreach (var tx in startMenu.GetComponentsInChildren<TMPro.TMP_Text>(true)) { if (!tx.gameObject.activeInHierarchy) continue; tx.ForceMeshUpdate(); if (tx.isTextOverflowing) startOverflow = true; startTexts++; startAll += tx.text + "\n"; }
-bool startSafe = startAll.Contains("亿万娃娃屋") && startAll.Contains("抓空娃娃山，凑齐一亿就逃跑") && !startAll.Contains("WASD") && !startAll.Contains("接管");
+bool startSafe = spName(logo)=="Marquee" && startAll.Contains("抓空娃娃山，凑齐一亿就逃跑") && !startAll.Contains("WASD") && !startAll.Contains("接管");
 lines.Add((startLookOk && startArtOk && startFadeOk && startBtnOk && startGeomOk && startSafe && !startOverflow ? "PASS" : "FAIL")
-    + " 开始页 v3：live 透出+暗角+局部纱罩/45% 纸纹细框卡/奶油白字+深莓描边+硬投影+微倾字标/小缎带徽/无黄药丸/幽灵次按钮/主 CTA(≥40)/错峰入场/常驻微动/几何不重叠（look=" + startLookOk + " art=" + startArtOk + " fade=" + startFadeOk + " btn=" + startBtnOk + " geom=" + startGeomOk + " safe=" + startSafe + " overflow=" + startOverflow + " 文本=" + startTexts + "）");
+    + " 游园会首页，分层背景、独立字标、吊爪动效、按钮错峰、几何不重叠（look=" + startLookOk + " art=" + startArtOk + " fade=" + startFadeOk + " btn=" + startBtnOk + " geom=" + startGeomOk + " safe=" + startSafe + " overflow=" + startOverflow + " 文本=" + startTexts + "）");
 
 // 3) 进入游戏：开盒禁用可读性（α=0.74+原因文案）与动态主焦点
 hud.BeginGame(); hud.EnterClawMode(); UnityEngine.Canvas.ForceUpdateCanvases();
@@ -217,7 +208,7 @@ if (shopContent != null)
         if (fok) fontOk++;
         if (buyLabel != null && price != null && buy != null)
         {
-            bool lblOk = buy.interactable ? (buyLabel.color == CatchDoll.UI.GalleryUI.CreamWhite) : (buyLabel.color == CatchDoll.UI.GalleryUI.Cocoa);
+            bool lblOk = buyLabel.color == CatchDoll.UI.GalleryUI.Cocoa && buyImg.color == (buy.interactable ? CatchDoll.UI.GalleryUI.Mint : CatchDoll.UI.GalleryUI.PinkSoft) && effect.textInfo.lineCount <= 2 && !effect.isTextOverflowing && !effect.isTextTruncated;
             if (lblOk) labelColorOk++;
         }
     }
@@ -241,7 +232,7 @@ if (shopRowsField != null && shopRowsField.Count > 0)
         var pipsArr2 = rt0.GetField("Pips").GetValue(row0) as UnityEngine.UI.Image[];
         pipSameInstances = ReferenceEquals(pipsArr, pipsArr2) && ReferenceEquals(first, pipsArr2[0]);
         pipColor1 = pipsArr2[0] != null && pipsArr2[0].color == CatchDoll.UI.GalleryUI.Strawberry;
-        labelAfterOk = label0.color == (buy0.interactable ? CatchDoll.UI.GalleryUI.CreamWhite : CatchDoll.UI.GalleryUI.Cocoa);
+        labelAfterOk = label0.color == CatchDoll.UI.GalleryUI.Cocoa && buy0.image.color == (buy0.interactable ? CatchDoll.UI.GalleryUI.Mint : CatchDoll.UI.GalleryUI.PinkSoft);
     }
 }
 lines.Add((shopRows == 8 && badgeOk == 8 && pipsOk == 6 && buyStyleOk == 8 && fontOk == 8 && labelColorOk == 8 && shopFadeOk && pipColor0 && pipColor1 && pipSameInstances && labelAfterOk ? "PASS" : "FAIL")
@@ -253,9 +244,9 @@ var pauseSheet = findDeep(go.transform, "PauseSheet"); var helpSheet = findDeep(
 var confirmModal = findDeep(go.transform, "ResetConfirmation"); var victoryModal = findDeep(go.transform, "VictoryModal"); var detail = findDeep(go.transform, "CardDetailOverlay");
 var helpCell0 = findDeep(go.transform, "HelpCell_0");
 var topArtOk = imgOf(top, "ArtTopGloss") != null && imgOf(top, "ArtTopShade") != null && imgOf(top, "ArtTopAccent") != null && imgOf(top, "ArtBrandGlow") != null && imgOf(top, "ArtMoneyGlow") != null
-    && imgOf(top, "TrackGloss") != null && imgOf(top, "TrackShade") != null && imgOf(top, "FillGloss") != null
+    && roundedUsable(imgOf(top,"GoalTrack")) && artOk(imgOf(top,"GoalKey")) && artOk(imgOf(top,"BrandMark"))
     && artOk(imgOf(top, "ArtTopGloss")) && artOk(imgOf(entryDock, "MedallionGloss")) && artOk(imgOf(entryDock, "MedallionShade"))
-    && findDeep(top, "TrackGloss").GetComponent<UnityEngine.UI.Image>().raycastTarget == false && findDeep(top, "FillGloss").GetComponent<UnityEngine.UI.Image>().raycastTarget == false;
+    && imgOf(top,"Purse").rectTransform.anchorMax.x < .30f && imgOf(top,"Target").rectTransform.anchorMin.x > .63f;
 var sheetArtOk = pauseSheet != null && findDeep(pauseSheet, "ArtSheetGloss") != null && findDeep(pauseSheet, "PauseTitleGlow") != null && findDeep(pauseSheet, "PauseSparkL") != null
     && findDeep(pauseSheet, "PauseSparkR") != null && noTmp(findDeep(pauseSheet, "PauseTitleGlow")) && artOk(imgOf(pauseSheet, "PauseTitleGlow"));
 var modalArtOk = helpSheet != null && findDeep(helpSheet, "ArtSheetGloss") != null && findDeep(helpSheet, "ArtSheetStar") != null
@@ -291,7 +282,7 @@ bool resumePrimary = pauseResume != null && pauseResume.GetComponent<UnityEngine
 lines.Add((topArtOk && sheetArtOk && modalArtOk && detailArtOk && tabMarksOk && pausePosOk && resumePrimary ? "PASS" : "FAIL")
     + " 质感层/主焦点：顶栏+进度+入口+暂停(继续置顶主按钮34)+帮助/图鉴(完成度条)/确认/胜利/详情(内描边+药丸高光)高光底影+淡入+TabMark随选中（top=" + topArtOk + " sheet=" + sheetArtOk + " modal=" + modalArtOk + " detail=" + detailArtOk + " tab=" + tabMarksOk + " pause=" + pausePosOk + " resume=" + resumePrimary + "）");
 
-// 6) 关闭面板；补足 110 只；打开 100 连：拆封页盲盒化（4 档礼盒/CTA/提示）
+// 6) 关闭面板；补足 110 只；打开 100 连：拆封页盲盒化（固定礼盒/CTA/提示）
 var boxClose = btnOf(go.transform, "BoxShopClose"); if (boxClose != null && boxClose.gameObject.activeInHierarchy) boxClose.onClick.Invoke();
 var more = new System.Collections.Generic.List<CatchDoll.Data.StashedDoll>();
 for (int i = store.State.dollStash.Count; i < 110; i++) more.Add(new CatchDoll.Data.StashedDoll { tier = i % 17 == 0 ? 1 : 0, name = "美术验收娃娃" + i });
@@ -302,23 +293,32 @@ bool opened100 = g.OpenBatch(100);
 UnityEngine.Canvas.ForceUpdateCanvases();
 var burst = findDeep(go.transform, "PlushBurst");
 var giftImg = imgOf(go.transform, "BurstPlush"); var burstCta = btnOf(go.transform, "BurstCta"); var burstHint = txtOf(go.transform, "BurstHint");
-bool giftOk = giftImg != null && spName(giftImg) == "盲盒礼盒" && giftImg.sprite == CatchDoll.UI.GachaVisualStyle.GiftBox(CatchDoll.Data.RarityTier.Mythic6) && giftImg.preserveAspect;
+bool giftOk = giftImg != null && spName(giftImg) == "Gift6" && giftImg.sprite == CatchDoll.UI.GachaVisualStyle.GiftBox(CatchDoll.Data.RarityTier.Mythic6) && giftImg.preserveAspect;
 bool ctaOk = burstCta != null && burstCta.gameObject.activeInHierarchy && burstCta.interactable && burstCta.GetComponentInChildren<TMPro.TMP_Text>(true).text == "点击拆开"
     && isKuaiLe(burstCta.GetComponentInChildren<TMPro.TMP_Text>(true)) && burstCta.GetComponentInChildren<TMPro.TMP_Text>(true).fontSizeMax >= 30f
     && findDeep(burstCta.transform, "BtnGloss") != null;
-bool hintOk = burstHint != null && burstHint.text.Contains("点击礼盒") && !burstHint.text.Contains("形态") && !burstHint.text.Contains("品相");
+bool hintOk = burstHint != null && burstHint.text.Contains("点击礼盒或按回车拆开") && burstHint.text.Contains("了不得的宝贝");
 bool sealedArtOk = burst != null && findDeep(burst, "BurstRays") != null && findDeep(burst, "BurstOrbit") != null && findDeep(burst, "BurstPedestal") != null && burstCta != null;
 // CTA 点击 = 拆封（真实路径）
 bool ctaFired = false;
 if (burstCta != null)
 {
     burstCta.onClick.Invoke();
-    // 百连第 13 张起初始即展示（RevealedCardCount 非 0）；以「卡片已生成 100 张 + 拆封面板与 CTA 已收起」判定 CTA 真正触发了拆封。
-    ctaFired = g.Cards.Count == 100 && (burst == null || !burst.gameObject.activeInHierarchy) && !burstCta.gameObject.activeInHierarchy;
+    ctaFired = g.Cards.Count == 100 && g.RevealedCardCount == 0 && (burst == null || !burst.gameObject.activeInHierarchy) && !burstCta.gameObject.activeInHierarchy;
 }
+int blindCount = 0;
+foreach (var card in g.Cards)
+{
+    var back = card.backFaceImage; var glow = imgOf(card.transform,"CardRainbowGlow");
+    var words = back.GetComponentsInChildren<TMPro.TMP_Text>();
+    if (back.gameObject.activeInHierarchy && spName(back)=="Mystery" && words.Length == 1 && words[0].text == "点击翻开"
+        && !card.frontContainer.activeSelf && !card.IsRevealed && glow != null && !glow.gameObject.activeInHierarchy
+        && !card.holoFoilOverlay.gameObject.activeInHierarchy && imgOf(card.transform,"CardAura").color.a == 0) blindCount++;
+}
+lines.Add((blindCount == 100 ? "PASS" : "FAIL") + " 揭晓前同一张卡背且隐藏星数、正面、彩虹和全息层 " + blindCount + "/100");
 g.SkipPresentation(); UnityEngine.Canvas.ForceUpdateCanvases();
 lines.Add((opened100 && giftOk && ctaOk && hintOk && sealedArtOk && ctaFired && g.RevealedCardCount == 100 ? "PASS" : "FAIL")
-    + " 拆封页盲盒化：101 礼盒替换灰泰迪/待机星芒+底座+环形星光/主 CTA「点击拆开」可点触发拆封/提示「点击礼盒…」（gift=" + giftOk + " cta=" + ctaOk + " hint=" + hintOk + " art=" + sealedArtOk + " fired=" + ctaFired + "）");
+    + " 拆封页盲盒化：统一拆封礼盒/待机星芒+底座+环形星光/主 CTA「点击拆开」可点触发拆封/提示「点击礼盒…」（gift=" + giftOk + " cta=" + ctaOk + " hint=" + hintOk + " art=" + sealedArtOk + " fired=" + ctaFired + "）");
 
 // 7) 100 张卡：卡背扫光/金环/星饰、图窗内描边、角标星、粉霜扫光、全息箔（5★金/6★虹，3★4★无）
 int cardsOk = 0, haloOk = 0, foilOk = 0, starOk = 0, camOk = 0, foilActive = 0, holo6 = 0, holo5 = 0;
@@ -328,7 +328,7 @@ foreach (var c in g.Cards)
     if (c == null || c.Result == null) continue;
     var ctf = c.transform; var rar = c.Result.rarity; var cr = ctf.Find("CardVisual");
     var aura = cr != null ? cr.Find("CardAura") : null;
-    var backGloss = findDeep(ctf, "BackGloss"); var backShine = imgOf(ctf, "BackShine"); var sealRing = imgOf(ctf, "SealRing"); var backSpark = findDeep(ctf, "BackSparkA");
+    var backTicket = imgOf(ctf, "SealedBack"); var backShine = imgOf(ctf, "BackShine"); var doll = imgOf(ctf, "SealedDoll");
     var frontGloss = findDeep(ctf, "FrontGloss"); var artRim = imgOf(ctf, "ArtRim"); var starL = findDeep(ctf, "ArtStarL"); var starR = findDeep(ctf, "ArtStarR");
     var sheenClip = findDeep(ctf, "SheenClip"); var frontSheen = findDeep(ctf, "FrontSheen"); var holo = imgOf(ctf, "HoloFoil");
     var artHalo = imgOf(ctf, "ArtHalo"); var artHaloGlow = imgOf(ctf, "ArtHaloGlow"); var artSparkA = findDeep(ctf, "ArtSparkA");
@@ -338,8 +338,8 @@ foreach (var c in g.Cards)
         && artHaloGlow != null && artHaloGlow.gameObject.activeSelf == haloOn && artSparkA != null && artSparkA.gameObject.activeSelf == glowy
         && (rar != CatchDoll.Data.RarityTier.Epic4 || (artHalo.color.b > artHalo.color.r && artHalo.color.r > 0.5f));
     bool cok = aura != null && aura.GetComponent<UnityEngine.UI.Image>() != null && !aura.GetComponent<UnityEngine.UI.Image>().raycastTarget
-        && backGloss != null && backShine != null && spName(backShine) == "糖霜斜光" && UnityEngine.Mathf.Abs(backShine.rectTransform.localRotation.eulerAngles.z - 16f) < 1.5f
-        && sealRing != null && backSpark != null && frontGloss != null
+        && spName(backTicket) == "Mystery" && !backTicket.gameObject.activeInHierarchy && backShine != null && spName(backShine) == "糖霜斜光" && UnityEngine.Mathf.Abs(backShine.rectTransform.localRotation.eulerAngles.z - 16f) < 1.5f
+        && spName(doll)=="Rabbit" && doll.preserveAspect && !doll.raycastTarget && frontGloss != null
         && artRim != null && roundedUsable(artRim) && artRim.color.a > 0.3f && !artRim.raycastTarget
         && starL != null && starR != null && starL.gameObject.activeSelf == (rar >= CatchDoll.Data.RarityTier.Epic4) && starR.gameObject.activeSelf == (rar >= CatchDoll.Data.RarityTier.Legend5)
         && sheenClip != null && sheenClip.GetComponent<UnityEngine.UI.RectMask2D>() != null && frontSheen != null
@@ -365,7 +365,7 @@ int has5 = 0, has6 = 0;
 foreach (var c in g.Cards) { if (c != null && c.Result != null) { if (c.Result.rarity == CatchDoll.Data.RarityTier.Legend5) has5++; if (c.Result.rarity == CatchDoll.Data.RarityTier.Mythic6) has6++; } }
 bannerTxt = g.bannerTitleText;
 lines.Add((cardsOk == 100 && haloOk == 100 && foilOk == 100 && starOk == 100 && camOk == 100 && foilActive > 0 && has5 > 0 && has6 > 0 ? "PASS" : "FAIL")
-    + " 卡面/卡背/全息：100 张全部带柔光+卡背扫光+金环+星饰+图窗描边+角标星+扫光;光环统一 4★紫/5★金/6★彩虹 ArtHalo/ArtHaloGlow 常亮、星屑仅 5★/6★、3★ 无光;5★金箔/6★虹彩仅高星启用(满强度>0.5)（cards=" + cardsOk + " halo=" + haloOk + " foil=" + foilOk + " active=" + foilActive + " 5★=" + has5 + " 6★=" + has6 + "）");
+    + " 卡面/卡背/全息：100 张全部带柔光+卡背扫光+统一蓝色票面+兔子徽章+图窗描边+角标星+扫光;光环统一 4★紫/5★金/6★彩虹 ArtHalo/ArtHaloGlow 常亮、星屑仅 5★/6★、3★ 无光;5★金箔/6★虹彩仅高星启用(满强度>0.5)（cards=" + cardsOk + " halo=" + haloOk + " foil=" + foilOk + " active=" + foilActive + " 5★=" + has5 + " 6★=" + has6 + "）");
 
 // 8) 5★/6★ 专属展示（100 连必出 6★）：压暗遮罩挡误点 + 专属框/星环/大卡/名价/标题动效，停留 1.0–1.4s
 var rareFocus = findDeep(go.transform, "RareFocus"); var cardHost = g.cardsContent;

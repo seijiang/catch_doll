@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace CatchDoll.Data
 {
-    /// <summary>原创藏品矢量图稿：48种独立轮廓，384像素抗锯齿缓存，不依赖外部生成或网络。</summary>
+    /// <summary>晴空游园会藏品共用一张透明图集。缺图时仍可使用本地矢量画稿。</summary>
     public static class CollectibleIconFactory
     {
         private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
@@ -11,10 +11,46 @@ namespace CatchDoll.Data
         public const int IconResolution = 384;
         public static int CachedIconCount => Cache.Count;
 
+        // 与 tools/Fairground/Icons/draw.py 的 ART 一致，独立于配表的排列顺序。
+        private static readonly string[] AtlasGlyphs =
+        {
+            "cassette", "cat", "bottle", "robot", "orb", "vinyl", "camera", "musicbox",
+            "vase", "gem", "badge", "headset", "watch", "mecha", "perfume", "synth",
+            "cube", "butterfly", "ring", "globe", "mask", "gem2", "sneaker", "scale",
+            "bear", "tourbillon", "scarab", "egg", "console", "sunmask", "meteor", "pegasus",
+            "scepter", "diamond", "seal", "car", "ruby", "dragon", "crown", "phoenix",
+            "key", "orrery", "god_doll", "starcore", "sword", "blackcard", "chalice", "escape_key"
+        };
+        private static Texture2D _atlas;
+        private static bool _atlasMissing;
+
+        private static Sprite FromAtlas(CollectibleDef def)
+        {
+            if (_atlasMissing) return null;
+            int index = System.Array.IndexOf(AtlasGlyphs, def.glyph);
+            if (index < 0) return null;
+            if (_atlas == null)
+            {
+                _atlas = Resources.Load<Texture2D>("FairgroundIcons/Treasures");
+                _atlasMissing = _atlas == null;
+                if (_atlasMissing) return null;
+            }
+            const int columns = 8, rows = 6;
+            int size = _atlas.width / columns;
+            if (size == 0 || size * columns != _atlas.width || size * rows != _atlas.height) return null;
+            // 图稿从左上起排，Unity 的贴图坐标从左下起算。
+            var rect = new Rect(index % columns * size, (rows - 1 - index / columns) * size, size, size);
+            var icon = Sprite.Create(_atlas, rect, new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect);
+            if (icon != null) icon.name = "藏品_" + def.id;
+            return icon;
+        }
+
         public static Sprite GetIcon(CollectibleDef def)
         {
             if (def == null) return null;
             if (Cache.TryGetValue(def.id, out var sprite) && sprite != null) return sprite;
+            sprite = FromAtlas(def);
+            if (sprite != null) return Cache[def.id] = sprite;
             var p = new Painter(IconResolution, IconResolution);
             Color a = Color.Lerp(def.accent, H("#F3EFE5"), 0.12f), b = def.sub;
             Color gold = H("#D8B985"), white = H("#F8F3E8"), dark = H("#172C3C"), silver = H("#BBCBD0");

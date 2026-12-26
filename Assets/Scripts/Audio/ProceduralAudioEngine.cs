@@ -15,9 +15,8 @@ namespace CatchDoll.Audio
     }
 
     /// <summary>
-    /// 零外部采样的运行时程序化音效引擎（第二版：开卡爽感增强）。
-    /// 全部音色在 Awake 中按 44.1kHz 一次性合成并缓存：以圆润的钟琴/木琴泛音、纸卡/金属件、低频冲击为骨架，
-    /// 再经“轻微立体声 + 短混响 + 轻压缩/软限幅”的母带阶段，输出立体声 44.1kHz clip（峰值全部 ≤0.9，绝不削波）。
+    /// 晴空绒绒游园会。启动时缓存离线原创音乐与音效，缺失的单项回退到原程序化合成。
+    /// 电机仍实时跟随运动状态变调。所有声音共用既有总音量、限流和混音保护。
     /// 运行时把全部声部（14 路一次性音效 + 电机循环 + BGM）挂在子物体 AudioVoices 的独立 AudioSource 上
     /// （OnAudioFilterRead 只能归属单个 AudioSource/AudioListener，不能与多个 AudioSource 同物体，否则 Unity 反复报
     /// "multiple AudioSources and/or AudioListeners" 错）；最终主混音由 AudioListener 物体上的无状态软膝限幅器
@@ -270,37 +269,40 @@ namespace CatchDoll.Audio
             else if (key == "crit" || key == "upgrade" || key == "start" || key == "stage_rise") { _bgmDuckLevel = 0.62f; _bgmDuckUntil = Mathf.Max(_bgmDuckUntil, Time.unscaledTime + 0.5f); }
         }
 
+        private static AudioClip Fairground(string key) => Resources.Load<AudioClip>("FairgroundAudio/" + key);
+
         private void PrewarmClips()
         {
-            _clipCache["click"] = BuildClickClip();
-            _clipCache["hover"] = BuildHoverClip();
-            _clipCache["button_back"] = BuildButtonBackClip();
-            _clipCache["coin"] = BuildCoinClip();
-            _clipCache["coin_tick"] = BuildCoinTickClip();
-            _clipCache["count_tick"] = BuildCountTickClip();
-            _clipCache["drop"] = BuildDropClip();
-            _clipCache["grab"] = BuildGrabClip();
-            _clipCache["collect"] = BuildCollectClip();
-            _clipCache["upgrade"] = BuildUpgradeClip();
-            _clipCache["crit"] = BuildCritClip();
-            _clipCache["victory"] = BuildVictoryClip();
-            _clipCache["charge"] = BuildChargeClip();
-            _clipCache["stage_rise"] = BuildStageRiseClip();
-            _clipCache["start"] = BuildStartClip();
+            _clipCache["click"] = Fairground("click") ?? BuildClickClip();
+            _clipCache["hover"] = Fairground("hover") ?? BuildHoverClip();
+            _clipCache["button_back"] = Fairground("button_back") ?? BuildButtonBackClip();
+            _clipCache["coin"] = Fairground("coin") ?? BuildCoinClip();
+            _clipCache["coin_tick"] = Fairground("coin_tick") ?? BuildCoinTickClip();
+            _clipCache["count_tick"] = Fairground("count_tick") ?? BuildCountTickClip();
+            _clipCache["drop"] = Fairground("drop") ?? BuildDropClip();
+            _clipCache["grab"] = Fairground("grab") ?? BuildGrabClip();
+            _clipCache["collect"] = Fairground("collect") ?? BuildCollectClip();
+            _clipCache["upgrade"] = Fairground("upgrade") ?? BuildUpgradeClip();
+            _clipCache["crit"] = Fairground("crit") ?? BuildCritClip();
+            _clipCache["victory"] = Fairground("victory") ?? BuildVictoryClip();
+            _clipCache["charge"] = Fairground("charge") ?? BuildChargeClip();
+            _clipCache["stage_rise"] = Fairground("stage_rise") ?? BuildStageRiseClip();
+            _clipCache["start"] = Fairground("start") ?? BuildStartClip();
             for (int rarity = 3; rarity <= 6; rarity++)
             {
-                _clipCache[BurstKeys[rarity - 3]] = BuildBurstClip(rarity);
-                _clipCache[FlipKeys[rarity - 3]] = BuildFlipClip(rarity);
-                _clipCache[FlipSoftKeys[rarity - 3]] = BuildFlipSoftClip(rarity);
+                int i = rarity - 3;
+                _clipCache[BurstKeys[i]] = Fairground(BurstKeys[i]) ?? BuildBurstClip(rarity);
+                _clipCache[FlipKeys[i]] = Fairground(FlipKeys[i]) ?? BuildFlipClip(rarity);
+                _clipCache[FlipSoftKeys[i]] = Fairground(FlipSoftKeys[i]) ?? BuildFlipSoftClip(rarity);
             }
-            _clipCache["release"] = BuildReleaseClip();
-            _clipCache["latch"] = BuildLatchClip();
-            _clipCache["winch_start"] = BuildWinchStartClip();
-            _clipCache["deny"] = BuildDenyClip();
-            _clipCache["rare_5"] = BuildRareStingerClip(5);
-            _clipCache["rare_6"] = BuildRareStingerClip(6);
-            _clipCache["bgm_cozy"] = BuildBgmLoop(false);
-            _clipCache["bgm_gacha"] = BuildBgmLoop(true);
+            _clipCache["release"] = Fairground("release") ?? BuildReleaseClip();
+            _clipCache["latch"] = Fairground("latch") ?? BuildLatchClip();
+            _clipCache["winch_start"] = Fairground("winch_start") ?? BuildWinchStartClip();
+            _clipCache["deny"] = Fairground("deny") ?? BuildDenyClip();
+            _clipCache["rare_5"] = Fairground("rare_5") ?? BuildRareStingerClip(5);
+            _clipCache["rare_6"] = Fairground("rare_6") ?? BuildRareStingerClip(6);
+            _clipCache["bgm_cozy"] = Fairground("bgm_cozy") ?? BuildBgmLoop(false);
+            _clipCache["bgm_gacha"] = Fairground("bgm_gacha") ?? BuildBgmLoop(true);
             _clipCache["motor"] = BuildMotorLoop();
 
             // 提前占好节流表的槽位，保证游戏内首次播放某个音色时也不再扩容分配。

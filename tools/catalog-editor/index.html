@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>午夜玻璃珍品店 · 藏品配表工坊</title>
-<meta name="description" content="《午夜玻璃珍品店》48 件藏品离线配表：编辑、校验、导出 JSON / CSV、保存回工程 catalog.json。">
+<title>亿万娃娃屋 · 藏品配表工坊</title>
+<meta name="description" content="《亿万娃娃屋》48 件藏品离线配表：编辑名称、描述、图标，校验并导出 JSON / CSV / PNG。">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="editor.css">
 </head>
@@ -13,8 +13,8 @@
   <div class="brand">
     <div class="brand-mark" aria-hidden="true">珍</div>
     <div class="brand-text">
-      <h1>午夜玻璃珍品店 · 藏品配表工坊</h1>
-      <p class="brand-sub">Assets/Resources/Catalog/catalog.json · 48 件藏品 · 固定物品价值 / 三形态星数下限 / 期望全抓完校验</p>
+        <h1>亿万娃娃屋 · 藏品配表工坊</h1>
+        <p class="brand-sub">Assets/Resources/Catalog/catalog.json · 48 件藏品 · 游戏同款 8×6 图集 / 固定物品价值 / 期望全抓完校验</p>
     </div>
   </div>
   <div class="top-actions">
@@ -121,7 +121,8 @@
             <th scope="col">类别</th>
             <th scope="col">固定价值 basePrice</th>
             <th scope="col">描述（desc）</th>
-            <th scope="col">Glyph</th>
+            <th scope="col">图标</th>
+            <th scope="col">图标代号</th>
             <th scope="col">主色 accent</th>
             <th scope="col">副色 sub</th>
           </tr>
@@ -129,7 +130,7 @@
         <tbody id="itemRows"></tbody>
       </table>
     </div>
-    <p class="hint footer-hint">导出 JSON 与 Assets/Resources/Catalog/catalog.json 格式逐字一致（可直接替换）；CSV 带 UTF-8 BOM 与 CRLF，便于 Excel 打开；所有修改仅在本页内存中，点击「保存回工程」或导出后才落盘。</p>
+    <p class="hint footer-hint">图标来自游戏 Assets/Resources/FairgroundIcons/Treasures.png 的固定 8×6 顺序；可在每行点击「换图」直观选择，或导出单张 PNG。JSON 与 Assets/Resources/Catalog/catalog.json 格式逐字一致；CSV 带 UTF-8 BOM 与 CRLF。</p>
   </section>
 </main>
 
@@ -140,7 +141,16 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+<div id="iconPicker" class="icon-picker" hidden>
+  <div class="icon-picker-card" role="dialog" aria-modal="true" aria-labelledby="iconPickerTitle">
+    <div class="icon-picker-head"><h2 id="iconPickerTitle">选择藏品图标</h2><button id="btnCloseIconPicker" type="button" class="btn">关闭</button></div>
+    <p class="hint">点击任意图标即可替换当前物品的 Glyph。图标顺序与游戏内 CollectibleIconFactory 保持一致。</p>
+    <div id="iconPickerGrid" class="icon-picker-grid"></div>
+  </div>
+</div>
+
 <script src="catalog-data.js"></script>
+<script src="catalog-atlas.js"></script>
 <script src="catalog-core.js"></script>
 <script src="editor.js"></script>
 </body>

@@ -2,7 +2,7 @@
 // 藏品配表工坊 · 无头浏览器验证（Chrome/Edge + puppeteer；仅验证时使用，不是网站运行依赖）
 // 用法：node tools/catalog-editor/verify-browser.cjs
 // 依赖：本机已安装 Chrome/Edge；puppeteer 从环境变量 PUPPETEER_MODULE 或全局 mermaid-cli 中解析。
-// 验证：file:// 离线模式、搜索/星级筛选、实时校验（空描述/价格带重叠）、档内位置、经济面板、
+// 验证：file:// 离线模式、搜索/星级筛选、实时校验（空描述/价格带重叠）、图标预览/换图、经济面板、
 //       导出 JSON/CSV 下载内容、导入 JSON 还原、本地服务器模式写回（使用临时副本，不改真实工程文件）、截图。
 'use strict';
 const fs = require('fs');
@@ -138,7 +138,7 @@ async function main() {
 
   // 临时副本：用于本地服务器模式的真实写回验证，避免改动正式工程 catalog.json。
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-editor-verify-'));
-  const toolFiles = ['index.html', 'editor.css', 'editor.js', 'catalog-core.js', 'catalog.json', 'catalog-data.js', 'serve.py'];
+  const toolFiles = ['index.html', 'editor.css', 'editor.js', 'catalog-core.js', 'catalog.json', 'catalog-data.js', 'catalog-atlas.js', 'serve.py'];
   copyDirFiles(HERE, tempDir, toolFiles);
   const tempCatalog = path.join(tempDir, 'project-catalog.json');
   fs.copyFileSync(REAL_CATALOG, tempCatalog);
@@ -209,7 +209,26 @@ async function main() {
     check((await text('#marginValue')).indexOf('5,722,509') !== -1 && (await text('#marginValue')).indexOf('+') !== -1, '余量显示 +¥5,722,509', await text('#marginValue'));
     check((await text('#ratioValue')).indexOf('1.1910') !== -1 && (await text('#ratioValue')).indexOf('满足') !== -1, '比值 1.1910 且提示满足', await text('#ratioValue'));
     check((await page.$$eval('#itemRows tr', (rows) => rows.length)) === 48, '表格渲染 48 行');
-    check((await page.$$eval('#itemTable thead th', (ths) => ths.length)) === 10 && (await text('#itemTable thead')).indexOf('档内位置') === -1, '编辑表 10 列且已移除「档内位置」列（固定价值）');
+    check((await page.$$eval('#itemTable thead th', (ths) => ths.length)) === 11 && (await text('#itemTable thead')).indexOf('图标') !== -1, '编辑表含图标预览列（共 11 列）');
+    const checkThumbnails = async (selector) => {
+      await page.waitForFunction((s) => document.querySelectorAll(s).length === 48, { timeout: 8000 }, selector);
+      return page.$$eval(selector, (tiles) => tiles.every((tile) => {
+        const bytes = tile.getContext('2d').getImageData(0, 0, tile.width, tile.height).data;
+        let opaque = 0;
+        for (let i = 3; i < bytes.length; i += 4) if (bytes[i] > 160) opaque++;
+        return tile.clientWidth > 0 && opaque > 1000;
+      }));
+    };
+    check(await checkThumbnails('#itemRows .item-icon canvas'), '表格中 48 件藏品均有可见图像像素');
+    await page.click('#itemRows button[data-action="pick-icon"][data-index="0"]');
+    check(await checkThumbnails('#iconPickerGrid canvas'), '换图面板的 48 幅游戏图标均有可见图像像素');
+    await page.click('#iconPickerGrid .icon-option[data-glyph="cat"]');
+    check((await page.evaluate(() => window.__editor.getItems()[0].glyph)) === 'cat', '点击图标后同步更新当前物品 Glyph');
+    const pngFile = await clickAndWaitDownload(page, DOWNLOADS, 'i301-cat.png', '#itemRows button[data-action="export-icon"][data-index="0"]');
+    const png = fs.readFileSync(pngFile);
+    check(png.toString('hex',0,8)==='89504e470d0a1a0a' && png.readUInt32BE(16)===384 && png.readUInt32BE(20)===384, '已下载 384×384 的图标 PNG');
+    await page.click('#itemRows button[data-action="pick-icon"][data-index="0"]');
+    await page.click('#iconPickerGrid .icon-option[data-glyph="cassette"]');
     check((await page.$$eval('#bandBody tr', (rows) => rows.length)) === 4, '固定价值区间表 4 行');
     check((await page.$$eval('#upgradeBody tr', (rows) => rows.length)) === 6, '升级成本表 6 行');
     const bandText = await text('#bandBody');
@@ -313,6 +332,11 @@ async function main() {
 
     const savedName = '复古游戏卡带·网页保存验证';
     await setInput('#itemRows input[data-index="0"][data-field="name"]', savedName);
+    await setInput('#itemRows textarea[data-index="0"][data-field="desc"]', '晴空游园会换图验证');
+    await page.click('#itemRows button[data-action="pick-icon"][data-index="0"]');
+    check(await checkThumbnails('#iconPickerGrid canvas'), '服务器模式下 48 个选项均已绘制');
+    await page.screenshot({ path: path.join(SHOTS, '07-picker.png') });
+    await page.click('#iconPickerGrid .icon-option[data-glyph="cat"]');
     check(await page.$eval('#dirtyFlag', (el) => !el.hidden), '修改后出现未保存标记');
     await page.click('#btnSave');
     await waitFor(async () => {
@@ -324,6 +348,9 @@ async function main() {
     const savedText = fs.readFileSync(tempCatalog, 'utf8');
     const expectedSaved = JSON.parse(realCatalogText).items;
     expectedSaved[0].name = savedName;
+    expectedSaved[0].desc = '晴空游园会换图验证';
+    expectedSaved[0].glyph = 'cat';
+    fs.writeFileSync(path.join(EVIDENCE, 'saved-test.json'), savedText);
     const expectedSavedText = Core.serializeCatalog(expectedSaved.map(Core.normalizeItem));
     check(savedText === expectedSavedText, '写回的工程 catalog.json（临时副本）内容与格式正确（逐字）', '写入 ' + Buffer.byteLength(savedText) + ' 字节');
     check(fs.readFileSync(path.join(tempDir, 'catalog.json'), 'utf8') === expectedSavedText, '写回同时同步 tools/catalog-editor/catalog.json 镜像');

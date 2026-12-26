@@ -206,7 +206,7 @@ namespace CatchDoll.Data
                 id = "fever_charm",
                 name = "狂热幸运券 (下15抽)",
                 tag = "FEVER",
-                desc = "下15个拆开的娃娃幸运加成（只影响藏品）", 
+                desc = "接下来15抽幸运提升\n仅影响藏品",
                 baseCost = 8000
             },
             new ConsumableDef
@@ -214,7 +214,7 @@ namespace CatchDoll.Data
                 id = "gold_bless",
                 name = "神娃点金脉冲",
                 tag = "GOLD",
-                desc = "表层最多24只普通娃升为优质/稀有", 
+                desc = "从上往下升级普通娃\n1-24只，不足24只全升",
                 baseCost = 28000
             }
         };

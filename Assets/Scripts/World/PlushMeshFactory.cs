@@ -6,7 +6,7 @@ namespace CatchDoll.World
     /// <summary>
     /// 共用低面数、顶点着色的毛绒模型，每只娃娃一个渲染器，避免数万个独立部件。
     /// 八个主题靠几何轮廓区分（0/4 熊圆耳、1/6 兔长耳、2/7 猫尖耳、3 猪垂耳+圆鼻、5 企鹅无耳+橙喙），
-    /// 色板为可爱简约·奶油草莓：低饱和奶油/草莓/薄荷/天蓝/奶黄/蜜桃/淡紫/可可；高形态 tier1/2 换柔和奶金/草莓粉主色并在同一网格内加奶油金黄小皇冠；
+    /// 晴空绒绒游园会：原创程序化裁片、刺绣与饰物；高形态保留鎏金、绯红配色和皇冠。
     /// 优质/稀有的粉金/星星光环由独立叠加网格（GetAuraMesh）提供，不改变娃娃本体网格与物理。
     /// 顶点色按 sRGB 十六进制写入，PlushFabric 着色器内用 SRGBToLinear 转线性，避免线性管线下发灰。
     /// </summary>
@@ -16,11 +16,35 @@ namespace CatchDoll.World
         private static readonly Dictionary<int, Mesh> AuraCache = new Dictionary<int, Mesh>();
 
         // 索引含义与 GiantDollRoom.Names 一致：0莓果小熊 1晴空长耳兔 2抹茶猫 3芋泥小猪 4蜂蜜小熊 5薄荷企鹅 6蜜桃长耳兔 7星夜猫。
-        // 奶油草莓色板：草莓粉/天蓝/薄荷/淡紫/奶黄/奶油/蜜桃/可可，低饱和柔和。
-        private static readonly string[] ThemeColors = { "#F59BA9", "#A6D3F0", "#9EDCC2", "#CBB5EA", "#FFDE9F", "#F6E8D2", "#FFC3A3", "#B99274" };
-        private const string CreamHex = "#FFF7EC", EyeHex = "#4B3630", BlushHex = "#FF9FB2", GoldHex = "#FFD98F", CrimsonHex = "#F59DB0";
-        private const string InnerEarHex = "#FFC9D2", OrangeHex = "#FFB25C", OrangeDarkHex = "#F29B45", LeafHex = "#8FD6A8", HoneyHex = "#FFD36E";
-        private const string SnoutHex = "#FFC0CB", LightGoldHex = "#FFF1C6", SkyHex = "#9AD8F5";
+        private static readonly string[] ThemeColors = { "#FF8299", "#69C5FC", "#7EE0AF", "#C2A1F9", "#FFCA58", "#4ECDC9", "#FFAD82", "#777FC8" };
+        private const string CreamHex = "#FFF8E8", EyeHex = "#382239", BlushHex = "#FF8497", GoldHex = "#FFC44E", CrimsonHex = "#FF5776";
+        private const string InnerEarHex = "#FFAB9D", OrangeHex = "#FFAB36", OrangeDarkHex = "#EB7136", LeafHex = "#28BB87", HoneyHex = "#FFAD24";
+        private const string SnoutHex = "#FFA4BA", LightGoldHex = "#FFF1C6", SkyHex = "#4BB4ED";
+
+        // 陈列柜存的是构建场景时的网格快照。开场与娃娃堆共用新网格，保留原台面高度和玻璃间隙。
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void RefreshDisplays()
+        {
+            RefreshDisplay("展示珍品_L", 4, 1);
+            RefreshDisplay("展示珍品_R", 7, 2);
+        }
+
+        private static void RefreshDisplay(string name, int theme, int tier)
+        {
+            var display = GameObject.Find(name);
+            if (display == null || !display.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh == null) return;
+            var mesh = Get(theme, tier);
+            var oldBounds = filter.sharedMesh.bounds;
+            var bounds = mesh.bounds;
+            var t = display.transform;
+            var oldBase = new Vector3(oldBounds.center.x, oldBounds.min.y, oldBounds.center.z);
+            var newBase = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+            var scale = t.localScale;
+            var fit = scale * Mathf.Min(1f, oldBounds.size.z / bounds.size.z);
+            t.localPosition += t.localRotation * (Vector3.Scale(scale, oldBase) - Vector3.Scale(fit, newBase));
+            t.localScale = fit;
+            filter.sharedMesh = mesh;
+        }
 
         public static Mesh Get(int theme, int tier)
         {
@@ -148,9 +172,11 @@ namespace CatchDoll.World
             {
                 bool penguin = _theme == 5;
                 // 胖乎乎比例：头大、身短、手脚短，仍落在既有胶囊 + 头部球碰撞体的范围内（碰撞体本身不在这里改）。
-                Blob(new Vector3(0f, -0.12f, 0f), new Vector3(0.98f, 1.08f, 0.84f), _body, 7, 12);
-                Blob(new Vector3(0f, -0.15f, 0.315f), new Vector3(0.66f, 0.74f, 0.28f), _cream, 6, 10);
-                Blob(new Vector3(0f, 0.58f, 0.02f), new Vector3(0.88f, 0.82f, 0.80f), _body, 7, 12);
+                Blob(new Vector3(0f, -0.12f, 0f), new Vector3(0.96f, 1.08f, 0.84f), _body, 8, 16);
+                Blob(new Vector3(0f, -0.15f, 0.315f), new Vector3(0.70f, 0.77f, 0.28f), _cream, 6, 12);
+                Blob(new Vector3(0f, 0.58f, 0.02f), new Vector3(_theme == 3 ? 1.01f : 0.965f, 0.84f, 0.8f), _body, 10, 20);
+                bool mask = _theme == 1 || _theme == 6 || penguin;
+                if (mask) FacePatch(penguin);
 
                 for (int sign = -1; sign <= 1; sign += 2)
                 {
@@ -158,7 +184,7 @@ namespace CatchDoll.World
                     {
                         // 企鹅：扁一些的鳍状短手向外张开，橙色扁脚。
                         Blob(new Vector3(sign * 0.47f, -0.02f, 0.02f), new Vector3(0.20f, 0.52f, 0.40f), _body, 5, 8, Quaternion.Euler(0f, 0f, sign * 22f));
-                        Blob(new Vector3(sign * 0.24f, -0.665f, 0.20f), new Vector3(0.36f, 0.17f, 0.48f), _orange, 4, 8, Quaternion.Euler(0f, sign * 10f, 0f));
+                        Blob(new Vector3(sign * 0.21f, -0.623f, 0.19f), new Vector3(0.37f, 0.25f, 0.45f), _orange, 4, 8, Quaternion.Euler(0f, sign * 10f, 0f));
                     }
                     else
                     {
@@ -167,10 +193,21 @@ namespace CatchDoll.World
                         Blob(new Vector3(sign * 0.27f, -0.60f, 0.31f), new Vector3(0.21f, 0.15f, 0.10f), _cream, 4, 7);
                     }
                     // 大眼 + 双点高光 + 糖果粉腮红（所有主题/品质一致，保证娃娃在堆里一眼可读）。
-                    Blob(new Vector3(sign * 0.175f, 0.655f, 0.378f), new Vector3(0.118f, 0.158f, 0.075f), _eye, 5, 9);
-                    Blob(new Vector3(sign * 0.175f - 0.030f, 0.698f, 0.416f), new Vector3(0.048f, 0.050f, 0.022f), _white, 3, 6);
-                    Blob(new Vector3(sign * 0.175f + 0.032f, 0.617f, 0.411f), new Vector3(0.024f, 0.026f, 0.016f), _white, 2, 5);
-                    Blob(new Vector3(sign * 0.295f, 0.512f, 0.324f), new Vector3(0.18f, 0.10f, 0.045f), _blush, 3, 7, Quaternion.Euler(0f, sign * 28f, 0f));
+                    float z = mask ? 0.411f : 0.383f;
+                    float x = sign * (_theme == 3 ? 0.218f : 0.187f);
+                    var turn = Quaternion.Euler(-12, sign * 18, 0);
+                    if (sign == -1 && (_theme == 6 || _theme == 2))
+                    {
+                        for (int side = -1; side <= 1; side += 2)
+                            Blob(new Vector3(x + side * .031f, .626f, z + .012f), new Vector3(.101f, .043f, .043f), _eye, 3, 6, turn * Quaternion.Euler(0, 0, -side * 31));
+                    }
+                    else
+                    {
+                        Blob(new Vector3(x, .627f, z), new Vector3(.143f, _theme == 4 ? .148f : .174f, .089f), _eye, 5, 10, turn);
+                        Blob(new Vector3(x, .627f, z) + turn * new Vector3(-.021f, .031f, .041f), new Vector3(.047f, .049f, .016f), _white, 3, 6, turn);
+                        Blob(new Vector3(x, .627f, z) + turn * new Vector3(.025f, -.032f, .039f), new Vector3(.023f, .023f, .017f), _white, 2, 5, turn);
+                    }
+                    Blob(new Vector3(sign * .288f, .501f, mask ? .361f : .33f), new Vector3(.175f, .088f, .053f), _blush, 4, 8, Quaternion.Euler(5, sign * 35, 0));
                 }
 
                 switch (_theme)
@@ -185,6 +222,70 @@ namespace CatchDoll.World
 
                 // 高罕度：金色小皇冠放在头顶中央，耳朵/呆毛在外侧，不靠换色单独表达稀有度。
                 if (_tier > 0) Crown(1.015f, _tier == 2);
+                if (_theme == 1 || _theme == 4 || _theme == 7)
+                    Bow(new Vector3(0, .166f, .378f), _theme == 4 ? _sky : Hex("#F54155"));
+                if (_theme == 0 || _theme == 2 || _theme == 3 || penguin)
+                {
+                    Color scarf = _theme == 3 ? _sky : _theme == 2 ? _gold : Hex("#E83E58");
+                    Blob(new Vector3(0, .214f, .015f), new Vector3(.87f, .242f, .783f), scarf, 6, 14);
+                    Blob(new Vector3(-.229f, .08f, .334f), new Vector3(.145f, .373f, .11f), scarf, 4, 8, Quaternion.Euler(-23, 0, -25));
+                    Star(new Vector3(-.155f, .205f, .406f), .086f);
+                }
+            }
+
+            // 沿脸部弧面从中心向外铺裁片，边缘压暗，企鹅在额心留出一撮羽毛。
+            private void FacePatch(bool penguin)
+            {
+                int start = Vertices.Count;
+                const int sides = 24;
+                for (int ring = 0; ring <= 4; ++ring)
+                {
+                    float r = ring * .25f;
+                    for (int i = 0; i < (ring == 0 ? 1 : sides); ++i)
+                    {
+                        float a = i * (2 * Mathf.PI / sides);
+                        float x = Mathf.Cos(a) * r;
+                        float y = Mathf.Sin(a) * r;
+                        float notch = penguin ? Mathf.Clamp01(1 - Mathf.Abs(x) * 3) * Mathf.Clamp01(y) * .11f : 0;
+                        var n = new Vector3(.82f * x, .70f * y - .115f - notch / .42f, 0);
+                        n.z = Mathf.Sqrt(1 - n.x * n.x - n.y * n.y);
+                        Vertices.Add(new Vector3(n.x * .4825f, .58f + n.y * .42f, .02f + n.z * .4f + .041f - .022f * r * r));
+                        Normals.Add(n);
+                        var c = _cream;
+                        c.a = ring == 4 ? .77f : 1;
+                        Colors.Add(c);
+                        if (ring == 0) continue;
+                        int first = start + 1 + (ring - 1) * sides;
+                        int v = first + i, next = first + (i + 1) % sides;
+                        Triangles.Add(ring == 1 ? start : v - sides); Triangles.Add(v); Triangles.Add(next);
+                        if (ring > 1) { Triangles.Add(v - sides); Triangles.Add(next); Triangles.Add(next - sides); }
+                    }
+                }
+            }
+
+            private void Bow(Vector3 center, Color color)
+            {
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    Blob(center + new Vector3(s * .123f, .01f, 0), new Vector3(.258f, .196f, .154f), color, 5, 9, Quaternion.Euler(0, s * 13, s * 19));
+                    Blob(center + new Vector3(s * .086f, -.083f, .012f), new Vector3(.105f, .191f, .072f), color * .9f, 3, 7, Quaternion.Euler(0, 0, s * 36));
+                }
+                Star(center + new Vector3(0, 0, .09f), .116f);
+            }
+
+            // 软鼓鼓的金星贴布，边缘向内收，五个角都与底布相接。
+            private void Star(Vector3 center, float size)
+            {
+                int first = Vertices.Count;
+                Vertices.Add(center + Vector3.forward * (size * .33f)); Normals.Add(Vector3.forward); Colors.Add(_lightGold);
+                for (int i = 0; i < 10; ++i)
+                {
+                    float a = Mathf.PI * (.5f + .2f * i);
+                    Vector3 dir = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0);
+                    Vertices.Add(center + dir * (size * (i % 2 == 0 ? 1 : .57f)) - Vector3.forward * (size * .18f));
+                    Normals.Add((Vector3.forward + dir).normalized); Colors.Add(_honey);
+                    Triangles.Add(first); Triangles.Add(first + 1 + i); Triangles.Add(first + 1 + (i + 1) % 10);
+                }
             }
 
             private void BuildBear(bool honeyBear)
@@ -200,9 +301,7 @@ namespace CatchDoll.World
                 // 圆吻部 + 深色鼻头 + 微笑嘴
                 Blob(new Vector3(0f, 0.455f, 0.39f), new Vector3(honeyBear ? 0.36f : 0.34f, 0.235f, 0.20f), _cream, 5, 9);
                 Blob(new Vector3(0f, 0.505f, 0.482f), new Vector3(0.105f, 0.068f, 0.06f), _eye, 4, 7);
-                Blob(new Vector3(0f, 0.435f, 0.487f), new Vector3(0.03f, 0.04f, 0.022f), _eye, 2, 5);
-                Blob(new Vector3(-0.05f, 0.418f, 0.482f), new Vector3(0.034f, 0.03f, 0.02f), _eye, 2, 5);
-                Blob(new Vector3(0.05f, 0.418f, 0.482f), new Vector3(0.034f, 0.03f, 0.02f), _eye, 2, 5);
+                Smile(.491f);
                 Blob(new Vector3(0f, -0.24f, -0.43f), new Vector3(0.28f, 0.28f, 0.23f), _cream, 5, 9); // 奶油圆尾巴
                 if (honeyBear)
                 {
@@ -213,9 +312,22 @@ namespace CatchDoll.World
                 else
                 {
                     // 莓果熊：左耳上停着一颗草莓和两片薄荷叶。
-                    Blob(new Vector3(-0.34f, 1.105f, 0.03f), new Vector3(0.16f, 0.17f, 0.15f), _crimson, 4, 7);
-                    Blob(new Vector3(-0.385f, 1.20f, 0.03f), new Vector3(0.11f, 0.05f, 0.07f), _leaf, 2, 5, Quaternion.Euler(0f, 0f, 28f));
-                    Blob(new Vector3(-0.295f, 1.205f, 0.03f), new Vector3(0.11f, 0.05f, 0.07f), _leaf, 2, 5, Quaternion.Euler(0f, 0f, -28f));
+                    Blob(new Vector3(-.324f, 1.051f, .12f), new Vector3(.216f, .231f, .186f), Hex("#F33156"), 5, 8);
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Blob(new Vector3(-.324f + side * .055f, 1.145f, .135f), new Vector3(.155f, .073f, .105f), _leaf, 3, 6, Quaternion.Euler(0, 0, side * 25));
+                        Blob(new Vector3(-.324f + side * .041f, 1.07f, .203f), new Vector3(.021f, .032f, .019f), _lightGold, 2, 4);
+                    }
+                }
+            }
+
+            private void Smile(float z)
+            {
+                Blob(new Vector3(0, .457f, z), new Vector3(.023f, .062f, .021f), _eye, 3, 5);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    Blob(new Vector3(s * .024f, .427f, z - .003f), new Vector3(.062f, .022f, .02f), _eye, 3, 5, Quaternion.Euler(0, s * 7, -s * 27));
+                    Blob(new Vector3(s * .064f, .426f, z - .014f), new Vector3(.057f, .022f, .02f), _eye, 3, 5, Quaternion.Euler(0, s * 16, s * 31));
                 }
             }
 
@@ -236,15 +348,13 @@ namespace CatchDoll.World
                     {
                         var rot = Quaternion.Euler(0f, 0f, -sign * 8f);
                         var center = new Vector3(sign * 0.26f, 1.21f, 0f);
-                        Blob(center, new Vector3(0.22f, 0.68f, 0.20f), _body, 6, 10, rot);
-                        Blob(center + rot * new Vector3(0f, -0.03f, 0.075f), new Vector3(0.11f, 0.46f, 0.10f), _innerEar, 5, 8, rot);
+                        Blob(center, new Vector3(.269f, .68f, .222f), _body, 8, 10, rot);
+                        Blob(center + rot * new Vector3(0f, -.015f, .078f), new Vector3(.152f, .474f, .106f), _innerEar, 5, 8, rot);
                     }
                 }
                 Blob(new Vector3(0f, 0.452f, 0.39f), new Vector3(0.28f, 0.20f, 0.18f), _cream, 5, 9);
                 Blob(new Vector3(0f, 0.50f, 0.47f), new Vector3(0.09f, 0.06f, 0.055f), _eye, 4, 7);
-                Blob(new Vector3(0f, 0.43f, 0.475f), new Vector3(0.026f, 0.034f, 0.02f), _eye, 2, 5);
-                Blob(new Vector3(-0.042f, 0.416f, 0.47f), new Vector3(0.03f, 0.028f, 0.02f), _eye, 2, 5);
-                Blob(new Vector3(0.042f, 0.416f, 0.47f), new Vector3(0.03f, 0.028f, 0.02f), _eye, 2, 5);
+                Smile(.48f);
                 Blob(new Vector3(-0.036f, 0.396f, 0.462f), new Vector3(0.058f, 0.075f, 0.035f), _white, 2, 5); // 兔牙
                 Blob(new Vector3(0.036f, 0.396f, 0.462f), new Vector3(0.058f, 0.075f, 0.035f), _white, 2, 5);
                 Blob(new Vector3(0f, -0.24f, -0.43f), new Vector3(0.30f, 0.30f, 0.24f), _cream, 5, 9); // 大绒球尾巴
@@ -262,14 +372,15 @@ namespace CatchDoll.World
                 float tipY = starry ? 1.42f : 1.36f;
                 for (int sign = -1; sign <= 1; sign += 2)
                 {
-                    // 尖耳：低面数圆锥，耳尖明显外倾；内耳是嵌在前侧的粉色小锥。
-                    Cone(new Vector3(sign * 0.26f, 0.88f, 0.02f), new Vector3(sign * 0.40f, tipY, 0.02f), 0.17f, _body, 8, 3);
-                    Cone(new Vector3(sign * 0.275f, 0.925f, 0.085f), new Vector3(sign * 0.375f, tipY - 0.10f, 0.075f), 0.095f, _innerEar, 6, 2);
+                    // 内外层裁片都向耳尖收拢，保留耳根厚度。
+                    var turn = Quaternion.Euler(0, 0, -sign * 21);
+                    var center = new Vector3(sign * .307f, tipY * .5f + .307f, .028f);
+                    Blob(center, new Vector3(.328f, .60f, .261f), _body, 6, 10, turn, .48f);
+                    Blob(center + new Vector3(0, -.01f, .097f), new Vector3(.192f, .388f, .115f), _innerEar, 4, 8, turn, .5f);
                 }
                 Blob(new Vector3(0f, 0.45f, 0.385f), new Vector3(0.30f, 0.20f, 0.19f), _cream, 5, 9);
                 Blob(new Vector3(0f, 0.495f, 0.468f), new Vector3(0.085f, 0.058f, 0.05f), _blush, 4, 7); // 粉色小鼻
-                Blob(new Vector3(-0.045f, 0.405f, 0.462f), new Vector3(0.034f, 0.03f, 0.02f), _eye, 2, 5);
-                Blob(new Vector3(0.045f, 0.405f, 0.462f), new Vector3(0.034f, 0.03f, 0.02f), _eye, 2, 5);
+                Smile(.48f);
                 // 胡须每侧两根，细长伸出脸侧，是猫的第二个识别点。
                 for (int sign = -1; sign <= 1; sign += 2)
                 {
@@ -282,15 +393,14 @@ namespace CatchDoll.World
                     new Vector3(0.32f, -0.34f, -0.34f), new Vector3(0.46f, -0.24f, -0.42f), new Vector3(0.57f, -0.10f, -0.44f),
                     new Vector3(0.64f, 0.04f, -0.42f), new Vector3(0.67f, 0.18f, -0.38f), new Vector3(0.68f, 0.31f, -0.32f)
                 };
-                float[] sizes = { 0.20f, 0.21f, 0.20f, 0.19f, 0.18f, 0.17f };
-                for (int i = 0; i < tail.Length; i++)
-                    Blob(tail[i], Vector3.one * sizes[i], i == tail.Length - 1 ? _cream : _body, 4, 7);
+                for (int i = 1; i < tail.Length; i++)
+                {
+                    Vector3 axis = tail[i] - tail[i - 1];
+                    Blob(tail[i - 1] + axis * .5f, new Vector3(.193f, .354f, .192f), i == tail.Length - 1 ? _cream : _body, 4, 7, Quaternion.FromToRotation(Vector3.up, axis));
+                }
                 if (starry)
                 {
-                    // 星夜猫：额头一枚金色四角星（两片薄椭球交叉）。
-                    var star = new Vector3(0f, 0.86f, 0.322f);
-                    Blob(star, new Vector3(0.16f, 0.045f, 0.05f), _gold, 2, 5, Quaternion.Euler(0f, 0f, 45f));
-                    Blob(star, new Vector3(0.16f, 0.045f, 0.05f), _gold, 2, 5, Quaternion.Euler(0f, 0f, -45f));
+                    Star(new Vector3(0, .822f, .371f), .109f);
                 }
             }
 
@@ -300,10 +410,10 @@ namespace CatchDoll.World
                 {
                     // 垂耳：从头顶两侧向外下方耷拉，耳朵旋转约 42°。
                     var rot = Quaternion.Euler(0f, 0f, sign * 42f);
-                    var basePoint = new Vector3(sign * 0.31f, 0.84f, 0.03f);
+                    var basePoint = new Vector3(sign * .329f, .928f, .156f);
                     var center = basePoint + rot * new Vector3(0f, -0.10f, 0f);
-                    Blob(center, new Vector3(0.21f, 0.38f, 0.14f), _body, 5, 8, rot);
-                    Blob(center + new Vector3(0f, -0.02f, 0.062f), new Vector3(0.12f, 0.23f, 0.07f), _innerEar, 4, 6, rot);
+                    Blob(center, new Vector3(.293f, .421f, .21f), _body, 5, 9, rot);
+                    Blob(center + new Vector3(0, -.006f, .093f), new Vector3(.166f, .251f, .08f), _innerEar, 4, 7, rot);
                 }
                 // 圆圆的粉色猪鼻 + 两个深色鼻孔，是最醒目的正面识别点。
                 Blob(new Vector3(0f, 0.475f, 0.44f), new Vector3(0.34f, 0.25f, 0.19f), _snout, 6, 10);
@@ -350,27 +460,43 @@ namespace CatchDoll.World
             }
 
             /// <summary>椭球绒球：position 为球心，rotation 默认无；size 为直径。</summary>
-            private void Blob(Vector3 position, Vector3 size, Color color, int rings, int segments, Quaternion rotation)
+            private void Blob(Vector3 position, Vector3 size, Color color, int rings, int segments, Quaternion rotation, float taper = 0)
             {
                 int start = Vertices.Count;
                 for (int y = 0; y <= rings; y++)
                 {
                     float phi = Mathf.PI * y / rings;
                     float sinPhi = Mathf.Sin(phi), cosPhi = Mathf.Cos(phi);
-                    for (int x = 0; x <= segments; x++)
+                    // 不需要纹理坐标，共享经线首尾和南北极点。
+                    bool pole = y == 0 || y == rings;
+                    for (int x = 0; x < (pole ? 1 : segments); x++)
                     {
                         float theta = Mathf.PI * 2f * x / segments;
                         var direction = new Vector3(sinPhi * Mathf.Cos(theta), cosPhi, sinPhi * Mathf.Sin(theta));
-                        Vertices.Add(position + rotation * (Vector3.Scale(direction, size) * 0.5f));
+                        var shape = direction;
+                        shape.x *= 1 - taper * cosPhi;
+                        shape.z *= 1 - taper * cosPhi;
+                        var point = position + rotation * (Vector3.Scale(shape, size) * .5f);
+                        Vertices.Add(point);
+                        direction.y += taper * sinPhi * sinPhi / (1 - taper * cosPhi);
                         Normals.Add(rotation * new Vector3(direction.x / size.x, direction.y / size.y, direction.z / size.z).normalized);
-                        Colors.Add(color);
-                        if (y < rings && x < segments)
+                        // 顶点透明度只传递缝口遮蔽。脖颈、腋下、耳根的绒布颜色略深。
+                        var tint = color;
+                        if (size.z > .18f)
                         {
-                            int a = start + y * (segments + 1) + x, b = a + segments + 1;
-                            // 极点处省掉面积为 0 的三角形（顶点仍保留，绕序不变）。
-                            if (y > 0) { Triangles.Add(a); Triangles.Add(a + 1); Triangles.Add(b); }
-                            if (y < rings - 1) { Triangles.Add(a + 1); Triangles.Add(b + 1); Triangles.Add(b); }
+                            float neck = Mathf.Clamp01(1 - Mathf.Abs(point.y - .24f) * 5.8f);
+                            float limb = Mathf.Clamp01(1 - Mathf.Abs(Mathf.Abs(point.x) - .384f) * 9) * Mathf.Clamp01((.21f - point.y) * 4);
+                            float ear = Mathf.Clamp01(1 - Mathf.Abs(point.y - .902f) * 8) * Mathf.Clamp01(1 - Mathf.Abs(point.z) * 4);
+                            tint.a *= 1 - .31f * neck - .23f * limb - .19f * ear;
                         }
+                        Colors.Add(tint);
+                        if (pole) continue;
+                        int a = start + 1 + (y - 1) * segments + x;
+                        int next = x + 1 == segments ? a - x : a + 1;
+                        int above = y == 1 ? start : next - segments;
+                        int below = y == rings - 1 ? start + 1 + (rings - 1) * segments : a + segments;
+                        Triangles.Add(above); Triangles.Add(next); Triangles.Add(a);
+                        Triangles.Add(a); Triangles.Add(next); Triangles.Add(below);
                     }
                 }
             }
@@ -380,7 +506,7 @@ namespace CatchDoll.World
                 Blob(position, size, color, rings, segments, Quaternion.identity);
             }
 
-            /// <summary>尖锥（猫耳/喙/皇冠尖）：从 baseCenter 到 tip，底面嵌进主体，不封底。绕序与椭球一致，朝外可见。</summary>
+            /// <summary>尖锥（喙/皇冠尖）：从 baseCenter 到 tip，底面嵌进主体，不封底。绕序与椭球一致，朝外可见。</summary>
             private void Cone(Vector3 baseCenter, Vector3 tip, float baseRadius, Color color, int segments, int rings)
             {
                 Vector3 axis = tip - baseCenter;

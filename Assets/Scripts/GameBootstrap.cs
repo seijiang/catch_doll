@@ -67,6 +67,7 @@ namespace CatchDoll
             Store.Save();
             if (dollRoom != null)
             {
+                FairgroundRoom.Dress(dollRoom);
                 dollRoom.PrepareWorld(Store.State.totalCaught, Store.State.settledDollIds, Store.State.worldBlessings);
                 dollRoom.RestoreVaultState(Store.State.escaped);
             }
@@ -98,19 +99,16 @@ namespace CatchDoll
             var background = new GameObject("背景",typeof(RectTransform),typeof(UnityEngine.UI.Image)); background.transform.SetParent(loading.transform,false);
             var rect = background.GetComponent<RectTransform>(); rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
             background.GetComponent<UnityEngine.UI.Image>().color = CollectibleDatabase.Hex("#FFF7EE");
-            var warm = new GameObject("暖色舞台光", typeof(RectTransform), typeof(UnityEngine.UI.Image)); warm.transform.SetParent(loading.transform, false);
-            var warmRect = warm.GetComponent<RectTransform>(); warmRect.anchorMin = warmRect.anchorMax = new Vector2(0.5f, 0.5f); warmRect.anchoredPosition = new Vector2(-280, 40); warmRect.sizeDelta = new Vector2(1200, 1000);
-            var warmImage = warm.GetComponent<UnityEngine.UI.Image>(); warmImage.sprite = GachaVisualStyle.Disc; warmImage.color = new Color(1f, 0.71f, 0.56f, 0.26f); warmImage.raycastTarget = false;
-            var cool = new GameObject("冷色舞台光", typeof(RectTransform), typeof(UnityEngine.UI.Image)); cool.transform.SetParent(loading.transform, false);
-            var coolRect = cool.GetComponent<RectTransform>(); coolRect.anchorMin = coolRect.anchorMax = new Vector2(0.5f, 0.5f); coolRect.anchoredPosition = new Vector2(300, -30); coolRect.sizeDelta = new Vector2(1200, 1000);
-            var coolImage = cool.GetComponent<UnityEngine.UI.Image>(); coolImage.sprite = GachaVisualStyle.Disc; coolImage.color = new Color(0.53f, 0.86f, 0.78f, 0.30f); coolImage.raycastTarget = false;
-            var title = new GameObject("标题",typeof(RectTransform),typeof(TMPro.TextMeshProUGUI));title.transform.SetParent(loading.transform,false);
-            var titleRect=title.GetComponent<RectTransform>();titleRect.anchorMin=titleRect.anchorMax=new Vector2(0.5f,0.5f);titleRect.anchoredPosition=new Vector2(0,45);titleRect.sizeDelta=new Vector2(1000,110);
-            var titleText=title.GetComponent<TMPro.TextMeshProUGUI>();titleText.text="亿万娃娃屋";titleText.fontSize=68;titleText.fontStyle=TMPro.FontStyles.Normal;titleText.alignment=TMPro.TextAlignmentOptions.Center;titleText.color=CollectibleDatabase.Hex("#4B3630");
-            ArcadeFonts.Apply(titleText);
+            FairgroundArt.Sky(loading.transform, .60f);
+            var mascot = GalleryUI.ArtLayer(loading.transform,"迎宾兔",GachaVisualStyle.PlushDollIcon,Color.white,.38f,.47f,.62f,.79f);
+            mascot.preserveAspect=true;
+            var track=GalleryUI.Panel(loading.transform,"进度槽",GalleryUI.CreamWhite,false,true);
+            GalleryUI.Place(track.rectTransform,.37f,.359f,.63f,.386f);
+            var fill=GalleryUI.Panel(track.transform,"进度芯",GalleryUI.Strawberry,false,true);
+            GalleryUI.Place(fill.rectTransform,0,0,0,1);
             var caption=new GameObject("进度",typeof(RectTransform),typeof(TMPro.TextMeshProUGUI));caption.transform.SetParent(loading.transform,false);
             var captionRect=caption.GetComponent<RectTransform>();captionRect.anchorMin=captionRect.anchorMax=new Vector2(0.5f,0.5f);captionRect.anchoredPosition=new Vector2(0,-40);captionRect.sizeDelta=new Vector2(800,60);
-            var captionText=caption.GetComponent<TMPro.TextMeshProUGUI>();captionText.fontSize=22;captionText.alignment=TMPro.TextAlignmentOptions.Center;captionText.color=CollectibleDatabase.Hex("#8C7169");
+            var captionText=caption.GetComponent<TMPro.TextMeshProUGUI>();captionText.fontSize=26;captionText.alignment=TMPro.TextAlignmentOptions.Center;captionText.color=GalleryUI.Cocoa;
             yield return null;
             int warmed = 0;
             CollectibleIconFactory.GetCardBackSprite();
@@ -121,10 +119,13 @@ namespace CatchDoll
                 float worldProgress = dollRoom == null ? 1f : (dollRoom.IsSettling ? dollRoom.SettlingProgress : 1f);
                 float progress = worldProgress * 0.85f + warmed / (float)CollectibleDatabase.AllItems.Count * 0.15f;
                 captionText.text="正在布置娃娃屋 · "+Mathf.RoundToInt(progress*100)+"%";
+                fill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(progress),1);
+                if (!CandyMotion.Reduced) mascot.rectTransform.localRotation = Quaternion.Euler(0,0,Mathf.Sin(Time.unscaledTime*4)*6);
                 yield return null;
             }
             if (dollRoom != null) dollRoom.ApplyPendingBlessings(Store);
             captionText.text="娃娃屋已就绪";
+            fill.rectTransform.anchorMax = Vector2.one;
             yield return new WaitForSecondsRealtime(0.25f);
             Destroy(loading);
         }

@@ -4,6 +4,18 @@
 
   var Core = window.CatalogCore;
   var $ = function (id) { return document.getElementById(id); };
+  var ATLAS_GLYPHS = [
+    'cassette', 'cat', 'bottle', 'robot', 'orb', 'vinyl', 'camera', 'musicbox',
+    'vase', 'gem', 'badge', 'headset', 'watch', 'mecha', 'perfume', 'synth',
+    'cube', 'butterfly', 'ring', 'globe', 'mask', 'gem2', 'sneaker', 'scale',
+    'bear', 'tourbillon', 'scarab', 'egg', 'console', 'sunmask', 'meteor', 'pegasus',
+    'scepter', 'diamond', 'seal', 'car', 'ruby', 'dragon', 'crown', 'phoenix',
+    'key', 'orrery', 'god_doll', 'starcore', 'sword', 'blackcard', 'chalice', 'escape_key'
+  ];
+  // 离线模式也使用同源的图像数据，避免本地文件污染画布。整个选择器共用一次解码。
+  var atlas = new Image();
+  atlas.src = window.CATALOG_ATLAS_DATA;
+  var atlasReady = atlas.decode().then(function () { return true; }, function () { return false; });
 
   var state = {
     items: [],
@@ -125,6 +137,7 @@
       '<td class="col-category"><input class="cell-input" data-index="' + index + '" data-field="category" value="' + esc(it.category) + '" aria-label="第' + (index + 1) + '项 类别"></td>' +
       '<td class="col-price"><input class="cell-input number" type="number" min="1" step="1" data-index="' + index + '" data-field="basePrice" value="' + priceValue + '" aria-label="第' + (index + 1) + '项 固定价值"></td>' +
       '<td class="col-desc"><textarea class="cell-input desc" rows="2" data-index="' + index + '" data-field="desc" aria-label="第' + (index + 1) + '项 描述">' + esc(it.desc) + '</textarea></td>' +
+      '<td class="col-icon"><div class="icon-cell"><span class="item-icon" data-glyph="' + esc(it.glyph) + '" role="img" aria-label="' + esc(it.name) + ' 图标"></span><button type="button" class="icon-action" data-action="pick-icon" data-index="' + index + '">换图</button><button type="button" class="icon-action subtle" data-action="export-icon" data-index="' + index + '">PNG</button></div></td>' +
       '<td class="col-glyph"><input class="cell-input mono" data-index="' + index + '" data-field="glyph" value="' + esc(it.glyph) + '" aria-label="第' + (index + 1) + '项 Glyph" spellcheck="false"></td>' +
       '<td class="col-color"><div class="color-cell"><input type="color" data-index="' + index + '" data-field="accent" data-kind="color" value="' + accentHex.toLowerCase() + '" aria-label="第' + (index + 1) + '项 主色取色"><input class="cell-input mono hex" data-index="' + index + '" data-field="accent" data-kind="hex" value="' + esc(it.accent) + '" aria-label="第' + (index + 1) + '项 主色值" spellcheck="false"></div></td>' +
       '<td class="col-color"><div class="color-cell"><input type="color" data-index="' + index + '" data-field="sub" data-kind="color" value="' + subHex.toLowerCase() + '" aria-label="第' + (index + 1) + '项 副色取色"><input class="cell-input mono hex" data-index="' + index + '" data-field="sub" data-kind="hex" value="' + esc(it.sub) + '" aria-label="第' + (index + 1) + '项 副色值" spellcheck="false"></div></td>' +
@@ -138,8 +151,32 @@
     });
     $('itemRows').innerHTML = parts.length
       ? parts.join('')
-      : '<tr class="empty-row"><td colspan="10">没有匹配的藏品，试试清除搜索或切换星级筛选。</td></tr>';
+      : '<tr class="empty-row"><td colspan="11">没有匹配的藏品，试试清除搜索或切换星级筛选。</td></tr>';
     $('visibleCount').textContent = '显示 ' + parts.length + ' / ' + state.items.length + ' 件';
+    document.querySelectorAll('#itemRows .item-icon').forEach(function (el) {
+      paintIcon(el, el.dataset.glyph);
+    });
+  }
+
+  function drawTile(canvas, index) {
+    var size = atlas.naturalWidth / 8;
+    var ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(atlas, (index % 8) * size, Math.floor(index / 8) * size, size, size, 0, 0, canvas.width, canvas.height);
+  }
+
+  async function paintIcon(el, glyph) {
+    var index = ATLAS_GLYPHS.indexOf(glyph);
+    el.dataset.glyph = glyph;
+    el.replaceChildren();
+    var ok = index >= 0 && await atlasReady;
+    if (el.dataset.glyph !== glyph) return;
+    el.classList.toggle('missing', !ok);
+    if (!ok) return;
+    var tile = document.createElement('canvas');
+    tile.width = tile.height = 144;
+    drawTile(tile, index);
+    el.appendChild(tile);
   }
 
   // ---------- 编辑 ----------
@@ -168,9 +205,59 @@
       }
     } else {
       it[field] = el.value;
+      if (field === 'glyph') paintIcon(el.closest('tr').querySelector('.item-icon'), el.value);
+      if (field === 'name') el.closest('tr').querySelector('.item-icon').setAttribute('aria-label', el.value + ' 图标');
     }
     markDirty();
     updateValidation();
+  }
+
+  async function exportIcon(index) {
+    var it = state.items[index];
+    var atlasIndex = ATLAS_GLYPHS.indexOf(it && it.glyph);
+    if (!it || atlasIndex < 0) { showToast('当前 Glyph 不在游戏 8×6 图集中，无法导出 PNG', 'error'); return; }
+    var name = (it.id || 'icon-' + (index + 1)) + '-' + it.glyph + '.png';
+    try {
+      if (!await atlasReady) throw new Error('图集解码失败');
+      var size = Math.floor(atlas.naturalWidth / 8);
+      var canvas = document.createElement('canvas');
+      canvas.width = size; canvas.height = size;
+      drawTile(canvas, atlasIndex);
+      canvas.toBlob(function (blob) {
+        if (!blob) { showToast('PNG 生成失败', 'error'); return; }
+        downloadBlob(name, blob, 'image/png');
+        showToast('已生成 ' + name + '（' + size + '×' + size + ' PNG）', 'success');
+      }, 'image/png');
+    } catch (e) {
+      showToast('图集读取失败，请用配表工坊启动器重新同步', 'error');
+    }
+  }
+
+  function openIconPicker(index) {
+    var picker = $('iconPicker');
+    $('iconPickerTitle').textContent = '选择图标 · ' + (state.items[index] ? state.items[index].name : '藏品');
+    var html = ATLAS_GLYPHS.map(function (glyph) {
+      return '<button type="button" class="icon-option" data-glyph="' + glyph + '" aria-pressed="' + (glyph === state.items[index].glyph) + '"><span class="item-icon"></span><span>' + glyph + '</span></button>';
+    }).join('');
+    $('iconPickerGrid').innerHTML = html;
+    $('iconPickerGrid').querySelectorAll('.icon-option').forEach(function (el) { paintIcon(el.firstElementChild, el.dataset.glyph); });
+    picker.dataset.itemIndex = String(index);
+    picker.hidden = false;
+    ($('iconPickerGrid').querySelector('[aria-pressed="true"]') || $('btnCloseIconPicker')).focus();
+  }
+
+  function closeIconPicker() { $('iconPicker').hidden = true; }
+
+  function chooseIcon(glyph) {
+    var picker = $('iconPicker');
+    var index = Number(picker.dataset.itemIndex);
+    if (!state.items[index]) return;
+    state.items[index].glyph = glyph;
+    closeIconPicker();
+    renderTable();
+    updateValidation();
+    markDirty();
+    showToast('已将「' + state.items[index].name + '」图标换为 ' + glyph, 'success');
   }
 
   function markDirty() {
@@ -424,6 +511,18 @@
   function bindEvents() {
     $('itemRows').addEventListener('input', onTableInput);
     $('itemRows').addEventListener('change', onTableInput);
+    $('itemRows').addEventListener('click', function (e) {
+      var action = e.target && e.target.dataset ? e.target.dataset.action : '';
+      if (action === 'pick-icon') openIconPicker(Number(e.target.dataset.index));
+      if (action === 'export-icon') exportIcon(Number(e.target.dataset.index));
+    });
+    $('iconPickerGrid').addEventListener('click', function (e) {
+      var option = e.target.closest ? e.target.closest('.icon-option') : null;
+      if (option) chooseIcon(option.dataset.glyph);
+    });
+    $('btnCloseIconPicker').addEventListener('click', closeIconPicker);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('iconPicker').hidden) closeIconPicker(); });
+    $('iconPicker').addEventListener('click', function (e) { if (e.target === $('iconPicker')) closeIconPicker(); });
 
     $('searchInput').addEventListener('input', function (e) {
       state.search = e.target.value.trim().toLowerCase();

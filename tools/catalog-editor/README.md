@@ -1,6 +1,6 @@
-# 午夜玻璃珍品店 · 藏品配表工坊（tools/catalog-editor）
+# 亿万娃娃屋 · 藏品配表工坊（tools/catalog-editor）
 
-离线可用的本地配表网站：编辑 48 件藏品、实时校验、实时计算期望经济、导出 JSON / CSV、导入 JSON 还原，并可通过轻量本地服务器把结果直接写回工程 `Assets/Resources/Catalog/catalog.json`。
+离线可用的本地配表网站：编辑 48 件藏品的名称、描述和游戏同款图标，实时校验、实时计算期望经济、导出 JSON / CSV / 单张 PNG、导入 JSON 还原，并可通过轻量本地服务器把结果直接写回工程 `Assets/Resources/Catalog/catalog.json`。
 
 页面本身**零外部依赖、无 CDN、无外网请求**；`serve.py` 仅使用 Python 3 标准库。
 
@@ -9,11 +9,13 @@
 | 文件 | 说明 |
 |---|---|
 | `index.html` | 页面入口（离线双击即可打开） |
-| `editor.css` | 午夜玻璃珍品店配色样式（墨绿/酒红/黄铜/奶油白） |
+| `editor.css` | 亿万娃娃屋配色样式（墨绿/酒红/黄铜/奶油白） |
 | `editor.js` | 页面交互：搜索/星级筛选/编辑/实时校验/经济面板/导入导出/写回 |
 | `catalog-core.js` | 纯逻辑核心：校验、价格带、期望经济、JSON/CSV 序列化（浏览器与 Node 共用） |
 | `catalog-data.js` | 离线内嵌当前目录（`window.CATALOG_DATA`），由 `serve.py` 同步生成 |
 | `catalog.json` | 工程 `catalog.json` 的镜像，供本地服务器模式读取 |
+| `打开藏品工坊.cmd` | Windows 双击启动，自动选择可用的本机端口并打开浏览器 |
+| `catalog-atlas.js` | 游戏原图集的离线副本。启动本地服务或执行 `--sync-only` 时自动从工程同步 |
 | `serve.py` | 本地服务器：静态页面 + 启动同步 + `POST /api/save` 写回工程 + 服务端二次校验 |
 | `verify-logic.cjs` | 纯逻辑验证（Node，无第三方包；可与 .NET 纯逻辑输出交叉比对） |
 | `verify-browser.cjs` | 无头浏览器验证（本地 Chrome/Edge + 本机 puppeteer；不修改正式工程文件） |
@@ -21,6 +23,8 @@
 ## 打开方式
 
 ### 方式一：本地服务器（推荐，可一键写回工程）
+
+Windows 已安装 Python 3 时，双击本目录的 `打开藏品工坊.cmd` 即可。编辑时保留命令行窗口。保存后重新进入 Unity Play 即可看到改动，已打包的游戏需要重新构建。调整已有物品时建议保留 ID，避免影响旧存档的图鉴关联。点击「换图」可选择现有 48 幅图标，主色、副色仅对后备绘制生效。
 
 ```powershell
 # 在工程根目录执行（Windows PowerShell / PowerShell 7 均可）
@@ -52,7 +56,7 @@ python tools/catalog-editor/serve.py
 - **全部升级成本**：与 `GameStore.UpgradeDefs` 同步的 6 项升级初始成本、每级倍率、等级与总成本。
 - **搜索**：按 ID / 名称 / 类别 / 描述 / glyph / 颜色 / 星级模糊过滤。
 - **星级筛选**：全部 / 3★ / 4★ / 5★ / 6★。
-- **表格编辑**：id、rarity、name、category、basePrice（固定价值）、desc、glyph、accent、sub 全部可编辑；颜色可用取色器或 `#RRGGBB` 文本。表格未修改时 `basePrice` 即卡片面价（`valueMult=1`）。
+- **表格编辑**：id、rarity、name、category、basePrice（固定价值）、desc、glyph、accent、sub 全部可编辑；每行显示游戏图集缩略图，可点击「换图」从 48 幅图中选择并同步 Glyph，点击「PNG」导出当前 384×384 图标；颜色可用取色器或 `#RRGGBB` 文本。表格未修改时 `basePrice` 即卡片面价（`valueMult=1`）。
 - **实时校验**（与 C# 规则对齐）：
   - 目录必须恰好 48 件；
   - `id` 非空且唯一；
