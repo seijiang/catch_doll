@@ -213,14 +213,43 @@ def sky():
     save(p.im,'Sky')
 
 def marquee():
+    import json
+    # 字标文字的唯一来源：localization.json 的品牌稳定键「亿万娃娃屋」的 zh（当前=巨型娃娃屋）。
+    # 改品牌文字后重新运行 marquee 即可生成同风格新字标，并写入 brand-logo.txt 告诉运行时
+    # 这张烘焙图对应哪个品牌文字（匹配时直接显示图片，不再退回文字）。
+    loc_path = ROOT / 'Assets/Resources/Config/localization.json'
+    brand = '亿万娃娃屋'
+    try:
+        loc = json.loads(loc_path.read_text(encoding='utf-8'))
+        brand = next((str(e.get('zh', '')).strip() for e in loc.get('entries', []) if e.get('key') == '亿万娃娃屋'), brand) or brand
+    except Exception as exc:
+        print('marquee: 读取 localization.json 失败，沿用默认品牌：', exc)
+    n = len(brand)
+    if n == 5:
+        centers_x = [185, 392, 599, 806, 1013]
+        centers_y = [201, 164, 152, 164, 201]
+        rotations = [8, 4, 0, -4, -8]
+        color_ids = [0, 1, 2, 3, 4]
+    else:
+        # 居中均匀排字；当前品牌为 4 字（巨型娃娃屋），沿用同样的高-低-低-高节奏与微旋转。
+        step = 236
+        centers_x = [round(600 + (i - (n - 1) / 2.0) * step) for i in range(n)]
+        centers_y = [round(158 + 32 * abs((i - (n - 1) / 2.0) / max(1.0, (n - 1) / 2.0))) for i in range(n)]
+        rotations = [round(8 * ((n - 1) / 2.0 - i) / max(1.0, (n - 1) / 2.0)) for i in range(n)]
+        color_ids = [0, 1, 2, 4] if n == 4 else [i % 5 for i in range(n)]
+    palette = [
+        ['#ffab93', '#ff676c', '#f34670'], ['#ffeb90', '#ffca45', '#ff8e35'],
+        ['#95f3ef', '#50d7d3', '#27abbf'], ['#a0e9ff', '#58c9ff', '#4888ed'],
+        ['#ffa5b0', '#ff657e', '#e93e67']
+    ]
     p=Painting(1200,420); font=ImageFont.truetype(str(ROOT/'Assets/Fonts/Licensed/ZCOOLKuaiLe-Regular.ttf'),219*S)
     # 独立排字，交叠的奶白描边和深靛色挤出边将字标连成一张模切贴纸。
     letters=[]
-    for i,char in enumerate('亿万娃娃屋'):
+    for i,char in enumerate(brand):
         mask=Image.new('L',(320*S,320*S)); ImageDraw.Draw(mask).text((160*S,166*S),char,font=font,anchor='mm',fill=255,stroke_width=4*S,stroke_fill=255)
         mask=mask.crop(mask.getbbox());mask=mask.resize((202*S,213*S),Image.Resampling.LANCZOS)
-        mask=mask.rotate([8,4,0,-4,-8][i],Image.Resampling.BICUBIC,expand=True)
-        letters.append((mask,round((185+i*207)*S-mask.width/2),round([201,164,152,164,201][i]*S-mask.height/2)))
+        mask=mask.rotate(rotations[i],Image.Resampling.BICUBIC,expand=True)
+        letters.append((mask,round(centers_x[i]*S-mask.width/2),round(centers_y[i]*S-mask.height/2)))
     group=Image.new('L',p.im.size)
     for mask,x,y in letters:group.paste(255,(x,y,x+mask.width,y+mask.height),mask)
     def dilate(mask,amount):
@@ -229,13 +258,14 @@ def marquee():
     for w,dy,col in [(29,34,'#6db4cc'),(29,25,INK),(27,20,INK),(24,15,WHITE),(23,-2,WHITE),(13,10,INK),(13,0,INK)]:
         p.im.paste(col,(0,dy*S,p.im.width,p.im.height+dy*S),dilate(group,w))
     for i,(mask,x,y) in enumerate(letters):
-        colors=[['#ffab93','#ff676c','#f34670'],['#ffeb90','#ffca45','#ff8e35'],['#95f3ef','#50d7d3','#27abbf'],['#a0e9ff','#58c9ff','#4888ed'],['#ffa5b0','#ff657e','#e93e67']][i]
+        colors=palette[color_ids[i]]
         layer=shade(mask,colors);p.im.alpha_composite(layer,(x,y))
         lip=ImageChops.subtract(mask,ImageChops.offset(mask,1*S,6*S)).point(lambda a:round(a*.73));p.im.paste(WHITE,(x,y,x+mask.width,y+mask.height),lip)
     for x,y,r,a in [(76,125,55,10),(1099,64,48,26),(935,334,33,-10)]:
         p.star(x,y,r,['#fff9a5','#ffd454','#ffa547'],INK,7,5,a-90);p.shine(x-6,y-10,r*.25)
     p.shine(140,52,21);p.shine(1157,142,26);p.shine(837,37,17);p.shine(338,321,14)
     save(p.im,'Marquee')
+    (ROOT / 'Assets/Resources/Config/brand-logo.txt').write_text(brand + '\n', encoding='utf-8')
 
 def goods():
     sheet=Painting(1024,512)
@@ -318,4 +348,9 @@ def imports():
         img.with_suffix('.png.meta').write_text(meta,encoding='utf-8')
 
 if __name__=='__main__':
-    hero();sky();marquee();goods();buttons();gate_key();imports()
+    import sys
+    if '--marquee' in sys.argv:
+        # 只按当前 localization.json 的品牌文字重生成开始/结尾字标与 brand-logo.txt，不动其它美术。
+        marquee()
+    else:
+        hero();sky();marquee();goods();buttons();gate_key();imports()

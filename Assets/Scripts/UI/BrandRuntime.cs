@@ -9,7 +9,8 @@ namespace CatchDoll.UI
     /// <summary>
     /// 品牌名同步：配表把稳定键「亿万娃娃屋」的中文/英文改掉后，
     /// 同步场景里的世界文字招牌（后墙主标题、门头品牌字）以及独立窗口的标题栏。
-    /// 开始页烘焙 Logo 与结尾主视觉的回退文字由 HUD / EndingSequenceUI 自行按 IsBrandCustomized 处理。
+    /// 开始页烘焙 Logo 与结尾主视觉由 HUD / EndingSequenceUI 按 IsBakedLogoCurrent 处理：
+    /// brand-logo.txt 记录当前 Marquee.png 所绘品牌文字，匹配时用图片字标，配表再改成别的文字才回退为文字。
     /// </summary>
     public static class BrandRuntime
     {

@@ -84,7 +84,7 @@ namespace CatchDoll.UI
             friends.rectTransform.pivot = new Vector2(1f, 0f); friends.preserveAspect = true;
             var marquee = GalleryUI.ArtLayer(_reveal.transform, "RevealMarquee", FairgroundArt.Load("Marquee"), Color.white, .043f, .09f, .557f, .865f);
             marquee.preserveAspect = true;
-            if (GameLocalization.IsBrandCustomized)
+            if (!GameLocalization.IsBakedLogoCurrent)
             {
                 marquee.gameObject.SetActive(false);
                 var brandFallback = GalleryUI.Number(_reveal.transform, "RevealBrandFallback", GameLocalization.BrandKey, 86, GalleryUI.StrawberryDeep, TextAlignmentOptions.Center, true);

@@ -207,12 +207,12 @@ namespace CatchDoll.UI
             RefreshBrandVisuals();
             BrandRuntime.ApplyWindowTitle();
         }
-        /// <summary>品牌中文被配表修改后：隐藏烘焙的 Marquee 图，改用可本地化的文字标题。</summary>
+        /// <summary>烘焙 Marquee 字标与当前配表品牌一致时显示图片标题；若配表又改成别的文字，才回退为可本地化文字标题。</summary>
         private void RefreshBrandVisuals()
         {
-            bool custom = GameLocalization.IsBrandCustomized;
-            if (_startLogoArt != null && _startLogoArt.gameObject.activeSelf == custom) _startLogoArt.gameObject.SetActive(!custom);
-            if (_startLogoFallback != null && _startLogoFallback.gameObject.activeSelf != custom) _startLogoFallback.gameObject.SetActive(custom);
+            bool useFallback = !GameLocalization.IsBakedLogoCurrent;
+            if (_startLogoArt != null && _startLogoArt.gameObject.activeSelf == useFallback) _startLogoArt.gameObject.SetActive(!useFallback);
+            if (_startLogoFallback != null && _startLogoFallback.gameObject.activeSelf != useFallback) _startLogoFallback.gameObject.SetActive(useFallback);
         }
         private void OnDestroy() { Unsubscribe(); }
         private void OnDisable()
@@ -1509,8 +1509,9 @@ namespace CatchDoll.UI
                         foreach (var doll in _room.ActiveDolls)
                             if (doll != null && doll.tier == 0 && ++targets == 24) break;
                     }
-                    if (row.Effect != null) row.Effect.text = targets > 0
-                        ? $"从上往下升级普通娃\n1-24只，本次升{targets}只" : def.desc;
+                    // 道具效果文案一律来自配表 desc（网页「道具表」改描述保存即生效，含 gold_bless 有点金目标时）；
+                    // targets 只用于下面「使用」按钮的可用性，不再用硬编码旧文案覆盖配表。
+                    if (row.Effect != null) row.Effect.text = def.desc;
                     if (row.PriceGo != null && !row.PriceGo.activeSelf) row.PriceGo.SetActive(true);
                     if (row.Price != null) row.Price.text = CollectibleDatabase.FormatMoney(cost, true);
                     SetBuyLabel(row, "使用", false);

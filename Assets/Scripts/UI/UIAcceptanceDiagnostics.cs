@@ -72,7 +72,13 @@ namespace CatchDoll.UI
                 string audioText = CollectTexts(audioRoot);
                 string pauseText = CollectTexts(pauseRoot);
                 bool noControls = FindDeep(hud.transform, "ControlsBar") == null && FindDeep(hud.transform, "Controls") == null;
-                bool startClean = noControls && startRoot != null && FindDeep(startRoot,"亿万娃娃屋")?.GetComponent<UnityEngine.UI.Image>()?.sprite?.name == "Marquee" && startText.Contains("抓空娃娃山，凑齐一亿就逃跑")
+                var startBrandArt = FindDeep(startRoot, GameLocalization.BrandKey);
+                bool brandArtOk = GameLocalization.IsBakedLogoCurrent
+                    ? startBrandArt != null && startBrandArt.gameObject.activeInHierarchy &&
+                      startBrandArt.GetComponent<UnityEngine.UI.Image>()?.sprite?.name == "Marquee"
+                    : startBrandArt == null || !startBrandArt.gameObject.activeInHierarchy;
+                bool startClean = noControls && startRoot != null && brandArtOk && startText.Contains("抓空娃娃山，凑齐一亿就逃跑")
+                    && (GameLocalization.IsBakedLogoCurrent || startText.Contains(GameLocalization.BrandChinese))
                     && !startText.Contains("WASD") && !startText.Contains("鼠标") && !startText.Contains("接管") && !startText.Contains("保底") && !startText.Contains("环视");
                 bool startButtons = startRoot != null && FindDeep(startRoot, "StartGame") != null && FindDeep(startRoot, "StartSettings") != null && FindDeep(startRoot, "StartQuit") != null;
                 bool settingsOk = settingsRoot != null && FindDeep(settingsRoot, "SettingsHelp") != null && FindDeep(settingsRoot, "SettingsAudio") != null && FindDeep(settingsRoot, "SettingsClose") != null

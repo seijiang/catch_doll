@@ -57,6 +57,7 @@ namespace CatchDoll.UI
         /// <summary>配表热重载：重新读取 localization.json 覆盖并通知所有本地化文本刷新。</summary>
         public static void ReloadConfigOverrides()
         {
+            _bakedBrand = null;
             LoadConfigOverrides();
             LanguageChanged?.Invoke();
         }
@@ -71,6 +72,18 @@ namespace CatchDoll.UI
         public static string BrandCurrent => Translate(BrandKey);
         /// <summary>品牌中文显示是否已被配表改过（用于决定是否用文字标题替换烘焙的 Logo 图）。</summary>
         public static bool IsBrandCustomized => BrandChinese != BrandKey;
+        private static string _bakedBrand;
+        private static void EnsureBakedBrand()
+        {
+            if (_bakedBrand != null) return;
+            var asset = Resources.Load<TextAsset>("Config/brand-logo");
+            string text = asset != null ? asset.text.Trim() : "";
+            _bakedBrand = string.IsNullOrEmpty(text) ? BrandKey : text;
+        }
+        /// <summary>当前烘焙 Marquee.png 字标所写的品牌文字（来自 Resources/Config/brand-logo.txt）。</summary>
+        public static string BakedBrand { get { EnsureBakedBrand(); return _bakedBrand; } }
+        /// <summary>烘焙字标图上的文字与当前配表品牌中文一致时，直接用图片标题；否则才退回可本地化文字。</summary>
+        public static bool IsBakedLogoCurrent => string.Equals(BrandChinese, BakedBrand, StringComparison.Ordinal);
         private static GameLanguage _current = GameLanguage.Chinese;
         public static GameLanguage Current { get { Initialize(); return _current; } }
         public static bool IsEnglish { get { return Current == GameLanguage.English; } }
