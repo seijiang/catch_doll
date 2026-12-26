@@ -24,6 +24,7 @@ namespace CatchDoll.Data
         public Color frameDarkColor;
         public Color glowColor;
         public float baseWeight;
+        public float priceWeightExponent; // 同星级内物品权重 = (同星最高价 / basePrice)^该指数；0=等概率
     }
 
     [Serializable]
@@ -150,7 +151,8 @@ namespace CatchDoll.Data
                 secondaryColor = Hex("#3F6F68"),
                 frameDarkColor = Hex("#10231F"),
                 glowColor = new Color(0.435f, 0.659f, 0.627f, 0.75f),
-                baseWeight = 64f
+                baseWeight = 64f,
+                priceWeightExponent = 0.5f
             },
             [RarityTier.Epic4] = new RarityVisualConfig
             {
@@ -161,7 +163,8 @@ namespace CatchDoll.Data
                 secondaryColor = Hex("#5E4A78"),
                 frameDarkColor = Hex("#201A2B"),
                 glowColor = new Color(0.604f, 0.510f, 0.722f, 0.85f),
-                baseWeight = 25f
+                baseWeight = 25f,
+                priceWeightExponent = 0.5f
             },
             [RarityTier.Legend5] = new RarityVisualConfig
             {
@@ -172,7 +175,8 @@ namespace CatchDoll.Data
                 secondaryColor = Hex("#8A6A2E"),
                 frameDarkColor = Hex("#2A2113"),
                 glowColor = new Color(0.847f, 0.698f, 0.361f, 0.95f),
-                baseWeight = 9.0f
+                baseWeight = 9.0f,
+                priceWeightExponent = 0.5f
             },
             [RarityTier.Mythic6] = new RarityVisualConfig
             {
@@ -183,7 +187,8 @@ namespace CatchDoll.Data
                 secondaryColor = Hex("#7E2A34"),
                 frameDarkColor = Hex("#2A1216"),
                 glowColor = new Color(0.761f, 0.298f, 0.345f, 1.0f),
-                baseWeight = 2.0f
+                baseWeight = 2.0f,
+                priceWeightExponent = 0.5f
             }
         };
 
@@ -261,6 +266,12 @@ namespace CatchDoll.Data
             foreach (var it in AllItems)
             {
                 if (it == null) continue;
+                if (Rarities.TryGetValue(it.rarity, out var rarityStyle))
+                {
+                    // accent/sub 以星级表为唯一来源；catalog 中同字段仅作兼容/导出派生值。
+                    it.accent = rarityStyle.primaryColor;
+                    it.sub = rarityStyle.secondaryColor;
+                }
                 if (!string.IsNullOrEmpty(it.id)) _byId[it.id] = it;
                 int r = (int)it.rarity;
                 if (r >= (int)RarityTier.Rare3 && r <= (int)RarityTier.Mythic6)
@@ -274,6 +285,48 @@ namespace CatchDoll.Data
             {
                 if (_bandMin[r] == long.MaxValue) { _bandMin[r] = 0; _bandMax[r] = 0; }
             }
+        }
+
+        /// <summary>已应用的星级表条数；0 表示使用代码默认色板/权重。</summary>
+        public static int RarityConfigApplied { get; private set; }
+
+        /// <summary>
+        /// 应用 game-config.json 的 rarities：accent/sub → 星级主/次色（并派生到所有同星物品的备用图标色），
+        /// baseWeight → 基础星级权重，priceWeightExponent → 同星价格反比权重指数。
+        /// 非法字段保留该星级默认值，不破坏运行时。
+        /// </summary>
+        public static int ApplyRarityConfig(RarityConfigRecord[] records)
+        {
+            RarityConfigApplied = 0;
+            if (records == null) return 0;
+            foreach (var rec in records)
+            {
+                if (rec == null) continue;
+                RarityTier tier;
+                if (rec.rarity < (int)RarityTier.Rare3 || rec.rarity > (int)RarityTier.Mythic6) continue;
+                tier = (RarityTier)rec.rarity;
+                if (!Rarities.TryGetValue(tier, out var style)) continue;
+                if (ColorUtility.TryParseHtmlString(rec.accent, out var accent)) style.primaryColor = accent;
+                if (ColorUtility.TryParseHtmlString(rec.sub, out var sub)) style.secondaryColor = sub;
+                if (!double.IsNaN(rec.baseWeight) && !double.IsInfinity(rec.baseWeight) && rec.baseWeight > 0)
+                    style.baseWeight = (float)Math.Min(10000.0, Math.Max(0.01, rec.baseWeight));
+                if (!double.IsNaN(rec.priceWeightExponent) && !double.IsInfinity(rec.priceWeightExponent))
+                    style.priceWeightExponent = (float)Math.Min(2.0, Math.Max(0.0, rec.priceWeightExponent));
+                RarityConfigApplied++;
+            }
+            if (RarityConfigApplied > 0)
+            {
+                foreach (var it in AllItems)
+                {
+                    if (it == null) continue;
+                    if (Rarities.TryGetValue(it.rarity, out var style))
+                    {
+                        it.accent = style.primaryColor;
+                        it.sub = style.secondaryColor;
+                    }
+                }
+            }
+            return RarityConfigApplied;
         }
 
         public static CollectibleDef GetById(string id)
@@ -299,15 +352,30 @@ namespace CatchDoll.Data
             }
         }
 
-        /// <summary>固定价值口径：某星级单件期望面价 = 该星级物品固定价值 basePrice 的算术平均值（物品等概率）。</summary>
+        /// <summary>固定价值口径：某星级单件期望面价 = 该星级物品按「同星价格权重」加权后的 basePrice 期望。</summary>
         public static double ExpectedBasePriceForRarity(RarityTier rarity)
         {
             EnsureIndex();
             var list = _byRarity[rarity];
             if (list.Count == 0) return 0;
-            double sum = 0;
-            foreach (var it in list) sum += it.basePrice;
-            return sum / list.Count;
+            double exponent = Rarities[rarity].priceWeightExponent;
+            if (double.IsNaN(exponent) || double.IsInfinity(exponent) || exponent <= 0.0001) exponent = 0;
+            if (exponent <= 0)
+            {
+                double sum = 0;
+                foreach (var it in list) sum += it.basePrice;
+                return sum / list.Count;
+            }
+            long maxPrice = 0;
+            foreach (var it in list) if (it.basePrice > maxPrice) maxPrice = it.basePrice;
+            double weightSum = 0, weighted = 0;
+            foreach (var it in list)
+            {
+                double w = Math.Pow(maxPrice / (double)Math.Max(1L, it.basePrice), exponent);
+                weightSum += w;
+                weighted += w * it.basePrice;
+            }
+            return weightSum > 0 ? weighted / weightSum : 0;
         }
 
         /// <summary>无暴击、valueMult=1、无幸运加成时，某形态单件的期望面价（固定价值；星数池按该形态下限过滤）。</summary>
@@ -429,7 +497,27 @@ namespace CatchDoll.Data
             }
 
             var items = _byRarity[rarity];
-            var chosenItem = items[UnityEngine.Random.Range(0, items.Count)];
+            CollectibleDef chosenItem;
+            float priceExp = Rarities[rarity].priceWeightExponent;
+            if (!float.IsNaN(priceExp) && !float.IsInfinity(priceExp) && priceExp > 0.0001f && items.Count > 1)
+            {
+                // 同星级按价格反比加权：越贵权重越低（指数 0 = 等概率；1 = 严格 1/basePrice）。
+                long maxPrice = 0;
+                foreach (var it in items) if (it.basePrice > maxPrice) maxPrice = it.basePrice;
+                double total = 0;
+                foreach (var it in items) total += Math.Pow(maxPrice / (double)Math.Max(1L, it.basePrice), priceExp);
+                double roll = UnityEngine.Random.value * total;
+                chosenItem = items[items.Count - 1];
+                foreach (var it in items)
+                {
+                    roll -= Math.Pow(maxPrice / (double)Math.Max(1L, it.basePrice), priceExp);
+                    if (roll <= 0) { chosenItem = it; break; }
+                }
+            }
+            else
+            {
+                chosenItem = items[UnityEngine.Random.Range(0, items.Count)];
+            }
 
             // 固定价值：同一物品任何形态/批次/开卡下同价；成色与行情抖动的随机抽取已移除。
             long price = (long)Math.Round(ComputeFixedPrice(chosenItem, valueMult));
@@ -489,7 +577,8 @@ namespace CatchDoll.Data
         {
             var errors = new List<string>();
             if (items == null) return "目录为空";
-            if (items.Count != CatalogItemCount) errors.Add($"目录应为 {CatalogItemCount} 件藏品，当前 {items.Count} 件");
+            if (items.Count == 0) errors.Add("目录至少需要 1 件藏品");
+            if (items.Count > 200) errors.Add($"目录最多支持 200 件藏品，当前 {items.Count} 件");
 
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var bandMin = new long?[7];

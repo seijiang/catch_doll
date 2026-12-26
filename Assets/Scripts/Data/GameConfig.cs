@@ -27,8 +27,19 @@ namespace CatchDoll.Data
     }
 
     [Serializable]
+    public class RarityConfigRecord
+    {
+        public int rarity;
+        public string accent;
+        public string sub;
+        public double baseWeight;
+        public double priceWeightExponent;
+    }
+
+    [Serializable]
     public class GameConfigFile
     {
+        public RarityConfigRecord[] rarities;
         public UpgradeConfigRecord[] upgrades;
         public ConsumableConfigRecord[] consumables;
     }
@@ -84,6 +95,8 @@ namespace CatchDoll.Data
                     applied++;
                 }
             }
+            // 星级表：accent/sub 统一按星级派生到物品；baseWeight 与同星价格权重指数参与抽取与期望计算。
+            if (file.rarities != null && file.rarities.Length > 0) applied += CollectibleDatabase.ApplyRarityConfig(file.rarities);
             Loaded = applied > 0;
         }
 

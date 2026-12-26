@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""亿万娃娃屋 · 配表工坊 本地服务器（v0.2.5；仅 Python 标准库，离线可用）。
+"""亿万娃娃屋 · 配表工坊 本地服务器（v0.2.6；仅 Python 标准库，离线可用）。
 
 提供：
   * http://127.0.0.1:8766/ 的静态页面（index.html / editor.css / editor.js / config-core.js）；
@@ -13,6 +13,7 @@
 
 localization.json(v0.2.5) = {"entries":[{"key","zh","en"}]}；表行通过 nameKey/categoryKey/descKey 等绑定 key，
 绑定关系不写进 catalog.json / game-config.json；加载时按「表内中文 == localization.zh」匹配回 key。
+game-config.json(v0.2.6) = {"rarities":[4 行],"upgrades":[6 行],"consumables":[2 行]}；物品的 accent/sub 由星级表派生、不存物品表。
 测试/验证务必用 --root 指向临时工程副本，避免改动真实数据与真实 Git：
   python tools/config-editor/serve.py --root D:/tmp/project-copy --port 0
 默认只监听 127.0.0.1；绝不自动 push。
@@ -48,14 +49,24 @@ DATA_RELS = {
 }
 DEFAULT_ATLAS_REL = Path("Assets/Resources/FairgroundIcons/Treasures.png")
 DEFAULT_MANIFEST = HERE / "builtin-keys.json"
+DEFAULT_ITEM_MANIFEST = HERE / "builtin-item-ids.json"
 DEFAULT_MEMORY = HERE / "translation-memory.json"
 DEFAULT_PORT = 8766
 MAX_BODY = 4 * 1024 * 1024
 MAX_COMMIT_MESSAGE = 200
 
-ITEM_COUNT = 48
+ITEM_MIN = 1
+ITEM_MAX = 200
 RARITIES = (3, 4, 5, 6)
 ITEM_FIELDS = ["id", "rarity", "name", "category", "basePrice", "desc", "glyph", "accent", "sub"]
+RARITY_FIELDS = ["rarity", "accent", "sub", "baseWeight", "priceWeightExponent"]
+# 旧 schema（game-config.json 没有 rarities）加载时使用的默认星级表；与 config-core.js / 真实数据一致。
+DEFAULT_RARITIES = [
+    {"rarity": 3, "accent": "#6FA8A0", "sub": "#3F6F68", "baseWeight": 64.0, "priceWeightExponent": 0.5},
+    {"rarity": 4, "accent": "#9A82B8", "sub": "#5E4A78", "baseWeight": 25.0, "priceWeightExponent": 0.5},
+    {"rarity": 5, "accent": "#D8B25C", "sub": "#8A6A2E", "baseWeight": 9.0, "priceWeightExponent": 0.5},
+    {"rarity": 6, "accent": "#C24C58", "sub": "#7E2A34", "baseWeight": 2.0, "priceWeightExponent": 0.5},
+]
 UPGRADE_IDS = ["clawSize", "valueMult", "clawGrip", "luck", "clawSpeed", "critSell"]
 CONSUMABLE_IDS = ["fever_charm", "gold_bless"]
 UPGRADE_FIELDS = ["id", "name", "tag", "desc", "maxLevel", "baseCost", "costScale", "step"]
@@ -63,7 +74,7 @@ CONSUMABLE_FIELDS = ["id", "name", "tag", "desc", "baseCost"]
 HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 NUM_RE = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$")
 MAX_SAFE_INT = 9007199254740991
-TABLE_LABELS = {"items": "物品表", "upgrades": "强化表", "consumables": "道具表"}
+TABLE_LABELS = {"items": "物品表", "upgrades": "强化表", "consumables": "道具表", "rarities": "星级表"}
 
 ITEM_PAIRS = [
     {"keyField": "nameKey", "zhField": "name", "enField": "nameEn", "zhLabel": "中文名", "enLabel": "English name", "zhRequired": "中文名不能为空", "enRequired": "English name 不能为空"},
@@ -215,7 +226,7 @@ def _bind_pair(errors, table, i, raw, pair, label, loc_by_key, loc_by_zh):
     return {"ok": True, "key": key, "zh": entry["zh"], "en": entry["en"]}
 
 
-def prepare_save(payload, builtin_keys):
+def prepare_save(payload, builtin_keys, builtin_item_ids=None):
     """校验整个提交负载；全部通过时构造三份规范 JSON 文本。
 
     返回 {"errors": [...], "files": {...}, "counts": {...}}；errors 非空时 files 为 None（调用方绝不写盘）。
@@ -281,14 +292,67 @@ def prepare_save(payload, builtin_keys):
                 f"内置词条不可删除：key={json_key(k)}（内置 key 不能删除；可修改其 zh / en）",
             ))
 
-    # ---------- 物品表 ----------
+    # ---------- 星级表（rarities 必须 4 行、rarity 3–6 各一行；accent/sub 只在这里校验） ----------
     catalog = payload.get("catalog")
     items_raw = catalog.get("items") if isinstance(catalog, dict) else None
     if not isinstance(items_raw, list):
         errors.append(err("items", None, None, "catalog 必须包含 items 数组"))
         items_raw = []
-    if len(items_raw) != ITEM_COUNT:
-        errors.append(err("items", None, None, f"物品表必须恰好 {ITEM_COUNT} 条，当前 {len(items_raw)} 条"))
+
+    config = payload.get("config")
+    rarities_raw = config.get("rarities") if (isinstance(config, dict) and "rarities" in config) else None
+    if rarities_raw is None and isinstance(config, dict):
+        # 旧 schema payload（无 rarities）兼容：按默认 4 行补全，保存时写回默认 rarities。
+        rarities_raw = [dict(r) for r in DEFAULT_RARITIES]
+    if not isinstance(rarities_raw, list):
+        errors.append(err("rarities", None, None, "config 必须包含 rarities 数组"))
+        rarities_raw = []
+    if len(rarities_raw) != len(RARITIES):
+        errors.append(err("rarities", None, None, f"星级表必须恰好 {len(RARITIES)} 条，当前 {len(rarities_raw)} 条"))
+
+    seen_rarity: dict[int, int] = {}
+    rarity_colors: dict[int, dict] = {}
+    rarities_out: list[dict] = []
+    for i, raw in enumerate(rarities_raw):
+        if not isinstance(raw, dict):
+            errors.append(err("rarities", i, None, f"第 {i + 1} 行不是对象"))
+            raw = {}
+        r = to_int(raw.get("rarity"))
+        rlabel = f"星级表第 {i + 1} 行" + (f"（{r}★）" if r in RARITIES else "")
+        if r not in RARITIES:
+            errors.append(err("rarities", i, "rarity", rlabel + "：rarity 必须为 3–6 的整数"))
+        elif r in seen_rarity:
+            errors.append(err(
+                "rarities", i, "rarity",
+                f"星级表 rarity 重复：{r}（第 {seen_rarity[r] + 1} 行与第 {i + 1} 行）",
+            ))
+        else:
+            seen_rarity[r] = i
+        accent = to_text(raw.get("accent")).upper()
+        sub = to_text(raw.get("sub")).upper()
+        if not HEX_COLOR_RE.match(accent):
+            errors.append(err("rarities", i, "accent", rlabel + "：accent 必须为 #RRGGBB 颜色"))
+        if not HEX_COLOR_RE.match(sub):
+            errors.append(err("rarities", i, "sub", rlabel + "：sub 必须为 #RRGGBB 颜色"))
+        bw = to_number(raw.get("baseWeight"))
+        if bw is None or bw <= 0:
+            errors.append(err("rarities", i, "baseWeight", rlabel + "：baseWeight 必须为大于 0 的有限数"))
+        exp = to_number(raw.get("priceWeightExponent"))
+        if exp is None or exp < 0 or exp > 2:
+            errors.append(err("rarities", i, "priceWeightExponent", rlabel + "：priceWeightExponent 必须为 0–2 之间的有限数"))
+        if r in RARITIES and r not in rarity_colors:
+            rarity_colors[r] = {"accent": accent, "sub": sub}
+        rarities_out.append({
+            "rarity": r, "accent": accent, "sub": sub,
+            "baseWeight": bw, "priceWeightExponent": exp,
+        })
+    for r in RARITIES:
+        if r not in seen_rarity:
+            errors.append(err("rarities", None, None, f"星级表缺少 rarity：{r}（必须 3–6 各一行）"))
+
+    # ---------- 物品表 ----------
+    if len(items_raw) < ITEM_MIN or len(items_raw) > ITEM_MAX:
+        errors.append(err("items", None, None, f"物品表必须为 {ITEM_MIN}–{ITEM_MAX} 条，当前 {len(items_raw)} 条"))
 
     seen_item_ids: dict[str, int] = {}
     bands = {r: {"min": None, "max": None, "minIndex": -1, "maxIndex": -1, "count": 0} for r in RARITIES}
@@ -324,12 +388,6 @@ def prepare_save(payload, builtin_keys):
             errors.append(err("items", i, "rarity", label + "：星级必须为 3–6 的整数"))
         if price is None or price <= 0:
             errors.append(err("items", i, "basePrice", label + "：固定价值 basePrice 必须为正整数"))
-        accent = to_text(raw.get("accent")).upper()
-        sub = to_text(raw.get("sub")).upper()
-        if not HEX_COLOR_RE.match(accent):
-            errors.append(err("items", i, "accent", label + "：accent 必须为 #RRGGBB 颜色"))
-        if not HEX_COLOR_RE.match(sub):
-            errors.append(err("items", i, "sub", label + "：sub 必须为 #RRGGBB 颜色"))
         if is_blank(raw.get("glyph")):
             errors.append(err("items", i, "glyph", label + "：glyph 不能为空"))
 
@@ -343,10 +401,13 @@ def prepare_save(payload, builtin_keys):
                 b["max"] = price
                 b["maxIndex"] = i
 
+        # accent/sub 不再由物品表决定（payload 里即使带了不同值也被忽略）：保存时按 item.rarity 从星级表派生（大写）。
+        colors = rarity_colors.get(rarity, {})
         items_out.append({
             "id": it_id, "rarity": rarity,
             "name": binds["name"]["zh"], "category": binds["category"]["zh"], "basePrice": price,
-            "desc": binds["desc"]["zh"], "glyph": to_text(raw.get("glyph")), "accent": accent, "sub": sub,
+            "desc": binds["desc"]["zh"], "glyph": to_text(raw.get("glyph")),
+            "accent": colors.get("accent", ""), "sub": colors.get("sub", ""),
         })
 
     for r in RARITIES:
@@ -357,9 +418,15 @@ def prepare_save(payload, builtin_keys):
                 "items", bands[r]["maxIndex"], "basePrice",
                 f"价格带重叠：{r}★ 上限 {bands[r]['max']} 不低于 {r + 1}★ 下限 {bands[r + 1]['min']}",
             ))
+    # 内置物品 id（builtin-item-ids.json）不可删除；自定义物品可删。
+    for bid in (builtin_item_ids or []):
+        if bid not in seen_item_ids:
+            errors.append(err(
+                "items", None, "id",
+                f"内置物品不可删除：缺少 id={bid}（builtin-item-ids.json 中的内置 id 必须保留）",
+            ))
 
     # ---------- 强化表 ----------
-    config = payload.get("config")
     up_raw = config.get("upgrades") if isinstance(config, dict) else None
     if not isinstance(up_raw, list):
         errors.append(err("upgrades", None, None, "config 必须包含 upgrades 数组"))
@@ -477,7 +544,7 @@ def prepare_save(payload, builtin_keys):
         "errors": [],
         "files": {
             "catalog": json.dumps({"items": items_out}, ensure_ascii=False, indent=2) + "\n",
-            "config": json.dumps({"upgrades": ups_out, "consumables": cons_out}, ensure_ascii=False, indent=2) + "\n",
+            "config": json.dumps({"rarities": rarities_out, "upgrades": ups_out, "consumables": cons_out}, ensure_ascii=False, indent=2) + "\n",
             "localization": json.dumps({"entries": loc_out}, ensure_ascii=False, indent=2) + "\n",
         },
         "counts": {
@@ -504,8 +571,11 @@ def read_json_or_error(path: Path, label: str):
         raise ValueError(f"{label} JSON 解析失败：{exc}") from exc
 
 
-def make_workspace(paths: dict, builtin_keys: list[str], translation_memory: list[dict]) -> dict:
-    """读取磁盘三份文件，按「表内中文 == localization.zh」建立稳定 key 绑定，返回带 meta/glyphMap/memory 的工作区（不含 git）。"""
+def make_workspace(paths: dict, builtin_keys: list[str], translation_memory: list[dict], builtin_item_ids=None) -> dict:
+    """读取磁盘三份文件，按「表内中文 == localization.zh」建立稳定 key 绑定，返回带 meta/glyphMap/memory 的工作区（不含 git）。
+
+    rarities 缺失（旧 schema）→ 默认 4 行；物品的 accent/sub 一律按星级表派生（忽略磁盘不一致值，不报错）。
+    """
     cat = read_json_or_error(paths["catalog"], "物品表 catalog.json")
     cfg = read_json_or_error(paths["config"], "强化/道具表 game-config.json")
     loc = read_json_or_error(paths["localization"], "本地化表 localization.json")
@@ -515,6 +585,26 @@ def make_workspace(paths: dict, builtin_keys: list[str], translation_memory: lis
         raise ValueError('game-config.json 结构应为 {"upgrades": [...], "consumables": [...]}')
     if not isinstance(loc, dict) or not isinstance(loc.get("entries"), list):
         raise ValueError('localization.json 结构应为 {"entries": [{"key": "...", "zh": "...", "en": "..."}]}')
+
+    raw_rarities = cfg.get("rarities") if "rarities" in cfg else None
+    if raw_rarities is None:
+        rarities_ws = [dict(r) for r in DEFAULT_RARITIES]
+    elif not isinstance(raw_rarities, list):
+        raise ValueError('game-config.json 的 rarities 必须为数组（4 行：rarity 3/4/5/6）')
+    else:
+        rarities_ws = []
+        for i, rr in enumerate(raw_rarities):
+            if not isinstance(rr, dict):
+                raise ValueError(f"game-config.json rarities 第 {i + 1} 项不是对象")
+            rarities_ws.append({
+                "rarity": rr.get("rarity"), "accent": rr.get("accent"), "sub": rr.get("sub"),
+                "baseWeight": rr.get("baseWeight"), "priceWeightExponent": rr.get("priceWeightExponent"),
+            })
+    rarity_colors: dict[int, dict] = {}
+    for rr in rarities_ws:
+        rv = to_int(rr.get("rarity"))
+        if rv is not None and rv not in rarity_colors:
+            rarity_colors[rv] = {"accent": to_text(rr.get("accent")).upper(), "sub": to_text(rr.get("sub")).upper()}
 
     loc_entries: list[dict] = []
     loc_by_key: dict[str, dict] = {}
@@ -556,10 +646,14 @@ def make_workspace(paths: dict, builtin_keys: list[str], translation_memory: lis
         if not isinstance(raw, dict):
             raise ValueError(f"catalog.json items 第 {i + 1} 项不是对象")
         keys, texts = bind_keys("items", i, raw, ITEM_PAIRS)
+        colors = rarity_colors.get(to_int(raw.get("rarity")))
+        # 只认星级表派生值：磁盘 catalog 里与星级表不一致的 accent/sub 直接忽略（不报错）。
+        accent = colors["accent"] if colors else to_text(raw.get("accent"))
+        sub = colors["sub"] if colors else to_text(raw.get("sub"))
         row = {
             "id": raw.get("id"), "rarity": raw.get("rarity"),
             "name": texts["name"], "category": texts["category"], "basePrice": raw.get("basePrice"),
-            "desc": texts["desc"], "glyph": raw.get("glyph"), "accent": raw.get("accent"), "sub": raw.get("sub"),
+            "desc": texts["desc"], "glyph": raw.get("glyph"), "accent": accent, "sub": sub,
             "nameKey": keys["nameKey"], "categoryKey": keys["categoryKey"], "descKey": keys["descKey"],
             "nameEn": texts["nameEn"], "categoryEn": texts["categoryEn"], "descEn": texts["descEn"],
         }
@@ -591,12 +685,13 @@ def make_workspace(paths: dict, builtin_keys: list[str], translation_memory: lis
     return {
         "schemaVersion": 2,
         "catalog": {"items": items_ws},
-        "config": {"upgrades": ups_ws, "consumables": cons_ws},
+        "config": {"rarities": rarities_ws, "upgrades": ups_ws, "consumables": cons_ws},
         "localization": {"entries": loc_entries},
         "glyphMap": dict(GLYPH_MAP, glyphs=list(GLYPH_MAP["glyphs"])),
         "translationMemory": [{"zh": e["zh"], "en": e["en"]} for e in translation_memory],
         "meta": {
             "builtinKeys": list(builtin_keys),
+            "builtinItemIds": list(builtin_item_ids) if builtin_item_ids is not None else [],
             "paths": {k: str(v) for k, v in paths.items()},
             "loadedAt": now_iso(),
         },
@@ -666,6 +761,17 @@ def write_three_atomic(entries: list[tuple[Path, str]]) -> None:
                 pass
 
 
+def preserve_eol(text: str, path: Path) -> str:
+    """沿用现有文件的换行风格（如 CRLF 的 game-config.json），避免无修改回存时整文件换行被改写。"""
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return text
+    if b"\r\n" in raw:
+        return text.replace("\r\n", "\n").replace("\n", "\r\n")
+    return text
+
+
 # ===================== 清单 / 翻译记忆 / 图集 =====================
 
 def load_builtin_keys(manifest_path: Path) -> tuple[list[str], str | None]:
@@ -683,6 +789,24 @@ def load_builtin_keys(manifest_path: Path) -> tuple[list[str], str | None]:
         return out, None
     except Exception as exc:
         return [], f"读取内置键清单失败：{exc}"
+
+
+def load_builtin_item_ids(manifest_path: Path) -> tuple[list[str], str | None]:
+    """读取 builtin-item-ids.json（{"ids": ["i301", ...]}）：48 个内置物品 id 不可删除。"""
+    if not manifest_path.exists():
+        return [], f"找不到内置物品清单 {manifest_path}；内置物品删除保护将不可用"
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+        ids = data.get("ids") if isinstance(data, dict) else data
+        if not isinstance(ids, list):
+            return [], f"内置物品清单格式无效：{manifest_path}（应为 {{\"ids\": [...]}}）"
+        out: list[str] = []
+        for v in ids:
+            if isinstance(v, str) and v.strip() and v not in out:
+                out.append(v)
+        return out, None
+    except Exception as exc:
+        return [], f"读取内置物品清单失败：{exc}"
 
 
 def load_translation_memory(memory_path: Path) -> tuple[list[dict], str | None]:
@@ -831,10 +955,13 @@ class ConfigEditorServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, addr, handler, paths: dict, builtin_keys: list[str], translation_memory: list[dict],
-                 manifest_path: Path, memory_path: Path, project_root: Path, atlas_path):
+                 manifest_path: Path, memory_path: Path, project_root: Path, atlas_path, builtin_item_ids=None,
+                 item_manifest_path: Path | None = None):
         super().__init__(addr, handler)
         self.paths = paths
         self.builtin_keys = builtin_keys
+        self.builtin_item_ids = list(builtin_item_ids or [])
+        self.item_manifest_path = item_manifest_path
         self.translation_memory = translation_memory
         self.manifest_path = manifest_path
         self.memory_path = memory_path
@@ -910,7 +1037,7 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
         return data
 
     def _workspace(self) -> dict:
-        return make_workspace(self.server.paths, self.server.builtin_keys, self.server.translation_memory)
+        return make_workspace(self.server.paths, self.server.builtin_keys, self.server.translation_memory, self.server.builtin_item_ids)
 
     def _data_response(self, ws: dict) -> dict:
         resp = {"ok": True}
@@ -926,6 +1053,7 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
             "savedAt": now_iso(),
             "elapsedMs": int(elapsed_ms),
             "items": len(ws["catalog"]["items"]),
+            "rarities": len(ws["config"].get("rarities", [])),
             "upgrades": len(ws["config"]["upgrades"]),
             "consumables": len(ws["config"]["consumables"]),
             "localizationEntries": len(ws["localization"]["entries"]),
@@ -946,6 +1074,7 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
                 "schemaVersion": 2,
                 "paths": {k: str(v) for k, v in self.server.paths.items()},
                 "builtinCount": len(self.server.builtin_keys),
+                "builtinItemCount": len(self.server.builtin_item_ids),
                 "memoryCount": len(self.server.translation_memory),
                 "atlasAvailable": bool(self.server.atlas_path and Path(self.server.atlas_path).is_file()),
                 "git": {"available": git["available"], "branch": git["branch"], "head": git["head"], "reason": git["reason"]},
@@ -1005,7 +1134,7 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
             return
         with self.server.save_lock:
             started = time.perf_counter()
-            result = prepare_save(payload, self.server.builtin_keys)
+            result = prepare_save(payload, self.server.builtin_keys, self.server.builtin_item_ids)
             if result["errors"]:
                 self._send_json(400, {
                     "ok": False,
@@ -1013,7 +1142,7 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
                     "errors": result["errors"],
                 })
                 return
-            files = result["files"]
+            files = {k: preserve_eol(v, self.server.paths[k]) for k, v in result["files"].items()}
             entries = [
                 (self.server.paths["catalog"], files["catalog"]),
                 (self.server.paths["config"], files["config"]),
@@ -1079,11 +1208,11 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
             files = None
             try:
                 if workspace is not None:
-                    result = prepare_save(workspace, self.server.builtin_keys)
+                    result = prepare_save(workspace, self.server.builtin_keys, self.server.builtin_item_ids)
                     if result["errors"]:
                         self._send_json(400, {"ok": False, "error": "校验未通过，未写入任何文件，也未提交", "errors": result["errors"]})
                         return
-                    files = result["files"]
+                    files = {k: preserve_eol(v, paths[k]) for k, v in result["files"].items()}
                     write_three_atomic([
                         (paths["catalog"], files["catalog"]),
                         (paths["config"], files["config"]),
@@ -1096,7 +1225,7 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
                     except ValueError as exc:
                         self._send_json(400, {"ok": False, "error": "校验未通过，未提交：" + str(exc)})
                         return
-                    result = prepare_save(workspace_to_payload(ws_now), self.server.builtin_keys)
+                    result = prepare_save(workspace_to_payload(ws_now), self.server.builtin_keys, self.server.builtin_item_ids)
                     if result["errors"]:
                         self._send_json(400, {"ok": False, "error": "校验未通过，未写入任何文件，也未提交", "errors": result["errors"]})
                         return
@@ -1151,30 +1280,30 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
 
 # ===================== CLI =====================
 
-def run_check(paths: dict, builtin_keys: list[str], translation_memory: list[dict]) -> int:
+def run_check(paths: dict, builtin_keys: list[str], translation_memory: list[dict], builtin_item_ids=None) -> int:
     print("校验目标：")
     for k in ("catalog", "config", "localization"):
         print(f"  {k}: {paths[k]}")
     try:
-        ws = make_workspace(paths, builtin_keys, translation_memory)
+        ws = make_workspace(paths, builtin_keys, translation_memory, builtin_item_ids)
     except ValueError as exc:
         print("校验失败：" + str(exc), file=sys.stderr)
         return 1
-    result = prepare_save(workspace_to_payload(ws), builtin_keys)
+    result = prepare_save(workspace_to_payload(ws), builtin_keys, builtin_item_ids)
     if result["errors"]:
         print(f"校验失败：{len(result['errors'])} 项问题")
         for e in result["errors"]:
             print("  - " + e["message"])
         return 1
     print(
-        f"校验通过：物品 {len(ws['catalog']['items'])} 条 / 强化 {len(ws['config']['upgrades'])} 条 / "
+        f"校验通过：物品 {len(ws['catalog']['items'])} 条 / 星级 {len(ws['config'].get('rarities', []))} 条 / 强化 {len(ws['config']['upgrades'])} 条 / "
         f"道具 {len(ws['config']['consumables'])} 条 / 本地化 {len(ws['localization']['entries'])} 条"
     )
     return 0
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器 v0.2.5（仅标准库）")
+    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器 v0.2.6（仅标准库）")
     parser.add_argument("--host", default="127.0.0.1", help="监听地址，默认 127.0.0.1（仅本机）")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"监听端口，默认 {DEFAULT_PORT}；0 表示自动选空闲端口")
     parser.add_argument("--open", action="store_true", help="启动成功后打开系统默认浏览器")
@@ -1183,6 +1312,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", default=None, help="覆盖 game-config.json 路径（默认 <root>/Assets/Resources/Config/game-config.json）")
     parser.add_argument("--localization", default=None, help="覆盖 localization.json 路径（默认 <root>/Assets/Resources/Config/localization.json）")
     parser.add_argument("--builtin-keys", default=None, help="内置键清单路径（默认 tools/config-editor/builtin-keys.json）")
+    parser.add_argument("--builtin-item-ids", default=None, help="内置物品 id 清单路径（默认 tools/config-editor/builtin-item-ids.json）")
     parser.add_argument("--memory", default=None, help="翻译记忆路径（默认 tools/config-editor/translation-memory.json）")
     parser.add_argument("--atlas", default=None, help="glyph 图集 PNG 路径（默认 <root>/Assets/Resources/FairgroundIcons/Treasures.png，找不到则用真实工程图集）")
     parser.add_argument("--check", action="store_true", help="只校验当前三份文件后退出（不启动服务器、不写盘、不提交）")
@@ -1198,6 +1328,7 @@ def main(argv=None) -> int:
         "localization": Path(args.localization).resolve() if args.localization else root / REL_LOCALIZATION,
     }
     manifest_path = Path(args.builtin_keys).resolve() if args.builtin_keys else DEFAULT_MANIFEST
+    item_manifest_path = Path(args.builtin_item_ids).resolve() if args.builtin_item_ids else DEFAULT_ITEM_MANIFEST
     memory_path = Path(args.memory).resolve() if args.memory else DEFAULT_MEMORY
 
     atlas_path = None
@@ -1213,29 +1344,34 @@ def main(argv=None) -> int:
     if warning:
         print("警告：" + warning, file=sys.stderr)
         sys.stderr.flush()
+    builtin_item_ids, item_warning = load_builtin_item_ids(item_manifest_path)
+    if item_warning:
+        print("警告：" + item_warning, file=sys.stderr)
+        sys.stderr.flush()
     translation_memory, mem_warning = load_translation_memory(memory_path)
     if mem_warning:
         print("警告：" + mem_warning, file=sys.stderr)
         sys.stderr.flush()
 
     if args.check:
-        return run_check(paths, builtin_keys, translation_memory)
+        return run_check(paths, builtin_keys, translation_memory, builtin_item_ids)
 
     try:
         server = ConfigEditorServer((args.host, args.port), ConfigEditorHandler, paths, builtin_keys, translation_memory,
-                                    manifest_path, memory_path, root, atlas_path)
+                                    manifest_path, memory_path, root, atlas_path, builtin_item_ids, item_manifest_path)
     except OSError as exc:
         print(f"启动失败：无法监听 {args.host}:{args.port}：{exc}", file=sys.stderr)
         print("提示：可能端口被占用，可改用 --port 0 自动选空闲端口。", file=sys.stderr)
         return 1
 
     actual_port = server.server_address[1]
-    print("亿万娃娃屋 · 配表工坊（本地服务器 v0.2.5 · 稳定 key + 本地修改/Git 提交）")
+    print("亿万娃娃屋 · 配表工坊（本地服务器 v0.2.6 · 稳定 key + 星级表/概率 + 本地修改/Git 提交）")
     print(f"页面地址：http://{args.host}:{actual_port}/")
     print(f"物品表：{paths['catalog']}")
     print(f"强化/道具表：{paths['config']}")
     print(f"本地化表：{paths['localization']}")
     print(f"内置词条 key：{len(builtin_keys)} 条；翻译记忆：{len(translation_memory)} 条；图集：{atlas_path or '（未找到）'}")
+    print(f"内置物品 id：{len(builtin_item_ids)} 条（不可删除）")
     print("按 Ctrl+C 停止。", flush=True)
 
     if args.open:

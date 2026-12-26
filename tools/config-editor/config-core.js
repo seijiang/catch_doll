@@ -1,8 +1,10 @@
-// 亿万娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.5；浏览器与 Node 共用；零第三方依赖，不发网络请求）
+// 亿万娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.6；浏览器与 Node 共用；零第三方依赖，不发网络请求）
 // 数据模型：
 //   localization.json = { entries: [{ key, zh, en }] } —— key 稳定；zh 可编辑；en 可编辑。
 //   物品 / 强化 / 道具表不存文本，只用 *Key 绑定到 localization 条目；catalog.json / game-config.json 写盘时中文取绑定 zh。
 //   绑定关系不写入 catalog/game-config：加载时按「表内中文 == localization.zh」匹配回 key（服务端完成）。
+//   game-config.json = { rarities: 4 行, upgrades: 6 行, consumables: 2 行 }；accent/sub 只存在星级表，物品的 accent/sub 由星级表派生。
+//   基础概率：P(r)=baseWeight/ΣbaseWeight；P(item|r)=(同星最高价/本物品价)^指数 / Σ 同星权重。
 // 负责：校验、编辑辅助、翻译记忆同步、payload、统一序列化、相对 HEAD 的逐格 diff。
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -11,9 +13,19 @@
   'use strict';
 
   var SCHEMA_VERSION = 2;
-  var ITEM_COUNT = 48;
+  var ITEM_COUNT = 48; // 初始内置物品数（1–200 条合法；48 个内置 id 来自 builtin-item-ids.json）
+  var ITEM_MIN = 1;
+  var ITEM_MAX = 200;
   var RARITIES = [3, 4, 5, 6];
   var ITEM_FIELDS = ['id', 'rarity', 'name', 'category', 'basePrice', 'desc', 'glyph', 'accent', 'sub'];
+  var RARITY_FIELDS = ['rarity', 'accent', 'sub', 'baseWeight', 'priceWeightExponent'];
+  // 旧 schema（无 rarities）加载时的默认星级表；与真实 game-config.json 默认值一致。
+  var DEFAULT_RARITIES = [
+    { rarity: 3, accent: '#6FA8A0', sub: '#3F6F68', baseWeight: 64, priceWeightExponent: 0.5 },
+    { rarity: 4, accent: '#9A82B8', sub: '#5E4A78', baseWeight: 25, priceWeightExponent: 0.5 },
+    { rarity: 5, accent: '#D8B25C', sub: '#8A6A2E', baseWeight: 9, priceWeightExponent: 0.5 },
+    { rarity: 6, accent: '#C24C58', sub: '#7E2A34', baseWeight: 2, priceWeightExponent: 0.5 }
+  ];
   var UPGRADE_IDS = ['clawSize', 'valueMult', 'clawGrip', 'luck', 'clawSpeed', 'critSell'];
   var CONSUMABLE_IDS = ['fever_charm', 'gold_bless'];
   var UPGRADE_FIELDS = ['id', 'name', 'tag', 'desc', 'maxLevel', 'baseCost', 'costScale', 'step'];
@@ -32,7 +44,7 @@
   var CONSUMABLE_PAIRS = UPGRADE_PAIRS;
   var EN_PAIRS_BY_TABLE = { items: ITEM_PAIRS, upgrades: UPGRADE_PAIRS, consumables: CONSUMABLE_PAIRS };
   var TABLES = ['items', 'upgrades', 'consumables'];
-  var TABLE_LABELS = { items: '物品表', upgrades: '强化表', consumables: '道具表', localization: '本地化表' };
+  var TABLE_LABELS = { items: '物品表', upgrades: '强化表', consumables: '道具表', rarities: '星级表', localization: '本地化表' };
   var LOCALIZATION_LABEL = '本地化表';
 
   // 每级效果类型的展示文案（按 id 固定；step 由表格配置）。
@@ -67,10 +79,14 @@
 
   var DIFF_FIELDS = {
     items: [
-      { field: 'id', label: 'id' }, { field: 'rarity', label: '星级" rarity"' }, { field: 'name', label: '中文名' },
+      { field: 'id', label: 'id' }, { field: 'rarity', label: '星级 rarity' }, { field: 'name', label: '中文名' },
       { field: 'nameEn', label: 'English name' }, { field: 'category', label: '类别中文' }, { field: 'categoryEn', label: 'English category' },
       { field: 'basePrice', label: '固定价值 basePrice' }, { field: 'desc', label: '中文描述' }, { field: 'descEn', label: 'English description' },
-      { field: 'glyph', label: 'glyph' }, { field: 'accent', label: 'accent' }, { field: 'sub', label: 'sub' }
+      { field: 'glyph', label: 'glyph' }
+    ],
+    rarities: [
+      { field: 'rarity', label: 'rarity' }, { field: 'accent', label: '主色 accent' }, { field: 'sub', label: '深色 sub' },
+      { field: 'baseWeight', label: '基础权重 baseWeight' }, { field: 'priceWeightExponent', label: '价格权重指数 priceWeightExponent' }
     ],
     upgrades: [
       { field: 'id', label: 'id' }, { field: 'name', label: '中文名' }, { field: 'nameEn', label: 'English name' },
@@ -84,8 +100,6 @@
       { field: 'baseCost', label: '基础成本 baseCost' }
     ]
   };
-  // 修正 items.rarity 的显示标签（避免上面字符串里的多余字符）
-  DIFF_FIELDS.items[1].label = '星级 rarity';
 
   // ===================== 基础类型 =====================
 
@@ -110,6 +124,128 @@
   function round6(n) { return Math.round(n * 1e6) / 1e6; }
   function trimNum(n) { return isFinite(n) ? String(round6(n)) : '—'; }
   function nf(n) { return String(n === null || n === undefined ? 0 : n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+  // ===================== 星级表 / 基础概率 =====================
+
+  function copyRarityForEdit(raw) {
+    raw = raw || {};
+    return {
+      rarity: raw.rarity === null || raw.rarity === undefined ? '' : raw.rarity,
+      accent: text(raw.accent),
+      sub: text(raw.sub),
+      baseWeight: raw.baseWeight === null || raw.baseWeight === undefined ? '' : raw.baseWeight,
+      priceWeightExponent: raw.priceWeightExponent === null || raw.priceWeightExponent === undefined ? '' : raw.priceWeightExponent
+    };
+  }
+
+  function getRarityRow(state, rarity) {
+    var r = toInt(rarity);
+    var list = (state && Array.isArray(state.rarities)) ? state.rarities : [];
+    if (!isFinite(r)) return null;
+    for (var i = 0; i < list.length; i++) {
+      if (toInt(list[i] && list[i].rarity) === r) return list[i];
+    }
+    return null;
+  }
+
+  // 物品的 accent/sub 不再存物品表：由星级表对应行派生（统一大写）。找不到对应星级行 → 空串。
+  function itemColors(state, rarity) {
+    var row = getRarityRow(state, rarity);
+    if (!row) return { accent: '', sub: '' };
+    return { accent: text(row.accent).toUpperCase(), sub: text(row.sub).toUpperCase() };
+  }
+
+  function canonicalRarityFromState(row) {
+    row = row || {};
+    return {
+      rarity: toInt(row.rarity),
+      accent: text(row.accent).toUpperCase(),
+      sub: text(row.sub).toUpperCase(),
+      baseWeight: toNumber(row.baseWeight),
+      priceWeightExponent: toNumber(row.priceWeightExponent)
+    };
+  }
+
+  // 基础概率模型（幸运=0、普通形态、未触发保底时）：
+  //   P(r) = baseWeight[r] / Σ baseWeight（四行都有效时）
+  //   w_i = (同星最高 basePrice / item.basePrice) ^ priceWeightExponent[r]
+  //   P(item|r) = w_i / Σ 同星 w_j；P(item) = P(r) × P(item|r)
+  // 返回 { rarities: {3:{probability,count,...}}, items: [{probability,conditional,weight,rarity,valid}], totalWeight }。
+  // 任一行星级表无效（缺行 / 权重或指数非法）→ 对应概率为 null（显示「—」）。
+  function probabilityModel(state) {
+    state = state || {};
+    var rarities = Array.isArray(state.rarities) ? state.rarities : [];
+    var items = Array.isArray(state.items) ? state.items : [];
+    var stars = {};
+    RARITIES.forEach(function (r) {
+      stars[r] = { rarity: r, index: -1, probability: null, count: 0, valid: false, baseWeight: null, exponent: null };
+    });
+    rarities.forEach(function (raw, i) {
+      var r = toInt(raw && raw.rarity);
+      if (RARITIES.indexOf(r) < 0) return;
+      if (stars[r].index >= 0) return; // 重复行以第一行为准；校验另行报错
+      var bw = toNumber(raw.baseWeight);
+      var exp = toNumber(raw.priceWeightExponent);
+      stars[r].index = i;
+      stars[r].baseWeight = bw;
+      stars[r].exponent = exp;
+      stars[r].valid = isFinite(bw) && bw > 0 && isFinite(exp) && exp >= 0 && exp <= 2;
+    });
+    var allValid = RARITIES.every(function (r) { return stars[r].valid; });
+    var total = 0;
+    if (allValid) RARITIES.forEach(function (r) { total += stars[r].baseWeight; });
+    if (allValid && total > 0) {
+      RARITIES.forEach(function (r) { stars[r].probability = stars[r].baseWeight / total; });
+    } else {
+      allValid = false;
+    }
+    items.forEach(function (it) {
+      var r = toInt(it && it.rarity);
+      if (stars[r]) stars[r].count++;
+    });
+    var outItems = items.map(function (it) {
+      return { probability: null, conditional: null, weight: null, rarity: toInt(it && it.rarity), valid: false };
+    });
+    RARITIES.forEach(function (r) {
+      var indexes = [];
+      var maxPrice = 0;
+      var pricesValid = true;
+      items.forEach(function (it, i) {
+        if (toInt(it && it.rarity) !== r) return;
+        indexes.push(i);
+        var p = toInt(it.basePrice);
+        if (!Number.isSafeInteger(p) || p <= 0) pricesValid = false;
+        else if (p > maxPrice) maxPrice = p;
+      });
+      var star = stars[r];
+      if (!indexes.length || !star.valid || !pricesValid || maxPrice <= 0) return;
+      var weights = [];
+      var sum = 0;
+      indexes.forEach(function (i) {
+        var price = toInt(items[i].basePrice);
+        var w = Math.pow(maxPrice / price, star.exponent);
+        weights.push(w);
+        sum += w;
+      });
+      if (!(sum > 0) || !isFinite(sum)) return;
+      indexes.forEach(function (i, k) {
+        var w = weights[k];
+        if (!isFinite(w)) return;
+        var cond = w / sum;
+        outItems[i].weight = w;
+        outItems[i].conditional = cond;
+        outItems[i].probability = star.probability === null ? null : star.probability * cond;
+        outItems[i].valid = outItems[i].probability !== null && isFinite(outItems[i].probability);
+      });
+    });
+    return { rarities: stars, totalWeight: allValid ? total : null, items: outItems };
+  }
+
+  // 百分比显示：3 位小数；非法/缺数据 → 「—」。
+  function formatProbability(p) {
+    if (p === null || p === undefined || !isFinite(p)) return '—';
+    return (p * 100).toFixed(3) + '%';
+  }
 
   // ===================== 本地化条目辅助 =====================
 
@@ -222,6 +358,7 @@
   // ===================== 规范化（写盘格式） =====================
 
   function canonicalItemFromState(state, row) {
+    var colors = itemColors(state, row.rarity);
     return {
       id: text(row.id),
       rarity: toInt(row.rarity),
@@ -230,8 +367,8 @@
       basePrice: toInt(row.basePrice),
       desc: getZhForKey(state, row.descKey),
       glyph: text(row.glyph),
-      accent: text(row.accent).toUpperCase(),
-      sub: text(row.sub).toUpperCase()
+      accent: colors.accent,
+      sub: colors.sub
     };
   }
   function canonicalUpgradeFromState(state, row) {
@@ -260,10 +397,14 @@
     return JSON.stringify({ items: state.items.map(function (r) { return canonicalItemFromState(state, r); }) }, null, 2) + '\n';
   }
   function serializeConfig(state) {
-    return JSON.stringify({
+    var obj = {
+      rarities: (state.rarities || []).map(canonicalRarityFromState),
       upgrades: state.upgrades.map(function (r) { return canonicalUpgradeFromState(state, r); }),
       consumables: state.consumables.map(function (r) { return canonicalConsumableFromState(state, r); })
-    }, null, 2) + '\n';
+    };
+    // 服务端用 Python float 写 baseWeight / priceWeightExponent（64 → 64.0）；Core 序列化也要逐字一致（无修改回存幂等）。
+    return JSON.stringify(obj, null, 2)
+      .replace(/("(?:baseWeight|priceWeightExponent)": )(-?\d+)([,\n])/g, '$1$2.0$3') + '\n';
   }
   function serializeLocalization(state) {
     return JSON.stringify({ entries: state.loc.map(function (e) { return { key: text(e.key), zh: text(e.zh), en: text(e.en) }; }) }, null, 2) + '\n';
@@ -285,8 +426,6 @@
       rarity: raw.rarity === null || raw.rarity === undefined ? '' : raw.rarity,
       basePrice: raw.basePrice === null || raw.basePrice === undefined ? '' : raw.basePrice,
       glyph: text(raw.glyph),
-      accent: text(raw.accent),
-      sub: text(raw.sub),
       nameKey: bind('nameKey', 'name', 'nameEn'),
       categoryKey: bind('categoryKey', 'category', 'categoryEn'),
       descKey: bind('descKey', 'desc', 'descEn')
@@ -366,26 +505,37 @@
     var byKey = maps.byKey;
     var byZh = maps.byZh;
     var items = (Array.isArray(catalog.items) ? catalog.items : []).map(function (raw) { return copyItemForEdit(raw, byKey, byZh); });
+    var rarities;
+    if (config.rarities === undefined || config.rarities === null) {
+      rarities = DEFAULT_RARITIES.map(copyRarityForEdit); // 旧 schema（无 rarities）→ 默认 4 行
+    } else if (Array.isArray(config.rarities)) {
+      rarities = config.rarities.map(copyRarityForEdit);
+    } else {
+      rarities = [];
+    }
     var upgrades = (Array.isArray(config.upgrades) ? config.upgrades : []).map(function (raw) { return copyUpgradeForEdit(raw, byKey, byZh); });
     var consumables = (Array.isArray(config.consumables) ? config.consumables : []).map(function (raw) { return copyConsumableForEdit(raw, byKey, byZh); });
     var meta = resp.meta || {};
     var builtinKeys = Array.isArray(meta.builtinKeys) ? meta.builtinKeys.map(text) : [];
+    var builtinItemIds = Array.isArray(meta.builtinItemIds) ? meta.builtinItemIds.map(text) : null;
     return {
       items: items,
+      rarities: rarities,
       upgrades: upgrades,
       consumables: consumables,
       loc: loc,
-      meta: { builtinKeys: builtinKeys, paths: meta.paths || {} },
+      meta: { builtinKeys: builtinKeys, builtinItemIds: builtinItemIds, paths: meta.paths || {} },
       glyphMap: normalizeGlyphMap(resp.glyphMap),
       translationMemory: normalizeMemory(resp.translationMemory)
     };
   }
 
   // 供测试/离线纯逻辑用：从原始 catalog/config/localization（旧或新 schema）+ builtinKeys 构造状态。
-  function hydrateRaw(catalog, config, localization, builtinKeys, glyphMap, translationMemory) {
+  function hydrateRaw(catalog, config, localization, builtinKeys, glyphMap, translationMemory, builtinItemIds) {
     return hydrateWorkspace({
       catalog: catalog, config: config, localization: localization,
-      meta: { builtinKeys: builtinKeys || [] }, glyphMap: glyphMap, translationMemory: translationMemory || []
+      meta: { builtinKeys: builtinKeys || [], builtinItemIds: Array.isArray(builtinItemIds) ? builtinItemIds : null },
+      glyphMap: glyphMap, translationMemory: translationMemory || []
     });
   }
 
@@ -398,16 +548,18 @@
       schemaVersion: SCHEMA_VERSION,
       catalog: {
         items: (state.items || []).map(function (row) {
+          var colors = itemColors(state, row.rarity);
           return {
             id: text(row.id), rarity: toInt(row.rarity), name: zh(row.nameKey), category: zh(row.categoryKey),
             basePrice: toInt(row.basePrice), desc: zh(row.descKey), glyph: text(row.glyph),
-            accent: text(row.accent).toUpperCase(), sub: text(row.sub).toUpperCase(),
+            accent: colors.accent, sub: colors.sub,
             nameKey: row.nameKey, categoryKey: row.categoryKey, descKey: row.descKey,
             nameEn: en(row.nameKey), categoryEn: en(row.categoryKey), descEn: en(row.descKey)
           };
         })
       },
       config: {
+        rarities: (state.rarities || []).map(canonicalRarityFromState),
         upgrades: (state.upgrades || []).map(function (row) {
           return {
             id: text(row.id), name: zh(row.nameKey), tag: text(row.tag), desc: zh(row.descKey),
@@ -429,8 +581,9 @@
   // 「未保存修改」比较：只包含可编辑内容（不含 baseline/git）。
   function stateSnapshot(state) {
     return JSON.stringify({
-      catalog: { items: (state.items || []).map(function (r) { return { id: r.id, rarity: r.rarity, basePrice: r.basePrice, glyph: r.glyph, accent: r.accent, sub: r.sub, nameKey: r.nameKey, categoryKey: r.categoryKey, descKey: r.descKey }; }) },
+      catalog: { items: (state.items || []).map(function (r) { return { id: r.id, rarity: r.rarity, basePrice: r.basePrice, glyph: r.glyph, nameKey: r.nameKey, categoryKey: r.categoryKey, descKey: r.descKey }; }) },
       config: {
+        rarities: (state.rarities || []).map(function (r) { return { rarity: r.rarity, accent: r.accent, sub: r.sub, baseWeight: r.baseWeight, priceWeightExponent: r.priceWeightExponent }; }),
         upgrades: (state.upgrades || []).map(function (r) { return { id: r.id, tag: r.tag, maxLevel: r.maxLevel, baseCost: r.baseCost, costScale: r.costScale, step: r.step, nameKey: r.nameKey, descKey: r.descKey }; }),
         consumables: (state.consumables || []).map(function (r) { return { id: r.id, tag: r.tag, baseCost: r.baseCost, nameKey: r.nameKey, descKey: r.descKey }; })
       },
@@ -509,6 +662,96 @@
     return true;
   }
 
+  // 内置物品 id（来自 builtin-item-ids.json，由服务端放进 meta.builtinItemIds）不可删除。
+  // 清单缺失（null）时保守地把所有物品视为受保护，避免误删内置 48 个 id。
+  function isBuiltinItemId(state, id) {
+    var ids = state && state.meta && state.meta.builtinItemIds;
+    if (!Array.isArray(ids)) return true;
+    return ids.indexOf(text(id).trim()) >= 0;
+  }
+
+  function canDeleteItem(state, index) {
+    var row = state && state.items && state.items[index];
+    if (!row) return false;
+    return !isBuiltinItemId(state, row.id);
+  }
+
+  // 下一个自动 id：3★ → i313、i314…（4★ → i413…；跳过已用 id）。i301–i312 等 48 个内置 id 不动。
+  function nextItemId(state, rarity) {
+    var used = {};
+    (state.items || []).forEach(function (it) { used[text(it && it.id).trim()] = true; });
+    var r = RARITIES.indexOf(toInt(rarity)) >= 0 ? toInt(rarity) : 3;
+    for (var n = 13; n < 10000; n++) {
+      var id = 'i' + r + (n < 10 ? '0' + n : String(n));
+      if (!used[id]) return id;
+    }
+    return null;
+  }
+
+  // 中文「新物品 N / 新类别 N / 描述占位」全局唯一（按现有 localization.zh 精确查找，不 trim）。
+  function nextNewItemNumber(state) {
+    var zhSet = {};
+    (state.loc || []).forEach(function (e) { zhSet[text(e.zh)] = true; });
+    for (var n = 1; n < 100000; n++) {
+      if (!zhSet['新物品 ' + n] && !zhSet['新类别 ' + n] && !zhSet['新物品 ' + n + ' 的占位描述。']) return n;
+    }
+    return 1;
+  }
+
+  // 新增一件自定义物品：默认 3★、id 唯一（i313、i314…）、basePrice=当前 3★ 最大值+1、glyph=cassette；
+  // 同时追加 3 条绑定的自定义本地化词条（名称/类别/描述，key 为 custom_N；zh 全局唯一；英文非空）。
+  // 返回新物品在 state.items 中的索引；达到 200 条上限时返回 -1。
+  function addItem(state) {
+    if (!state) return -1;
+    if (!Array.isArray(state.items)) state.items = [];
+    if (!Array.isArray(state.loc)) state.loc = [];
+    if (state.items.length >= ITEM_MAX) return -1;
+    var rarity = 3;
+    var maxPrice = 0;
+    state.items.forEach(function (it) {
+      if (toInt(it && it.rarity) !== rarity) return;
+      var p = toInt(it.basePrice);
+      if (Number.isSafeInteger(p) && p > maxPrice) maxPrice = p;
+    });
+    var id = nextItemId(state, rarity);
+    if (!id) return -1;
+    var n = nextNewItemNumber(state);
+    var nameKey = nextCustomKey(state);
+    state.loc.push({ key: nameKey, zh: '新物品 ' + n, en: 'New Item ' + n });
+    var categoryKey = nextCustomKey(state);
+    state.loc.push({ key: categoryKey, zh: '新类别 ' + n, en: 'New Category ' + n });
+    var descKey = nextCustomKey(state);
+    state.loc.push({ key: descKey, zh: '新物品 ' + n + ' 的占位描述。', en: 'Placeholder description for New Item ' + n + '.' });
+    state.items.push({
+      id: id, rarity: rarity, basePrice: maxPrice + 1, glyph: 'cassette',
+      nameKey: nameKey, categoryKey: categoryKey, descKey: descKey
+    });
+    return state.items.length - 1;
+  }
+
+  // 删除自定义物品（内置 id 拒绝）；只清理它独占的 3 条自定义本地化词条：
+  // 删除后仍被其它表行引用的共享 key、内置 key 一律保留。返回是否删除了物品。
+  function deleteItem(state, index) {
+    if (!canDeleteItem(state, index)) return false;
+    var row = state.items[index];
+    var keys = [row.nameKey, row.categoryKey, row.descKey];
+    state.items.splice(index, 1);
+    var usage = locUsage(state);
+    var remove = [];
+    keys.forEach(function (raw) {
+      if (raw === null || raw === undefined) return;
+      var k = text(raw);
+      if (k === '') return;
+      if (isBuiltinKey(state, k)) return;
+      if ((usage[k] || 0) > 0) return;
+      var li = findLocIndexByKey(state, k);
+      if (li >= 0 && remove.indexOf(li) < 0) remove.push(li);
+    });
+    remove.sort(function (a, b) { return b - a; });
+    remove.forEach(function (li) { state.loc.splice(li, 1); });
+    return true;
+  }
+
   // ===================== 翻译记忆 =====================
 
   function buildMemoryMap(entries) {
@@ -565,7 +808,7 @@
 
   // ===================== 校验 =====================
 
-  function makeEmptyBad() { return { items: {}, upgrades: {}, consumables: {}, localization: {} }; }
+  function makeEmptyBad() { return { items: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} }; }
   function markBad(bad, table, index, field) {
     if (!bad[table] || index === null || index === undefined || index < 0) return;
     if (!bad[table][index]) bad[table][index] = {};
@@ -577,6 +820,7 @@
     var bad = makeEmptyBad();
     state = state || {};
     var items = Array.isArray(state.items) ? state.items : [];
+    var rarities = Array.isArray(state.rarities) ? state.rarities : [];
     var upgrades = Array.isArray(state.upgrades) ? state.upgrades : [];
     var consumables = Array.isArray(state.consumables) ? state.consumables : [];
     var loc = Array.isArray(state.loc) ? state.loc : [];
@@ -638,8 +882,33 @@
       return { zh: zh, en: en };
     }
 
+    // ---------- 星级表（rarity 3/4/5/6 各一行；accent/sub 只在这里校验） ----------
+    if (rarities.length !== RARITIES.length) add('rarities', null, null, '星级表必须恰好 ' + RARITIES.length + ' 条，当前 ' + rarities.length + ' 条');
+    var seenRarity = {};
+    rarities.forEach(function (raw, i) {
+      raw = raw || {};
+      var r = toInt(raw.rarity);
+      var label = '星级表第 ' + (i + 1) + ' 行' + (RARITIES.indexOf(r) >= 0 ? '（' + r + '★）' : '');
+      if (RARITIES.indexOf(r) < 0) add('rarities', i, 'rarity', label + '：rarity 必须为 3–6 的整数');
+      else if (Object.prototype.hasOwnProperty.call(seenRarity, r)) {
+        add('rarities', i, 'rarity', '星级表 rarity 重复：' + r + '（第 ' + (seenRarity[r] + 1) + ' 行与第 ' + (i + 1) + ' 行）');
+        markBad(bad, 'rarities', seenRarity[r], 'rarity');
+      } else seenRarity[r] = i;
+      var accent = text(raw.accent).toUpperCase();
+      var sub = text(raw.sub).toUpperCase();
+      if (!HEX_COLOR_RE.test(accent)) add('rarities', i, 'accent', label + '：accent 必须为 #RRGGBB 颜色');
+      if (!HEX_COLOR_RE.test(sub)) add('rarities', i, 'sub', label + '：sub 必须为 #RRGGBB 颜色');
+      var bw = toNumber(raw.baseWeight);
+      if (!isFinite(bw) || bw <= 0) add('rarities', i, 'baseWeight', label + '：baseWeight 必须为大于 0 的有限数');
+      var exp = toNumber(raw.priceWeightExponent);
+      if (!isFinite(exp) || exp < 0 || exp > 2) add('rarities', i, 'priceWeightExponent', label + '：priceWeightExponent 必须为 0–2 之间的有限数');
+    });
+    RARITIES.forEach(function (r) {
+      if (!Object.prototype.hasOwnProperty.call(seenRarity, r)) add('rarities', null, null, '星级表缺少 rarity：' + r + '（必须 3–6 各一行）');
+    });
+
     // ---------- 物品表 ----------
-    if (items.length !== ITEM_COUNT) add('items', null, null, '物品表必须恰好 ' + ITEM_COUNT + ' 条，当前 ' + items.length + ' 条');
+    if (items.length < ITEM_MIN || items.length > ITEM_MAX) add('items', null, null, '物品表必须为 ' + ITEM_MIN + '–' + ITEM_MAX + ' 条，当前 ' + items.length + ' 条');
     var seenItemIds = {};
     var bands = {};
     RARITIES.forEach(function (r) { bands[r] = { min: null, max: null, minIndex: -1, maxIndex: -1, count: 0 }; });
@@ -662,10 +931,6 @@
       var price = toInt(raw.basePrice);
       if (RARITIES.indexOf(rarity) < 0) add('items', i, 'rarity', label + '：星级必须为 3–6 的整数');
       if (!Number.isSafeInteger(price) || price <= 0) add('items', i, 'basePrice', label + '：固定价值 basePrice 必须为正整数');
-      var accent = text(raw.accent).toUpperCase();
-      var sub = text(raw.sub).toUpperCase();
-      if (!HEX_COLOR_RE.test(accent)) add('items', i, 'accent', label + '：accent 必须为 #RRGGBB 颜色');
-      if (!HEX_COLOR_RE.test(sub)) add('items', i, 'sub', label + '：sub 必须为 #RRGGBB 颜色');
       if (RARITIES.indexOf(rarity) >= 0 && Number.isSafeInteger(price) && price > 0) {
         var b = bands[rarity];
         b.count++;
@@ -684,6 +949,15 @@
         markBad(bad, 'items', bands[r + 1].maxIndex, 'basePrice');
       }
     });
+    // 内置 48 个物品 id（builtin-item-ids.json）不可删除；自定义物品可删。
+    var builtinItemIds = (state.meta && Array.isArray(state.meta.builtinItemIds)) ? state.meta.builtinItemIds : null;
+    if (builtinItemIds) {
+      builtinItemIds.forEach(function (bid) {
+        if (!Object.prototype.hasOwnProperty.call(seenItemIds, bid)) {
+          add('items', null, 'id', '内置物品不可删除：缺少 id=' + bid + '（builtin-item-ids.json 中的内置 id 必须保留）');
+        }
+      });
+    }
 
     // ---------- 强化表 ----------
     if (upgrades.length !== UPGRADE_IDS.length) add('upgrades', null, null, '强化表必须恰好 ' + UPGRADE_IDS.length + ' 条，当前 ' + upgrades.length + ' 条');
@@ -760,7 +1034,7 @@
   }
 
   function emptyDiff(available) {
-    return { available: !!available, count: 0, items: [], marks: { items: {}, upgrades: {}, consumables: {}, localization: {} }, addedRowKeys: [], deletedKeys: [] };
+    return { available: !!available, count: 0, items: [], marks: { items: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} }, addedRowKeys: [], deletedKeys: [] };
   }
 
   function computeDiff(state, git) {
@@ -783,6 +1057,47 @@
       }
     }
     function s(v) { return v === null || v === undefined ? '' : String(v); }
+
+    // ----- 星级表：按 rarity 值对比；基线旧 schema 无 rarities → 当前 4 行视为新增（default 4 行照常加载） -----
+    var curRar = Array.isArray(state.rarities) ? state.rarities : [];
+    var bRar = Array.isArray(bCfg.rarities) ? bCfg.rarities : null;
+    var bRarByVal = {};
+    if (bRar) {
+      bRar.forEach(function (row) {
+        var rr = toInt(row && row.rarity);
+        if (RARITIES.indexOf(rr) >= 0 && !Object.prototype.hasOwnProperty.call(bRarByVal, rr)) bRarByVal[rr] = row;
+      });
+    }
+    function rarityFieldVal(row, field) {
+      if (field === 'accent' || field === 'sub') return text(row[field]).toUpperCase();
+      return s(row[field]);
+    }
+    function addRarityDiff(curRow, oldRow, i, field, df) {
+      var oldVal = oldRow ? rarityFieldVal(oldRow, field) : '';
+      var newVal = curRow ? rarityFieldVal(curRow, field) : '';
+      if (oldVal === newVal) return;
+      addItem({
+        table: 'rarities', index: curRow ? i : null, field: field,
+        kind: !oldRow ? 'added' : (!curRow ? 'deleted' : 'changed'),
+        tableLabel: TABLE_LABELS.rarities,
+        rowLabel: 'rarity=' + s(curRow ? curRow.rarity : oldRow.rarity) + ' · ' + s(curRow ? curRow.rarity : oldRow.rarity) + '★',
+        fieldLabel: df.label, oldValue: oldRow ? oldVal : null, newValue: curRow ? newVal : null
+      });
+    }
+    curRar.forEach(function (curRow, i) {
+      var r = toInt(curRow && curRow.rarity);
+      var oldRow = (bRar && RARITIES.indexOf(r) >= 0) ? (bRarByVal[r] || null) : null;
+      DIFF_FIELDS.rarities.forEach(function (df) { addRarityDiff(curRow, oldRow, i, df.field, df); });
+    });
+    if (bRar) {
+      var curRarVals = {};
+      curRar.forEach(function (row) { var r = toInt(row && row.rarity); if (RARITIES.indexOf(r) >= 0) curRarVals[r] = true; });
+      bRar.forEach(function (oldRow) {
+        var r = toInt(oldRow && oldRow.rarity);
+        if (RARITIES.indexOf(r) < 0 || curRarVals[r]) return;
+        DIFF_FIELDS.rarities.forEach(function (df) { addRarityDiff(null, oldRow, null, df.field, df); });
+      });
+    }
 
     // ----- 三张表：按行索引对比字段值 -----
     var tableDefs = [
@@ -936,8 +1251,12 @@
   return {
     SCHEMA_VERSION: SCHEMA_VERSION,
     ITEM_COUNT: ITEM_COUNT,
+    ITEM_MIN: ITEM_MIN,
+    ITEM_MAX: ITEM_MAX,
     RARITIES: RARITIES,
     ITEM_FIELDS: ITEM_FIELDS,
+    RARITY_FIELDS: RARITY_FIELDS,
+    DEFAULT_RARITIES: DEFAULT_RARITIES,
     ITEM_PAIRS: ITEM_PAIRS,
     UPGRADE_IDS: UPGRADE_IDS,
     CONSUMABLE_IDS: CONSUMABLE_IDS,
@@ -956,6 +1275,12 @@
     toNumber: toNumber,
     toInt: toInt,
     nf: nf,
+    copyRarityForEdit: copyRarityForEdit,
+    getRarityRow: getRarityRow,
+    itemColors: itemColors,
+    canonicalRarityFromState: canonicalRarityFromState,
+    probabilityModel: probabilityModel,
+    formatProbability: formatProbability,
     normalizeLocEntry: normalizeLocEntry,
     normalizeLocEntries: normalizeLocEntries,
     normalizeGlyphMap: normalizeGlyphMap,
@@ -983,6 +1308,11 @@
     addLocEntry: addLocEntry,
     canDeleteLocEntry: canDeleteLocEntry,
     deleteLocEntry: deleteLocEntry,
+    isBuiltinItemId: isBuiltinItemId,
+    canDeleteItem: canDeleteItem,
+    nextItemId: nextItemId,
+    addItem: addItem,
+    deleteItem: deleteItem,
     buildMemoryMap: buildMemoryMap,
     syncEnFromMemory: syncEnFromMemory,
     glyphIndex: glyphIndex,

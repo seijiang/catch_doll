@@ -1,20 +1,22 @@
 {
-  "generatedAt": "2026-12-26T08:18:37.177Z",
+  "generatedAt": "2026-12-26T09:22:17.740Z",
   "root": "D:\\Own\\unity_project\\catch_doll",
   "node": "v24.24.0",
   "python": "python",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "args": [],
-  "passed": 533,
+  "passed": 760,
   "failed": 0,
   "skipped": 0,
-  "total": 533,
+  "total": 760,
   "fatal": null,
   "notes": [
-    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-EuwY86\\api-repo（如 --keep-temp 保留）",
-    "浏览器截图：tools/config-editor/evidence/browser-localization.png, tools/config-editor/evidence/browser-context-menu.png, tools/config-editor/evidence/browser-shared-category.png, tools/config-editor/evidence/browser-localization-custom.png, tools/config-editor/evidence/browser-glyph-sidebar.png, tools/config-editor/evidence/browser-items-sidebar.png, tools/config-editor/evidence/browser-after-save.png, tools/config-editor/evidence/browser-committed.png, tools/config-editor/evidence/browser-items-final.png"
+    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-hindCM\\api-repo（如 --keep-temp 保留）",
+    "浏览器截图：tools/config-editor/evidence/browser-rarity-table.png, tools/config-editor/evidence/browser-localization.png, tools/config-editor/evidence/browser-context-menu.png, tools/config-editor/evidence/browser-shared-category.png, tools/config-editor/evidence/browser-localization-custom.png, tools/config-editor/evidence/browser-glyph-sidebar.png, tools/config-editor/evidence/browser-items-sidebar.png, tools/config-editor/evidence/browser-after-save.png, tools/config-editor/evidence/browser-committed.png, tools/config-editor/evidence/browser-items-final.png",
+    "增删流程浏览器截图：browser-items-added.png（共 1 张）"
   ],
   "browserEvidence": [
+    "tools/config-editor/evidence/browser-rarity-table.png",
     "tools/config-editor/evidence/browser-localization.png",
     "tools/config-editor/evidence/browser-context-menu.png",
     "tools/config-editor/evidence/browser-shared-category.png",
@@ -23,17 +25,19 @@
     "tools/config-editor/evidence/browser-items-sidebar.png",
     "tools/config-editor/evidence/browser-after-save.png",
     "tools/config-editor/evidence/browser-committed.png",
-    "tools/config-editor/evidence/browser-items-final.png"
+    "tools/config-editor/evidence/browser-items-final.png",
+    "tools/config-editor/evidence/browser-items-added.png"
   ],
   "realFileHashes": {
     "catalog": "6014ace83d13ed64d8909a7f8a3b392c4b72d1961cd838e460623485b3e21929",
-    "config": "121c163e32cc9b212cb3ac205aca42bb63657361fe6854ee44758f6d25160a55",
+    "config": "3b2354a57b613c7a2b3122839f700db0d2a642593c44affc39b0a12ed551ba97",
     "localization": "072b77f6bdb470a0b3d2f496c27ca069d2619281c00e0a8ccfbf29cad9a2290e",
     "manifest": "7eeb398f993e7634a2860e141a8fb28191223519f2154feb8c4eb8466f15d2fc",
-    "memory": "1d6911e9a01a009222580c935532309a0a766d5e8fbf32f256ffcbf335e64e87"
+    "memory": "1d6911e9a01a009222580c935532309a0a766d5e8fbf32f256ffcbf335e64e87",
+    "itemManifest": "6a76394953d824bffe58cbdfbf2568b672761a290e40ac75dfdc311e018db3f2"
   },
-  "realGitHeadBefore": "f9c4316e84046d9ba869d0edea1fa7d2cf823d1a",
-  "realGitHeadAfter": "f9c4316e84046d9ba869d0edea1fa7d2cf823d1a",
+  "realGitHeadBefore": "43a4a4d416e228ca186dc80f81466c9b80cbf309",
+  "realGitHeadAfter": "43a4a4d416e228ca186dc80f81466c9b80cbf309",
   "checks": [
     {
       "ok": true,
@@ -70,6 +74,42 @@
     {
       "ok": true,
       "name": "builtin-keys 含「狂热幸运券 」、不含旧「狂热幸运券 (下15抽)」"
+    },
+    {
+      "ok": true,
+      "name": "builtin-item-ids.json 为 48 个唯一内置物品 id 的列表"
+    },
+    {
+      "ok": true,
+      "name": "48 个内置物品 id 全部存在于真实 catalog"
+    },
+    {
+      "ok": true,
+      "name": "game-config.json 顶层顺序为 rarities, upgrades, consumables"
+    },
+    {
+      "ok": true,
+      "name": "真实 game-config.json 含 4 行 rarities"
+    },
+    {
+      "ok": true,
+      "name": "rarities[0] = 3★ #6FA8A0 / #3F6F68 / baseWeight 64 / 指数 0.5（字段顺序固定）"
+    },
+    {
+      "ok": true,
+      "name": "rarities[1] = 4★ #9A82B8 / #5E4A78 / baseWeight 25 / 指数 0.5（字段顺序固定）"
+    },
+    {
+      "ok": true,
+      "name": "rarities[2] = 5★ #D8B25C / #8A6A2E / baseWeight 9 / 指数 0.5（字段顺序固定）"
+    },
+    {
+      "ok": true,
+      "name": "rarities[3] = 6★ #C24C58 / #7E2A34 / baseWeight 2 / 指数 0.5（字段顺序固定）"
+    },
+    {
+      "ok": true,
+      "name": "真实 catalog 的 accent/sub 与星级表派生值一致（48 件）"
     },
     {
       "ok": true,
@@ -129,7 +169,7 @@
     },
     {
       "ok": true,
-      "name": "真实数据 validateWorkspace 通过（48/6/2/304）"
+      "name": "真实数据 validateWorkspace 通过（48/4/6/2/304）"
     },
     {
       "ok": true,
@@ -165,7 +205,7 @@
     },
     {
       "ok": true,
-      "name": "game-config.json 与 Core 规范序列化逐字一致"
+      "name": "game-config.json（统一换行后）与 Core 规范序列化逐字一致"
     },
     {
       "ok": true,
@@ -185,7 +225,11 @@
     },
     {
       "ok": true,
-      "name": "真实数据与当前 HEAD 一致：当前无未提交配表改动（diff=0）"
+      "name": "真实 HEAD 为旧 schema（无 rarities）：星级表 4 行按新增列出 20 格（4 行 × 5 字段），其余一致"
+    },
+    {
+      "ok": true,
+      "name": "diff marks：旧 schema 下 4 行星级表 (含 accent/baseWeight) 标未提交"
     },
     {
       "ok": true,
@@ -193,7 +237,19 @@
     },
     {
       "ok": true,
-      "name": "相对旧 schema 基线（v0.2.4 等价）的变更计数 = 6（fever 改名 2 格 + 本地化新增 2 格 + 删除 2 格）"
+      "name": "相对旧 schema 基线（无 rarities）：6（fever 改名 / 本地化 4 格）+ 20（星级表 4 行 × 5 字段新增）= 26"
+    },
+    {
+      "ok": true,
+      "name": "基线无 rarities 兼容：星级表按新增列出（不报错，default 4 行照常加载）"
+    },
+    {
+      "ok": true,
+      "name": "旧基线兼容：物品表 diff 不再包含 accent/sub（已由星级表派生）"
+    },
+    {
+      "ok": true,
+      "name": "diff marks：星级表 4 行逐字段标记未提交（rarity/accent/baseWeight/priceWeightExponent 等）"
     },
     {
       "ok": true,
@@ -250,6 +306,22 @@
     {
       "ok": true,
       "name": "editor.css 含未提交高亮 / 侧栏 / glyph 预览 / 右键菜单样式"
+    },
+    {
+      "ok": true,
+      "name": "editor.css 含基础概率只读数值 / 工具区说明样式"
+    },
+    {
+      "ok": true,
+      "name": "editor.js 含星级表 / 新增物品 / 删除自定义物品 / 概率实时刷新"
+    },
+    {
+      "ok": true,
+      "name": "editor.js 含新增物品按钮与内置保护 / 强化道具固定说明"
+    },
+    {
+      "ok": true,
+      "name": "页签顺序：物品表 / 强化表 / 道具表 / 星级表 / 本地化文本（星级表在本地化前）"
     },
     {
       "ok": true,
@@ -329,7 +401,227 @@
     },
     {
       "ok": true,
-      "name": "物品：恰好 48 条"
+      "name": "加载：state.rarities 为 4 行（3,4,5,6★）"
+    },
+    {
+      "ok": true,
+      "name": "加载：rarities 字段值为真实默认值（accent/sub/baseWeight/priceWeightExponent）"
+    },
+    {
+      "ok": true,
+      "name": "加载：meta.builtinItemIds = builtin-item-ids.json 的 48 个内置 id"
+    },
+    {
+      "ok": true,
+      "name": "物品编辑状态不再保存 accent/sub（只由星级表派生）"
+    },
+    {
+      "ok": true,
+      "name": "itemColors：按 rarity 从星级表派生 accent/sub（rarity 字符串也识别）"
+    },
+    {
+      "ok": true,
+      "name": "旧 schema（config 无 rarities）兼容加载：使用默认 4 行星级表"
+    },
+    {
+      "ok": true,
+      "name": "旧 schema 兼容加载后 validateWorkspace 通过"
+    },
+    {
+      "ok": true,
+      "name": "改 3★ accent/sub → payload 中全部 12 件 3★ 物品 accent/sub 同步（12/12）"
+    },
+    {
+      "ok": true,
+      "name": "改 3★ accent/sub → 异星物品 accent/sub 不变"
+    },
+    {
+      "ok": true,
+      "name": "payload config.rarities[0] 带新 accent/sub"
+    },
+    {
+      "ok": true,
+      "name": "serializeCatalog：catalog 落盘内容按星级表派生 accent/sub"
+    },
+    {
+      "ok": true,
+      "name": "改星级表 accent/sub 后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "payload 规范化：星级表 accent/sub 小写 → 大写，并派生到物品"
+    },
+    {
+      "ok": true,
+      "name": "物品表输入 accent/sub 不再校验也不采用（忽略物品值，按星级表派生）"
+    },
+    {
+      "ok": true,
+      "name": "加载忽略磁盘物品 accent/sub（真实 catalog 与星级表一致，派生值正确）"
+    },
+    {
+      "ok": true,
+      "name": "概率模型：totalWeight=100（64+25+9+2）"
+    },
+    {
+      "ok": true,
+      "name": "基础星级概率 P(r)=baseWeight/ΣbaseWeight = 64% / 25% / 9% / 2%"
+    },
+    {
+      "ok": true,
+      "name": "基础星级概率显示为 3 位小数百分比（64.000% 25.000% 9.000% 2.000%）"
+    },
+    {
+      "ok": true,
+      "name": "件数：每星 12 件（合计 48）"
+    },
+    {
+      "ok": true,
+      "name": "48 件物品逐项核对：w_i=(同星最高 basePrice/basePrice)^指数，P(item|r)=w_i/Σw_j，P(item)=P(r)×P(item|r)"
+    },
+    {
+      "ok": true,
+      "name": "48 件基础概率均 >0 且总和 = 1"
+    },
+    {
+      "ok": true,
+      "name": "3★ 指数 0.5：最便宜/最贵条件概率比 = sqrt(最高价/最低价)（越贵概率越低但温和）"
+    },
+    {
+      "ok": true,
+      "name": "4★ 指数 0.5：最便宜/最贵条件概率比 = sqrt(最高价/最低价)（越贵概率越低但温和）"
+    },
+    {
+      "ok": true,
+      "name": "5★ 指数 0.5：最便宜/最贵条件概率比 = sqrt(最高价/最低价)（越贵概率越低但温和）"
+    },
+    {
+      "ok": true,
+      "name": "6★ 指数 0.5：最便宜/最贵条件概率比 = sqrt(最高价/最低价)（越贵概率越低但温和）"
+    },
+    {
+      "ok": true,
+      "name": "默认基础概率显示：i301 6.502% / i302 6.249% / i612 0.136%（3 位小数）"
+    },
+    {
+      "ok": true,
+      "name": "formatProbability：缺失/非法概率显示 —"
+    },
+    {
+      "ok": true,
+      "name": "指数 0：同星所有物品条件概率相等（每星 1/12），P(item)=P(r)/12"
+    },
+    {
+      "ok": true,
+      "name": "指数 1：同星条件概率严格 = (1/price)/Σ(1/price)（严格反比）"
+    },
+    {
+      "ok": true,
+      "name": "指数 2（上边界）合法"
+    },
+    {
+      "ok": true,
+      "name": "改 3★ 指数 → 3★ 条件概率变化，基础星级概率与异星条件概率不变"
+    },
+    {
+      "ok": true,
+      "name": "改 3★ baseWeight 64→32：P(3)=32/68、P(4)=25/68、物品概率按新 P(r) 重算"
+    },
+    {
+      "ok": true,
+      "name": "改 basePrice 4660→5000：3★ 全体概率按新价格重算（i301 变便宜→概率变低、其它 3★ 变高），4★ 不受影响"
+    },
+    {
+      "ok": true,
+      "name": "改物品 rarity 3→4：件数 12/12→11/13，物品概率按 4★ 星概率与 4★ 权重重算"
+    },
+    {
+      "ok": true,
+      "name": "baseWeight=0：基础星级概率 / 物品概率为 null → 显示 —，校验报错"
+    },
+    {
+      "ok": true,
+      "name": "指数非法（3）：基础概率全部不可用（显示 —），不抛异常"
+    },
+    {
+      "ok": true,
+      "name": "星级表：恰好 4 条"
+    },
+    {
+      "ok": true,
+      "name": "星级表：rarity 非 3–6（2）"
+    },
+    {
+      "ok": true,
+      "name": "星级表：rarity 非整数（3.5）"
+    },
+    {
+      "ok": true,
+      "name": "星级表：rarity 重复"
+    },
+    {
+      "ok": true,
+      "name": "星级表：缺少 rarity 4"
+    },
+    {
+      "ok": true,
+      "name": "星级表：accent 非 #RRGGBB"
+    },
+    {
+      "ok": true,
+      "name": "星级表：sub 非 #RRGGBB"
+    },
+    {
+      "ok": true,
+      "name": "星级表：baseWeight 为 0"
+    },
+    {
+      "ok": true,
+      "name": "星级表：baseWeight 为负"
+    },
+    {
+      "ok": true,
+      "name": "星级表：baseWeight 非数字"
+    },
+    {
+      "ok": true,
+      "name": "星级表：priceWeightExponent 小于 0"
+    },
+    {
+      "ok": true,
+      "name": "星级表：priceWeightExponent 大于 2"
+    },
+    {
+      "ok": true,
+      "name": "星级表：priceWeightExponent 非数字"
+    },
+    {
+      "ok": true,
+      "name": "星级表：指数边界 0 合法"
+    },
+    {
+      "ok": true,
+      "name": "星级表：指数边界 2 合法"
+    },
+    {
+      "ok": true,
+      "name": "星级表：数字字符串 baseWeight \"64.0\" / 指数 \"0.5\" 合法"
+    },
+    {
+      "ok": true,
+      "name": "星级表：accent/sub 小写合法"
+    },
+    {
+      "ok": true,
+      "name": "物品：0 条 → 1–200 条"
+    },
+    {
+      "ok": true,
+      "name": "物品：超过 200 条"
+    },
+    {
+      "ok": true,
+      "name": "物品：内置 48 个 id 不可删除（缺 i301）"
     },
     {
       "ok": true,
@@ -362,14 +654,6 @@
     {
       "ok": true,
       "name": "物品：glyph 为空"
-    },
-    {
-      "ok": true,
-      "name": "物品：accent 非 #RRGGBB"
-    },
-    {
-      "ok": true,
-      "name": "物品：sub 非 #RRGGBB"
     },
     {
       "ok": true,
@@ -413,11 +697,123 @@
     },
     {
       "ok": true,
-      "name": "物品：accent/sub 小写合法（payload 归一化大写）"
+      "name": "物品：accent/sub 乱填不再报错（由星级表派生，payload 忽略物品值）"
     },
     {
       "ok": true,
-      "name": "payload 规范化：accent 小写 → 大写"
+      "name": "内置 48 个物品 id 不可删除（i301 / i612 受保护）"
+    },
+    {
+      "ok": true,
+      "name": "deleteItem 拒绝内置物品，状态不变"
+    },
+    {
+      "ok": true,
+      "name": "新增物品：追加到第 49 行，id=i313、rarity=3、basePrice=同星最高+1=10205、glyph=cassette"
+    },
+    {
+      "ok": true,
+      "name": "新增物品：自动追加 3 条绑定的自定义本地化词条（custom_1/2/3），localization 304→307"
+    },
+    {
+      "ok": true,
+      "name": "新增物品：名称/类别/描述的中英文默认值正确"
+    },
+    {
+      "ok": true,
+      "name": "新增物品：localization zh 全局唯一、key 唯一（307 条）"
+    },
+    {
+      "ok": true,
+      "name": "新增物品后校验立即通过"
+    },
+    {
+      "ok": true,
+      "name": "新增物品后：localization 307 / 表内绑定 162 / 通用仍 145"
+    },
+    {
+      "ok": true,
+      "name": "新增物（第 49 行）可删除；内置仍不可删"
+    },
+    {
+      "ok": true,
+      "name": "新增物品后：3★ 件数 12→13，新物品概率按 (10205/新价格=1)/Σw × 64% 计算，总概率仍 = 1"
+    },
+    {
+      "ok": true,
+      "name": "再次新增：id=i314、basePrice=10206、custom_4/5/6、localization 310"
+    },
+    {
+      "ok": true,
+      "name": "再次新增：中文「新物品 2 / 新类别 2」"
+    },
+    {
+      "ok": true,
+      "name": "再次新增后校验通过、3★ 件数 14、概率总和 = 1"
+    },
+    {
+      "ok": true,
+      "name": "删除第 2 件自定义物品：只清理它独占的 custom_4/5/6 → localization 310→307"
+    },
+    {
+      "ok": true,
+      "name": "删除第 1 件自定义物品：localization 307→304，恢复 48 件"
+    },
+    {
+      "ok": true,
+      "name": "删除两件自定义物品后校验通过（回 48 / 304）"
+    },
+    {
+      "ok": true,
+      "name": "删除自定义物品：被其它物品共享的自定义类别 key 不删，只删独占的 custom_1 / custom_3（loc 307→305）"
+    },
+    {
+      "ok": true,
+      "name": "共享自定义 key 的场景删除后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "删除自定义物品：引用的内置 key（复古游戏卡带）与其它内置 key 不被误删"
+    },
+    {
+      "ok": true,
+      "name": "内置 key 共享场景删除后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "物品达到 200 条上限：addItem 返回 -1，不追加物品 / 本地化（1–200 条）"
+    },
+    {
+      "ok": true,
+      "name": "新增物品：重复 id → id 重复"
+    },
+    {
+      "ok": true,
+      "name": "新增物品：价格越过 4★ 下限 → 价格带重叠"
+    },
+    {
+      "ok": true,
+      "name": "新增物品：glyph 为空 → glyph 不能为空"
+    },
+    {
+      "ok": true,
+      "name": "新增物品：id 为空 → 缺少 id"
+    },
+    {
+      "ok": true,
+      "name": "新增物品：新物品中文名为空 → 中文名不能为空"
+    },
+    {
+      "ok": true,
+      "name": "新增物品：新物品 English name 为空 → English name 不能为空"
+    },
+    {
+      "ok": true,
+      "name": "新增物品：新物品中文类别为空 → 类别中文不能为空"
+    },
+    {
+      "ok": true,
+      "name": "新增物品：新物品中文描述为空 → 中文描述不能为空"
     },
     {
       "ok": true,
@@ -665,6 +1061,18 @@
     },
     {
       "ok": true,
+      "name": "payload config 顶层顺序 = rarities, upgrades, consumables"
+    },
+    {
+      "ok": true,
+      "name": "payload config.rarities = 4 行、字段顺序 rarity,accent,sub,baseWeight,priceWeightExponent"
+    },
+    {
+      "ok": true,
+      "name": "payload rarities[0] 值正确（64 / 0.5 / #6FA8A0 / #3F6F68）"
+    },
+    {
+      "ok": true,
       "name": "payload 物品行 = 9 基础 + 3 key + 3 English"
     },
     {
@@ -682,6 +1090,10 @@
     {
       "ok": true,
       "name": "payload English 由绑定 key 派生"
+    },
+    {
+      "ok": true,
+      "name": "stateSnapshot 反映 rarities 修改（未保存检测 / 重载恢复基线）"
     },
     {
       "ok": true,
@@ -785,6 +1197,10 @@
     },
     {
       "ok": true,
+      "name": "DIFF_FIELDS：物品表不再含 accent/sub；星级表含 5 个字段"
+    },
+    {
+      "ok": true,
       "name": "diff：新增自定义行 → added 条目（old=null）与整行 marks"
     },
     {
@@ -794,6 +1210,26 @@
     {
       "ok": true,
       "name": "diff：与基线一致时为 0（无修改显示与 HEAD 一致）"
+    },
+    {
+      "ok": true,
+      "name": "diff：改星级表 accent/baseWeight/指数 → 仅 3 格 rarities 变更（物品表 accent 派生变更不重复计）"
+    },
+    {
+      "ok": true,
+      "name": "diff：rarities 逐格 old→new 正确（accent / baseWeight / priceWeightExponent）"
+    },
+    {
+      "ok": true,
+      "name": "diff marks：星级表仅改动的字段/行标记未提交（物品表无 accent 标记）"
+    },
+    {
+      "ok": true,
+      "name": "diff：星级表 accent 仅大小写不同 → 视为无变更（大写归一化比较）"
+    },
+    {
+      "ok": true,
+      "name": "diff：基线无 rarities → 星级表 4 行按新增（20 格）列出"
     },
     {
       "ok": true,
@@ -905,7 +1341,7 @@
     },
     {
       "ok": true,
-      "name": "serve.py 启动（端口 62532，仅 127.0.0.1）"
+      "name": "serve.py 启动（端口 51212，仅 127.0.0.1）"
     },
     {
       "ok": true,
@@ -918,6 +1354,22 @@
     {
       "ok": true,
       "name": "GET 条目数：48 / 6 / 2 / 304"
+    },
+    {
+      "ok": true,
+      "name": "GET config.rarities：4 行（3,4,5,6★）"
+    },
+    {
+      "ok": true,
+      "name": "GET config.rarities：字段顺序/默认值正确"
+    },
+    {
+      "ok": true,
+      "name": "GET meta.builtinItemIds = 48 个内置物品 id"
+    },
+    {
+      "ok": true,
+      "name": "GET 物品 accent/sub 由星级表派生（3/4/5/6★ 主色）"
     },
     {
       "ok": true,
@@ -993,7 +1445,7 @@
     },
     {
       "ok": true,
-      "name": "/api/health：version 2 / atlasAvailable / memoryCount"
+      "name": "/api/health：version 2 / atlasAvailable / memoryCount / builtinItemCount 48"
     },
     {
       "ok": true,
@@ -1029,11 +1481,11 @@
     },
     {
       "ok": true,
-      "name": "临时仓库保存后的三文件与真实当前三文件逐字节一致"
+      "name": "临时仓库保存后的三文件与真实当前三文件逐字节一致（含 CRLF 换行风格）"
     },
     {
       "ok": true,
-      "name": "保存摘要：48 / 6 / 2 / 304"
+      "name": "保存摘要：48 / 4 / 6 / 2 / 304"
     },
     {
       "ok": true,
@@ -1349,7 +1801,11 @@
     },
     {
       "ok": true,
-      "name": "H1. 物品少一条 → 400 不写盘"
+      "name": "H1. 物品 0 条 → 400 不写盘（1–200 条）"
+    },
+    {
+      "ok": true,
+      "name": "H1b. 删除内置物品 i301 → 400（内置 48 个 id 不可删）"
     },
     {
       "ok": true,
@@ -1361,7 +1817,7 @@
     },
     {
       "ok": true,
-      "name": "H4. 物品 accent 非法 → 400"
+      "name": "H4. 星级表 accent 非法 → 400"
     },
     {
       "ok": true,
@@ -1441,6 +1897,46 @@
     },
     {
       "ok": true,
+      "name": "H24. 星级表少一行 → 400"
+    },
+    {
+      "ok": true,
+      "name": "H25. 星级 rarity=9 → 400"
+    },
+    {
+      "ok": true,
+      "name": "H26. 星级 rarity 重复 → 400"
+    },
+    {
+      "ok": true,
+      "name": "H27. 星级缺少 rarity 4 → 400"
+    },
+    {
+      "ok": true,
+      "name": "H28. 星级 sub 非法 → 400"
+    },
+    {
+      "ok": true,
+      "name": "H29. 星级 baseWeight=0 → 400"
+    },
+    {
+      "ok": true,
+      "name": "H30. 星级 baseWeight 非数字 → 400"
+    },
+    {
+      "ok": true,
+      "name": "H31. 星级 priceWeightExponent=3 → 400"
+    },
+    {
+      "ok": true,
+      "name": "H32. 星级 priceWeightExponent=-0.1 → 400"
+    },
+    {
+      "ok": true,
+      "name": "H33. 星级 accent 为空 → 400"
+    },
+    {
+      "ok": true,
       "name": "畸形 JSON 请求返回 400"
     },
     {
@@ -1473,7 +1969,151 @@
     },
     {
       "ok": true,
-      "name": "无 Git 目录：GET /api/data 仍正常"
+      "name": "R. 改星级表（3★ accent 小写 / baseWeight 80 / 指数 0.7）后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "R. 星级表 POST 保存成功"
+    },
+    {
+      "ok": true,
+      "name": "R. game-config 落盘顶层顺序 rarities,upgrades,consumables"
+    },
+    {
+      "ok": true,
+      "name": "R. game-config.rarities[0] 落盘：accent 大写 #AA11BB / sub 不变 / baseWeight 80 / 指数 0.7"
+    },
+    {
+      "ok": true,
+      "name": "R. catalog.json：全部 12 件 3★ accent=#AA11BB / sub=#3F6F68（随星级表同步）"
+    },
+    {
+      "ok": true,
+      "name": "R. catalog.json：4★/5★/6★ accent/sub 不变"
+    },
+    {
+      "ok": true,
+      "name": "R. 改星级表只写 config + catalog，localization 字节不变"
+    },
+    {
+      "ok": true,
+      "name": "R. 派生 accent/sub 写回后 catalog 仍 9 字段"
+    },
+    {
+      "ok": true,
+      "name": "R. 保存不提交（HEAD 未动；工作区有未提交修改）"
+    },
+    {
+      "ok": true,
+      "name": "R. 重新 GET 星级表保留新值（accent/baseWeight/指数）"
+    },
+    {
+      "ok": true,
+      "name": "R. 重新 GET 后基础概率与 itemColors 按新星级表计算"
+    },
+    {
+      "ok": true,
+      "name": "R. 星级表恢复默认值保存成功"
+    },
+    {
+      "ok": true,
+      "name": "R. 恢复默认 accent 后 catalog 3★ accent 全部回到 #6FA8A0"
+    },
+    {
+      "ok": true,
+      "name": "I. 内置 48 个物品在 HTTP 状态中不可删"
+    },
+    {
+      "ok": true,
+      "name": "I. 新增物品：第 49 行 i313 / 3★ / basePrice 10205"
+    },
+    {
+      "ok": true,
+      "name": "I. 新增后 localization 307 / 表内绑定 162 / 通用 145"
+    },
+    {
+      "ok": true,
+      "name": "I. 新增物品后 validateWorkspace 通过（1–200 条）"
+    },
+    {
+      "ok": true,
+      "name": "I. 新增物品 POST 保存成功：摘要 物品 49 / 本地化 307 / 星级 4"
+    },
+    {
+      "ok": true,
+      "name": "I. 新增物品只写 catalog + localization，game-config 字节不变"
+    },
+    {
+      "ok": true,
+      "name": "I. catalog.json 落盘 49 条：新增项 i313 / 3★ / basePrice 10205 / glyph cassette"
+    },
+    {
+      "ok": true,
+      "name": "I. catalog.json 新增项中文取绑定本地化默认值（新物品 1 / 新类别 1 / 描述占位）"
+    },
+    {
+      "ok": true,
+      "name": "I. catalog.json 新增项 accent/sub 由星级表派生（大写）且仍为 9 字段"
+    },
+    {
+      "ok": true,
+      "name": "I. localization.json 落盘 307 条：新增 custom_1/2/3（zh 全局唯一 / en 非空）"
+    },
+    {
+      "ok": true,
+      "name": "I. 落盘 localization 307 条 key / zh 均唯一"
+    },
+    {
+      "ok": true,
+      "name": "I. 重新 GET：49 件 / 307 词条 / 校验通过"
+    },
+    {
+      "ok": true,
+      "name": "I. 重新 GET 后新增物仍可删（内置不可删）、绑定 162 / 通用 145"
+    },
+    {
+      "ok": true,
+      "name": "I. 重新 GET：3★ 件数 13、新增物基础概率有效"
+    },
+    {
+      "ok": true,
+      "name": "I. 编辑新增物（中文名 / 英文名 / basePrice / glyph）后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "I. 编辑新增物后保存成功"
+    },
+    {
+      "ok": true,
+      "name": "I. 编辑新增物落盘：catalog 新名/新价/cat；custom_1 zh/en 同步"
+    },
+    {
+      "ok": true,
+      "name": "I. 删除内置 i301 的 payload → 400「内置物品不可删除」，不写盘"
+    },
+    {
+      "ok": true,
+      "name": "I. 重载后新增物仍可删除（deleteItem 成功）"
+    },
+    {
+      "ok": true,
+      "name": "I. 删除自定义物品：物品 49→48，localization 307→304（清理独占 3 条）"
+    },
+    {
+      "ok": true,
+      "name": "I. 删除自定义物品后校验通过、绑定 159 / 通用 145"
+    },
+    {
+      "ok": true,
+      "name": "I. 删除后保存成功：catalog 回 48 条 / localization 回 304 条，GET 回读一致"
+    },
+    {
+      "ok": true,
+      "name": "I. 删除自定义物品后其独占 3 条自定义本地化词条已从落盘 localization 清理"
+    },
+    {
+      "ok": true,
+      "name": "无 Git 目录：GET /api/data 仍正常（48 件 / rarities 4 / 内置物品 id 48）"
     },
     {
       "ok": true,
@@ -1489,7 +2129,11 @@
     },
     {
       "ok": true,
-      "name": "无 Git 目录：保存仍可用（提交禁用但不影响保存）"
+      "name": "无 Git 目录：保存仍可用（提交禁用但不影响保存）；rarities 修改照常落盘（accent #123456 / baseWeight 70）"
+    },
+    {
+      "ok": true,
+      "name": "无 Git 目录：重新 GET 星级表新值保留，3★ catalog accent 全部派生为 #123456"
     },
     {
       "ok": true,
@@ -1505,11 +2149,11 @@
     },
     {
       "ok": true,
-      "name": "浏览器：顶部载入摘要区分 本地化 304（表内 159 / 通用 145）：已加载：物品 48 · 强化 6 · 道具 2 · 本地化 304（表内 159 / 通用 145）"
+      "name": "浏览器：顶部载入摘要区分 本地化 304（表内 159 / 通用 145）并含 星级 4：已加载：物品 48 · 强化 6 · 道具 2 · 星级 4 · 本地化 304（表内 159 / 通用 145）"
     },
     {
       "ok": true,
-      "name": "浏览器：页签计数 48 / 6 / 2 / 本地化页 145（只计通用可见）"
+      "name": "浏览器：页签计数 48 / 4（星级）/ 6 / 2 / 本地化页 145（只计通用可见）"
     },
     {
       "ok": true,
@@ -1521,11 +2165,15 @@
     },
     {
       "ok": true,
-      "name": "浏览器：初始 diff=6；state 统计 304 / 绑定 159 / 通用 145"
+      "name": "浏览器：初始 diff=26（旧 schema 6 项 + 星级表新增 20 格）；state 统计 304 / 绑定 159 / 通用 145"
     },
     {
       "ok": true,
-      "name": "浏览器：左侧栏 6 条逐格变更，计数徽标同步"
+      "name": "浏览器：左侧栏 26 条逐格变更，计数徽标同步"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：左侧栏列出星级表新增（4 行 / baseWeight 等）"
     },
     {
       "ok": true,
@@ -1537,7 +2185,7 @@
     },
     {
       "ok": true,
-      "name": "浏览器：显示分支与 HEAD 短 hash（master / @7324944）"
+      "name": "浏览器：显示分支与 HEAD 短 hash（master / @a271614）"
     },
     {
       "ok": true,
@@ -1598,6 +2246,102 @@
     {
       "ok": true,
       "name": "浏览器：侧栏映射跳转 toast 提示由道具表管理 + owning 位置"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：5 个页签顺序 物品/强化/道具/星级/本地化"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表 13 列：含只读「基础概率」与「操作」列，已无 accent / sub 可编辑列"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表不存在 accent/sub 输入控件（由星级表派生）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表基础概率初始显示 3 位小数（i301 6.502% / i612 0.136%）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：基础概率 tooltip 说明是基础概率，实际还受幸运、形态下限、5★/6★ 保底影响"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表 48 行均有删除按钮，且内置 48 个全部禁用（不可删）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表工具区有「＋ 新增物品」按钮（可用）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表脚注说明 1–200 条 / 内置保护 / accent-sub 派生"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：星级表 8 列（# / rarity / accent / sub / baseWeight / priceWeightExponent / 基础星级概率 / 件数）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：星级表恰好 4 行，rarity 只读"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：星级表可编辑列 = accent / sub / baseWeight / priceWeightExponent"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：初始基础星级概率 64.000% / 25.000% / 9.000% / 2.000%，件数均为 12"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：星级表说明 / tooltip 说明备用图标配色与基础概率口径（含保底）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：星级表脚注写清指数 0/0.5/1 含义与幸运/形态/保底影响"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：3★ baseWeight 64→80 → 基础星级概率实时 68.966%，物品概率随之刷新（i301 7.007%）、校验通过"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：3★ 指数改 0 → 同星 12 件条件概率实时变为相等（1/12），校验通过"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：3★ 指数改 1 → 严格 1/价格（实时），星概率仍 68.966%、校验通过"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：星级表 3★ accent 改 #aa11bb → payload 全部 12 件 3★ accent 派生为 #AA11BB，异星不变"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：改星级表 accent → 该单元格未提交高亮（diff marks.rarities）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：切回物品表，基础概率列随 3★ baseWeight=80 的新值显示（7.007%，不再 6.502%）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：改 i301 basePrice 4660→5000 → 基础概率列实时刷新为 6.788%（与公式一致，校验通过）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：改一个物品价格 → 同星其它物品概率也实时刷新（i302 6.758%）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：basePrice 还原 4660 → 基础概率回到 7.007%"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：星级表改动（accent #AA11BB / baseWeight 80 / 指数 0.5）提前保存回工程，后续重新载入保留"
     },
     {
       "ok": true,
@@ -1905,7 +2649,7 @@
     },
     {
       "ok": true,
-      "name": "浏览器：保存前 diff 增长（29 项）、校验通过、通用 146 / 绑定 159"
+      "name": "浏览器：保存前 diff 增长（49 项）、校验通过、通用 146 / 绑定 159"
     },
     {
       "ok": true,
@@ -1913,7 +2657,7 @@
     },
     {
       "ok": true,
-      "name": "浏览器：保存摘要：本地化总 305 条 / 字节 / 时间"
+      "name": "浏览器：保存摘要：星级 4 / 本地化总 305 条 / 字节 / 时间"
     },
     {
       "ok": true,
@@ -1945,6 +2689,18 @@
     },
     {
       "ok": true,
+      "name": "浏览器写入：game-config 顶层含 rarities，3★ accent #AA11BB（小写输入→大写）、baseWeight 80、指数 0.5"
+    },
+    {
+      "ok": true,
+      "name": "浏览器写入：改星级表 accent → catalog 全部 12 件 3★ 无遗漏同步 #AA11BB，4★/5★/6★ accent 不变"
+    },
+    {
+      "ok": true,
+      "name": "浏览器写入：catalog 物品 sub 全部取星级表派生值"
+    },
+    {
+      "ok": true,
       "name": "浏览器写入：localization 含 custom_1（总 305 条，仍保留 304 原始词条）"
     },
     {
@@ -1973,7 +2729,7 @@
     },
     {
       "ok": true,
-      "name": "浏览器：保存但不提交 → diff 保留（29）、通用 146 / 绑定 159"
+      "name": "浏览器：保存但不提交 → diff 保留（49）、通用 146 / 绑定 159"
     },
     {
       "ok": true,
@@ -2026,6 +2782,10 @@
     {
       "ok": true,
       "name": "浏览器：提交内容含 custom_1 / 共享类别新 zh+en / step 0.06 / fever 改名"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：提交的 game-config 含星级表新值（#AA11BB / 80 / 0.5，rareness 字段顺序正确）"
     },
     {
       "ok": true,
@@ -2137,6 +2897,18 @@
     },
     {
       "ok": true,
+      "name": "浏览器：提交后重新载入，星级表 accent/baseWeight/指数从磁盘恢复为 #AA11BB / 80 / 0.5"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：重新载入后星级表 UI 保留 accent #AA11BB / baseWeight 80 / 基础星级概率 68.966%"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：重新载入后物品表基础概率列仍按已保存星级表显示 7.007%"
+    },
+    {
+      "ok": true,
       "name": "浏览器：最终重新载入后本地化页仍只显示 146 条通用词条；隐藏 159 / 共享词条保持隐藏"
     },
     {
@@ -2157,11 +2929,151 @@
     },
     {
       "ok": true,
+      "name": "增删流程：初始加载 物品 48 / 星级 4 / 校验通过"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：初始 48 个删除按钮全部禁用（内置 48 id 不可删）"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：物品表有「＋ 新增物品」按钮"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：强化表无「新增」按钮（工具区隐藏）"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：强化表说明写明固定 id 不可增删、运行时按固定 id / 效果实现"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：强化表脚注写明不可新增或删除（无加行按钮）"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：道具表无「新增」按钮（工具区隐藏）"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：道具表说明写明固定 id 不可增删、运行时按固定 id / 效果实现"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：道具表脚注写明不可新增或删除（无加行按钮）"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：点击＋新增物品 → 49 行，新行 i313 / 3★ / basePrice 10205 / glyph cassette"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：自动新增 3 条绑定自定义本地化（custom_1/2/3）→ 307 / 表内 162 / 通用 145"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：新增后校验立即通过、状态为未保存修改"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：新行中文名/类别/描述显示默认值（新物品 1 / 新类别 1 / 占位描述）"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：新行 English name/category/description 非空默认值正确"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：新增行右侧删除按钮可用"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：新物品显示基础概率 4.112%，3★ 件数 12→13，总概率 = 1"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：新增物 basePrice 10205→10400 → 基础概率实时刷新 4.075%、校验通过"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：新增物可编辑（中文名 / English name / glyph 在表格中更新）"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：保存摘要 物品 49 / 星级 4 / 本地化 307 条"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：保存回工程 → catalog 49 条 / localization 307 条"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：catalog 第 49 条落盘 id/name/category/desc/basePrice/glyph 正确"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：catalog 新增项 accent/sub 由星级表派生（#6FA8A0 / #3F6F68）且正好 9 字段"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：localization 307 条含 custom_1/2/3 绑定词条（custom_1 同步新名），英文非空"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：落盘状态 表内绑定 162 / 通用 145 / 校验通过"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：提交到 Git 的 catalog 含第 49 件 i313（accent 派生 #6FA8A0）"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：提交后重新载入 → 49 / 307 / 绑定 162 / 通用 145 保留"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：重载后页签 49 / 载入摘要 物品 49 / 本地化 307（表内 162 / 通用 145）"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：重载后新增物与编辑值保留，且删除按钮仍可用"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：点击新增行右侧删除 → 48 件 / localization 307→304 / 绑定 159 / 通用 145，校验通过"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：删除自定义物品同时清理它独占的 custom_1/2/3（304 条）"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：删除后 toast 提示已删除自定义物品 i313"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：删除后只剩 48 个内置物品，删除按钮全部禁用"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：删除后保存落盘 catalog 48 / localization 304，custom_1/2/3 已清理"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：删除后重新载入 → 48 件 / 本地化 304（表内 159 / 通用 145）"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：无 pageerror / console error / 失败请求"
+    },
+    {
+      "ok": true,
       "name": "真实 catalog.json / game-config.json / localization.json 哈希与验证前一致"
     },
     {
       "ok": true,
-      "name": "真实 tools/config-editor/builtin-keys.json 与 translation-memory.json 哈希与验证前一致"
+      "name": "真实 tools/config-editor/builtin-keys.json / builtin-item-ids.json / translation-memory.json 哈希与验证前一致"
     },
     {
       "ok": true,

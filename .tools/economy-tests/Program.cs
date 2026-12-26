@@ -241,10 +241,10 @@ class Program
             double exact=CollectibleDatabase.ExpectedFullClearValue();
             long cost=GameStore.TotalUpgradeCost();
             Check(cost==39504887L,"升级总成本固定值应为 39,504,887，实际 "+cost);
-            Check(efc==166153129L,"ExpectedFullClearBase 固定价值口径应为 166,153,129，实际 "+efc);
+            Check(efc==161157343L,"ExpectedFullClearBase（同星价格加权 0.5）应为 161,157,343，实际 "+efc);
             Check(efc==(long)Math.Round(exact),"ExpectedFullClearBase 取整不一致");
             Check(efc>=1.15*(CollectibleDatabase.GoalMoney+cost)-1e-6,$"余量不足：{efc} < 1.15×({CollectibleDatabase.GoalMoney}+{cost})");
-            Check(Math.Abs(GameStore.FullClearCoverageRatio()-1.19102)<0.00001,$"覆盖比值应约 1.19102，实际 {GameStore.FullClearCoverageRatio():F6}");
+            Check(Math.Abs(GameStore.FullClearCoverageRatio()-1.15521)<0.00001,$"覆盖比值应约 1.15521，实际 {GameStore.FullClearCoverageRatio():F6}");
             Check(Math.Abs(GameStore.FullClearCoverageRatio()-exact/(CollectibleDatabase.GoalMoney+cost))<1e-12,"覆盖比值计算不一致");
             // 用公开数据独立重算固定价值期望，不复用 Expected* 方法：EFC = 1800 × Σ(形态占比 × 形态内星级权重池的固定价值均值)。
             double perDoll=0,formWeights=0;
@@ -257,7 +257,10 @@ class Program
                     if(r<floor)continue;
                     double w=CollectibleDatabase.Rarities[(RarityTier)r].baseWeight;
                     var list=CollectibleDatabase.AllItems.Where(it=>(int)it.rarity==r).ToList();
-                    double avg=list.Average(it=>(double)it.basePrice);
+                    var cfg=CollectibleDatabase.Rarities[(RarityTier)r];
+                    double maxPrice=list.Max(it=>it.basePrice);
+                    double weightSum=list.Sum(it=>Math.Pow(maxPrice/(double)it.basePrice,cfg.priceWeightExponent));
+                    double avg=list.Sum(it=>it.basePrice*Math.Pow(maxPrice/(double)it.basePrice,cfg.priceWeightExponent))/weightSum;
                     num+=w*avg;den+=w;
                 }
                 perDoll+=fw*(num/den);formWeights+=fw;
@@ -265,7 +268,7 @@ class Program
             double refValue=perDoll/formWeights*CollectibleDatabase.InitialDollCount;
             Check(Math.Abs(refValue-exact)<1e-6,$"EFC 与独立重算差异过大：{exact:F4} vs {refValue:F4}");
             // 每星固定价值均值（供报告与回归固定）。
-            double[] meanExpect={0,0,0,7252.333333333333,38019.166666666664,213674.66666666666,1686523.0};
+            double[] meanExpect={0,0,0,7034.728431953589,37064.5290796967,208296.41777415492,1629181.6095577625};
             for(int r=3;r<=6;r++)
                 Check(Math.Abs(CollectibleDatabase.ExpectedBasePriceForRarity((RarityTier)r)-meanExpect[r])<0.0001,$"{r}★ 固定价值均值应为 {meanExpect[r]}");
             Console.WriteLine($"经济数值：ExpectedFullClearBase={efc:N0}（精确 {exact:F2}）｜全升级成本={cost:N0}｜1亿+成本={CollectibleDatabase.GoalMoney+cost:N0}｜1.15×={1.15*(CollectibleDatabase.GoalMoney+cost):N2}｜比值={GameStore.FullClearCoverageRatio():F4}");
@@ -303,6 +306,17 @@ class Program
             }
             var s2=Fresh(7);s2.AddCaughtDolls(Dolls(10));var p2=s2.ExecuteGachaPull(10);
             Check(!p2.critApplied&&p2.results.All(r=>r.critBonus==0&&r.finalPrice==r.baseRolledPrice)&&p2.totalEarned==p2.results.Sum(r=>r.finalPrice),"无竞价等级不应产生加价");
+        });
+        Test("同星价格权重指数：0=等概率，0.5=越贵期望越低（3★）",()=> {
+            var cfg=CollectibleDatabase.Rarities[RarityTier.Rare3];
+            float old=cfg.priceWeightExponent;
+            try {
+                cfg.priceWeightExponent=0f;
+                Check(Math.Abs(CollectibleDatabase.ExpectedBasePriceForRarity(RarityTier.Rare3)-7252.333333333333)<1e-6,"指数 0 应恢复算术平均（等概率）");
+                cfg.priceWeightExponent=0.5f;
+                Check(Math.Abs(CollectibleDatabase.ExpectedBasePriceForRarity(RarityTier.Rare3)-7034.728431953589)<1e-6,"指数 0.5 应为价格加权期望 7034.73");
+                Check(CollectibleDatabase.ExpectedBasePriceForRarity(RarityTier.Rare3)<7252.333333333333,"加权期望应低于等概率平均");
+            } finally { cfg.priceWeightExponent=old; }
         });
         Test("负数拆娃请求为空且不改库存",()=> { var s=Fresh();s.AddCaughtDolls(Dolls(2)); Check(s.ConsumeDolls(-1).Count==0 && s.State.dollStash.Count==2,"负数请求应安全忽略"); });
         Test("空抽不通知不暴击",()=> { var s=Fresh();int events=0;s.OnStateChanged+=()=>events++; var p=s.ExecuteGachaPull(10);Check(events==0 && !p.critApplied && p.totalEarned==0,"空抽不应发生结算/通知"); });

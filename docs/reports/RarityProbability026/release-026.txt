@@ -1,0 +1,8 @@
+﻿@release-026 build: Succeeded errors=0 warnings=0 bytes=183279958 time=10.26s
+app.info: Plush Reserve / 亿万娃娃屋
+Assembly-CSharp: BrandRuntime=True EndingSequenceUI=True GameConfig=True RarityConfigRecord=True ApplyRarityConfig=True priceWeightExponent=True PresentationTour=False
+Release0.2.6 smoke: title=亿万娃娃屋 responding=True rect=0,0,1920,1080 closed=True exit=0 playerErrors=0
+zip entries=161 testzip=None size=62781382 bytes
+md: 亿万娃娃屋 · 晴空绒绒游园会 0.2.6
+
+SHA256 8f0d7a620f2d2486af171f005600869c4985e4a12bcc1336575d879b38e3a5e5  PlushReserve-v0.2.6-Windows-20261226.zip

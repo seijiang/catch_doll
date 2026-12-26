@@ -1,30 +1,37 @@
-// 亿万娃娃屋 · 配表工坊 · 页面交互（v0.2.5）
+// 亿万娃娃屋 · 配表工坊 · 页面交互（v0.2.6）
 // 数据模型：localization = [{key, zh, en}]；表格只存 *Key 绑定，文本来自 localization 对应条目（单一数据源）。
-// 新增：英文单元格「按中文同步英文」（翻译记忆）、glyph 图标预览、左侧「本地修改」栏 / 未提交高亮 / 本地 Git 提交。
+// 新增：星级表（rarities）/ 物品基础概率只读列 / 物品新增与删除（内置 48 id 保护）/ 英文同步 / glyph 预览 / 侧栏与本地 Git。
 (function () {
   'use strict';
 
   var Core = window.ConfigCore;
   var $ = function (id) { return document.getElementById(id); };
-  var TABLE_NAMES = { items: '物品表', upgrades: '强化表', consumables: '道具表', localization: '本地化表' };
+  var TABLE_NAMES = { items: '物品表', upgrades: '强化表', consumables: '道具表', rarities: '星级表', localization: '本地化表' };
   var PREVIEW_PX = 40; // glyph 预览边长（与 editor.css .glyph-preview 一致）
   var MAX_COMMIT_MESSAGE = 200;
+  var ITEM_PROB_TITLE = '基础概率（只读）= P(星级) × P(物品|星级)，只在幸运=0、普通形态、未触发 5★/6★ 保底时成立；实际还受幸运、形态下限、5★/6★ 保底影响。';
+  var STAR_PROB_TITLE = '基础星级概率（只读）= baseWeight / Σ 四行 baseWeight（幸运=0、普通形态、未触发保底时）；实际还受幸运加成与形态下限 / 5★/6★ 保底影响。';
 
   var TAB_META = {
     items: {
       title: '物品表',
-      hint: '48 件藏品 · 中文 / English 名称、类别、描述就是本地化唯一入口（本地化页不再显示表内词条）；共享 key（如 潮流手办）改一处会同步所有引用行。English 列 ↻ 或右键可按中文同步；glyph 列带图集预览。',
-      footnote: '规则：恰好 48 条；id 唯一非空；rarity 3–6；basePrice 正整数；每个星级至少 1 件；相邻星级价格带 max[r] < min[r+1]；accent / sub 为 #RRGGBB；glyph 非空；中英文文本非空（来自绑定的本地化条目）。'
+      hint: '初始 48 件藏品，可用「＋ 新增物品」加行（内置 48 个 id 不可删，自定义物品可删）· 中文 / English 名称、类别、描述就是本地化唯一入口（本地化页不再显示表内词条）；共享 key（如 潮流手办）改一处会同步所有引用行。accent / sub 已由星级表派生，不再在此编辑；「基础概率」只读、随 basePrice / rarity / 星级表权重与指数实时刷新。',
+      footnote: '规则：1–200 条；id 唯一非空；rarity 3–6；basePrice 正整数；每个星级至少 1 件；相邻星级价格带 max[r] < min[r+1]；glyph 非空；中英文文本非空（来自绑定本地化条目）。accent / sub 取星级表对应值（保存自动大写，忽略物品输入）；内置 48 个 id（builtin-item-ids.json）不可删除；删除自定义物品只清理它独占的 3 条自定义本地化词条。基础概率 = P(星级) × P(物品|星级)，为幸运=0、普通形态、未触发保底时的值，实际还受幸运、形态下限、5★/6★ 保底影响。'
     },
     upgrades: {
       title: '强化表',
-      hint: '6 项强化 · 中文 / English 名称、描述就是本地化唯一入口；改这里即同步 localization（本地化页不重复显示绑定词条）。id 只读；step 为每级数值步进；「每级效果」实时更新。',
-      footnote: '规则：恰好 6 条且 id 固定为 clawSize、valueMult、clawGrip、luck、clawSpeed、critSell；maxLevel 1–99；baseCost 正整数；costScale 1–3；step > 0 且 ≤ 1；中英文与 tag 非空。'
+      hint: '6 项强化（固定 id，不可新增 / 删除：运行时按固定 id 与效果实现，所以不提供加行按钮）· 中文 / English 名称、描述就是本地化唯一入口；改这里即同步 localization（本地化页不重复显示绑定词条）。id 只读；step 为每级数值步进；「每级效果」实时更新。',
+      footnote: '规则：恰好 6 条且 id 固定为 clawSize、valueMult、clawGrip、luck、clawSpeed、critSell，不可新增或删除（运行时按固定 id / 效果实现，无加行 / 删除按钮）；maxLevel 1–99；baseCost 正整数；costScale 1–3；step > 0 且 ≤ 1；中英文与 tag 非空。'
     },
     consumables: {
       title: '道具表',
-      hint: '2 项道具 · 中文 / English 名称、描述就是本地化唯一入口；改这里即同步 localization（本地化页不重复显示绑定词条）。id 只读；基础成本为正整数；中英文与 tag 非空。',
-      footnote: '规则：恰好 2 条且 id 固定为 fever_charm、gold_bless；baseCost 正整数；中英文与 tag 非空。'
+      hint: '2 项道具（固定 id，不可新增 / 删除：运行时按固定 id / 效果实现，所以不提供加行按钮）· 中文 / English 名称、描述就是本地化唯一入口；改这里即同步 localization（本地化页不重复显示绑定词条）。id 只读；基础成本为正整数；中英文与 tag 非空。',
+      footnote: '规则：恰好 2 条且 id 固定为 fever_charm、gold_bless，不可新增或删除（运行时按固定 id / 效果实现，无加行 / 删除按钮）；baseCost 正整数；中英文与 tag 非空。'
+    },
+    rarities: {
+      title: '星级表',
+      hint: '4 个星级（3–6★）固定一行：accent / sub 是图集缺图时的程序化备用图标配色（正常 48 件都有图集，不改变卡面或星级特效），只存在本表并自动派生到物品与 catalog；baseWeight 与 priceWeightExponent 决定「先抽星级，同星再按价格加权」的基础概率。',
+      footnote: '规则：恰好 4 行，rarity 只能为 3、4、5、6 且各一行；accent / sub 为 #RRGGBB（小写可接受，保存归一化大写）；baseWeight > 0 的有限数；priceWeightExponent 为 0–2 的有限数（0=同星等概率，0.5=越贵概率越低但温和，1=严格 1/价格）。基础星级概率 = baseWeight / Σ baseWeight（只读）；件数按物品表 rarity 实时统计。两者与物品表「基础概率」均只在幸运=0、普通形态、未触发 5★/6★ 保底时成立，实际还受幸运、形态下限、保底影响。'
     },
     localization: {
       title: '本地化文本表',
@@ -82,7 +89,7 @@
   var serverErrors = [];
   var saveSummary = null;
   var gitInfo = { available: false, reason: '尚未加载', baseline: null, branch: null, head: null };
-  var diff = { available: false, count: 0, items: [], marks: { items: {}, upgrades: {}, consumables: {}, localization: {} }, addedRowKeys: [], deletedKeys: [] };
+  var diff = { available: false, count: 0, items: [], marks: { items: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} }, addedRowKeys: [], deletedKeys: [] };
   var locFilter = '';
   var locShownCount = 0;
   var toastTimer = null;
@@ -117,6 +124,7 @@
     var parts = [];
     parts.push('已保存' + (clock ? ' ' + clock : ''));
     parts.push('物品 ' + s.items);
+    if (s.rarities !== undefined) parts.push('星级 ' + s.rarities);
     parts.push('强化 ' + s.upgrades);
     parts.push('道具 ' + s.consumables);
     parts.push('本地化 ' + s.localizationEntries + ' 条');
@@ -144,6 +152,7 @@
     if (!state) return;
     var ls = Core.locStats(state);
     els.countItems.textContent = String(state.items.length);
+    if (els.countRarities) els.countRarities.textContent = String(state.rarities.length);
     els.countUpgrades.textContent = String(state.upgrades.length);
     els.countConsumables.textContent = String(state.consumables.length);
     els.countLocalization.textContent = String(ls.generic); // 本地化页只显示通用词条（绑定词条已隐藏）
@@ -218,7 +227,7 @@
 
     var ls = Core.locStats(state);
     els.loadState.textContent = '已加载：物品 ' + state.items.length + ' · 强化 ' + state.upgrades.length +
-      ' · 道具 ' + state.consumables.length + ' · 本地化 ' + ls.total + '（表内 ' + ls.bound + ' / 通用 ' + ls.generic + '）';
+      ' · 道具 ' + state.consumables.length + ' · 星级 ' + state.rarities.length + ' · 本地化 ' + ls.total + '（表内 ' + ls.bound + ' / 通用 ' + ls.generic + '）';
 
     var dirty = isDirty();
     if (saving || committing) {
@@ -387,7 +396,7 @@
 
   function currentBad() {
     var base = validation.bad || {};
-    var out = { items: {}, upgrades: {}, consumables: {}, localization: {} };
+    var out = { items: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} };
     Object.keys(out).forEach(function (t) {
       if (base[t]) Object.keys(base[t]).forEach(function (idx) { out[t][idx] = Object.assign({}, base[t][idx]); });
     });
@@ -407,7 +416,7 @@
   function applyMarks() {
     if (!els.tableHost) return;
     var bad = currentBad();
-    var dm = (diff && diff.marks) || { items: {}, upgrades: {}, consumables: {}, localization: {} };
+    var dm = (diff && diff.marks) || { items: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} };
     var nodes = els.tableHost.querySelectorAll('[data-table][data-index][data-field]');
     for (var i = 0; i < nodes.length; i++) {
       var n = nodes[i];
@@ -704,6 +713,7 @@
   }
 
   function buildItemsTable() {
+    var pm = Core.probabilityModel(state);
     var cols = [
       { label: '#', w: 40 },
       { label: 'id', w: 82, title: '物品 id：唯一非空；建议保留原 id，避免影响旧存档图鉴' },
@@ -713,11 +723,11 @@
       { label: '类别中文', w: 112, title: '绑定 key 的 localization.zh' },
       { label: 'English category', w: 158, title: '绑定 key 的 localization.en；同一 key 共用英文' },
       { label: '固定价值 basePrice', w: 100, title: '正整数；相邻星级价格带不重叠：3★ < 4★ < 5★ < 6★' },
+      { label: '基础概率', w: 92, title: ITEM_PROB_TITLE },
       { label: '中文描述', w: 334, title: '绑定 key 的 localization.zh' },
       { label: 'English description', w: 352, title: '绑定 key 的 localization.en；可 ↻ 按中文同步' },
       { label: 'glyph（含预览）', w: 152, title: '图标名（非空）；左侧 40px 预览来自 8×6 图集 Treasures.png，随 glyph 文本实时变化；未知 glyph 显示占位' },
-      { label: 'accent', w: 88, title: '#RRGGBB' },
-      { label: 'sub', w: 88, title: '#RRGGBB' }
+      { label: '操作', w: 74, title: '删除自定义物品（内置 48 个 id 在 builtin-item-ids.json 中，不可删除）；删除时只清理它独占的 3 条自定义本地化词条' }
     ];
     var layout = colHeader(cols);
     var refsMap = Core.locRefs(state);
@@ -728,6 +738,9 @@
       var sn = sharedInfoFor(refsMap, nameKey);
       var sc = sharedInfoFor(refsMap, categoryKey);
       var sd = sharedInfoFor(refsMap, descKey);
+      var deletable = Core.canDeleteItem(state, i);
+      var delTitle = deletable ? '删除这件自定义物品，并清理它独占的 3 条自定义本地化词条' : '内置物品不可删除（builtin-item-ids.json 中的 48 个内置 id 不可删；可编辑）';
+      var prob = pm.items[i] ? pm.items[i].probability : null;
       return '<tr>' +
         '<td class="row-num">' + (i + 1) + '</td>' +
         '<td>' + inputHtml('items', i, 'id', row.id, { code: true, label: 'id' }) + '</td>' +
@@ -737,14 +750,47 @@
         '<td>' + inputHtml('items', i, 'category', Core.getZhForKey(state, categoryKey), { commit: 'change', label: '类别中文', title: sc.title, sharedCount: sc.count > 1 ? sc.count : 0 }) + '</td>' +
         '<td>' + enCellHtml('items', i, categoryKey, 'categoryEn', 'English category', { title: sc.title, sharedCount: sc.count > 1 ? sc.count : 0 }) + '</td>' +
         '<td>' + inputHtml('items', i, 'basePrice', row.basePrice, { numeric: true, label: '固定价值 basePrice' }) + '</td>' +
+        '<td class="prob-cell"><span class="prob-value" data-item-prob="' + i + '" title="' + esc(ITEM_PROB_TITLE) + '">' + esc(Core.formatProbability(prob)) + '</span></td>' +
         '<td>' + textareaHtml('items', i, 'desc', Core.getZhForKey(state, descKey), { commit: 'change', label: '中文描述', title: sd.title, sharedCount: sd.count > 1 ? sd.count : 0 }) + '</td>' +
         '<td>' + enCellHtml('items', i, descKey, 'descEn', 'English description', { textarea: true, title: sd.title, sharedCount: sd.count > 1 ? sd.count : 0 }) + '</td>' +
         '<td>' + glyphCellHtml(i, row.glyph) + '</td>' +
-        '<td>' + inputHtml('items', i, 'accent', row.accent, { code: true, label: 'accent' }) + '</td>' +
-        '<td>' + inputHtml('items', i, 'sub', row.sub, { code: true, label: 'sub' }) + '</td>' +
+        '<td class="loc-action-cell"><button type="button" class="row-btn" data-action="delete-item" data-index="' + i + '"' + (deletable ? '' : ' disabled') + ' title="' + esc(delTitle) + '">删除</button></td>' +
         '</tr>';
     }).join('');
     return '<table class="grid grid-items" data-grid="items" style="width:' + layout.width + 'px">' +
+      layout.html + '<tbody>' + rows + '</tbody></table>';
+  }
+
+  // 星级表：4 行固定（rarity 只读），accent/sub/baseWeight/priceWeightExponent 可编辑；
+  // 「基础星级概率」「件数」只读、实时刷新。accent/sub 自动派生到物品表与 catalog（本表是唯一编辑入口）。
+  function buildRaritiesTable() {
+    var pm = Core.probabilityModel(state);
+    var cols = [
+      { label: '#', w: 38 },
+      { label: 'rarity（只读）', w: 86, title: '3–6 的整数；恰好 4 行、每星一行（不可新增 / 删除）' },
+      { label: '主色 accent', w: 104, title: '#RRGGBB（小写可接受，保存大写）；图集缺图时的程序化备用图标主色，正常不改变卡面 / 星级特效' },
+      { label: '深色 sub', w: 104, title: '#RRGGBB（小写可接受，保存大写）；图集缺图时的程序化备用图标深色' },
+      { label: '基础权重 baseWeight', w: 116, title: '大于 0 的有限数；基础星级概率 = baseWeight / 四行之和' },
+      { label: '价格权重指数 priceWeightExponent', w: 144, title: '0–2 的有限数：0=同星等概率；0.5（默认）=越贵概率越低但温和；1=严格 1/价格' },
+      { label: '基础星级概率', w: 112, title: STAR_PROB_TITLE },
+      { label: '件数', w: 62, title: '该星级当前物品数量（按物品表 rarity 实时统计）' }
+    ];
+    var layout = colHeader(cols);
+    var rows = state.rarities.map(function (row, i) {
+      var rv = Core.toInt(row.rarity);
+      var stat = pm.rarities[rv];
+      return '<tr>' +
+        '<td class="row-num">' + (i + 1) + '</td>' +
+        '<td>' + inputHtml('rarities', i, 'rarity', row.rarity, { numeric: true, readOnly: true, code: true, label: 'rarity（只读）' }) + '</td>' +
+        '<td>' + inputHtml('rarities', i, 'accent', row.accent, { code: true, label: '主色 accent' }) + '</td>' +
+        '<td>' + inputHtml('rarities', i, 'sub', row.sub, { code: true, label: '深色 sub' }) + '</td>' +
+        '<td>' + inputHtml('rarities', i, 'baseWeight', row.baseWeight, { numeric: true, label: '基础权重 baseWeight' }) + '</td>' +
+        '<td>' + inputHtml('rarities', i, 'priceWeightExponent', row.priceWeightExponent, { numeric: true, label: '价格权重指数 priceWeightExponent' }) + '</td>' +
+        '<td class="prob-cell"><span class="prob-value" data-rarity-prob="' + i + '" title="' + esc(STAR_PROB_TITLE) + '">' + esc(Core.formatProbability(stat ? stat.probability : null)) + '</span></td>' +
+        '<td class="count-cell"><span data-rarity-count="' + i + '">' + (stat ? String(stat.count) : '—') + '</span></td>' +
+        '</tr>';
+    }).join('');
+    return '<table class="grid grid-rarities" data-grid="rarities" style="width:' + layout.width + 'px">' +
       layout.html + '<tbody>' + rows + '</tbody></table>';
   }
 
@@ -910,7 +956,7 @@
       els.tableFootnote.textContent = locFootnoteText(ls);
     } else {
       els.tableHint.textContent = meta.hint;
-      els.tableFootnote.textContent = (meta.footnote || '') + sharedFootnoteText(state);
+      els.tableFootnote.textContent = (meta.footnote || '') + (currentTab === 'rarities' ? '' : sharedFootnoteText(state));
     }
     els.tablePanel.setAttribute('aria-labelledby', 'tab-' + currentTab);
 
@@ -923,6 +969,13 @@
       els.tableTools.innerHTML = '<button type="button" class="btn btn-small" id="btn-add-loc" title="在本地化表末尾新增一条自定义词条（key 自动生成 custom_N）">＋ 新增词条</button>' +
         '<label class="filter-label">筛选 <input type="search" id="loc-filter" class="filter-input" placeholder="key / 中文 / English 关键字…" value="' + esc(locFilter) + '" autocomplete="off"></label>' +
         '<span class="filter-count" id="loc-filter-count"></span>';
+    } else if (currentTab === 'items') {
+      els.tableTools.hidden = false;
+      var atMax = state.items.length >= Core.ITEM_MAX;
+      els.tableTools.innerHTML = '<button type="button" class="btn btn-small" id="btn-add-item"' +
+        (atMax ? ' disabled' : '') +
+        ' title="在物品表末尾新增一件自定义物品（3★、i3xx 唯一 id、basePrice=当前 3★ 最高 +1、glyph=cassette），同时自动创建 3 条绑定的自定义本地化词条（名称 / 类别 / 描述；zh 全局唯一、en 非空）">＋ 新增物品</button>' +
+        '<span class="tools-note">新增：3★ · 唯一 id（i313、i314…）· basePrice = 当前 3★ 最高 +1 · glyph=cassette · 同时新增 3 条自定义本地化词条（可编辑、可删除；内置 48 个 id 不可删）</span>';
     } else {
       els.tableTools.hidden = true;
       els.tableTools.innerHTML = '';
@@ -932,6 +985,7 @@
     if (currentTab === 'items') html = buildItemsTable();
     else if (currentTab === 'upgrades') html = buildUpgradesTable();
     else if (currentTab === 'consumables') html = buildConsumablesTable();
+    else if (currentTab === 'rarities') html = buildRaritiesTable();
     else html = buildLocalizationTable();
 
     els.tableHost.innerHTML = html;
@@ -1003,6 +1057,32 @@
     preview.setAttribute('aria-label', '图标预览：' + (glyph || '未知'));
   }
 
+  // 物品表「基础概率」/ 星级表「基础星级概率 + 件数」只读单元格实时刷新（不重建表格，保留输入焦点）。
+  function updateProbabilityCells() {
+    if (!state) return;
+    var model = Core.probabilityModel(state);
+    var itemNodes = els.tableHost.querySelectorAll('[data-item-prob]');
+    for (var i = 0; i < itemNodes.length; i++) {
+      var ii = parseInt(itemNodes[i].dataset.itemProb, 10);
+      itemNodes[i].textContent = Core.formatProbability(model.items[ii] ? model.items[ii].probability : null);
+    }
+    var starNodes = els.tableHost.querySelectorAll('[data-rarity-prob], [data-rarity-count]');
+    for (var j = 0; j < starNodes.length; j++) {
+      var node = starNodes[j];
+      if (node.hasAttribute('data-rarity-prob')) {
+        var rp = parseInt(node.dataset.rarityProb, 10);
+        var rr = state.rarities[rp];
+        var rstat = rr ? model.rarities[Core.toInt(rr.rarity)] : null;
+        node.textContent = Core.formatProbability(rstat ? rstat.probability : null);
+      } else {
+        var rc = parseInt(node.dataset.rarityCount, 10);
+        var cr = state.rarities[rc];
+        var cstat = cr ? model.rarities[Core.toInt(cr.rarity)] : null;
+        node.textContent = cstat ? String(cstat.count) : '—';
+      }
+    }
+  }
+
   // 找到某个 .en-cell 绑定的 key。
   function boundKeyForEnCell(cell) {
     var t = cell.dataset.enTable;
@@ -1058,6 +1138,8 @@
       state[table][index][field] = el.value;
       if (table === 'upgrades' && field === 'step') updateEffectHint(index);
       if (table === 'items' && field === 'glyph') updateGlyphPreview(index, el.value);
+      if (table === 'items' && (field === 'basePrice' || field === 'rarity')) updateProbabilityCells();
+      if (table === 'rarities' && (field === 'baseWeight' || field === 'priceWeightExponent')) updateProbabilityCells();
     }
     if (el.tagName === 'TEXTAREA') autoGrow(el);
     recompute();
@@ -1109,6 +1191,44 @@
     renderCurrentTab(true);
     updateStatuses();
     showToast('已删除自定义词条：' + key, '');
+  }
+
+  // 物品表「＋ 新增物品」：自动加 1 行物品 + 3 条绑定的自定义本地化条目（校验仍通过，可立即保存）。
+  function handleAddItem() {
+    if (!state) return;
+    var idx = Core.addItem(state);
+    if (idx < 0) {
+      showToast('物品表已达上限 ' + Core.ITEM_MAX + ' 条，无法继续新增', 'error');
+      return;
+    }
+    recompute();
+    renderCurrentTab(true);
+    requestAnimationFrame(function () {
+      var el = els.tableHost.querySelector('[data-table="items"][data-index="' + idx + '"][data-field="name"]');
+      if (el) {
+        if (el.scrollIntoView) el.scrollIntoView({ block: 'center', inline: 'center' });
+        el.focus();
+      }
+    });
+    showToast('已新增自定义物品 ' + state.items[idx].id + '：并新增 3 条绑定的自定义本地化词条', 'ok');
+  }
+
+  // 删除自定义物品：内置 48 个 id 拒绝；只清理它独占的 3 条自定义本地化词条（共享 / 内置 key 保留）。
+  function handleDeleteItem(index) {
+    var row = state.items[index];
+    if (!row) return;
+    var id = text(row.id);
+    if (!Core.canDeleteItem(state, index)) {
+      showToast('内置物品不可删除：' + id + ' 在 builtin-item-ids.json 中（可编辑，不可删除）', 'error');
+      return;
+    }
+    var locBefore = state.loc.length;
+    if (!Core.deleteItem(state, index)) return;
+    var removed = locBefore - state.loc.length;
+    recompute();
+    renderCurrentTab(true);
+    updateStatuses();
+    showToast('已删除自定义物品 ' + id + '（并清理独占的 ' + removed + ' 条自定义本地化词条）', '');
   }
 
   function handleFilterInput(value) {
@@ -1175,6 +1295,12 @@
     if (delBtn) {
       var index = parseInt(delBtn.dataset.index, 10);
       if (!isNaN(index)) handleDeleteLoc(index);
+      return;
+    }
+    var delItemBtn = e.target && e.target.closest ? e.target.closest('[data-action="delete-item"]') : null;
+    if (delItemBtn) {
+      var itemIndex = parseInt(delItemBtn.dataset.index, 10);
+      if (!isNaN(itemIndex)) handleDeleteItem(itemIndex);
     }
   }
 
@@ -1370,6 +1496,7 @@
       pathsText: $('paths-text'),
       toast: $('toast'),
       countItems: $('count-items'),
+      countRarities: $('count-rarities'),
       countUpgrades: $('count-upgrades'),
       countConsumables: $('count-consumables'),
       countLocalization: $('count-localization'),
@@ -1434,6 +1561,7 @@
     });
     els.tableTools.addEventListener('click', function (e) {
       if (e.target && e.target.id === 'btn-add-loc') handleAddLoc();
+      else if (e.target && e.target.id === 'btn-add-item') handleAddItem();
     });
 
     els.validationList.addEventListener('click', function (e) {
