@@ -178,6 +178,38 @@
     return usage;
   }
 
+  // 每个 key 被哪些表格字段引用：{ key: [{table, index, field, keyField}] }（field 为中文列 DOM 字段名）。
+  // 用于共享 key 提示（同 key 共 N 处引用，如 items[2].category / items[13].category）。
+  function locRefs(state) {
+    var refs = {};
+    TABLES.forEach(function (table) {
+      (state[table] || []).forEach(function (row, i) {
+        EN_PAIRS_BY_TABLE[table].forEach(function (p) {
+          var k = text(row && row[p.keyField]);
+          if (k === '') return;
+          if (!refs[k]) refs[k] = [];
+          refs[k].push({ table: table, index: i, field: p.zhField, keyField: p.keyField });
+        });
+      });
+    });
+    return refs;
+  }
+
+  // 本地化「可见性」统计（本地化文本页只展示未被三表引用的通用词条）：
+  //   total = localization 总条数；bound = 被三表引用、在本地化页隐藏的条数；generic = 可见通用条数；
+  //   visibleIndexes = 可见条目在 state.loc 中的原始索引（隐藏行不渲染，但索引不压缩）。
+  function locStats(state) {
+    var usage = locUsage(state);
+    var loc = Array.isArray(state && state.loc) ? state.loc : [];
+    var visibleIndexes = [];
+    var bound = 0;
+    loc.forEach(function (e, i) {
+      if ((usage[text(e && e.key)] || 0) > 0) bound++;
+      else visibleIndexes.push(i);
+    });
+    return { total: loc.length, bound: bound, generic: loc.length - bound, visibleIndexes: visibleIndexes, usage: usage };
+  }
+
   function isBuiltinKey(state, key) {
     return !!(state.meta && Array.isArray(state.meta.builtinKeys) && state.meta.builtinKeys.indexOf(key) >= 0);
   }
@@ -936,6 +968,8 @@
     getZh: getZh,
     getEn: getEn,
     locUsage: locUsage,
+    locRefs: locRefs,
+    locStats: locStats,
     isBuiltinKey: isBuiltinKey,
     isZhUsedByTables: isZhUsedByTables,
     hydrateWorkspace: hydrateWorkspace,

@@ -40,9 +40,9 @@
 - **左侧本地修改侧栏**：与 git HEAD 逐格比较，列出表/行/字段 old→new（含未保存与已保存未提交）；点击可跳转单元格；显示分支、HEAD、待提交计数；无修改显示「与 HEAD 一致」。
 - **未提交高亮**：工作区值 ≠ HEAD 的单元格加高亮；未保存另有 dirty 状态；提交后清空。
 - **提交到 Git**：填提交说明 →「提交到 Git」：校验+保存工作区 → 只 `git add` + `git commit --only` 三份数据文件；不带入其它 staged/working 文件；不 push；返回 commit hash；刷新 HEAD 基线。
-- **中文可编辑 + 英文按中文同步**：本地化表 `key | 中文文本 | English`；英文格有 `↻` 按钮与右键「按中文同步英文」；按翻译记忆查找，无匹配只提示不清空；不是机器翻译。
+- **中文可编辑 + 英文按中文同步**：本地化表只显示未被三张表引用的 **145 条通用文案**（`key | 中文文本 | English`）；物品/强化/道具的名称/类别/描述（159 条）只在各自表格编辑并同步同一本地化记录。英文格有 `↻` 按钮与右键「按中文同步英文」；按翻译记忆查找，无匹配只提示不清空；不是机器翻译。
 - **glyph 图标**：物品表 glyph 列显示 8×6 图集真实缩略图，随 glyph 变化；不复制 atlas JS。
-- 配表工坊验证：`tools/config-editor/verify-report.json`（2026-12-26T07:41:02Z）**443 passed / 0 failed / 0 skipped**，其中无头 Chrome 90 项；截图见 `tools/config-editor/evidence/`（7 张，已同步到本目录：`browser-glyph-sidebar.png`、`browser-context-menu.png`、`browser-committed.png`、`browser-localization.png`、`browser-items-sidebar.png`、`browser-after-save.png`）。真实工程数据哈希在验证前后一致；真实 git HEAD 验证前后仍为 `365cc95`（子任务未提交）。
+- 配表工坊验证（最终）：`tools/config-editor/verify-report.json`（2026-12-26T08:18:37Z）**533 passed / 0 failed / 0 skipped**，其中无头 Chrome 164 项；截图 9 张已同步到本目录（`browser-localization.png`、`browser-localization-custom.png`、`browser-shared-category.png`、`browser-context-menu.png`、`browser-glyph-sidebar.png`、`browser-items-sidebar.png`、`browser-after-save.png`、`browser-committed.png`、`browser-items-final.png`）。真实工程数据哈希验证前后一致；验证时真实 HEAD 为 `f9c4316`。
 - 独立 HTTP/Git 复核：`config-editor-git-proof.txt`（临时 git 仓库：只提交改动数据文件，无关 staged 文件仍在暂存区，空消息 400、无变更 409、不 push）。
 
 ## 5. 回归与构建
@@ -66,4 +66,17 @@
   - `/api/git/status`：`ok=True available=True`
   - 无头 Chrome 实际打开 `http://127.0.0.1:61918/`：`校验结果=通过`、`validationList` 为空、Git 提示 hidden、`main @d0c9ee0`、`本地修改 0`、`与 HEAD 一致`、`与磁盘一致`、144 个同步按钮、48 个 glyph 预览、`pageErrors=[]`；截图 `real-page-after-restart.png`。
 - 以后若再遇到：关闭旧「配表工坊」控制台窗口 → 重新双击 `打开配表工坊.cmd` → 浏览器 Ctrl+F5（或打开新标签页）；排查说明已写进 `tools/config-editor/README.md` 第九节。
-- 最终包：`PlushReserve-v0.2.5-Windows-20261226.zip`，SHA256 `3d4f9c6ca011529cd178461c90ad0e4bdaaa7ff8fe2b510f2f95c5a194e12991`。
+- 最终包（已用更新后的使用说明重打）：`PlushReserve-v0.2.5-Windows-20261226.zip`，SHA256 `fe470ea03392a7316435a10640f2c616ba221bd2602d5d2673977bf5df6b5738`。
+
+## 7. 用户反馈：本地化文本与三张表重合 → 收敛为单一编辑入口
+
+- 反馈：本地化文本里有些条目和物品表/道具表/强化表重合，要求同一句话只改一处、保证一致性。
+- 现状核算：`localization.json` 共 304 条，其中被三表 name/category/desc 引用的 **159 条**（唯一共享 key `潮流手办`：items[2].category 与 items[13].category 共用），未被引用的通用界面文案 **145 条**。底层本来就是同一条记录（改表→回写同一 key 的 loc.zh/en），但旧 UI 在本地化页再次列出全部 304 条，形成两个可编辑入口。
+- 改法（仅工具前端/核心，未改数据与运行时）：
+  - 「本地化文本」页只渲染 **145 条未绑定通用文案**；159 条表内词条不再出现（筛选 0 条并提示「已隐藏，请在对应表修改」）；页签徽标=145、顶部=`本地化 304（表内 159 / 通用 145）`、筛选计数=`本页显示 X / 145 · 表内已隐藏 159`。三表仍是各自名称/类别/描述的唯一入口，改表同步同一 loc 记录；共享 key（潮流手办）改一处同步 items[2]/items[13]，input title 标「同 key 共 2 处引用」。
+  - 隐藏行的校验错误（空中文/重复中文等）与侧栏 `localization` diff 都映射/标注为 owning 表单元格（「由表同步」），点击跳到 items/upgrades/consumables 对应字段，无 localization 死链；侧栏 diff 数量=显示项=可点项。保存/同步/提交/重载/切页后隐藏集合保持。
+  - `localization.json` 仍保留 304 条供运行时按 key 查词（不含重复副本）；实际改表仍同步写回 `catalog.json`/`game-config.json` 的中文与 `localization.json` 的 zh/en。
+- 验证：**533 passed / 0 failed / 0 skipped**（Chrome 实跑 164 项）。新增覆盖：初始 DOM 145 行与可见 key 集合精确一致、绑定 key 不出现在本地化页、按绑定词搜索 0 条、物品/强化/道具（含用户 Fever 道具）改中文/English→loc 同 key 同步、共享类别两行同步且仍隐藏、错误/侧栏映射可点击聚焦、通用 `开始游戏` 仍可改、自定义 145→146→删除、保存/提交/重载后隐藏保持。真实数据哈希前后未变。
+- 真实 61918 页面无头 Chrome 复核（提交前，HEAD `f9c4316`）：校验=通过、Git 提示隐藏、`main @f9c4316`、本地修改 0 / 与 HEAD 一致；页签=145、行=145、同步按钮=145、无绑定 key；顶部=`本地化 304（表内 159 / 通用 145）`；搜索「复古游戏卡带」→0/145 且显示隐藏说明；共享类别 title 正确；`pageErrors=[]`。截图：`real-page-localization-145.png`、`real-page-after-restart.png`。
+- 截图：`browser-localization.png`（145 行+说明）、`browser-shared-category.png`（共享类别 + 由表同步标签/脚注）、`browser-localization-custom.png`（新增自定义 146）。
+- 最终 zip 已重打以更新包内 `使用说明.md`（游戏二进制未变）：62,777,662 字节，SHA256 `fe470ea03392a7316435a10640f2c616ba221bd2602d5d2673977bf5df6b5738`。

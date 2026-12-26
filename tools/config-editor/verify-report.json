@@ -1,24 +1,26 @@
 {
-  "generatedAt": "2026-12-26T07:41:02.620Z",
+  "generatedAt": "2026-12-26T08:18:37.177Z",
   "root": "D:\\Own\\unity_project\\catch_doll",
   "node": "v24.24.0",
   "python": "python",
   "version": "0.2.5",
   "args": [],
-  "passed": 443,
+  "passed": 533,
   "failed": 0,
   "skipped": 0,
-  "total": 443,
+  "total": 533,
   "fatal": null,
   "notes": [
-    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-mjrHjb\\api-repo（如 --keep-temp 保留）",
-    "浏览器截图：tools/config-editor/evidence/browser-context-menu.png, tools/config-editor/evidence/browser-glyph-sidebar.png, tools/config-editor/evidence/browser-items-sidebar.png, tools/config-editor/evidence/browser-localization.png, tools/config-editor/evidence/browser-after-save.png, tools/config-editor/evidence/browser-committed.png, tools/config-editor/evidence/browser-items-final.png"
+    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-EuwY86\\api-repo（如 --keep-temp 保留）",
+    "浏览器截图：tools/config-editor/evidence/browser-localization.png, tools/config-editor/evidence/browser-context-menu.png, tools/config-editor/evidence/browser-shared-category.png, tools/config-editor/evidence/browser-localization-custom.png, tools/config-editor/evidence/browser-glyph-sidebar.png, tools/config-editor/evidence/browser-items-sidebar.png, tools/config-editor/evidence/browser-after-save.png, tools/config-editor/evidence/browser-committed.png, tools/config-editor/evidence/browser-items-final.png"
   ],
   "browserEvidence": [
+    "tools/config-editor/evidence/browser-localization.png",
     "tools/config-editor/evidence/browser-context-menu.png",
+    "tools/config-editor/evidence/browser-shared-category.png",
+    "tools/config-editor/evidence/browser-localization-custom.png",
     "tools/config-editor/evidence/browser-glyph-sidebar.png",
     "tools/config-editor/evidence/browser-items-sidebar.png",
-    "tools/config-editor/evidence/browser-localization.png",
     "tools/config-editor/evidence/browser-after-save.png",
     "tools/config-editor/evidence/browser-committed.png",
     "tools/config-editor/evidence/browser-items-final.png"
@@ -30,8 +32,8 @@
     "manifest": "7eeb398f993e7634a2860e141a8fb28191223519f2154feb8c4eb8466f15d2fc",
     "memory": "1d6911e9a01a009222580c935532309a0a766d5e8fbf32f256ffcbf335e64e87"
   },
-  "realGitHeadBefore": "365cc956d9420ecdc5abd0cb27c230e046eb7ac1",
-  "realGitHeadAfter": "365cc956d9420ecdc5abd0cb27c230e046eb7ac1",
+  "realGitHeadBefore": "f9c4316e84046d9ba869d0edea1fa7d2cf823d1a",
+  "realGitHeadAfter": "f9c4316e84046d9ba869d0edea1fa7d2cf823d1a",
   "checks": [
     {
       "ok": true,
@@ -131,6 +133,34 @@
     },
     {
       "ok": true,
+      "name": "本地化可见性统计：总 304 / 表内已绑定隐藏 159 / 本页可见通用 145（Core.locStats 动态）"
+    },
+    {
+      "ok": true,
+      "name": "绑定 key 159 个 + 通用 key 145 个 = 304，互斥覆盖"
+    },
+    {
+      "ok": true,
+      "name": "visibleIndexes = state.loc 原始索引（升序、不压缩）；隐藏行只是不渲染"
+    },
+    {
+      "ok": true,
+      "name": "绑定示例 usage>0 → 将隐藏：复古游戏卡带 / 巨型钛金爪 / 狂热幸运券  / 潮流手办 / 物品0 desc key"
+    },
+    {
+      "ok": true,
+      "name": "共享 key 仅 1 个：潮流手办 → items[2].category / items[13].category（usage=2）"
+    },
+    {
+      "ok": true,
+      "name": "普通绑定 key usage=1（物品名 / 强化名 / fever 名 / 物品描述）"
+    },
+    {
+      "ok": true,
+      "name": "通用文案（开始游戏 / 设置）可见；绑定词（复古游戏卡带）隐藏"
+    },
+    {
+      "ok": true,
       "name": "catalog.json 与 Core 规范序列化逐字一致（字段顺序/缩进）"
     },
     {
@@ -147,11 +177,23 @@
     },
     {
       "ok": true,
-      "name": "HEAD 基线为旧 zh-key schema（无 key）——diff 需兼容"
+      "name": "真实 HEAD 的 localization 已为新 key schema（304 条含 key）"
     },
     {
       "ok": true,
-      "name": "相对 HEAD 的初始变更计数 = 6（fever 改名 2 格 + 本地化新增 2 格 + 删除 2 格）"
+      "name": "真实 HEAD 已包含用户 fever 改名（狂热幸运券  / Fever Ticket）"
+    },
+    {
+      "ok": true,
+      "name": "真实数据与当前 HEAD 一致：当前无未提交配表改动（diff=0）"
+    },
+    {
+      "ok": true,
+      "name": "旧 zh-key schema 合成基线：localization 无 key + fever 旧名（v0.2.4 等价）"
+    },
+    {
+      "ok": true,
+      "name": "相对旧 schema 基线（v0.2.4 等价）的变更计数 = 6（fever 改名 2 格 + 本地化新增 2 格 + 删除 2 格）"
     },
     {
       "ok": true,
@@ -252,6 +294,30 @@
     {
       "ok": true,
       "name": "状态条目数正确（304 / 内置 key 304）"
+    },
+    {
+      "ok": true,
+      "name": "locStats：总 304 / 绑定隐藏 159 / 通用可见 145"
+    },
+    {
+      "ok": true,
+      "name": "可见索引：通用词在可见列表；绑定词（物品名/强化名/fever/共享类别）不在可见列表"
+    },
+    {
+      "ok": true,
+      "name": "locRefs：共享 key 潮流手办 的 owning 位置（items[2].category / items[13].category）"
+    },
+    {
+      "ok": true,
+      "name": "新增自定义行：total 305 / bound 159 / generic 146，新行可见（原始索引 304）"
+    },
+    {
+      "ok": true,
+      "name": "自定义 key 被表引用后：绑定数 159→160、可见通用 145、该行从本地化页隐藏（原 key 仍被另一行引用）"
+    },
+    {
+      "ok": true,
+      "name": "被表引用的自定义 key 不可删除（即使本地化页隐藏）"
     },
     {
       "ok": true,
@@ -839,7 +905,7 @@
     },
     {
       "ok": true,
-      "name": "serve.py 启动（端口 56288，仅 127.0.0.1）"
+      "name": "serve.py 启动（端口 62532，仅 127.0.0.1）"
     },
     {
       "ok": true,
@@ -1439,15 +1505,27 @@
     },
     {
       "ok": true,
-      "name": "浏览器：初始与磁盘一致（未保存状态）"
+      "name": "浏览器：顶部载入摘要区分 本地化 304（表内 159 / 通用 145）：已加载：物品 48 · 强化 6 · 道具 2 · 本地化 304（表内 159 / 通用 145）"
     },
     {
       "ok": true,
-      "name": "浏览器：初始相对 HEAD 变更计数 = 6（含用户 fever 改动）"
+      "name": "浏览器：页签计数 48 / 6 / 2 / 本地化页 145（只计通用可见）"
     },
     {
       "ok": true,
-      "name": "浏览器：左侧栏列出 6 条逐格变更，计数徽标同步"
+      "name": "浏览器：本地化页签徽标显示 145（本地化文本 145）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：初始与磁盘一致"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：初始 diff=6；state 统计 304 / 绑定 159 / 通用 145"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：左侧栏 6 条逐格变更，计数徽标同步"
     },
     {
       "ok": true,
@@ -1455,11 +1533,11 @@
     },
     {
       "ok": true,
-      "name": "浏览器：有变更时不显示「与 HEAD 一致」"
+      "name": "浏览器：左侧栏绑定词的 localization diff 标「由表同步」（初始 fever 新增行 2 条）"
     },
     {
       "ok": true,
-      "name": "浏览器：显示当前分支与 HEAD 短 hash（master / @0366b10）"
+      "name": "浏览器：显示分支与 HEAD 短 hash（master / @7324944）"
     },
     {
       "ok": true,
@@ -1475,11 +1553,31 @@
     },
     {
       "ok": true,
-      "name": "浏览器：左侧栏含 Unity 刷新提示（停止 Play / Ctrl+R / 旧 Play 不热更新）"
+      "name": "浏览器：左侧栏含 Unity 刷新提示"
     },
     {
       "ok": true,
-      "name": "浏览器：未提交标记：fever_charm 中文名/English name 相对 HEAD 变更（diff marks）"
+      "name": "浏览器：未提交标记：fever_charm 中文名/English name 相对 HEAD 变更"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表 48 行 / 144 个英文同步按钮 / 48 个 glyph 预览"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：共享类别 input title =「同 key 共 2 处引用，如 items[2].category / items[13].category」"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：共享类别两行均标 data-shared-count=2"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表脚注标出共享 key 潮流手办及 owning 位置"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表说明强调本地化唯一入口（表内词条不在本地化页）"
     },
     {
       "ok": true,
@@ -1487,7 +1585,19 @@
     },
     {
       "ok": true,
-      "name": "浏览器：物品表 48 行 / 144 个英文同步按钮（3/行）/ 48 个 glyph 预览"
+      "name": "浏览器：初始侧栏存在绑定词 localization diff（由表同步）可点击"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：点击绑定词 localization 侧栏项 → 切到 owning 道具表（不是隐藏行）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：侧栏绑定词 localization 项 → 聚焦/闪烁 consumables[0].name"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：侧栏映射跳转 toast 提示由道具表管理 + owning 位置"
     },
     {
       "ok": true,
@@ -1515,15 +1625,11 @@
     },
     {
       "ok": true,
-      "name": "浏览器：glyph 文本输入保留可编辑（值 cassette）"
+      "name": "浏览器：物品表所有英文单元格都有 title=「按中文同步英文」的同步按钮"
     },
     {
       "ok": true,
-      "name": "浏览器：所有英文单元格都有 title=「按中文同步英文」的小同步按钮"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：改表格中文 → 更新绑定的 localization.zh（key 不变）"
+      "name": "浏览器：改表格中文 → 更新绑定 key 的 localization.zh（key 仍 复古游戏卡带）"
     },
     {
       "ok": true,
@@ -1535,11 +1641,11 @@
     },
     {
       "ok": true,
-      "name": "浏览器：未找到时不清空英文（仍为 Retro Game Cartridge）"
+      "name": "浏览器：未找到时不清空英文"
     },
     {
       "ok": true,
-      "name": "浏览器：按中文同步（旧记忆）→ 中文「狂热幸运券 (下15抽)」写入 Fever Ticket (15 pulls)"
+      "name": "浏览器：按中文同步（旧记忆）→「狂热幸运券 (下15抽)」写入 Fever Ticket (15 pulls)"
     },
     {
       "ok": true,
@@ -1551,23 +1657,75 @@
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表为 4 列（key 只读 / 中文文本 / English / 操作）"
+      "name": "浏览器：本地化页只渲染 145 行通用词条（绑定词条不渲染，不是置灰）"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表恰好 4 列"
+      "name": "浏览器：本地化页渲染的行索引 == 145 个通用词条的 state.loc 原始索引（稀疏、精确一致）"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表 key 输入只读"
+      "name": "浏览器：本地化页展示的 key 均来自 145 个通用 key（含换行 key 的 input 值已按 HTML 规范去换行，行索引已精确验证）"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表含 key 开始游戏"
+      "name": "浏览器：DOM 中不存在绑定 key（复古游戏卡带 / 巨型钛金爪 / 狂热幸运券  / 潮流手办 / 物品0 desc）"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表中文文本可编辑（内置 key 也可编辑）"
+      "name": "浏览器：本地化页同步按钮数 = 可见通用条数 145（不是 304）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化页签计数 145、载入摘要仍区分 304/159/145（绑定状态未变）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化页说明（145 通用 / 159 已隐藏 / 同一份记录，不需要两边都改）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：筛选计数初始 = 显示 145 / 145 通用 · 表内已隐藏 159"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化表恰好 4 列（key 只读 / 中文文本 / English / 操作）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：筛选「开始游戏」→ 1 条通用词条（同步按钮 1 个）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：筛选计数 = 1 / 145 通用（隐藏 159）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：按绑定词「复古游戏卡带」筛选 → 0 条 + 空状态说明表内词条已隐藏 + 计数 0/145"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：按绑定词「巨型钛金爪」筛选 → 0 条 + 空状态说明表内词条已隐藏 + 计数 0/145"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：按绑定词「狂热幸运券 」筛选 → 0 条 + 空状态说明表内词条已隐藏 + 计数 0/145"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：按绑定词「潮流手办」筛选 → 0 条 + 空状态说明表内词条已隐藏 + 计数 0/145"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：清空筛选恢复 145 条通用词条 / 145 个同步按钮"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化表含通用 key「开始游戏」；key 输入只读（原始索引 2）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化表中文文本可编辑（通用内置 key 也可编辑）"
     },
     {
       "ok": true,
@@ -1575,7 +1733,7 @@
     },
     {
       "ok": true,
-      "name": "浏览器：English 单元格右键出现菜单「按中文同步英文」"
+      "name": "浏览器：通用文案 English 单元格右键出现菜单「按中文同步英文」"
     },
     {
       "ok": true,
@@ -1587,6 +1745,10 @@
     },
     {
       "ok": true,
+      "name": "浏览器：同步/右键后本地化页仍只显示 145 条通用词条"
+    },
+    {
+      "ok": true,
       "name": "浏览器：有未保存修改时「重新载入」弹出确认框"
     },
     {
@@ -1595,15 +1757,67 @@
     },
     {
       "ok": true,
+      "name": "浏览器：重新载入后绑定词仍不出现在本地化页（145 行 / 无隐藏 key）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表改中文名 → 同一 loc 条目 zh 更新（key 仍 复古游戏卡带）"
+    },
+    {
+      "ok": true,
       "name": "浏览器：改物品 English → 未保存修改提示"
     },
     {
       "ok": true,
-      "name": "浏览器：物品表 glyph / English 编辑写入状态（同一 key）"
+      "name": "浏览器：物品表改 English → 同一 loc 条目 en 更新"
     },
     {
       "ok": true,
-      "name": "浏览器：未提交高亮出现在新编辑的 nameEn / glyph 单元格"
+      "name": "浏览器：物品 i302 改中文名 → loc 同 key zh 更新，key 不变"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：共享 key 改中文（items[2].category）→ items[13].category 同步显示「潮流手办·改」"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：共享类别 loc key 仍为 潮流手办，zh 更新；两行绑定同一 key"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：共享类别改 English（items[13].categoryEn）→ items[2].categoryEn 与 loc.en 同步为 Designer Toys v2"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：编辑绑定词后侧栏 localization diff 标「由表同步」"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：侧栏存在共享类别 localization.zh diff（由表同步）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：点击共享类别 localization.zh 侧栏项 → 聚焦/闪烁 items[2].category（不跳隐藏行）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：共享类别侧栏跳转 toast 指出 owning 位置 items[2].category"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：共享类别跳转后仍在物品表"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：强化表说明强调本地化唯一入口"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：强化表 12 个英文同步按钮（6×2）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：强化表改中文/英文 → loc 同 key（巨型钛金爪）zh/en 同步，key 不变"
     },
     {
       "ok": true,
@@ -1611,27 +1825,51 @@
     },
     {
       "ok": true,
-      "name": "浏览器：fever_charm 中文名仍为「狂热幸运券 」"
+      "name": "浏览器：道具表说明强调本地化唯一入口"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表筛选生效（显示 1 / 304 行）"
+      "name": "浏览器：道具表 4 个英文同步按钮（2×2）"
     },
     {
       "ok": true,
-      "name": "浏览器：清空筛选恢复 304 行"
+      "name": "浏览器：消耗品表加载用户改名：狂热幸运券  / Fever Ticket"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表改 zh → 条目中文更新、key 仍固定（蓝釉招财猫）"
+      "name": "浏览器：fever 在道具表改中文/英文 → loc 同 key（狂热幸运券 ）回写；key 仍固定含末尾空格"
     },
     {
       "ok": true,
-      "name": "浏览器：新增自定义行 → custom_1（305 条）"
+      "name": "浏览器：三表编辑后校验通过"
     },
     {
       "ok": true,
-      "name": "浏览器：新增自定义词条可编辑 zh/en（custom_1）"
+      "name": "浏览器：三表编辑后本地化页仍只有 145 条通用词条（绑定词/新中文都不出现）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：三表编辑后页签/筛选计数仍 145、隐藏 159"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：通用文案「开始游戏」zh/en 可编辑（key 仍 开始游戏）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：改通用文案后仍在可见页（145 行）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：新增自定义行 → custom_1（state.loc 305 条）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：新增后本地化页 146 行；页签 146；载入摘要 305（表内 159 / 通用 146）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：新增自定义词条可编辑 zh/en（原始索引 304）"
     },
     {
       "ok": true,
@@ -1643,19 +1881,31 @@
     },
     {
       "ok": true,
-      "name": "浏览器：删除新增行生效（回到 305 条）"
+      "name": "浏览器：删除新增行生效（state.loc 305，页内 146 行）"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表改 zh 后，物品表对应单元格同步显示「蓝釉招财猫·改」"
+      "name": "浏览器：删除后本地化页 146 行 / 页签 146 / 通用 146"
     },
     {
       "ok": true,
-      "name": "浏览器：同步后的物品表中文单元格带未提交高亮"
+      "name": "浏览器：删除新增行后校验通过"
     },
     {
       "ok": true,
-      "name": "浏览器：保存前 diff 计数随编辑增长（15 项）且校验通过"
+      "name": "浏览器：物品表 i302 中文名（表内编辑）为 蓝釉招财猫·改"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表修改单元格带未提交高亮（i302 中文 / i301 English）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：共享类别两行最终显示同一新中文 潮流手办·改"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：保存前 diff 增长（29 项）、校验通过、通用 146 / 绑定 159"
     },
     {
       "ok": true,
@@ -1663,7 +1913,7 @@
     },
     {
       "ok": true,
-      "name": "浏览器：保存成功显示摘要（条目/字节/时间）：已保存 15:40:51 · 物品 48 · 强化 6 · 道具 2 · 本地化 305 条 · 73,346 字节"
+      "name": "浏览器：保存摘要：本地化总 305 条 / 字节 / 时间"
     },
     {
       "ok": true,
@@ -1671,11 +1921,15 @@
     },
     {
       "ok": true,
-      "name": "浏览器：保存改变了 catalog.json（i302 中文同步）"
+      "name": "浏览器：保存改变了 catalog.json"
     },
     {
       "ok": true,
-      "name": "浏览器写入：catalog item0 glyph=cat、item1 name=蓝釉招财猫·改"
+      "name": "浏览器写入：catalog i301 name/glyph、i302 name 正确"
+    },
+    {
+      "ok": true,
+      "name": "浏览器写入：共享类别 catalog 两行 category 均为 潮流手办·改"
     },
     {
       "ok": true,
@@ -1683,35 +1937,55 @@
     },
     {
       "ok": true,
-      "name": "浏览器写入：game-config step=0.06 / gold_bless baseCost=28800 / fever 保留 狂热幸运券 "
+      "name": "浏览器写入：game-config step 0.06 / 强化新名 / gold_bless 28800"
     },
     {
       "ok": true,
-      "name": "浏览器写入：localization 含 custom_1，共 305 条"
+      "name": "浏览器写入：fever 在道具表改名后回写 game-config（狂热幸运券 ·改；原 key 狂热幸运券 ）"
     },
     {
       "ok": true,
-      "name": "浏览器写入：key「复古游戏卡带」en → Retro Game Cartridge UI"
+      "name": "浏览器写入：localization 含 custom_1（总 305 条，仍保留 304 原始词条）"
     },
     {
       "ok": true,
-      "name": "浏览器写入：蓝釉招财猫 zh 更新；fever 用户数据仍在（狂热幸运券  / Fever Ticket）"
+      "name": "浏览器写入：key「复古游戏卡带」zh/en 与物品表一致（单一记录）"
     },
     {
       "ok": true,
-      "name": "浏览器写入：临时删除词条与 custom_2 未落盘"
+      "name": "浏览器写入：i302 名 / 强化名 key 不变，zh/en 与表一致"
     },
     {
       "ok": true,
-      "name": "浏览器：保存但不提交 → 相对 HEAD 的 diff 计数保留（15 项）"
+      "name": "浏览器写入：共享 key「潮流手办」zh/en 更新（仍一个 key）"
     },
     {
       "ok": true,
-      "name": "浏览器：保存后未提交高亮仍在（含新增行整行高亮）"
+      "name": "浏览器写入：fever key 固定为 狂热幸运券 ，zh/en 随道具表更新"
+    },
+    {
+      "ok": true,
+      "name": "浏览器写入：通用文案 开始游戏 的 zh/en 保存到 localization"
+    },
+    {
+      "ok": true,
+      "name": "浏览器写入：无多余 key（临时删除词条/custom_2 未落盘；改中文不产生新 key）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：保存但不提交 → diff 保留（29）、通用 146 / 绑定 159"
     },
     {
       "ok": true,
       "name": "浏览器：保存不产生 HEAD 变更（未提交）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：保存后本地化页仍只显示 146 条通用词条；绑定词/共享 key 仍隐藏"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：保存后未提交高亮仍在（含新增行整行高亮）"
     },
     {
       "ok": true,
@@ -1751,7 +2025,7 @@
     },
     {
       "ok": true,
-      "name": "浏览器：提交内容含 custom_1 / step 0.06 / fever 用户改动"
+      "name": "浏览器：提交内容含 custom_1 / 共享类别新 zh+en / step 0.06 / fever 改名"
     },
     {
       "ok": true,
@@ -1760,6 +2034,70 @@
     {
       "ok": true,
       "name": "浏览器：无变更时「提交到 Git」禁用"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：提交后本地化页仍只显示 146 条通用词条（隐藏 159 保持）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：清空物品名 → 出现校验错误"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：清空物品名 → items 表字段错误可点击（items[0].name）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：隐藏 loc 行的「中文文本不能为空」错误已映射到 items[0].name（不指向隐藏行）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：清空物品名的全部错误链接均映射到表字段，无 localization 隐藏行死链"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：点击隐藏 loc 行错误 → 聚焦/闪烁 items[0].name（非死链）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：错误跳转后仍在物品表"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：中文重复（隐藏 loc 行）→ 错误映射到 owning items[?].name，无 localization 死链"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：点击重复中文的错误 → 聚焦/闪烁 owning items[1].name（非死链）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：错误编辑后重新载入弹出确认框"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：放弃错误编辑重新载入 → 校验恢复通过"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：编辑物品名后侧栏 localization.zh diff 存在并标记「由表同步」"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：点击绑定词 localization.zh 侧栏项 → 聚焦/闪烁 items[0].name（不跳隐藏行）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：绑定词侧栏跳转 toast 指出由物品表管理 / items[0].name"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：侧栏绑定 loc diff 标「由表同步」仍可点击（当前 items.name + loc.zh 共 1 条由表同步）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：侧栏跳转测试后重新载入确认并重置"
     },
     {
       "ok": true,
@@ -1787,7 +2125,31 @@
     },
     {
       "ok": true,
+      "name": "浏览器：重新载入后共享类别两行仍为 潮流手办·改（绑定同一 key）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：重新载入后共享类别 title 仍标注 2 处引用"
+    },
+    {
+      "ok": true,
       "name": "浏览器：重新载入后相对已提交 HEAD 仍为 0 变更"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：最终重新载入后本地化页仍只显示 146 条通用词条；隐藏 159 / 共享词条保持隐藏"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：最终 locStats = 总 305 / 绑定 159 / 通用 146 / 可见 146"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：最终筛选计数 146/146 通用 · 隐藏 159"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：提交/重载后按共享 key「潮流手办」筛选仍 0 条并提示表内词条已隐藏"
     },
     {
       "ok": true,

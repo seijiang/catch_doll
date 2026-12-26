@@ -618,6 +618,24 @@ code {
 .loc-key-input:focus { box-shadow: none !important; border-color: #cfc4ad !important; background: #f3eee3 !important; }
 .loc-key-cell { vertical-align: top; }
 
+/* 本地化表：筛选无结果 / 全部隐藏时的空状态（绑定词条不在本页显示） */
+.loc-empty-row td {
+  padding: 26px 18px !important;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+  background: #fffefb !important;
+  white-space: normal;
+}
+/* 侧栏：绑定词的 localization diff 标记「由表同步」 */
+.diff-sync-tag {
+  display: inline-block; margin-right: 5px; padding: 0 5px;
+  border-radius: 4px; background: rgba(101, 184, 153, 0.18);
+  border: 1px solid rgba(101, 184, 153, 0.35); color: #a6e8d0;
+  font-size: 10px; line-height: 1.6; vertical-align: 1px;
+}
+
 /* ---------- 窄屏 ---------- */
 
 @media (max-width: 1180px) {

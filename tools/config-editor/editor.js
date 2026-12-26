@@ -13,25 +13,61 @@
   var TAB_META = {
     items: {
       title: '物品表',
-      hint: '48 件藏品 · 中文 / English 列绑定稳定 key（改中文会更新该 key 的 localization.zh 并同步所有引用；key 不变）。English 列右侧 ↻ 或右键可按中文从翻译记忆同步英文；glyph 列带图集预览。',
+      hint: '48 件藏品 · 中文 / English 名称、类别、描述就是本地化唯一入口（本地化页不再显示表内词条）；共享 key（如 潮流手办）改一处会同步所有引用行。English 列 ↻ 或右键可按中文同步；glyph 列带图集预览。',
       footnote: '规则：恰好 48 条；id 唯一非空；rarity 3–6；basePrice 正整数；每个星级至少 1 件；相邻星级价格带 max[r] < min[r+1]；accent / sub 为 #RRGGBB；glyph 非空；中英文文本非空（来自绑定的本地化条目）。'
     },
     upgrades: {
       title: '强化表',
-      hint: '6 项强化 · id 只读，不可新增 / 删除；step 为每级数值步进（如 0.05 = 每级 +0.05）。「每级效果」列随 step 实时更新；English 列可 ↻ 按中文同步。',
+      hint: '6 项强化 · 中文 / English 名称、描述就是本地化唯一入口；改这里即同步 localization（本地化页不重复显示绑定词条）。id 只读；step 为每级数值步进；「每级效果」实时更新。',
       footnote: '规则：恰好 6 条且 id 固定为 clawSize、valueMult、clawGrip、luck、clawSpeed、critSell；maxLevel 1–99；baseCost 正整数；costScale 1–3；step > 0 且 ≤ 1；中英文与 tag 非空。'
     },
     consumables: {
       title: '道具表',
-      hint: '2 项道具 · id 只读，不可新增 / 删除；基础成本为正整数；中英文与 tag 非空；English 列可 ↻ 按中文同步。',
+      hint: '2 项道具 · 中文 / English 名称、描述就是本地化唯一入口；改这里即同步 localization（本地化页不重复显示绑定词条）。id 只读；基础成本为正整数；中英文与 tag 非空。',
       footnote: '规则：恰好 2 条且 id 固定为 fever_charm、gold_bless；baseCost 正整数；中英文与 tag 非空。'
     },
     localization: {
       title: '本地化文本表',
-      hint: 'key 稳定只读（永不因改中文而变）；中文文本与 English 均可编辑，并自动同步所有引用它的表格单元格。新增自定义行自动生成 custom_N key；内置 key 不可删除，未被表引用的自定义行可删除。',
-      footnote: '规则：key 非空唯一；中文文本非空且全局唯一（不 trim）；English 非空；内置 key 不可删除；被物品 / 强化 / 道具表引用的 key 不可删除。'
+      hint: '',
+      footnote: ''
     }
   };
+  var LOC_PAGE_TITLE = '本地化文本表';
+  // 本地化页仅显示“未被物品/强化/道具表引用”的通用文案；绑定词条已隐藏，由对应表作为唯一编辑入口。
+  function isLocRowVisible(usage, key) {
+    return (usage[text(key)] || 0) === 0;
+  }
+  function locHintText(stats) {
+    return '本地化共 ' + stats.total + ' 条：仅显示未绑定到三张表的通用界面文案（' + stats.generic + ' 条）；另有 ' + stats.bound +
+      ' 条名称 / 类别 / 描述由物品 / 强化 / 道具表管理，已隐藏，请在对应表修改。底层是同一份 localization 记录，改表会同步，不需要两边都改。';
+  }
+  function locFootnoteText(stats) {
+    return '规则：key 非空唯一；中文文本非空且全局唯一（不 trim）；English 非空；内置 key 不可删除。表内绑定的 ' + stats.bound +
+      ' 条已隐藏（由三表管理），本页只显示通用文案；新增自定义行自动生成 custom_N，未被引用的可删除。';
+  }
+  // 共享 key 引用描述（如 同 key 共 2 处引用，如 items[2].category / items[13].category）。
+  function sharedInfoFor(refsMap, key) {
+    var refs = refsMap[key] || [];
+    if (refs.length <= 1) return { count: refs.length, title: '', refs: refs };
+    var examples = refs.map(function (r) { return r.table + '[' + r.index + '].' + r.field; });
+    return {
+      count: refs.length,
+      title: '同 key 共 ' + refs.length + ' 处引用，如 ' + examples.slice(0, 3).join(' / ') + (examples.length > 3 ? ' …' : ''),
+      refs: refs
+    };
+  }
+  function sharedFootnoteText(state) {
+    var refsMap = Core.locRefs(state);
+    var parts = [];
+    Object.keys(refsMap).forEach(function (k) {
+      var refs = refsMap[k];
+      if (refs.length > 1) {
+        parts.push(k + '（' + refs.map(function (r) { return r.table + '[' + r.index + '].' + r.field; }).join(' / ') + '）');
+      }
+    });
+    if (!parts.length) return '';
+    return ' 共享 key：' + parts.join('；') + ' —— 改一处会同步所有引用行（共用同一条 localization 记录）。';
+  }
 
   var els = {};
   var state = null;
@@ -106,10 +142,11 @@
 
   function updateTabCounts() {
     if (!state) return;
+    var ls = Core.locStats(state);
     els.countItems.textContent = String(state.items.length);
     els.countUpgrades.textContent = String(state.upgrades.length);
     els.countConsumables.textContent = String(state.consumables.length);
-    els.countLocalization.textContent = String(state.loc.length);
+    els.countLocalization.textContent = String(ls.generic); // 本地化页只显示通用词条（绑定词条已隐藏）
   }
 
   function updateCommitControls() {
@@ -179,8 +216,9 @@
       badge.className = 'badge badge-ok';
     }
 
+    var ls = Core.locStats(state);
     els.loadState.textContent = '已加载：物品 ' + state.items.length + ' · 强化 ' + state.upgrades.length +
-      ' · 道具 ' + state.consumables.length + ' · 本地化 ' + state.loc.length + ' 条';
+      ' · 道具 ' + state.consumables.length + ' · 本地化 ' + ls.total + '（表内 ' + ls.bound + ' / 通用 ' + ls.generic + '）';
 
     var dirty = isDirty();
     if (saving || committing) {
@@ -316,6 +354,37 @@
 
   // ===================== 校验 / 标记 / 侧栏 =====================
 
+  // 绑定到三张表的 localization 条目在本地化页被隐藏：把它的校验错误/侧栏跳转映射到 owning 表单元格（usage 第一处）。
+  function owningTargetForLocError(e) {
+    if (!e || e.table !== 'localization' || e.index === null || e.index === undefined) return null;
+    if (!state || !state.loc || e.index < 0 || e.index >= state.loc.length) return null;
+    var entry = state.loc[e.index];
+    if (!entry) return null;
+    var refs = Core.locRefs(state)[entry.key] || [];
+    if (!refs.length) return null;
+    var ref = refs[0];
+    var pairs = Core.EN_PAIRS_BY_TABLE[ref.table] || [];
+    var pair = null;
+    for (var i = 0; i < pairs.length; i++) if (pairs[i].keyField === ref.keyField) { pair = pairs[i]; break; }
+    var field = ref.field;
+    if (pair && e.field === 'en') field = pair.enField;
+    return { table: ref.table, index: ref.index, field: field, ref: ref };
+  }
+  function mapError(e) {
+    var t = owningTargetForLocError(e);
+    if (!t) return e;
+    return { table: t.table, index: t.index, field: t.field, message: e.message, mappedFrom: 'localization', ownerRef: t.ref };
+  }
+  function addMappedBad(bad, errs) {
+    (errs || []).forEach(function (e) {
+      var t = owningTargetForLocError(e);
+      if (!t) return;
+      if (!bad[t.table]) bad[t.table] = {};
+      if (!bad[t.table][t.index]) bad[t.table][t.index] = {};
+      if (t.field) bad[t.table][t.index][t.field] = true;
+    });
+  }
+
   function currentBad() {
     var base = validation.bad || {};
     var out = { items: {}, upgrades: {}, consumables: {}, localization: {} };
@@ -328,6 +397,9 @@
         out[e.table][e.index][e.field] = true;
       }
     });
+    // 隐藏的绑定词条校验错误 → 同时标红 owning 表单元格（点击跳转同口径）。
+    addMappedBad(out, validation.errors);
+    addMappedBad(out, serverErrors);
     return out;
   }
 
@@ -379,12 +451,16 @@
     }
     els.validationList.innerHTML = errs.map(function (e) {
       var msg = e && e.message ? e.message : String(e);
-      var clickable = !!(e && e.table && TAB_META[e.table]);
+      var target = mapError(e);
+      var clickable = !!(target && target.table && TAB_META[target.table]);
       if (!clickable) return '<li class="validation-item"><span class="validation-text">' + esc(msg) + '</span></li>';
-      var idxAttr = (e.index === null || e.index === undefined) ? '' : String(e.index);
-      return '<li class="validation-item"><button type="button" class="validation-link" data-err-table="' + esc(e.table) +
-        '" data-err-index="' + esc(idxAttr) + '" data-err-field="' + esc(e.field || '') +
-        '" title="点击跳转到对应单元格">' + esc(msg) + '</button></li>';
+      var idxAttr = (target.index === null || target.index === undefined) ? '' : String(target.index);
+      var ownerTitle = target.mappedFrom === 'localization'
+        ? '该本地化词条绑定在' + TABLE_NAMES[target.table] + '第 ' + (target.index + 1) + ' 行（' + target.table + '[' + target.index + '].' + target.field + '）；点击跳转到对应表单元格'
+        : '点击跳转到对应单元格';
+      return '<li class="validation-item"><button type="button" class="validation-link" data-err-table="' + esc(target.table) +
+        '" data-err-index="' + esc(idxAttr) + '" data-err-field="' + esc(target.field || '') +
+        '" title="' + esc(ownerTitle) + '">' + esc(msg) + '</button></li>';
     }).join('');
   }
 
@@ -417,26 +493,58 @@
   }
 
   function focusError(table, indexStr, field) {
-    revealCell(table, indexStr, field);
+    var idx = (indexStr === '' || indexStr === undefined || indexStr === null) ? null : Number(indexStr);
+    var mapped = mapError({ table: table, index: idx, field: field });
+    revealCell(mapped.table, (mapped.index === null || mapped.index === undefined) ? '' : String(mapped.index), mapped.field);
   }
 
+  // 侧栏跳转：绑定词的 localization diff 映射到 owning 表单元格（不再跳到已隐藏行）；已删除行给出提示。
   function jumpToDiff(table, indexStr, field) {
     if (!table) return;
-    var ok = revealCell(table, indexStr, field);
-    if (!ok && table === 'localization' && (indexStr === '' || indexStr === undefined)) {
+    if (table === 'localization') {
+      var idx = (indexStr === '' || indexStr === undefined || indexStr === null) ? null : Number(indexStr);
+      var entry = (idx !== null && state && state.loc && state.loc[idx]) ? state.loc[idx] : null;
+      if (entry) {
+        var refs = Core.locRefs(state)[entry.key] || [];
+        if (refs.length) {
+          var ref = refs[0];
+          var pairs = Core.EN_PAIRS_BY_TABLE[ref.table] || [];
+          var pair = null;
+          for (var i = 0; i < pairs.length; i++) if (pairs[i].keyField === ref.keyField) { pair = pairs[i]; break; }
+          var targetField = (field === 'en' && pair) ? pair.enField : ref.field;
+          revealCell(ref.table, ref.index, targetField);
+          showToast('该词条由' + TABLE_NAMES[ref.table] + '管理（' + ref.table + '[' + ref.index + '].' + ref.field + '），已跳转到对应单元格；本地化页只显示通用文案', '');
+          return;
+        }
+        revealCell('localization', idx, field);
+        return;
+      }
       showToast('这条词条在 HEAD 中存在、当前已删除，没有可跳转的单元格', '');
+      return;
     }
+    revealCell(table, indexStr, field);
   }
 
   function renderDiffItem(it) {
     var oldRaw = it.oldValue === null || it.oldValue === undefined ? '（不存在）' : (it.oldValue === '' ? '（空）' : it.oldValue);
     var newRaw = it.newValue === null || it.newValue === undefined ? '（已删除）' : (it.newValue === '' ? '（空）' : it.newValue);
-    var title = it.tableLabel + ' · ' + it.rowLabel + ' · ' + it.fieldLabel + '\n旧值：' + oldRaw + '\n新值：' + newRaw;
+    // 绑定词的 localization diff：标「由表同步」；点击仍可跳到 owning 表单元格（不跳隐藏行）。
+    var boundTag = '';
+    var boundTitle = '';
+    if (it.table === 'localization' && it.index !== null && it.index !== undefined && state && state.loc && state.loc[it.index]) {
+      var ownRefs = Core.locRefs(state)[state.loc[it.index].key] || [];
+      if (ownRefs.length) {
+        var r0 = ownRefs[0];
+        boundTag = '<span class="diff-sync-tag" title="与 ' + esc(r0.table + '[' + r0.index + '].' + r0.field) + ' 同源；点击跳转到该表单元格">由表同步</span>';
+        boundTitle = '\n（由表同步：' + r0.table + '[' + r0.index + '].' + r0.field + '；点击跳转到该表单元格）';
+      }
+    }
+    var title = it.tableLabel + ' · ' + it.rowLabel + ' · ' + it.fieldLabel + '\n旧值：' + oldRaw + '\n新值：' + newRaw + boundTitle;
     var cls = it.kind === 'added' ? 'diff-added' : (it.kind === 'deleted' ? 'diff-deleted' : 'diff-changed');
     var idxStr = (it.index === null || it.index === undefined) ? '' : String(it.index);
     return '<li class="diff-entry ' + cls + '">' +
-      '<button type="button" class="diff-item" data-diff-table="' + esc(it.table) + '" data-diff-index="' + esc(idxStr) + '" data-diff-field="' + esc(it.field || '') + '" title="' + esc(title) + '">' +
-      '<span class="diff-where"><span class="diff-table">' + esc(it.tableLabel) + '</span><span class="diff-row-name">' + esc(it.rowLabel) + '</span></span>' +
+      '<button type="button" class="diff-item" data-diff-table="' + esc(it.table) + '" data-diff-index="' + esc(idxStr) + '" data-diff-field="' + esc(it.field || '') + '"' + (boundTag ? ' data-diff-bound="1"' : '') + ' title="' + esc(title) + '">' +
+      '<span class="diff-where"><span class="diff-table">' + esc(it.tableLabel) + '</span>' + boundTag + '<span class="diff-row-name">' + esc(it.rowLabel) + '</span></span>' +
       '<span class="diff-field-line"><span class="diff-field">' + esc(it.fieldLabel) + '</span>' +
       '<span class="diff-value diff-old" title="' + esc(oldRaw) + '">' + esc(oldRaw) + '</span>' +
       '<span class="diff-arrow">→</span>' +
@@ -525,6 +633,8 @@
     if (opts.commit === 'change') attrs += ' data-commit="change"';
     if (opts.readOnly) attrs += ' readonly';
     if (opts.disabled) attrs += ' disabled';
+    if (opts.title) attrs += ' title="' + esc(opts.title) + '"';
+    if (opts.sharedCount) attrs += ' data-shared-count="' + opts.sharedCount + '"';
     if (opts.placeholder) attrs += ' placeholder="' + esc(opts.placeholder) + '"';
     var v = value === null || value === undefined ? '' : String(value);
     var label = TABLE_NAMES[table] + '第 ' + (i + 1) + ' 行 ' + (opts.label || field);
@@ -538,6 +648,8 @@
     if (opts.commit === 'change') attrs += ' data-commit="change"';
     if (opts.readOnly) attrs += ' readonly';
     if (opts.disabled) attrs += ' disabled';
+    if (opts.title) attrs += ' title="' + esc(opts.title) + '"';
+    if (opts.sharedCount) attrs += ' data-shared-count="' + opts.sharedCount + '"';
     if (opts.placeholder) attrs += ' placeholder="' + esc(opts.placeholder) + '"';
     var v = value === null || value === undefined ? '' : String(value);
     var label = TABLE_NAMES[table] + '第 ' + (i + 1) + ' 行 ' + (opts.label || field);
@@ -553,6 +665,8 @@
     var base = {
       disabled: disabled,
       label: label,
+      title: opts.title || '',
+      sharedCount: opts.sharedCount || 0,
       placeholder: disabled ? '未绑定本地化词条' : (en.trim() === '' ? '缺少英文，请填写' : '')
     };
     var inner = opts.textarea ? textareaHtml(table, i, enField, en, base) : inputHtml(table, i, enField, en, base);
@@ -606,21 +720,25 @@
       { label: 'sub', w: 88, title: '#RRGGBB' }
     ];
     var layout = colHeader(cols);
+    var refsMap = Core.locRefs(state);
     var rows = state.items.map(function (row, i) {
       var nameKey = row.nameKey;
       var categoryKey = row.categoryKey;
       var descKey = row.descKey;
+      var sn = sharedInfoFor(refsMap, nameKey);
+      var sc = sharedInfoFor(refsMap, categoryKey);
+      var sd = sharedInfoFor(refsMap, descKey);
       return '<tr>' +
         '<td class="row-num">' + (i + 1) + '</td>' +
         '<td>' + inputHtml('items', i, 'id', row.id, { code: true, label: 'id' }) + '</td>' +
         '<td>' + inputHtml('items', i, 'rarity', row.rarity, { numeric: true, label: '星级 rarity' }) + '</td>' +
-        '<td>' + inputHtml('items', i, 'name', Core.getZhForKey(state, nameKey), { commit: 'change', label: '中文名' }) + '</td>' +
-        '<td>' + enCellHtml('items', i, nameKey, 'nameEn', 'English name') + '</td>' +
-        '<td>' + inputHtml('items', i, 'category', Core.getZhForKey(state, categoryKey), { commit: 'change', label: '类别中文' }) + '</td>' +
-        '<td>' + enCellHtml('items', i, categoryKey, 'categoryEn', 'English category') + '</td>' +
+        '<td>' + inputHtml('items', i, 'name', Core.getZhForKey(state, nameKey), { commit: 'change', label: '中文名', title: sn.title, sharedCount: sn.count > 1 ? sn.count : 0 }) + '</td>' +
+        '<td>' + enCellHtml('items', i, nameKey, 'nameEn', 'English name', { title: sn.title, sharedCount: sn.count > 1 ? sn.count : 0 }) + '</td>' +
+        '<td>' + inputHtml('items', i, 'category', Core.getZhForKey(state, categoryKey), { commit: 'change', label: '类别中文', title: sc.title, sharedCount: sc.count > 1 ? sc.count : 0 }) + '</td>' +
+        '<td>' + enCellHtml('items', i, categoryKey, 'categoryEn', 'English category', { title: sc.title, sharedCount: sc.count > 1 ? sc.count : 0 }) + '</td>' +
         '<td>' + inputHtml('items', i, 'basePrice', row.basePrice, { numeric: true, label: '固定价值 basePrice' }) + '</td>' +
-        '<td>' + textareaHtml('items', i, 'desc', Core.getZhForKey(state, descKey), { commit: 'change', label: '中文描述' }) + '</td>' +
-        '<td>' + enCellHtml('items', i, descKey, 'descEn', 'English description', { textarea: true }) + '</td>' +
+        '<td>' + textareaHtml('items', i, 'desc', Core.getZhForKey(state, descKey), { commit: 'change', label: '中文描述', title: sd.title, sharedCount: sd.count > 1 ? sd.count : 0 }) + '</td>' +
+        '<td>' + enCellHtml('items', i, descKey, 'descEn', 'English description', { textarea: true, title: sd.title, sharedCount: sd.count > 1 ? sd.count : 0 }) + '</td>' +
         '<td>' + glyphCellHtml(i, row.glyph) + '</td>' +
         '<td>' + inputHtml('items', i, 'accent', row.accent, { code: true, label: 'accent' }) + '</td>' +
         '<td>' + inputHtml('items', i, 'sub', row.sub, { code: true, label: 'sub' }) + '</td>' +
@@ -646,15 +764,18 @@
       { label: '每级效果', w: 250, title: '按当前 step 实时生成的效果说明（只读）' }
     ];
     var layout = colHeader(cols);
+    var refsMap = Core.locRefs(state);
     var rows = state.upgrades.map(function (row, i) {
+      var sn = sharedInfoFor(refsMap, row.nameKey);
+      var sd = sharedInfoFor(refsMap, row.descKey);
       return '<tr>' +
         '<td class="row-num">' + (i + 1) + '</td>' +
         '<td>' + inputHtml('upgrades', i, 'id', row.id, { code: true, readOnly: true, label: 'id（只读）' }) + '</td>' +
-        '<td>' + inputHtml('upgrades', i, 'name', Core.getZhForKey(state, row.nameKey), { commit: 'change', label: '中文名' }) + '</td>' +
-        '<td>' + enCellHtml('upgrades', i, row.nameKey, 'nameEn', 'English name') + '</td>' +
+        '<td>' + inputHtml('upgrades', i, 'name', Core.getZhForKey(state, row.nameKey), { commit: 'change', label: '中文名', title: sn.title, sharedCount: sn.count > 1 ? sn.count : 0 }) + '</td>' +
+        '<td>' + enCellHtml('upgrades', i, row.nameKey, 'nameEn', 'English name', { title: sn.title, sharedCount: sn.count > 1 ? sn.count : 0 }) + '</td>' +
         '<td>' + inputHtml('upgrades', i, 'tag', row.tag, { code: true, label: 'tag' }) + '</td>' +
-        '<td>' + textareaHtml('upgrades', i, 'desc', Core.getZhForKey(state, row.descKey), { commit: 'change', label: '中文描述' }) + '</td>' +
-        '<td>' + enCellHtml('upgrades', i, row.descKey, 'descEn', 'English description', { textarea: true }) + '</td>' +
+        '<td>' + textareaHtml('upgrades', i, 'desc', Core.getZhForKey(state, row.descKey), { commit: 'change', label: '中文描述', title: sd.title, sharedCount: sd.count > 1 ? sd.count : 0 }) + '</td>' +
+        '<td>' + enCellHtml('upgrades', i, row.descKey, 'descEn', 'English description', { textarea: true, title: sd.title, sharedCount: sd.count > 1 ? sd.count : 0 }) + '</td>' +
         '<td>' + inputHtml('upgrades', i, 'maxLevel', row.maxLevel, { numeric: true, label: '最大等级 maxLevel' }) + '</td>' +
         '<td>' + inputHtml('upgrades', i, 'baseCost', row.baseCost, { numeric: true, label: '初始成本 baseCost' }) + '</td>' +
         '<td>' + inputHtml('upgrades', i, 'costScale', row.costScale, { numeric: true, label: '成本倍率 costScale' }) + '</td>' +
@@ -678,15 +799,18 @@
       { label: '基础成本 baseCost', w: 108, title: '正整数' }
     ];
     var layout = colHeader(cols);
+    var refsMap = Core.locRefs(state);
     var rows = state.consumables.map(function (row, i) {
+      var sn = sharedInfoFor(refsMap, row.nameKey);
+      var sd = sharedInfoFor(refsMap, row.descKey);
       return '<tr>' +
         '<td class="row-num">' + (i + 1) + '</td>' +
         '<td>' + inputHtml('consumables', i, 'id', row.id, { code: true, readOnly: true, label: 'id（只读）' }) + '</td>' +
-        '<td>' + inputHtml('consumables', i, 'name', Core.getZhForKey(state, row.nameKey), { commit: 'change', label: '中文名' }) + '</td>' +
-        '<td>' + enCellHtml('consumables', i, row.nameKey, 'nameEn', 'English name') + '</td>' +
+        '<td>' + inputHtml('consumables', i, 'name', Core.getZhForKey(state, row.nameKey), { commit: 'change', label: '中文名', title: sn.title, sharedCount: sn.count > 1 ? sn.count : 0 }) + '</td>' +
+        '<td>' + enCellHtml('consumables', i, row.nameKey, 'nameEn', 'English name', { title: sn.title, sharedCount: sn.count > 1 ? sn.count : 0 }) + '</td>' +
         '<td>' + inputHtml('consumables', i, 'tag', row.tag, { code: true, label: 'tag' }) + '</td>' +
-        '<td>' + textareaHtml('consumables', i, 'desc', Core.getZhForKey(state, row.descKey), { commit: 'change', label: '中文描述' }) + '</td>' +
-        '<td>' + enCellHtml('consumables', i, row.descKey, 'descEn', 'English description', { textarea: true }) + '</td>' +
+        '<td>' + textareaHtml('consumables', i, 'desc', Core.getZhForKey(state, row.descKey), { commit: 'change', label: '中文描述', title: sd.title, sharedCount: sd.count > 1 ? sd.count : 0 }) + '</td>' +
+        '<td>' + enCellHtml('consumables', i, row.descKey, 'descEn', 'English description', { textarea: true, title: sd.title, sharedCount: sd.count > 1 ? sd.count : 0 }) + '</td>' +
         '<td>' + inputHtml('consumables', i, 'baseCost', row.baseCost, { numeric: true, label: '基础成本 baseCost' }) + '</td>' +
         '</tr>';
     }).join('');
@@ -694,7 +818,9 @@
       layout.html + '<tbody>' + rows + '</tbody></table>';
   }
 
-  // 本地化表：4 列 key（只读）| 中文文本（可编辑）| English（可编辑）| 操作（自定义且未被引用可删除）。
+  // 本地化表：只渲染“未被物品/强化/道具表引用”的通用词条（绑定词条已隐藏，由对应表作为唯一编辑入口）。
+  // 4 列：key（只读）| 中文文本（可编辑）| English（可编辑）| 操作（自定义且未被引用可删除）。
+  // 注意：data-loc-row / data-index 仍用 state.loc 的原始索引（隐藏行只是不渲染，索引不压缩）。
   function buildLocRows() {
     var usage = Core.locUsage(state);
     var q = locFilter.trim().toLowerCase();
@@ -702,6 +828,7 @@
     var shown = 0;
     state.loc.forEach(function (entry, i) {
       var key = text(entry.key);
+      if (!isLocRowVisible(usage, key)) return; // 表内绑定词条：本地化页不展示（含筛选）
       var zh = text(entry.zh);
       var en = text(entry.en);
       if (q && key.toLowerCase().indexOf(q) < 0 && zh.toLowerCase().indexOf(q) < 0 && en.toLowerCase().indexOf(q) < 0) return;
@@ -720,6 +847,13 @@
         '</tr>');
     });
     locShownCount = shown;
+    if (shown === 0) {
+      var stats = Core.locStats(state);
+      var msg = q
+        ? '没有匹配的通用文案。本页只显示未被三张表引用的通用词条；绑定到物品 / 强化 / 道具表的 ' + stats.bound + ' 条词条已隐藏，请在对应表修改（本地化页不显示它们）。'
+        : '当前没有通用文案，点击「＋ 新增词条」添加。';
+      return '<tr class="loc-empty-row"><td colspan="4">' + esc(msg) + '</td></tr>';
+    }
     return out.join('');
   }
 
@@ -751,7 +885,8 @@
   function updateLocFilterCount() {
     var node = $('loc-filter-count');
     if (!node || !state) return;
-    node.textContent = '显示 ' + locShownCount + ' / ' + state.loc.length + ' 条' + (locFilter.trim() ? '（已筛选）' : '');
+    var stats = Core.locStats(state);
+    node.textContent = '本页显示 ' + locShownCount + ' / ' + stats.generic + ' 条 · 表内已隐藏 ' + stats.bound + ' 条' + (locFilter.trim() ? '（已筛选）' : '');
   }
 
   function setActiveTabUI() {
@@ -768,9 +903,15 @@
   function renderCurrentTab(preserveScroll) {
     if (!state) return;
     var meta = TAB_META[currentTab];
+    var ls = Core.locStats(state);
     els.tableTitle.textContent = meta.title;
-    els.tableHint.textContent = meta.hint;
-    els.tableFootnote.textContent = meta.footnote || '';
+    if (currentTab === 'localization') {
+      els.tableHint.textContent = locHintText(ls);
+      els.tableFootnote.textContent = locFootnoteText(ls);
+    } else {
+      els.tableHint.textContent = meta.hint;
+      els.tableFootnote.textContent = (meta.footnote || '') + sharedFootnoteText(state);
+    }
     els.tablePanel.setAttribute('aria-labelledby', 'tab-' + currentTab);
 
     var scroll = els.tableScroll;
