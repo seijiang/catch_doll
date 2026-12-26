@@ -45,7 +45,7 @@
 - **物品加行/删行**：`＋ 新增物品` 生成 3★ i313、¥10,205（3★ 最高+1）、glyph cassette + 3 条绑定自定义本地化（名称/类别/描述；zh 唯一、en 非空），按钮/hint/脚注说明内置 48 id 保护（`builtin-item-ids.json`）；新增行可删并清理独占的 3 条词条；校验 1–200 条、每星至少 1 件、价格带不重叠、id 唯一；原 48 件内置删除按钮禁用。物品数/页签/摘要动态（48→49、本地化 304→307、绑定 159→162、通用 145）。实测加行 → 保存 catalog 49 条（accent/sub 派生）→ 重载保留 → 删除回 48/304。
 - **强化表/道具表**：不提供加行按钮；hint/脚注说明运行时按固定 id 生效（`clawSize/valueMult/…`、`fever_charm/gold_bless`），不可新增/删除；本地化页仍可新增通用词条。
 - **验证**：`tools/config-editor/verify-report.json`（2026-12-26T09:22:17Z）**760 passed / 0 failed / 0 skipped**，Chrome 实跑 11 张截图（未 --no-browser）：`browser-rarity-table.png`、`browser-items-added.png`、`browser-items-sidebar.png`、`browser-glyph-sidebar.png`、`browser-context-menu.png`、`browser-shared-category.png`、`browser-localization.png`、`browser-localization-custom.png`、`browser-after-save.png`、`browser-committed.png`、`browser-items-final.png`。原有侧栏/Git/单一入口/中文可编辑/按中文同步/未提交高亮回归全部保留。验证时真实数据哈希未变、真实 HEAD 仍 `43a4a4d`。
-- **真实 61918 页面复核**（重启新 serve.py 后，提交前；当时工作区未提交所以侧栏显示 20 项待提交）：校验=通过、5 个页签（48/6/2/4/145）、已加载=`物品 48 · 强化 6 · 道具 2 · 星级 4 · 本地化 304（表内 159 / 通用 145）`、物品表 13 列含基础概率（i301 6.502%、i612 0.136%）、星级表 4 行权重 64/25/9/2、指数 0.5、概率 64/25/9/2%、件数 12×4、`pageErrors=[]`；截图 `real-page-items-026.png`、`real-page-rarity-026.png`。
+- **真实 61918 页面复核**（重启新 serve.py、提交后 HEAD `cca4c7b`）：校验=通过、Git 已连接且 **本地修改 0 / 与 HEAD 一致**、5 个页签（物品表 48 / 强化表 6 / 道具表 2 / 星级表 4 / 本地化文本 145）、已加载=`物品 48 · 强化 6 · 道具 2 · 星级 4 · 本地化 304（表内 159 / 通用 145）`、物品表 13 列含基础概率（i301 6.502%、i612 0.136%）、星级表 4 行权重 64/25/9/2、指数 0.5、概率 64/25/9/2%、件数 12×4、`pageErrors=[]`；截图 `real-page-items-026.png`、`real-page-rarity-026.png`（已更新为提交后干净页面）。
 
 ## 4. 其他
 
