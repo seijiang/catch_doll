@@ -2,8 +2,8 @@
   "entries": [
     {
       "key": "亿万娃娃屋",
-      "zh": "亿万娃娃屋",
-      "en": "Billion-Dollar Dollhouse"
+      "zh": "巨型娃娃屋",
+      "en": "Giant Dollhouse"
     },
     {
       "key": "抓空娃娃山，凑齐一亿就逃跑",
@@ -1534,6 +1534,21 @@
       "key": "custom_3",
       "zh": "一把看似普通的折扇，也许应该是30多万把",
       "en": "A seemingly ordinary folding fan—perhaps it should be more than 300,000 fans."
+    },
+    {
+      "key": "custom_4",
+      "zh": "篮球",
+      "en": "Basketball"
+    },
+    {
+      "key": "custom_5",
+      "zh": "体育娱乐",
+      "en": "Sports and Entertainment"
+    },
+    {
+      "key": "custom_6",
+      "zh": "使用时间长达两年半的篮球",
+      "en": "A basketball that has been used for as long as two and a half years"
     }
   ]
 }
