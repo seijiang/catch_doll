@@ -36,6 +36,7 @@ namespace CatchDoll.UI
         {
             ConfigOverrideCount = 0;
             _enByKey.Clear(); _zhByKey.Clear(); _enByZh.Clear();
+            LoadCategoryTranslations();
             var asset = Resources.Load<TextAsset>("Config/localization");
             if (asset == null || string.IsNullOrEmpty(asset.text)) return;
             try
@@ -53,6 +54,23 @@ namespace CatchDoll.UI
                 }
             }
             catch (Exception e) { UnityEngine.Debug.LogWarning("localization.json 解析失败，使用内置词典：" + e.Message); }
+        }
+        /// <summary>类别表（game-config.json categories）的 zh→en：物品仍只存 category=中文显示值，英文显示在本地化词典里补上。</summary>
+        private static void LoadCategoryTranslations()
+        {
+            try
+            {
+                var asset = Resources.Load<TextAsset>("Config/game-config");
+                if (asset == null || string.IsNullOrEmpty(asset.text)) return;
+                var file = JsonUtility.FromJson<CatchDoll.Data.GameConfigFile>(asset.text);
+                if (file == null || file.categories == null) return;
+                foreach (var c in file.categories)
+                {
+                    if (c == null || string.IsNullOrEmpty(c.zh) || string.IsNullOrEmpty(c.en)) continue;
+                    _enByZh[c.zh] = c.en;
+                }
+            }
+            catch (Exception e) { UnityEngine.Debug.LogWarning("game-config.json categories 解析失败，类别英文可能缺失：" + e.Message); }
         }
         /// <summary>配表热重载：重新读取 localization.json 覆盖并通知所有本地化文本刷新。</summary>
         public static void ReloadConfigOverrides()
@@ -212,7 +230,7 @@ namespace CatchDoll.UI
 
         private static readonly Dictionary<string, string> Exact = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            { "亿万娃娃屋", "Billion-Dollar Dollhouse" },
+            { "亿万娃娃屋", "Giant Dollhouse" },
             { "抓空娃娃山，凑齐一亿就逃跑", "Clear the dolls. Make ¥100M. Escape!" },
             { "开始游戏", "Start Game" },
             { "自由模式", "Free Mode" },

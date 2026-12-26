@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""亿万娃娃屋 · 配表工坊 本地服务器（v0.2.10；仅 Python 标准库，离线可用；AI 只用 deepseek-flash）。
+"""亿万娃娃屋 · 配表工坊 本地服务器（v0.2.12；仅 Python 标准库，离线可用；AI 只用 deepseek-flash）。
 
 提供：
   * http://127.0.0.1:8766/ 的静态页面（index.html / editor.css / editor.js / config-core.js）；
@@ -71,7 +71,7 @@ AI_ICON_TIMEOUT = 600
 AI_TRANSLATE_TIMEOUT = 180
 AI_ICON_MAX_TOKENS = 96000      # 用户要求：图标只看质量，不吝啬 token（推理 effort=high 不降低）
 AI_TRANSLATE_MAX_TOKENS = 32000
-LOGICAL_TABLES = ("items", "upgrades", "consumables", "rarities", "localization")
+LOGICAL_TABLES = ("items", "categories", "upgrades", "consumables", "rarities", "localization")
 
 ITEM_MIN = 1
 ITEM_MAX = 200
@@ -92,11 +92,10 @@ CONSUMABLE_FIELDS = ["id", "name", "tag", "desc", "baseCost"]
 HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 NUM_RE = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$")
 MAX_SAFE_INT = 9007199254740991
-TABLE_LABELS = {"items": "物品表", "upgrades": "强化表", "consumables": "道具表", "rarities": "星级表"}
+TABLE_LABELS = {"items": "物品表", "categories": "类别表", "upgrades": "强化表", "consumables": "道具表", "rarities": "星级表"}
 
 ITEM_PAIRS = [
     {"keyField": "nameKey", "zhField": "name", "enField": "nameEn", "zhLabel": "中文名", "enLabel": "English name", "zhRequired": "中文名不能为空", "enRequired": "English name 不能为空"},
-    {"keyField": "categoryKey", "zhField": "category", "enField": "categoryEn", "zhLabel": "类别中文", "enLabel": "English category", "zhRequired": "类别中文不能为空", "enRequired": "English category 不能为空"},
     {"keyField": "descKey", "zhField": "desc", "enField": "descEn", "zhLabel": "中文描述", "enLabel": "English description", "zhRequired": "中文描述不能为空", "enRequired": "English description 不能为空"},
 ]
 UPGRADE_PAIRS = [
@@ -335,6 +334,42 @@ def prepare_save(payload, builtin_keys):
                 f"内置通用词条不可删除：key={json_key(k)}（内置 key 不能删除；可修改其 zh / en）",
             ))
 
+    # ---------- 类别表（v0.2.12：类别本地化唯一入口，id 稳定，zh 唯一） ----------
+    config0 = payload.get("config")
+    cats_raw = config0.get("categories") if isinstance(config0, dict) else None
+    if not isinstance(cats_raw, list):
+        errors.append(err("categories", None, None, "config 必须包含 categories 数组"))
+        cats_raw = []
+    if len(cats_raw) < 1:
+        errors.append(err("categories", None, None, "类别表至少需要 1 条类别，当前 0 条"))
+    cats_out: list[dict] = []
+    cat_by_id: dict[str, dict] = {}
+    cat_by_zh: dict[str, dict] = {}
+    for ci, cr in enumerate(cats_raw):
+        if not isinstance(cr, dict):
+            errors.append(err("categories", ci, None, f"类别表第 {ci + 1} 行不是对象"))
+            cr = {}
+        cid = to_text(cr.get("id"))
+        czh = to_text(cr.get("zh"))
+        cen = to_text(cr.get("en"))
+        clabel = f"类别表第 {ci + 1} 行" + (f"（{cid}）" if cid else "")
+        if is_blank(cid):
+            errors.append(err("categories", ci, "id", clabel + "：id 不能为空"))
+        elif cid in cat_by_id:
+            errors.append(err("categories", ci, "id", f"类别表 id 重复：{cid}"))
+        if is_blank(czh):
+            errors.append(err("categories", ci, "zh", clabel + "：中文名 zh 不能为空"))
+        elif czh in cat_by_zh:
+            errors.append(err("categories", ci, "zh", f"类别中文重复：{json_key(czh)}——类别中文 zh 必须唯一"))
+        if is_blank(cen):
+            errors.append(err("categories", ci, "en", clabel + "：English name en 不能为空"))
+        cat_row = {"id": cid, "zh": czh, "en": cen}
+        cats_out.append(cat_row)
+        if cid and cid not in cat_by_id:
+            cat_by_id[cid] = cat_row
+        if czh and czh not in cat_by_zh:
+            cat_by_zh[czh] = cat_row
+
     # ---------- 星级表（rarities 必须 4 行、rarity 3–6 各一行；accent/sub 只在这里校验） ----------
     catalog = payload.get("catalog")
     items_raw = catalog.get("items") if isinstance(catalog, dict) else None
@@ -425,6 +460,18 @@ def prepare_save(payload, builtin_keys):
                 if is_blank(b["en"]):
                     errors.append(err("items", i, pair["enField"], f"{label}：{pair['enRequired']}（本地化 key={b['key']} 的英文为空）"))
 
+        cat_id = to_text(raw.get("categoryId"))
+        if is_blank(cat_id) and not is_blank(raw.get("category")):
+            # 兼容原始磁盘文件形状（catalog 只有 category=zh）：按类别表 zh 解析 categoryId
+            zh_cat = cat_by_zh.get(to_text(raw.get("category")))
+            if zh_cat is not None:
+                cat_id = zh_cat["id"]
+        cat_row = cat_by_id.get(cat_id)
+        if is_blank(cat_id):
+            errors.append(err("items", i, "categoryId", label + "：类别 categoryId 不能为空（须从类别表选择）"))
+        elif cat_row is None:
+            errors.append(err("items", i, "categoryId", label + f"：categoryId「{cat_id}」在类别表中不存在"))
+
         rarity = to_int(raw.get("rarity"))
         price = to_int(raw.get("basePrice"))
         if rarity not in RARITIES:
@@ -451,7 +498,7 @@ def prepare_save(payload, builtin_keys):
         colors = rarity_colors.get(rarity, {})
         item_out = {
             "id": it_id, "rarity": rarity,
-            "name": binds["name"]["zh"], "category": binds["category"]["zh"], "basePrice": price,
+            "name": binds["name"]["zh"], "category": (cat_row["zh"] if cat_row is not None else ""), "basePrice": price,
             "desc": binds["desc"]["zh"], "glyph": to_text(raw.get("glyph")),
             "accent": colors.get("accent", ""), "sub": colors.get("sub", ""),
         }
@@ -585,11 +632,12 @@ def prepare_save(payload, builtin_keys):
         "errors": [],
         "files": {
             "catalog": json.dumps({"items": items_out}, ensure_ascii=False, indent=2) + "\n",
-            "config": json.dumps({"rarities": rarities_out, "upgrades": ups_out, "consumables": cons_out}, ensure_ascii=False, indent=2) + "\n",
+            "config": json.dumps({"categories": cats_out, "rarities": rarities_out, "upgrades": ups_out, "consumables": cons_out}, ensure_ascii=False, indent=2) + "\n",
             "localization": json.dumps({"entries": loc_out}, ensure_ascii=False, indent=2) + "\n",
         },
         "counts": {
             "items": len(items_out),
+            "categories": len(cats_out),
             "upgrades": len(ups_out),
             "consumables": len(cons_out),
             "localizationEntries": len(loc_out),
@@ -653,6 +701,22 @@ def workspace_from_docs(cat, cfg, loc, builtin_keys, translation_memory=None, pa
         if rv is not None and rv not in rarity_colors:
             rarity_colors[rv] = {"accent": to_text(rr.get("accent")).upper(), "sub": to_text(rr.get("sub")).upper()}
 
+    raw_cats = cfg.get("categories")
+    if not isinstance(raw_cats, list):
+        raise ValueError('game-config.json 缺少 categories 数组（v0.2.12 类别表）')
+    categories_ws: list[dict] = []
+    cat_by_id: dict[str, dict] = {}
+    cat_by_zh: dict[str, dict] = {}
+    for ci, cr in enumerate(raw_cats):
+        if not isinstance(cr, dict):
+            raise ValueError(f"game-config.json categories 第 {ci + 1} 项不是对象")
+        cw = {"id": to_text(cr.get("id")), "zh": to_text(cr.get("zh")), "en": to_text(cr.get("en"))}
+        categories_ws.append(cw)
+        if cw["id"] and cw["id"] not in cat_by_id:
+            cat_by_id[cw["id"]] = cw
+        if cw["zh"] and cw["zh"] not in cat_by_zh:
+            cat_by_zh[cw["zh"]] = cw
+
     loc_entries: list[dict] = []
     loc_by_key: dict[str, dict] = {}
     loc_by_zh: dict[str, dict] = {}
@@ -693,17 +757,22 @@ def workspace_from_docs(cat, cfg, loc, builtin_keys, translation_memory=None, pa
         if not isinstance(raw, dict):
             raise ValueError(f"catalog.json items 第 {i + 1} 项不是对象")
         keys, texts = bind_keys("items", i, raw, ITEM_PAIRS)
+        cat_id = to_text(raw.get("categoryId"))
+        cat_row = cat_by_id.get(cat_id) if cat_id else cat_by_zh.get(to_text(raw.get("category")))
+        if cat_row is None:
+            raise ValueError(f"无法建立类别引用：物品表第 {i + 1} 行" + (f"（{to_text(raw.get('id'))}）" if raw.get("id") else "") + f" 的 categoryId「{cat_id}」在 game-config categories 中找不到")
+        cat_id = cat_row["id"]
         colors = rarity_colors.get(to_int(raw.get("rarity")))
         # 只认星级表派生值：磁盘 catalog 里与星级表不一致的 accent/sub 直接忽略（不报错）。
         accent = colors["accent"] if colors else to_text(raw.get("accent"))
         sub = colors["sub"] if colors else to_text(raw.get("sub"))
         row = {
             "id": raw.get("id"), "rarity": raw.get("rarity"),
-            "name": texts["name"], "category": texts["category"], "basePrice": raw.get("basePrice"),
+            "name": texts["name"], "categoryId": cat_id, "category": cat_row["zh"], "basePrice": raw.get("basePrice"),
             "desc": texts["desc"], "glyph": raw.get("glyph"), "accent": accent, "sub": sub,
             "icon": to_text(raw.get("icon")),
-            "nameKey": keys["nameKey"], "categoryKey": keys["categoryKey"], "descKey": keys["descKey"],
-            "nameEn": texts["nameEn"], "categoryEn": texts["categoryEn"], "descEn": texts["descEn"],
+            "nameKey": keys["nameKey"], "descKey": keys["descKey"],
+            "nameEn": texts["nameEn"], "descEn": texts["descEn"],
         }
         items_ws.append(row)
 
@@ -733,7 +802,7 @@ def workspace_from_docs(cat, cfg, loc, builtin_keys, translation_memory=None, pa
     return {
         "schemaVersion": 2,
         "catalog": {"items": items_ws},
-        "config": {"rarities": rarities_ws, "upgrades": ups_ws, "consumables": cons_ws},
+        "config": {"categories": categories_ws, "rarities": rarities_ws, "upgrades": ups_ws, "consumables": cons_ws},
         "localization": {"entries": loc_entries},
         "glyphMap": dict(GLYPH_MAP, glyphs=list(GLYPH_MAP["glyphs"])),
         "translationMemory": [{"zh": e["zh"], "en": e["en"]} for e in translation_memory],
@@ -1222,7 +1291,7 @@ def ai_icon_failure_marker(data: dict) -> bool:
 def _baseline_is_v2(baseline: dict) -> bool:
     cfg = baseline.get("config") if isinstance(baseline, dict) else None
     loc = baseline.get("localization") if isinstance(baseline, dict) else None
-    if not isinstance(cfg, dict) or not isinstance(cfg.get("rarities"), list):
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("rarities"), list) or not isinstance(cfg.get("categories"), list):
         return False
     if not isinstance(loc, dict) or not isinstance(loc.get("entries"), list):
         return False
@@ -1243,7 +1312,7 @@ def _ws_owner_tables(ws: dict) -> dict:
         "consumables": config.get("consumables") or [],
     }
     key_fields = {
-        "items": ("nameKey", "categoryKey", "descKey"),
+        "items": ("nameKey", "descKey"),
         "upgrades": ("nameKey", "descKey"),
         "consumables": ("nameKey", "descKey"),
     }
@@ -1304,12 +1373,14 @@ def build_partial_commit_plan(baseline: dict, cur_ws: dict, selected: list[str],
             final_loc.append(dict(ce))
 
     final_items = cur_ws["catalog"]["items"] if "items" in sel else base_ws["catalog"]["items"]
+    final_categories = cur_ws["config"]["categories"] if "categories" in sel else base_ws["config"]["categories"]
     final_rarities = cur_ws["config"]["rarities"] if "rarities" in sel else base_ws["config"]["rarities"]
     final_ups = cur_ws["config"]["upgrades"] if "upgrades" in sel else base_ws["config"]["upgrades"]
     final_cons = cur_ws["config"]["consumables"] if "consumables" in sel else base_ws["config"]["consumables"]
     payload = {
         "catalog": {"items": [dict(r) for r in final_items]},
         "config": {
+            "categories": [dict(r) for r in final_categories],
             "rarities": [dict(r) for r in final_rarities],
             "upgrades": [dict(r) for r in final_ups],
             "consumables": [dict(r) for r in final_cons],
@@ -1428,6 +1499,7 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
             "savedAt": now_iso(),
             "elapsedMs": int(elapsed_ms),
             "items": len(ws["catalog"]["items"]),
+            "categories": len(ws["config"].get("categories", [])),
             "rarities": len(ws["config"].get("rarities", [])),
             "upgrades": len(ws["config"]["upgrades"]),
             "consumables": len(ws["config"]["consumables"]),
@@ -1713,7 +1785,7 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
         tables = None
         if tables_raw is not None:
             if not isinstance(tables_raw, list):
-                self._send_json(400, {"ok": False, "error": "tables 必须为逻辑表 id 数组：items / upgrades / consumables / rarities / localization"})
+                self._send_json(400, {"ok": False, "error": "tables 必须为逻辑表 id 数组：items / categories / upgrades / consumables / rarities / localization"})
                 return
             bad = [t for t in tables_raw if not isinstance(t, str) or t not in LOGICAL_TABLES]
             if bad:
@@ -1878,14 +1950,14 @@ def run_check(paths: dict, builtin_keys: list[str], translation_memory: list[dic
             print("  - " + e["message"])
         return 1
     print(
-        f"校验通过：物品 {len(ws['catalog']['items'])} 条 / 星级 {len(ws['config'].get('rarities', []))} 条 / 强化 {len(ws['config']['upgrades'])} 条 / "
+        f"校验通过：物品 {len(ws['catalog']['items'])} 条 / 类别 {len(ws['config'].get('categories', []))} 条 / 星级 {len(ws['config'].get('rarities', []))} 条 / 强化 {len(ws['config']['upgrades'])} 条 / "
         f"道具 {len(ws['config']['consumables'])} 条 / 本地化 {len(ws['localization']['entries'])} 条"
     )
     return 0
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器 v0.2.10（仅标准库；AI 只用 deepseek-flash）")
+    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器 v0.2.12（仅标准库；AI 只用 deepseek-flash）")
     parser.add_argument("--host", default="127.0.0.1", help="监听地址，默认 127.0.0.1（仅本机）")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"监听端口，默认 {DEFAULT_PORT}；0 表示自动选空闲端口")
     parser.add_argument("--open", action="store_true", help="启动成功后打开系统默认浏览器")
@@ -1941,7 +2013,7 @@ def main(argv=None) -> int:
         return 1
 
     actual_port = server.server_address[1]
-    print("亿万娃娃屋 · 配表工坊（本地服务器 v0.2.10 · 表/单元格右键回退 + 按行差异网格 + 按表提交并自动 push + 唯一占位 glyph + deepseek-flash 翻译/图标）")
+    print("亿万娃娃屋 · 配表工坊（本地服务器 v0.2.12 · 类别表 + 物品类别下拉 + 表/单元格右键回退 + 按行差异网格 + 按表提交并自动 push + 唯一占位 glyph + deepseek-flash 翻译/图标）")
     print(f"页面地址：http://{args.host}:{actual_port}/")
     print(f"物品表：{paths['catalog']}")
     print(f"强化/道具表：{paths['config']}")

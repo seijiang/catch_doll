@@ -1,16 +1,17 @@
-// 亿万娃娃屋 · 配表工坊 · 页面交互（v0.2.10）
+// 亿万娃娃屋 · 配表工坊 · 页面交互（v0.2.12）
 // 数据模型：localization = [{key, zh, en}]；表格只存 *Key 绑定，文本来自 localization 对应条目（单一数据源）。
 // v0.2.7：左侧栏按逻辑表汇总 / 提交到 Git 弹窗（按表部分提交）/ 任意物品可删 + # 行号右键菜单 /
 //         英文同步未命中走 deepseek-flash 翻译 / glyph 列 deepseek-flash 生成 icon（唯一模型）。
 // v0.2.8：提交成功后自动 git push（失败保留本地 commit + 侧栏「推送到远端」重试）；新行自动唯一占位 glyph（custom_icon_N）。
 // v0.2.9：提交弹窗左栏表清单 + 右栏 DT 风格按行差异网格（每行一条记录，只列原生改动列；绑定本地化仅计数提示）。
 // v0.2.10：侧栏逻辑表右键「一键回退该表到 HEAD」+ 可编辑单元格右键「一键回退该单元格」（新增行任意格移除整行；EN 右键菜单保留同步 + 条件回退）。
+// v0.2.12：新增类别表（类别本地化唯一入口）；物品表类别改为 categoryId 下拉（来自类别表）；类别本地化不再进入 localization。
 (function () {
   'use strict';
 
   var Core = window.ConfigCore;
   var $ = function (id) { return document.getElementById(id); };
-  var TABLE_NAMES = { items: '物品表', upgrades: '强化表', consumables: '道具表', rarities: '星级表', localization: '本地化表' };
+  var TABLE_NAMES = { items: '物品表', categories: '类别表', upgrades: '强化表', consumables: '道具表', rarities: '星级表', localization: '本地化表' };
   var PREVIEW_PX = 40; // glyph 预览边长（与 editor.css .glyph-preview 一致）
   var MAX_COMMIT_MESSAGE = 200;
   var ITEM_PROB_TITLE = '基础概率（只读）= P(星级) × P(物品|星级)，只在幸运=0、普通形态、未触发 5★/6★ 保底时成立；实际还受幸运、形态下限、5★/6★ 保底影响。';
@@ -19,8 +20,13 @@
   var TAB_META = {
     items: {
       title: '物品表',
-      hint: '物品表（1–200 条，可用「＋ 新增物品」加行；任意物品都可删除，也可右键 # 行号：删除该行 / 插入下一行 / 插入到最后一行）· 新增行自动生成唯一占位 glyph（custom_icon_N，避开所有现有 glyph 与图集键）；glyph 是图集键 / 唯一占位名（不是文件名），icon 是内嵌在 catalog.json 的 PNG data URL（无单独文件）。glyph 列可用「DS 生成图标」让 deepseek-flash 生成 384 PNG 自定义图标（可「恢复图集」）。中文 / English 名称、类别、描述就是本地化唯一入口（本地化页不再显示表内词条）；共享 key（如 潮流手办）改一处会同步所有引用行。accent / sub 由星级表派生；「基础概率」只读、随 basePrice / rarity / 星级表权重与指数实时刷新。',
-      footnote: '规则：1–200 条；id 唯一非空；rarity 3–6；basePrice 正整数；每个星级至少 1 件；相邻星级价格带 max[r] < min[r+1]；glyph 非空（任意非空文本，不限于 48 个图集键）；中英文文本非空（来自绑定本地化条目）。accent / sub 取星级表对应值（保存自动大写，忽略物品输入）。新增行 glyph 自动取唯一占位名 custom_icon_N（避开现有 glyph 与图集键；非图集键预览显示「待生成图标」占位，glyph 不是文件名）。任意物品都可删除：删除时只清理它独占的绑定本地化词条（共享 key 保留）；删到某星级为 0 件会报「X★ 没有任何物品」错误、不可保存，直到加回或改星。可选 icon 为 data:image/png;base64,...（384×384 PNG，≤512KB，内嵌 catalog.json，无单独文件），由「DS 生成图标」设置。基础概率 = P(星级) × P(物品|星级)，为幸运=0、普通形态、未触发保底时的值，实际还受幸运、形态下限、5★/6★ 保底影响。'
+      hint: '物品表（1–200 条，可用「＋ 新增物品」加行；任意物品都可删除，也可右键 # 行号：删除该行 / 插入下一行 / 插入到最后一行）· 类别使用下拉从「类别表」按 categoryId 选择（不编辑类别文本、不产生类别本地化词条）；类别中文 / English 只在类别表维护，改类别即所有引用物品同步显示。名称 / 描述的 zh / en 仍是物品绑定本地化（本地化页不显示绑定词条）；共享名称/描述 key 改一处同步所有引用行。accent / sub 由星级表派生；「基础概率」只读、随 basePrice / rarity / 星级表权重与指数实时刷新。新增行默认第一类别，glyph 自动取唯一占位 custom_icon_N；glyph 列可用「DS 生成图标」让 deepseek-flash 生成 384 PNG 自定义图标（可「恢复图集」）。',
+      footnote: '规则：1–200 条；id 唯一非空；rarity 3–6；categoryId 必须存在于类别表；basePrice 正整数；每个星级至少 1 件；相邻星级价格带 max[r] < min[r+1]；glyph 非空（任意非空文本，不限于 48 个图集键）；名称 / 描述的中英文非空（来自绑定的 localization 条目）。catalog.json 只写 category = 类别表对应 zh，不写 categoryId；类别本地化只在类别表维护。accent / sub 取星级表对应值。新增行只创建 2 条绑定自定义词条（名称 / 描述，不创建类别词条）；任意物品都可删除（原 48 件与新增同等）；删除时只清理它独占的名称/描述绑定词条（共享 key 保留）；删到某星级为 0 件会报「X★ 没有任何物品」错误、不可保存。可选 icon 为 data:image/png;base64,...（384×384 PNG，≤512KB，内嵌 catalog.json，无单独文件），由「DS 生成图标」设置。基础概率 = P(星级) × P(物品|星级)，为幸运=0、普通形态、未触发保底时的值，实际还受幸运、形态下限、5★/6★ 保底影响。'
+    },
+    categories: {
+      title: '类别表',
+      hint: '类别表是类别本地化（zh / en）的唯一入口：新增类别自动 cat_NNN（最小未用，现有 cat_001… 只读不可改）；「使用件数」按物品表 categoryId 实时统计；物品表通过类别下拉直接选择这里的类别。类别中文 zh 必须唯一且非空，English name en 非空。删除仅允许使用件数为 0 的类别；仍被 N 件物品使用会拦截并提示「仍被 N 件物品使用，不能删除」。',
+      footnote: '规则：类别至少 1 条；id 唯一（只读）；中文名 zh 非空且唯一；English name en 非空；使用件数只读。类别保存在 game-config.json 顶层 categories（顺序在 rarities 前）；catalog.json 的物品 category 文本由本表 zh 派生（换类别时只改物品的 categoryId；改类别 zh 时归类别表 diff，不重复计入物品表）。类别不是 localization 词条，本地化表不再有类别词条。'
     },
     upgrades: {
       title: '强化表',
@@ -50,13 +56,13 @@
   }
   function locHintText(stats) {
     return '本地化共 ' + stats.total + ' 条：仅显示未绑定到三张表的通用界面文案（' + stats.generic + ' 条）；另有 ' + stats.bound +
-      ' 条名称 / 类别 / 描述由物品 / 强化 / 道具表管理，已隐藏，请在对应表修改。底层是同一份 localization 记录，改表会同步，不需要两边都改。';
+      ' 条名称 / 描述由物品 / 强化 / 道具表管理，已隐藏，请在对应表修改。类别 zh/en 已迁出 localization，只在「类别表」维护（不在本地化页，也不是绑定词条）。';
   }
   function locFootnoteText(stats) {
     return '规则：key 非空唯一；中文文本非空且全局唯一（不 trim）；English 非空；145 条通用内置 key 不可删除（表内绑定词条由 owning 表拥有，可随行删除/重建）。表内绑定的 ' + stats.bound +
-      ' 条已隐藏（由三表管理），本页只显示通用文案；新增自定义行自动生成 custom_N，未被引用的可删除。';
+      ' 条已隐藏（由三表管理），本页只显示通用文案；类别本地化不在 localization；新增自定义行自动生成 custom_N，未被引用的可删除。';
   }
-  // 共享 key 引用描述（如 同 key 共 2 处引用，如 items[2].category / items[13].category）。
+  // 共享 key 引用描述（如 同 key 共 2 处引用，如 items[2].name / items[13].name）。
   function sharedInfoFor(refsMap, key) {
     var refs = refsMap[key] || [];
     if (refs.length <= 1) return { count: refs.length, title: '', refs: refs };
@@ -95,7 +101,7 @@
   var serverErrors = [];
   var saveSummary = null;
   var gitInfo = { available: false, reason: '尚未加载', baseline: null, branch: null, head: null, upstream: null, hasUpstream: false, ahead: null };
-  var diff = { available: false, count: 0, items: [], marks: { items: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} }, addedRowKeys: [], deletedKeys: [] };
+  var diff = { available: false, count: 0, items: [], marks: { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} }, addedRowKeys: [], deletedKeys: [] };
   var locFilter = '';
   var locShownCount = 0;
   var toastTimer = null;
@@ -163,6 +169,7 @@
     if (!state) return;
     var ls = Core.locStats(state);
     els.countItems.textContent = String(state.items.length);
+    if (els.countCategories) els.countCategories.textContent = String((state.categories || []).length);
     if (els.countRarities) els.countRarities.textContent = String(state.rarities.length);
     els.countUpgrades.textContent = String(state.upgrades.length);
     els.countConsumables.textContent = String(state.consumables.length);
@@ -287,7 +294,7 @@
     }
 
     var ls = Core.locStats(state);
-    els.loadState.textContent = '已加载：物品 ' + state.items.length + ' · 强化 ' + state.upgrades.length +
+    els.loadState.textContent = '已加载：物品 ' + state.items.length + ' · 类别 ' + state.categories.length + ' · 强化 ' + state.upgrades.length +
       ' · 道具 ' + state.consumables.length + ' · 星级 ' + state.rarities.length + ' · 本地化 ' + ls.total + '（表内 ' + ls.bound + ' / 通用 ' + ls.generic + '）';
 
     var dirty = isDirty();
@@ -457,7 +464,7 @@
 
   function currentBad() {
     var base = validation.bad || {};
-    var out = { items: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} };
+    var out = { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} };
     Object.keys(out).forEach(function (t) {
       if (base[t]) Object.keys(base[t]).forEach(function (idx) { out[t][idx] = Object.assign({}, base[t][idx]); });
     });
@@ -477,7 +484,7 @@
   function applyMarks() {
     if (!els.tableHost) return;
     var bad = currentBad();
-    var dm = (diff && diff.marks) || { items: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} };
+    var dm = (diff && diff.marks) || { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} };
     var nodes = els.tableHost.querySelectorAll('[data-table][data-index][data-field]');
     for (var i = 0; i < nodes.length; i++) {
       var n = nodes[i];
@@ -602,6 +609,10 @@
 
   function formatDiffValue(it, value) {
     if (value === null || value === undefined) return '（不存在）';
+    if (it && it.field === 'categoryId') {
+      var cname = categoryDisplayById(value);
+      return cname ? String(cname) : '（空）';
+    }
     var s = String(value);
     if (it && it.field === 'icon') {
       if (s === '') return '（无 icon，使用 glyph 图集）';
@@ -617,6 +628,7 @@
   function diffCellTitle(cell, value) {
     if (value === null || value === undefined) return '';
     if (cell && cell.field === 'icon') return formatDiffValue(cell, value);
+    if (cell && cell.field === 'categoryId') return categoryDisplayById(value) || String(value);
     return String(value);
   }
 
@@ -963,6 +975,32 @@
       '</div>';
   }
 
+  function categoryDisplayById(id) {
+    if (id === null || id === undefined) return '';
+    var k = text(id);
+    if (k === '') return '';
+    var c = Core.getCategoryById(state, k);
+    if (c) return text(c.zh) || k;
+    var baseCats = (gitInfo && gitInfo.baseline && gitInfo.baseline.config && Array.isArray(gitInfo.baseline.config.categories)) ? gitInfo.baseline.config.categories : [];
+    for (var i = 0; i < baseCats.length; i++) if (text(baseCats[i].id) === k) return text(baseCats[i].zh) || k;
+    return k;
+  }
+
+  function categorySelectHtml(i, row) {
+    var cur = text(row.categoryId);
+    var list = state.categories || [];
+    var html = '<select class="cell-input category-select" data-table="items" data-index="' + i + '" data-field="categoryId" aria-label="类别（从类别表选择）" title="类别：从「类别表」选择 categoryId（选项显示类别中文 · English）；改这里即改 item.categoryId，不修改 localization">';
+    var found = false;
+    list.forEach(function (c) {
+      var cid = text(c.id);
+      if (cid === cur) found = true;
+      html += '<option value="' + esc(cid) + '"' + (cid === cur ? ' selected' : '') + '>' + esc(text(c.zh)) + ' · ' + esc(text(c.en)) + '</option>';
+    });
+    if (cur && !found) html += '<option value="' + esc(cur) + '" selected>' + esc(categoryDisplayById(cur) || cur) + '（类别表找不到）</option>';
+    html += '</select>';
+    return html;
+  }
+
   function buildItemsTable() {
     var pm = Core.probabilityModel(state);
     var cols = [
@@ -971,8 +1009,7 @@
       { label: '星级', w: 62, title: '3–6 的整数；每个星级至少 1 件' },
       { label: '中文名', w: 148, title: '绑定 key 的 localization.zh；改这里会更新该 key 的 zh（key 不变）并同步所有引用' },
       { label: 'English name', w: 196, title: '绑定 key 的 localization.en；↻ 或右键可按中文同步英文' },
-      { label: '类别中文', w: 112, title: '绑定 key 的 localization.zh' },
-      { label: 'English category', w: 158, title: '绑定 key 的 localization.en；同一 key 共用英文' },
+      { label: '类别', w: 205, title: '类别下拉：从「类别表」按 categoryId 选择；只维护类别表，本表不编辑类别文本，也不产生类别本地化词条' },
       { label: '固定价值 basePrice', w: 100, title: '正整数；相邻星级价格带不重叠：3★ < 4★ < 5★ < 6★' },
       { label: '基础概率', w: 92, title: ITEM_PROB_TITLE },
       { label: '中文描述', w: 334, title: '绑定 key 的 localization.zh' },
@@ -984,10 +1021,8 @@
     var refsMap = Core.locRefs(state);
     var rows = state.items.map(function (row, i) {
       var nameKey = row.nameKey;
-      var categoryKey = row.categoryKey;
       var descKey = row.descKey;
       var sn = sharedInfoFor(refsMap, nameKey);
-      var sc = sharedInfoFor(refsMap, categoryKey);
       var sd = sharedInfoFor(refsMap, descKey);
       var prob = pm.items[i] ? pm.items[i].probability : null;
       return '<tr>' +
@@ -996,8 +1031,7 @@
         '<td>' + inputHtml('items', i, 'rarity', row.rarity, { numeric: true, label: '星级 rarity' }) + '</td>' +
         '<td>' + inputHtml('items', i, 'name', Core.getZhForKey(state, nameKey), { commit: 'change', label: '中文名', title: sn.title, sharedCount: sn.count > 1 ? sn.count : 0 }) + '</td>' +
         '<td>' + enCellHtml('items', i, nameKey, 'nameEn', 'English name', { title: sn.title, sharedCount: sn.count > 1 ? sn.count : 0 }) + '</td>' +
-        '<td>' + inputHtml('items', i, 'category', Core.getZhForKey(state, categoryKey), { commit: 'change', label: '类别中文', title: sc.title, sharedCount: sc.count > 1 ? sc.count : 0 }) + '</td>' +
-        '<td>' + enCellHtml('items', i, categoryKey, 'categoryEn', 'English category', { title: sc.title, sharedCount: sc.count > 1 ? sc.count : 0 }) + '</td>' +
+        '<td>' + categorySelectHtml(i, row) + '</td>' +
         '<td>' + inputHtml('items', i, 'basePrice', row.basePrice, { numeric: true, label: '固定价值 basePrice' }) + '</td>' +
         '<td class="prob-cell"><span class="prob-value" data-item-prob="' + i + '" title="' + esc(ITEM_PROB_TITLE) + '">' + esc(Core.formatProbability(prob)) + '</span></td>' +
         '<td>' + textareaHtml('items', i, 'desc', Core.getZhForKey(state, descKey), { commit: 'change', label: '中文描述', title: sd.title, sharedCount: sd.count > 1 ? sd.count : 0 }) + '</td>' +
@@ -1007,6 +1041,34 @@
         '</tr>';
     }).join('');
     return '<table class="grid grid-items" data-grid="items" style="width:' + layout.width + 'px">' +
+      layout.html + '<tbody>' + rows + '</tbody></table>';
+  }
+
+  // 类别表：类别本地化唯一入口（id 只读；zh 唯一且非空；en 非空；使用件数只读；未使用可删）。
+  function buildCategoriesTable() {
+    var usage = Core.categoryUsage(state);
+    var cols = [
+      { label: '#', w: 40 },
+      { label: 'id（只读）', w: 96, title: '类别稳定 id；既有 cat_001… 只读，不可新增/删除 id；新建自动取最小未用 cat_NNN' },
+      { label: '中文名 zh', w: 240, title: '类别中文显示名：非空且唯一（不要重复建同名类别，物品表直接按类别下拉选它）；改这里所有引用该类的物品显示与 catalog category 同步变化，diff 归类别表' },
+      { label: 'English name en', w: 280, title: '类别 English name：非空；只在本表维护（运行时会按 zh → en 映射）' },
+      { label: '使用件数（只读）', w: 112, title: '按物品表 categoryId 实时统计；>0 不能删除' },
+      { label: '操作', w: 78, title: '删除仅未使用的类别；仍被 N 件物品使用会拦截并提示' }
+    ];
+    var layout = colHeader(cols);
+    var rows = state.categories.map(function (row, i) {
+      var used = usage[text(row.id)] || 0;
+      var delTitle = used > 0 ? ('仍被 ' + used + ' 件物品使用，不能删除') : '删除该未使用类别';
+      return '<tr data-category-row="' + i + '">' +
+        '<td class="row-num">' + (i + 1) + '</td>' +
+        '<td>' + inputHtml('categories', i, 'id', row.id, { code: true, readOnly: true, label: 'id（只读）' }) + '</td>' +
+        '<td>' + inputHtml('categories', i, 'zh', row.zh, { commit: 'change', label: '中文名 zh' }) + '</td>' +
+        '<td>' + inputHtml('categories', i, 'en', row.en, { label: 'English name en' }) + '</td>' +
+        '<td class="count-cell"><span data-category-usage="' + i + '">' + used + '</span></td>' +
+        '<td class="loc-action-cell"><button type="button" class="row-btn" data-action="delete-category" data-index="' + i + '"' + (used > 0 ? ' disabled' : '') + ' title="' + esc(delTitle) + '">删除</button></td>' +
+        '</tr>';
+    }).join('');
+    return '<table class="grid grid-categories" data-grid="categories" style="width:' + layout.width + 'px">' +
       layout.html + '<tbody>' + rows + '</tbody></table>';
   }
 
@@ -1223,8 +1285,12 @@
       var atMax = state.items.length >= Core.ITEM_MAX;
       els.tableTools.innerHTML = '<button type="button" class="btn btn-small" id="btn-add-item"' +
         (atMax ? ' disabled' : '') +
-      ' title="在物品表末尾新增一件自定义物品（3★、i3xx 唯一 id、basePrice=当前 3★ 最高 +1、glyph=唯一占位名 custom_icon_N），同时自动创建 3 条绑定的自定义本地化词条（名称 / 类别 / 描述；zh 全局唯一、en 非空）">＋ 新增物品</button>' +
-      '<span class="tools-note">新增：3★ · 唯一 id（i313、i314…）· basePrice = 当前 3★ 最高 +1 · glyph = 唯一占位名 custom_icon_N（不是文件名；已有行不改）· 同时新增 3 条自定义本地化词条。任意物品都可删；右键 # 行号：删除该行 / 插入下一行 / 插入到最后一行。</span>';
+      ' title="在物品表末尾新增一件自定义物品（3★、i3xx 唯一 id、basePrice=当前 3★ 最高 +1、glyph=唯一占位名 custom_icon_N、类别默认第一类别 categoryId），同时自动创建 2 条绑定的自定义本地化词条（名称 / 描述；不创建类别词条；zh 全局唯一、en 非空）">＋ 新增物品</button>' +
+      '<span class="tools-note">新增：3★ · 唯一 id（i313、i314…）· 默认类别取类别表第一项（可下拉改）· basePrice = 当前 3★ 最高 +1 · glyph = 唯一占位名 custom_icon_N（不是文件名；已有行不改）· 同时新增 2 条自定义本地化词条（名称 / 描述，不新增类别词条）。任意物品都可删；右键 # 行号：删除该行 / 插入下一行 / 插入到最后一行。</span>';
+    } else if (currentTab === 'categories') {
+      els.tableTools.hidden = false;
+      els.tableTools.innerHTML = '<button type="button" class="btn btn-small" id="btn-add-category" title="在类别表末尾新增类别：id 自动取最小未用 cat_NNN，默认中文 新类别 N / en New Category N，可立即编辑">＋ 新增类别</button>' +
+        '<span class="tools-note">新增类别：自动 cat_NNN（最小未用）· zh = 新类别 N · en = New Category N（均唯一）· 新增后去物品表用类别下拉选择。</span>';
     } else {
       els.tableTools.hidden = true;
       els.tableTools.innerHTML = '';
@@ -1232,6 +1298,7 @@
 
     var html;
     if (currentTab === 'items') html = buildItemsTable();
+    else if (currentTab === 'categories') html = buildCategoriesTable();
     else if (currentTab === 'upgrades') html = buildUpgradesTable();
     else if (currentTab === 'consumables') html = buildConsumablesTable();
     else if (currentTab === 'rarities') html = buildRaritiesTable();
@@ -1385,7 +1452,7 @@
     if (table === 'localization') {
       if (field !== 'en') return;
       Core.setLocEn(state, index, el.value);
-    } else if (field === 'nameEn' || field === 'categoryEn' || field === 'descEn') {
+    } else if (field === 'nameEn' || field === 'descEn') {
       Core.setTableEn(state, table, index, field, el.value);
       syncSharedEnInputs(el);
     } else {
@@ -1410,6 +1477,8 @@
 
     if (table === 'localization' && field === 'zh') {
       Core.setLocZh(state, index, el.value);
+    } else if (table === 'categories' && field === 'zh') {
+      Core.setCategoryZh(state, index, el.value);
     } else if (table !== 'localization') {
       Core.setTableZh(state, table, index, field, el.value);
     } else {
@@ -1447,7 +1516,42 @@
     showToast('已删除自定义词条：' + key, '');
   }
 
-  // 在指定位置新增一件物品（含 3 条绑定的自定义本地化词条）；pos 省略 = 追加到末尾。
+  // 新增类别：自动 cat_NNN（最小未用）+ 唯一默认 zh/en；不生成 localization 词条。
+  function handleAddCategory() {
+    if (!state) return;
+    var idx = Core.addCategory(state);
+    if (idx < 0) { showToast('无法新增类别', 'error'); return; }
+    recompute();
+    renderCurrentTab(true);
+    requestAnimationFrame(function () {
+      var el = els.tableHost.querySelector('[data-table="categories"][data-index="' + idx + '"][data-field="zh"]');
+      if (el) {
+        if (el.scrollIntoView) el.scrollIntoView({ block: 'center', inline: 'center' });
+        el.focus();
+      }
+    });
+    showToast('已新增类别 ' + state.categories[idx].id + '（默认中文 / English 可直接修改）', 'ok');
+  }
+
+  function handleDeleteCategory(index) {
+    var c = state && state.categories ? state.categories[index] : null;
+    if (!c) return;
+    var used = Core.categoryUsageCount(state, c.id);
+    if (used > 0) {
+      showToast('仍被 ' + used + ' 件物品使用，不能删除该类别（' + c.id + '）', 'error');
+      return;
+    }
+    if (!Core.deleteCategory(state, index)) {
+      showToast('类别不可删除', 'error');
+      return;
+    }
+    recompute();
+    renderCurrentTab(true);
+    updateStatuses();
+    showToast('已删除未使用类别：' + c.id + ' · ' + c.zh, '');
+  }
+
+  // 在指定位置新增一件物品（含 2 条绑定的自定义本地化词条：名称/描述；类别引用类别表第一项）；pos 省略 = 追加到末尾。
   function addItemAt(pos) {
     if (!state) return;
     var idx = Core.addItem(state, pos);
@@ -1464,7 +1568,7 @@
         el.focus();
       }
     });
-    showToast('已新增物品 ' + state.items[idx].id + '（并新增 3 条绑定的自定义本地化词条）', 'ok');
+    showToast('已新增物品 ' + state.items[idx].id + '（并新增 2 条绑定的自定义本地化词条：名称 / 描述）', 'ok');
   }
 
   // 物品表「＋ 新增物品」：等价追加到末尾。
@@ -1473,7 +1577,7 @@
     addItemAt(state.items.length);
   }
 
-  // 右键「插入下一行」：在该行正下方插入（新 id、3★、basePrice=当前 3★ 最高+1、glyph=唯一占位 custom_icon_N、3 条 custom 本地化）。
+  // 右键「插入下一行」：在该行正下方插入（新 id、3★、basePrice=当前 3★ 最高+1、glyph=唯一占位 custom_icon_N、2 条 custom 本地化：名称/描述）。
   function handleInsertAfter(index) {
     if (!state || !state.items[index]) return;
     addItemAt(index + 1);
@@ -1575,7 +1679,7 @@
     var colors = Core.itemColors(state, row.rarity);
     var requestBody = {
       name: Core.getZhForKey(state, row.nameKey),
-      category: Core.getZhForKey(state, row.categoryKey),
+      category: Core.getCategoryZhForId(state, row.categoryId),
       desc: Core.getZhForKey(state, row.descKey),
       rarity: Core.toInt(row.rarity),
       glyph: text(row.glyph),
@@ -1680,9 +1784,14 @@
 
   function showCellRevertMenu(x, y, target, info) {
     cellRevertTarget = { table: target.table, index: target.index, field: target.field };
+    var oldShow = info.oldValue, newShow = info.newValue;
+    if (target.field === 'categoryId') {
+      oldShow = info.oldValue === null || info.oldValue === undefined ? '' : categoryDisplayById(info.oldValue);
+      newShow = info.newValue === null || info.newValue === undefined ? '' : categoryDisplayById(info.newValue);
+    }
     els.cellRevertTarget.textContent = info.addedRow
       ? (info.rowLabel + ' · ' + info.fieldLabel + ' · 新增行：任意可编辑格回退会移除整行')
-      : (info.rowLabel + ' · ' + info.fieldLabel + ' · 旧：' + revertValuePreview(info.oldValue) + ' → 当前：' + revertValuePreview(info.newValue));
+      : (info.rowLabel + ' · ' + info.fieldLabel + ' · 旧：' + revertValuePreview(oldShow) + ' → 当前：' + revertValuePreview(newShow));
     els.cellRevertTarget.title = els.cellRevertTarget.textContent;
     els.ctxCellRevert.textContent = info.addedRow ? '↩ 回退此新增行（移除整行）' : '↩ 一键回退该单元格到 HEAD';
     els.ctxCellRevert.title = info.addedRow
@@ -1776,6 +1885,12 @@
     renderCurrentTab(true);
     var msg = '已回退 ' + result.label + ' 的 ' + result.revertedCount + ' 项更改到 HEAD';
     if (result.remainingCount > 0) msg += '（该表仍有 ' + result.remainingCount + ' 项，可能与他表共享本地化词条）';
+    if (!validation.ok && validation.errors && validation.errors.length) {
+      var whyInvalid = validation.errors[0].message || '校验未通过';
+      showErrorBanner('已回退' + result.label + '到 HEAD，但当前校验未通过：' + whyInvalid + '（请先修正引用，例如先改选物品类别）');
+      showToast(msg + '；但校验未通过：' + whyInvalid, 'error');
+      return;
+    }
     showToast(msg, 'ok');
   }
 
@@ -1812,6 +1927,12 @@
     if (syncBtn) {
       hideCtxMenu();
       performSync(syncBtn.dataset.syncTable, parseInt(syncBtn.dataset.syncIndex, 10), syncBtn.dataset.syncField);
+      return;
+    }
+    var delCatBtn = e.target && e.target.closest ? e.target.closest('[data-action="delete-category"]') : null;
+    if (delCatBtn) {
+      var catIndex = parseInt(delCatBtn.dataset.index, 10);
+      if (!isNaN(catIndex)) handleDeleteCategory(catIndex);
       return;
     }
     var delBtn = e.target && e.target.closest ? e.target.closest('[data-action="delete-loc"]') : null;
@@ -2103,6 +2224,7 @@
       pathsText: $('paths-text'),
       toast: $('toast'),
       countItems: $('count-items'),
+      countCategories: $('count-categories'),
       countRarities: $('count-rarities'),
       countUpgrades: $('count-upgrades'),
       countConsumables: $('count-consumables'),
@@ -2263,6 +2385,7 @@
     els.tableTools.addEventListener('click', function (e) {
       if (e.target && e.target.id === 'btn-add-loc') handleAddLoc();
       else if (e.target && e.target.id === 'btn-add-item') handleAddItem();
+      else if (e.target && e.target.id === 'btn-add-category') handleAddCategory();
     });
 
     els.validationList.addEventListener('click', function (e) {

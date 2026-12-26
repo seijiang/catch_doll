@@ -1,0 +1,362 @@
+{
+  "categories": [
+    {
+      "id": "cat_001",
+      "zh": "怀旧潮玩",
+      "en": "Retro Toys"
+    },
+    {
+      "id": "cat_002",
+      "zh": "工艺摆件",
+      "en": "Art Ornaments"
+    },
+    {
+      "id": "cat_003",
+      "zh": "潮流手办",
+      "en": "Designer Toys"
+    },
+    {
+      "id": "cat_004",
+      "zh": "复古玩具",
+      "en": "Vintage Toys"
+    },
+    {
+      "id": "cat_005",
+      "zh": "奇珍异宝",
+      "en": "Curiosities"
+    },
+    {
+      "id": "cat_006",
+      "zh": "影音典藏",
+      "en": "AV Classics"
+    },
+    {
+      "id": "cat_007",
+      "zh": "经典器械",
+      "en": "Classic Gear"
+    },
+    {
+      "id": "cat_008",
+      "zh": "机械艺品",
+      "en": "Mechanical Art"
+    },
+    {
+      "id": "cat_009",
+      "zh": "东方器物",
+      "en": "Eastern Curios"
+    },
+    {
+      "id": "cat_010",
+      "zh": "天然原矿",
+      "en": "Minerals"
+    },
+    {
+      "id": "cat_011",
+      "zh": "纪念徽章",
+      "en": "Badges"
+    },
+    {
+      "id": "cat_012",
+      "zh": "潮流数码",
+      "en": "Designer Tech"
+    },
+    {
+      "id": "cat_013",
+      "zh": "体育娱乐",
+      "en": "Sports and Entertainment"
+    },
+    {
+      "id": "cat_014",
+      "zh": "机械表具",
+      "en": "Watches"
+    },
+    {
+      "id": "cat_015",
+      "zh": "宫廷奢品",
+      "en": "Royal Luxuries"
+    },
+    {
+      "id": "cat_016",
+      "zh": "传奇乐器",
+      "en": "Instruments"
+    },
+    {
+      "id": "cat_017",
+      "zh": "神秘古玩",
+      "en": "Antiques"
+    },
+    {
+      "id": "cat_018",
+      "zh": "当代艺术",
+      "en": "Modern Art"
+    },
+    {
+      "id": "cat_019",
+      "zh": "东方古玉",
+      "en": "Ancient Jade"
+    },
+    {
+      "id": "cat_020",
+      "zh": "黑科技品",
+      "en": "Future Tech"
+    },
+    {
+      "id": "cat_021",
+      "zh": "民俗珍品",
+      "en": "Folk Treasures"
+    },
+    {
+      "id": "cat_022",
+      "zh": "顶级珠宝",
+      "en": "Fine Jewels"
+    },
+    {
+      "id": "cat_023",
+      "zh": "球鞋藏品",
+      "en": "Sneaker Vault"
+    },
+    {
+      "id": "cat_024",
+      "zh": "奇珍古玩",
+      "en": "Rare Antiques"
+    },
+    {
+      "id": "cat_025",
+      "zh": "放松娱乐",
+      "en": "Sports and Entertainment"
+    },
+    {
+      "id": "cat_026",
+      "zh": "潮玩之王",
+      "en": "Designer King"
+    },
+    {
+      "id": "cat_027",
+      "zh": "高定腕表",
+      "en": "Fine Watches"
+    },
+    {
+      "id": "cat_028",
+      "zh": "文明瑰宝",
+      "en": "Treasures"
+    },
+    {
+      "id": "cat_029",
+      "zh": "沙皇遗珍",
+      "en": "Tsarist Relics"
+    },
+    {
+      "id": "cat_030",
+      "zh": "极客圣杯",
+      "en": "Geek Grail"
+    },
+    {
+      "id": "cat_031",
+      "zh": "失落遗物",
+      "en": "Lost Relics"
+    },
+    {
+      "id": "cat_032",
+      "zh": "宇宙奇珍",
+      "en": "Cosmic Curios"
+    },
+    {
+      "id": "cat_033",
+      "zh": "国宝重器",
+      "en": "Relics"
+    },
+    {
+      "id": "cat_034",
+      "zh": "王室御用",
+      "en": "Royal Regalia"
+    },
+    {
+      "id": "cat_035",
+      "zh": "绝世名钻",
+      "en": "Diamonds"
+    },
+    {
+      "id": "cat_036",
+      "zh": "御制玺印",
+      "en": "Imperial Seals"
+    },
+    {
+      "id": "cat_037",
+      "zh": "殿堂模型",
+      "en": "Fame Models"
+    },
+    {
+      "id": "cat_038",
+      "zh": "镇馆之宝",
+      "en": "Masterpiece"
+    },
+    {
+      "id": "cat_039",
+      "zh": "东方神品",
+      "en": "East Masterpiece"
+    },
+    {
+      "id": "cat_040",
+      "zh": "传世王冠",
+      "en": "Heirloom Crown"
+    },
+    {
+      "id": "cat_041",
+      "zh": "神话奇物",
+      "en": "Mythic Relics"
+    },
+    {
+      "id": "cat_042",
+      "zh": "终极藏品",
+      "en": "Ultimate Relic"
+    },
+    {
+      "id": "cat_043",
+      "zh": "禁忌造物",
+      "en": "Forbidden"
+    },
+    {
+      "id": "cat_044",
+      "zh": "潮玩神迹",
+      "en": "Miracle"
+    },
+    {
+      "id": "cat_045",
+      "zh": "星际奇观",
+      "en": "Cosmic Wonder"
+    },
+    {
+      "id": "cat_046",
+      "zh": "绝代神兵",
+      "en": "Divine Blade"
+    },
+    {
+      "id": "cat_047",
+      "zh": "财富图腾",
+      "en": "Wealth Totem"
+    },
+    {
+      "id": "cat_048",
+      "zh": "神话圣遗",
+      "en": "Mythic Relic"
+    },
+    {
+      "id": "cat_049",
+      "zh": "终极秘宝",
+      "en": "Grand Treasure"
+    },
+    {
+      "id": "cat_050",
+      "zh": "历史遗物",
+      "en": "Historical Relic"
+    }
+  ],
+  "rarities": [
+    {
+      "rarity": 3,
+      "accent": "#6FA8A0",
+      "sub": "#3F6F68",
+      "baseWeight": 64.0,
+      "priceWeightExponent": 0.5
+    },
+    {
+      "rarity": 4,
+      "accent": "#9A82B8",
+      "sub": "#5E4A78",
+      "baseWeight": 25.0,
+      "priceWeightExponent": 0.5
+    },
+    {
+      "rarity": 5,
+      "accent": "#D8B25C",
+      "sub": "#8A6A2E",
+      "baseWeight": 9.0,
+      "priceWeightExponent": 0.5
+    },
+    {
+      "rarity": 6,
+      "accent": "#C24C58",
+      "sub": "#7E2A34",
+      "baseWeight": 2.0,
+      "priceWeightExponent": 0.5
+    }
+  ],
+  "upgrades": [
+    {
+      "id": "clawSize",
+      "name": "巨型钛金爪",
+      "tag": "CLAW",
+      "desc": "扩大机械爪张开跨度与承托面；Lv4 起升级为 6 瓣爪（3→6 瓣），能否抓住仍由接触、夹持与滑落决定",
+      "maxLevel": 12,
+      "baseCost": 4000,
+      "costScale": 1.8,
+      "step": 0.05
+    },
+    {
+      "id": "valueMult",
+      "name": "顶级拍卖行渠道",
+      "tag": "VALUE",
+      "desc": "提升所有藏品拍卖成交价百分比，直冲 1 亿元大关的核心引擎",
+      "maxLevel": 15,
+      "baseCost": 3500,
+      "costScale": 1.72,
+      "step": 0.26
+    },
+    {
+      "id": "clawGrip",
+      "name": "超导液压锁扣",
+      "tag": "GRIP",
+      "desc": "增强爪瓣闭合扭矩与承托垫面积/摩擦；实际抓取只数仍由接触与滑落决定",
+      "maxLevel": 12,
+      "baseCost": 4500,
+      "costScale": 1.8,
+      "step": 0.08
+    },
+    {
+      "id": "luck",
+      "name": "欧皇透视雷达",
+      "tag": "LUCK",
+      "desc": "提升高星藏品出货权重：5★ 传说与 6★ 神话出现率更高",
+      "maxLevel": 12,
+      "baseCost": 5000,
+      "costScale": 1.8,
+      "step": 0.65
+    },
+    {
+      "id": "clawSpeed",
+      "name": "涡轮龙门电机",
+      "tag": "SPEED",
+      "desc": "全面提升天车平移、下探、拉升与运送速度，节奏丝滑飞快",
+      "maxLevel": 8,
+      "baseCost": 4000,
+      "costScale": 1.78,
+      "step": 0.09
+    },
+    {
+      "id": "critSell",
+      "name": "富豪竞价加价",
+      "tag": "CRIT",
+      "desc": "每件藏品独立判定富豪举牌；触发时不改卡片面价，而是在本批总额外再加价等同于该件面价的一笔金额（整批加价）",
+      "maxLevel": 10,
+      "baseCost": 6000,
+      "costScale": 1.82,
+      "step": 0.035
+    }
+  ],
+  "consumables": [
+    {
+      "id": "fever_charm",
+      "name": "狂热幸运券 ",
+      "tag": "FEVER",
+      "desc": "接下来15抽幸运提升\n仅影响藏品",
+      "baseCost": 8000
+    },
+    {
+      "id": "gold_bless",
+      "name": "神娃点金脉冲",
+      "tag": "GOLD",
+      "desc": "从上往下升级普通娃\n1-24只，不足24只全升",
+      "baseCost": 28000
+    }
+  ]
+}

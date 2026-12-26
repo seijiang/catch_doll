@@ -1,4 +1,4 @@
-/* 亿万娃娃屋 · 配表工坊（tools/config-editor）
+/* 亿万娃娃屋 · 配表工坊（tools/config-editor）· v0.2.12（类别表 + 物品类别下拉）
    轻量表格编辑器样式：暖纸底 + 墨绿主色 + 黄铜点缀。
    色板：墨绿 #0f211c / 松绿 #1c4a3e / 黄铜 #b4863c / 奶油纸 #f4efe4 / 卡片 #fffdf8 / 线 #d9d0be
         警示红 #b23a48 / 通过绿 #1e7458 */
@@ -849,3 +849,24 @@ code {
 .git-push-row #btn-push:hover:not(:disabled) { background: rgba(217, 180, 107, 0.16); border-color: #d9b46b; }
 .git-push-row #btn-push:disabled { opacity: 0.58; cursor: not-allowed; }
 .git-push-state { margin: 0; font-size: 11px; line-height: 1.5; color: #b9c4b6; }
+
+
+/* ---------- v0.2.12：类别表 + 物品表类别下拉 ---------- */
+select.cell-input.category-select {
+  width: 100%;
+  min-width: 180px;
+  height: 31px;
+  padding: 2px 24px 2px 8px;
+  border: 1px solid #d9d0be;
+  border-radius: 7px;
+  background-color: #fffdf8;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+select.cell-input.category-select:hover { border-color: #d5cab6; background-color: #fffefa; }
+select.cell-input.category-select:focus { outline: none; border-color: #1c4a3e; box-shadow: 0 0 0 3px rgba(28, 74, 62, .16); }
+select.cell-input.category-select.is-uncommitted { background-color: #fff4d6; border-color: #c49a3a; }
+select.cell-input.category-select.is-invalid { background-color: #fde8ea; border-color: #b23a48; }
+.grid-categories .row-btn[disabled] { opacity: .45; cursor: not-allowed; }
+.grid-categories td.count-cell { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: #1c4a3e; }

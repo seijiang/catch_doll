@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 亿万娃娃屋 · 配表工坊 · 验证脚本（v0.2.10）
+// 亿万娃娃屋 · 配表工坊 · 验证脚本（v0.2.12）
 // 用法：
 //   node tools/config-editor/verify.cjs                # 全部验证（含无头浏览器冒烟，若本机可用）
 //   node tools/config-editor/verify.cjs --no-browser   # 跳过无头浏览器
@@ -26,8 +26,9 @@ const DATA_RELS = [
   'Assets/Resources/Config/game-config.json',
   'Assets/Resources/Config/localization.json'
 ];
-// 稳定 fixture（git c72aa94 的 48 件 / 304 本地化新 schema 快照）：验证不依赖真实数据被用户继续编辑。
-const FIXTURE_BASE = path.join(HERE, 'evidence', 'fixtures', 'base48');
+// 稳定 fixture（base48-categories：由 base48 快照迁移为 v0.2.12 新 schema：48 件 / 50 类别 / 257 本地化）：验证不依赖真实数据/真实 HEAD。
+// 旧 schema 快照仍保留在 evidence/fixtures/base48（只作历史兼容回归，不再是主 fixture）。
+const FIXTURE_BASE = path.join(HERE, 'evidence', 'fixtures', 'base48-categories');
 const ACTUAL = {
   catalog: path.join(ROOT, DATA_RELS[0]),
   config: path.join(ROOT, DATA_RELS[1]),
@@ -302,7 +303,7 @@ function stopServer(srv) {
 // ======================= 1. 真实数据基线 =======================
 
 async function baselineTests(realBefore, realHeadBefore) {
-  section('1. 真实数据基线：v0.2.5 稳定 key / 用户改动保留 / 翻译记忆 / 来源一致性');
+  section('1. 新 schema 稳定 fixture：类别表 / 物品 categoryId / 去类别 loc / 迁移后结构 / 静态');
   const catText = fs.readFileSync(REAL.catalog, 'utf8');
   const cfgText = fs.readFileSync(REAL.config, 'utf8');
   const locText = fs.readFileSync(REAL.localization, 'utf8');
@@ -313,196 +314,67 @@ async function baselineTests(realBefore, realHeadBefore) {
   const man = readJson(REAL.manifest);
   const mem = JSON.parse(memText);
   const N = loc.entries.length;
-  const usedTableZh = new Set();
-  cat.items.forEach(function (it) { ['name', 'category', 'desc'].forEach(function (f) { usedTableZh.add(it[f]); }); });
-  cfg.upgrades.concat(cfg.consumables).forEach(function (r) { ['name', 'desc'].forEach(function (f) { usedTableZh.add(r[f]); }); });
-  const genericKeysReal0 = loc.entries.filter(function (e) { return !usedTableZh.has(e.zh); }).map(function (e) { return e.key; });
-  const boundKeysReal0 = loc.entries.filter(function (e) { return usedTableZh.has(e.zh); }).map(function (e) { return e.key; });
 
-  check(cat.items.length === 48 && cfg.upgrades.length === 6 && cfg.consumables.length === 2, '真实数据条目数：物品 48 / 强化 6 / 道具 2');
-  check(Array.isArray(loc.entries) && loc.entries.length === 304, 'localization.json 为 304 条（v0.2.5 迁移后基线）', '实际 ' + loc.entries.length);
+  check(cat.items.length === 48 && cfg.upgrades.length === 6 && cfg.consumables.length === 2 && Array.isArray(cfg.categories) && cfg.categories.length === 50, '新 schema fixture 条目数：物品 48 / 类别 50 / 强化 6 / 道具 2');
+  check(loc.entries.length === 257, 'localization.json 为 257 条（304 − 47 类别词条）', '实际 ' + loc.entries.length);
   check(loc.entries.every(function (e) { return Object.keys(e).join(',') === 'key,zh,en' && typeof e.key === 'string' && typeof e.zh === 'string' && typeof e.en === 'string'; }), 'localization 每条恰好 key/zh/en 三个字符串字段');
-  check(loc.entries.every(function (e) { return e.key === e.zh && e.key.trim() !== '' && e.en.trim() !== ''; }), '迁移基线：zh 初值等于 key（含用户改名的「狂热幸运券 」）');
-  check(new Set(loc.entries.map(function (e) { return e.key; })).size === 304, '304 个稳定 key 唯一');
-  check(new Set(loc.entries.map(function (e) { return e.zh; })).size === 304, '304 个 zh 唯一');
-  check(Array.isArray(man.keys) && man.keys.length === 145, 'builtin-keys.json 收敛为 145 个通用（未被表引用）key', '实际 ' + (man.keys || []).length);
-  check(JSON.stringify(man.keys) === JSON.stringify(genericKeysReal0), 'builtin-keys 顺序/内容 == 未被三表引用的 145 个通用 key（按 localization 顺序）');
-  check(boundKeysReal0.length === 159 && man.keys.every(function (k) { return boundKeysReal0.indexOf(k) < 0; }), '159 条表内绑定词（含 复古游戏卡带 / 巨型钛金爪 / 狂热幸运券 ）不再属于内置 key');
-  check(man.keys.includes('开始游戏') && man.keys.includes('设置') && !man.keys.includes('复古游戏卡带') && !man.keys.includes(FEVER_KEY) && !man.keys.includes(FEVER_OLD_ZH), 'builtin-keys 含通用词（开始游戏 / 设置），不含表内绑定词与旧词');
-  check(!fs.existsSync(path.join(HERE, 'builtin-item-ids.json')), 'builtin-item-ids.json 已删除（取消「48 件内置物品不可删」保护）');
+  check(new Set(loc.entries.map(function (e) { return e.key; })).size === 257 && new Set(loc.entries.map(function (e) { return e.zh; })).size === 257, '257 个稳定 key / zh 唯一');
+  check(Array.isArray(man.keys) && man.keys.length === 145, 'builtin-keys.json 145 个通用 key 保持不变', '实际 ' + (man.keys || []).length);
+  const cats = cfg.categories;
+  check(Object.keys(cfg).join(',') === 'categories,rarities,upgrades,consumables', 'game-config.json 顶层顺序 categories,rarities,upgrades,consumables', Object.keys(cfg).join(','));
+  check(cats[0].id === 'cat_001' && cats[0].zh === '怀旧潮玩' && cats[0].en === 'Retro Toys' && cats[49].id === 'cat_050' && cats[49].zh === '历史遗物' && cats[49].en === 'Historical Relic', 'categories 顺序 cat_001..cat_050（首 怀旧潮玩/Retro Toys，末 历史遗物/Historical Relic）');
+  check(cats.every(function (c) { return Object.keys(c).join(',') === 'id,zh,en' && /^cat_\d{3}$/.test(c.id) && c.zh.trim() !== '' && c.en.trim() !== ''; }), 'categories 每行恰好 id,zh,en（非空）');
+  check(new Set(cats.map(function (c) { return c.id; })).size === 50 && new Set(cats.map(function (c) { return c.zh; })).size === 50, 'categories id / zh 各 50 唯一');
+  check(cat.items.every(function (it) { return Object.keys(it).join(',') === ['id', 'rarity', 'name', 'category', 'basePrice', 'desc', 'glyph', 'accent', 'sub'].join(','); }) && cat.items.every(function (it) { return !Object.prototype.hasOwnProperty.call(it, 'categoryId') && !Object.prototype.hasOwnProperty.call(it, 'categoryKey'); }), 'catalog.json 仍只有 category=zh（无 categoryId / categoryKey），物品 48 件基础 9 字段');
+  check(!fs.readFileSync(REAL.localization, 'utf8').includes('"key":"潮流手办"') && loc.entries.every(function (e) { return !cats.some(function (c) { return c.zh === e.zh || c.en === e.en; }); }), 'localization 已移除全部类别词条（含潮流手办；无类别中文/英文作为通用词残留）');
+  check(cat.items.every(function (it) { return cats.some(function (c) { return c.zh === it.category; }); }), 'catalog 每件物品 category 文本都能在类别表 zh 找到（48/48）');
+  check(EXPECTED_RARITIES.every(function (exp, i) { return JSON.stringify(cfg.rarities[i]) === JSON.stringify(exp); }) && cfg.upgrades.length === 6 && cfg.consumables.length === 2, 'rarities / upgrades / consumables 仍为 4 / 6 / 2 基线值');
 
-  // 星级表（rarities）
-  check(Object.keys(cfg).join(',') === 'rarities,upgrades,consumables', 'game-config.json 顶层顺序为 rarities, upgrades, consumables', Object.keys(cfg).join(','));
-  check(Array.isArray(cfg.rarities) && cfg.rarities.length === 4, '真实 game-config.json 含 4 行 rarities', '实际 ' + (cfg.rarities || []).length);
-  EXPECTED_RARITIES.forEach(function (exp, i) {
-    const got = (cfg.rarities || [])[i] || {};
-    check(got.rarity === exp.rarity && got.accent === exp.accent && got.sub === exp.sub &&
-      got.baseWeight === exp.baseWeight && got.priceWeightExponent === exp.priceWeightExponent &&
-      Object.keys(got).join(',') === RARITY_FIELDS,
-      'rarities[' + i + '] = ' + exp.rarity + '★ ' + exp.accent + ' / ' + exp.sub + ' / baseWeight ' + exp.baseWeight + ' / 指数 ' + exp.priceWeightExponent + '（字段顺序固定）', JSON.stringify(got) + ' keys=' + Object.keys(got).join(','));
-  });
-  check(cat.items.every(function (it) {
-    const rr = (cfg.rarities || []).filter(function (x) { return x.rarity === it.rarity; })[0];
-    return rr && it.accent === rr.accent && it.sub === rr.sub;
-  }), '真实 catalog 的 accent/sub 与星级表派生值一致（48 件）');
-
-  // 用户当前数据必须保留
-  const feverLoc = loc.entries.filter(function (e) { return e.key === FEVER_KEY; })[0];
-  check(!!feverLoc && feverLoc.zh === FEVER_KEY && feverLoc.en === FEVER_EN, '用户改动保留：localization key=「狂热幸运券 」 zh=「狂热幸运券 」 en=「Fever Ticket」', JSON.stringify(feverLoc));
-  check(cfg.consumables[0].id === 'fever_charm' && cfg.consumables[0].name === FEVER_KEY, '用户改动保留：game-config fever_charm.name = 「狂热幸运券 」', JSON.stringify(cfg.consumables[0].name));
-  check(cfg.consumables[0].desc === '接下来15抽幸运提升\n仅影响藏品' && cfg.consumables[0].baseCost === 8000 && cfg.consumables[0].tag === 'FEVER', 'fever_charm 的 desc/tag/baseCost 未受改名影响');
-  const catHead = gitShowBytesFromReal(DATA_RELS[0]);
-  check(hashFile(REAL.catalog) === sha256(catHead), '真实 catalog.json 未改动（与 Git HEAD 逐字节一致）', 'catalog 应保持原值');
-
-  // 翻译记忆
-  check(Array.isArray(mem) && mem.length === 305, 'translation-memory.json 共 305 条（代码旧词条 ∪ 迁移时 localization）', '实际 ' + mem.length + ' 条');
-  const memMap = {};
-  mem.forEach(function (e) { memMap[e.zh] = e.en; });
-  check(memMap[FEVER_OLD_ZH] === FEVER_OLD_EN, '翻译记忆保留旧代码词条「狂热幸运券 (下15抽)」→「Fever Ticket (15 pulls)」');
-  check(memMap[FEVER_KEY] === FEVER_EN, '翻译记忆含迁移时 localization 词条「狂热幸运券 」→「Fever Ticket」');
-  check(mem.every(function (e) { return Object.keys(e).join(',') === 'zh,en'; }), '翻译记忆每条恰好 zh/en 字段');
-  check(new Set(mem.map(function (e) { return e.zh; })).size === mem.length, '翻译记忆 zh 无重复（localization 优先已解决冲突）');
-  check(JSON.stringify(mem).indexOf('"zh":"甲"') < 0, '（占位检查）翻译记忆非空且来自真实数据');
-
-  // GameStore.cs 同步（fever name 已被用户修改，不再要求与源码旧名一致）
-  const storeSrc = fs.readFileSync(path.join(ROOT, 'Assets', 'Scripts', 'Data', 'GameStore.cs'), 'utf8');
-  let upSyncOk = true; const upBad = [];
-  EXPECTED_UPGRADES.forEach(function (exp, i) {
-    const got = cfg.upgrades[i] || {};
-    for (const key of ['id', 'name', 'tag', 'maxLevel', 'baseCost', 'costScale', 'step']) {
-      if (got[key] !== exp[key]) { upSyncOk = false; upBad.push(exp.id + '.' + key + '=' + JSON.stringify(got[key])); }
-    }
-    for (const tk of ['name', 'tag', 'desc']) if (!storeSrc.includes(JSON.stringify(got[tk]))) { upSyncOk = false; upBad.push(exp.id + '.' + tk + ' 未在源码'); }
-    if (Object.keys(got).join(',') !== 'id,name,tag,desc,maxLevel,baseCost,costScale,step') { upSyncOk = false; upBad.push(exp.id + ' 字段顺序'); }
-  });
-  check(upSyncOk, 'game-config 六项强化仍与 GameStore.UpgradeDefs 一致（含 step）', upBad.join('; '));
-  let conSyncOk = true; const conBad = [];
-  EXPECTED_CONSUMABLES.forEach(function (exp, i) {
-    const got = cfg.consumables[i] || {};
-    for (const key of ['id', 'name', 'tag', 'desc', 'baseCost']) if (got[key] !== exp[key]) { conSyncOk = false; conBad.push(exp.id + '.' + key + '=' + JSON.stringify(got[key])); }
-    if (Object.keys(got).join(',') !== 'id,name,tag,desc,baseCost') { conSyncOk = false; conBad.push(exp.id + ' 字段顺序'); }
-    if (exp.id !== 'fever_charm' && !storeSrc.includes(JSON.stringify(got.name))) { conSyncOk = false; conBad.push(exp.id + ' name 未在源码'); }
-    for (const tk of ['tag', 'desc']) if (!storeSrc.includes(JSON.stringify(got[tk]))) { conSyncOk = false; conBad.push(exp.id + '.' + tk + ' 未在源码'); }
-  });
-  check(conSyncOk, 'game-config 两项道具与 GameStore.ConsumableDefs 一致（fever name 保留用户修改）', conBad.join('; '));
-
-  // 表文本全部绑定到 localization key
-  const locKeys = new Set(loc.entries.map(function (e) { return e.key; }));
-  const locZh = new Set(loc.entries.map(function (e) { return e.zh; }));
-  const missingZh = [];
-  cat.items.forEach(function (it) { ['name', 'category', 'desc'].forEach(function (f) { if (!locZh.has(it[f])) missingZh.push(it.id + '.' + f); }); });
-  cfg.upgrades.concat(cfg.consumables).forEach(function (r) { ['name', 'desc'].forEach(function (f) { if (!locZh.has(r[f])) missingZh.push(r.id + '.' + f); }); });
-  check(missingZh.length === 0, '全部表中文 == 某条 localization.zh（可建立绑定）', missingZh.slice(0, 6).join(', '));
-  check(man.keys.every(function (k) { return locKeys.has(k); }), '全部内置 key 均存在于 localization');
-
-  // 规范格式
   const stReal = Core.hydrateRaw(cat, cfg, loc, man.keys, null, mem);
-  const v = Core.validateWorkspace(stReal);
-  check(v.ok && v.errors.length === 0, '真实数据 validateWorkspace 通过（48/4/6/2/304）', JSON.stringify(v.errors.slice(0, 3)));
+  const vReal = Core.validateWorkspace(stReal);
+  check(vReal.ok && vReal.errors.length === 0, '新 schema 基线 validateWorkspace 通过（48/50/4/6/2/257）', JSON.stringify(vReal.errors.slice(0, 3)));
+  check(stReal.categories.length === 50 && stReal.items[0].categoryId === 'cat_001' && stReal.items[2].categoryId === 'cat_003' && stReal.items[13].categoryId === 'cat_003' && !('categoryKey' in stReal.items[0]) && !('categoryKey' in stReal.items[2]), 'hydrate：items 按 categoryId 引用类别（i301 cat_001；i303/i404 同 cat_003 共享，无旧 categoryKey）');
+  const lsReal = Core.locStats(stReal);
+  check(lsReal.total === 257 && lsReal.bound === 112 && lsReal.generic === 145 && lsReal.visibleIndexes.length === 145, 'locStats：总 257 / 名称+描述绑定隐藏 112 / 通用可见 145', JSON.stringify({ total: lsReal.total, bound: lsReal.bound, generic: lsReal.generic }));
+  check(lsReal.visibleIndexes.indexOf(Core.findLocIndexByKey(stReal, '开始游戏')) >= 0 && Core.findLocIndexByKey(stReal, '潮流手办') < 0 && lsReal.usage['潮流手办'] === undefined, '通用 开始游戏 可见；潮流手办 不再是 localization key');
+  check(Object.keys(Core.locRefs(stReal)).every(function (k) { return (Core.locRefs(stReal)[k] || []).length === 1; }), '名称/描述 loc 无共享 key（共享类别迁移到 categoryId 后不再是 loc 共享）');
+  const usageReal = Core.categoryUsage(stReal);
+  check(usageReal['cat_001'] === 1 && usageReal['cat_003'] === 2 && usageReal['cat_013'] === undefined && usageReal['cat_025'] === undefined && usageReal['cat_050'] === undefined, '类别使用件数：cat_001=1、cat_003=2；cat_013/cat_025/cat_050 未使用（可删）');
+  check(catText === Core.serializeCatalog(stReal) && cfgText === Core.serializeConfig(stReal) && locText === Core.serializeLocalization(stReal), '三份 fixture 与 Core 规范序列化逐字一致（catalog/config/localization）');
+  check(JSON.parse(Core.serializeConfig(stReal)).categories.length === 50 && JSON.parse(Core.serializeCatalog(stReal)).items.every(function (it) { return it.category && !('categoryId' in it); }), '序列化：config 写 categories；catalog 只写 category 文本');
 
-  // v0.2.5 修正：本地化页只显示「未被三表引用」的通用词条；绑定词条隐藏（单一编辑入口）
-  const locStatsReal = Core.locStats(stReal);
-  const locRefsReal = Core.locRefs(stReal);
-  const boundKeysReal = Object.keys(locStatsReal.usage);
-  const genericKeysReal = loc.entries.map(function (e) { return e.key; }).filter(function (k) { return !(locStatsReal.usage[k] > 0); });
-  const hiddenSampleKeys = ['复古游戏卡带', '巨型钛金爪', FEVER_KEY, '潮流手办', cat.items[0].desc];
-  check(locStatsReal.total === 304 && locStatsReal.bound === 159 && locStatsReal.generic === 145 && locStatsReal.visibleIndexes.length === 145,
-    '本地化可见性统计：总 304 / 表内已绑定隐藏 159 / 本页可见通用 145（Core.locStats 动态）',
-    JSON.stringify({ total: locStatsReal.total, bound: locStatsReal.bound, generic: locStatsReal.generic, visible: locStatsReal.visibleIndexes.length }));
-  check(boundKeysReal.length === 159 && genericKeysReal.length === 145 && genericKeysReal.length + boundKeysReal.length === 304,
-    '绑定 key 159 个 + 通用 key 145 个 = 304，互斥覆盖');
-  check(JSON.stringify(man.keys) === JSON.stringify(genericKeysReal) && man.keys.every(function (k) { return boundKeysReal.indexOf(k) < 0; }),
-    'builtin-keys.json == Core.locStats 动态算出的 145 条通用 key；159 条绑定 key 均不在内置清单（可随行删除）');
-  check(locStatsReal.visibleIndexes.every(function (i) { return genericKeysReal.indexOf(loc.entries[i].key) >= 0; }) && locStatsReal.visibleIndexes.every(function (i, k) { return k === 0 || i > locStatsReal.visibleIndexes[k - 1]; }),
-    'visibleIndexes = state.loc 原始索引（升序、不压缩）；隐藏行只是不渲染');
-  check(hiddenSampleKeys.every(function (k) { return locStatsReal.usage[k] > 0; }), '绑定示例 usage>0 → 将隐藏：复古游戏卡带 / 巨型钛金爪 / 狂热幸运券  / 潮流手办 / 物品0 desc key');
-  check(locStatsReal.usage['潮流手办'] === 2 && locRefsReal['潮流手办'] && locRefsReal['潮流手办'].length === 2 &&
-    locRefsReal['潮流手办'][0].table === 'items' && locRefsReal['潮流手办'][0].index === 2 && locRefsReal['潮流手办'][0].field === 'category' &&
-    locRefsReal['潮流手办'][1].table === 'items' && locRefsReal['潮流手办'][1].index === 13 && locRefsReal['潮流手办'][1].field === 'category',
-    '共享 key 仅 1 个：潮流手办 → items[2].category / items[13].category（usage=2）');
-  check(locStatsReal.usage['复古游戏卡带'] === 1 && locStatsReal.usage['巨型钛金爪'] === 1 && locStatsReal.usage[FEVER_KEY] === 1 && locStatsReal.usage[cat.items[0].desc] === 1,
-    '普通绑定 key usage=1（物品名 / 强化名 / fever 名 / 物品描述）');
-  check(genericKeysReal.indexOf('开始游戏') >= 0 && genericKeysReal.indexOf('设置') >= 0 && genericKeysReal.indexOf('复古游戏卡带') < 0, '通用文案（开始游戏 / 设置）可见；绑定词（复古游戏卡带）隐藏');
-  check(catText === Core.serializeCatalog(stReal), 'catalog.json 与 Core 规范序列化逐字一致（字段顺序/缩进）');
-  check(cfgText.replace(/\r\n/g, '\n') === Core.serializeConfig(stReal), 'game-config.json（统一换行后）与 Core 规范序列化逐字一致');
-  check(locText === Core.serializeLocalization(stReal), 'localization.json 与 Core 规范序列化逐字一致（key/zh/en 顺序）');
-  check(!catText.startsWith('\uFEFF') && !cfgText.startsWith('\uFEFF') && !locText.startsWith('\uFEFF') && locText.endsWith('\n'), 'JSON UTF-8 无 BOM / 末尾换行');
+  check(Array.isArray(mem) && mem.length === 305, 'translation-memory.json 共 305 条', '实际 ' + mem.length + ' 条');
+  const memMap = {}; mem.forEach(function (e) { memMap[e.zh] = e.en; });
+  check(memMap[FEVER_OLD_ZH] === FEVER_OLD_EN && memMap[FEVER_KEY] === FEVER_EN, '翻译记忆保留 fever 旧/新词条');
 
-  // 真实 HEAD（43a4a4d）是 v0.2.5 的旧数据 schema（无 rarities、catalog 颜色一致）；工作区已落盘 rarities。
-  // 若主流程之后把 rarities 提交，则本节自适应为「与 HEAD 一致 diff=0」。
-  const headBaseline = {
-    catalog: JSON.parse(gitShowBytesFromReal(DATA_RELS[0]).toString('utf8')),
-    config: JSON.parse(gitShowBytesFromReal(DATA_RELS[1]).toString('utf8')),
-    localization: JSON.parse(gitShowBytesFromReal(DATA_RELS[2]).toString('utf8'))
-  };
-  check(Object.prototype.hasOwnProperty.call(headBaseline.localization.entries[0], 'key') && headBaseline.localization.entries.length === 304, '真实 HEAD 的 localization 已为新 key schema（304 条含 key）');
-  check(headBaseline.config.consumables[0].name === FEVER_KEY && headBaseline.localization.entries.some(function (e) { return e.key === FEVER_KEY && e.zh === FEVER_KEY && e.en === FEVER_EN; }), '真实 HEAD 已包含用户 fever 改名（狂热幸运券  / Fever Ticket）');
-  const dRealHead = Core.computeDiff(stReal, { available: true, baseline: headBaseline });
-  if (!Array.isArray(headBaseline.config.rarities)) {
-    check(dRealHead.count === 20 && dRealHead.items.every(function (x) { return x.table === 'rarities' && x.kind === 'added'; }),
-      '真实 HEAD 为旧 schema（无 rarities）：星级表 4 行按新增列出 20 格（4 行 × 5 字段），其余一致', '实际 ' + dRealHead.count + ' 项：' + dRealHead.items.map(function (x) { return x.table + '.' + x.field; }).join(','));
-    check(dRealHead.marks.rarities && dRealHead.marks.rarities[0] && dRealHead.marks.rarities[0].accent && dRealHead.marks.rarities[3].baseWeight, 'diff marks：旧 schema 下 4 行星级表 (含 accent/baseWeight) 标未提交');
-  } else {
-    check(dRealHead.count === 0, '真实数据与当前 HEAD 一致：当前无未提交配表改动（diff=0）', '实际 ' + dRealHead.count + ' 项');
-  }
-  // 旧 zh-key schema 兼容：用合成旧基线（等价 v0.2.4 HEAD：localization 无 key、fever 旧名 / 旧英文）验证 diff=6。
-  const oldBaseline = makeOldSchemaBaseline(cat, cfg, loc);
-  check(!Object.prototype.hasOwnProperty.call(oldBaseline.localization.entries[0], 'key') && oldBaseline.config.consumables[0].name === FEVER_OLD_ZH, '旧 zh-key schema 合成基线：localization 无 key + fever 旧名（v0.2.4 等价）');
-  const d0 = Core.computeDiff(stReal, { available: true, baseline: oldBaseline });
-  check(d0.count === 26, '相对旧 schema 基线（无 rarities）：6（fever 改名 / 本地化 4 格）+ 20（星级表 4 行 × 5 字段新增）= 26', '实际 ' + d0.count + '：' + d0.items.map(function (x) { return x.table + '.' + x.field; }).join(','));
-  check(d0.items.filter(function (x) { return x.table === 'rarities'; }).length === 20 && d0.items.filter(function (x) { return x.table === 'rarities'; }).every(function (x) { return x.kind === 'added' && x.oldValue === null; }), '基线无 rarities 兼容：星级表按新增列出（不报错，default 4 行照常加载）');
-  check(d0.items.every(function (x) { return x.table !== 'items' || (x.field !== 'accent' && x.field !== 'sub'); }), '旧基线兼容：物品表 diff 不再包含 accent/sub（已由星级表派生）');
-  check(d0.marks.rarities && d0.marks.rarities[0] && d0.marks.rarities[0].rarity && d0.marks.rarities[0].accent && d0.marks.rarities[0].baseWeight && d0.marks.rarities[3].priceWeightExponent, 'diff marks：星级表 4 行逐字段标记未提交（rarity/accent/baseWeight/priceWeightExponent 等）');
-  check(d0.items.some(function (x) { return x.table === 'consumables' && x.field === 'name' && x.oldValue === FEVER_OLD_ZH && x.newValue === FEVER_KEY; }), 'diff：道具表 name 旧值「狂热幸运券 (下15抽)」→ 新值「狂热幸运券 」');
-  check(d0.items.some(function (x) { return x.table === 'consumables' && x.field === 'nameEn' && x.oldValue === FEVER_OLD_EN && x.newValue === FEVER_EN; }), 'diff：道具表 nameEn 旧值 Fever Ticket (15 pulls) → Fever Ticket');
-  check(d0.addedRowKeys.indexOf(FEVER_KEY) >= 0 && d0.deletedKeys.indexOf(FEVER_OLD_ZH) >= 0, 'diff：新增本地化行「狂热幸运券 」、删除基线行「狂热幸运券 (下15抽)」');
-  const feverIdx = stReal.loc.findIndex(function (e) { return e.key === FEVER_KEY; });
-  check(d0.marks.consumables[0] && d0.marks.consumables[0].name && d0.marks.consumables[0].nameEn, 'diff marks：道具表 fever_charm 的 name/nameEn 标记未提交');
-  check(d0.marks.localization[feverIdx] && d0.marks.localization[feverIdx].zh && d0.marks.localization[feverIdx].en, 'diff marks：新增本地化行整行标记（zh/en）');
-  check(Core.computeDiff(stReal, { available: false }).available === false && Core.computeDiff(stReal, { available: false }).count === 0, 'diff：无 Git 时可用降级（available=false / count=0）');
-
-  // 提取器 / 服务 --check / 静态
   const exCheck = await runPython([path.join(HERE, 'extract-localization.py'), '--check', '--root', FIXTURE_BASE,
     '--main-cs', path.join(ROOT, 'Assets/Scripts/UI/GameLocalization.cs'),
     '--content-cs', path.join(ROOT, 'Assets/Scripts/UI/GameLocalization.Content.cs'),
     '--out', REAL.localization, '--manifest', REAL.manifest, '--memory', REAL.memory]);
-  check(exCheck.code === 0 && exCheck.stdout.includes('通过'), 'extract-localization.py --check 通过（303 匹配 + 1 翻译记忆旧词条）', (exCheck.stdout + exCheck.stderr).slice(-400));
-  check(exCheck.stdout.includes('翻译记忆旧词条 1 条'), 'extract --check 识别翻译记忆覆盖旧代码词条（用户改名不丢）', exCheck.stdout.slice(-260));
+  check(exCheck.code === 0 && exCheck.stdout.includes('通过'), 'extract-localization.py --check 通过（新 schema：类别 loc 不计入表内词条）', (exCheck.stdout + exCheck.stderr).slice(-400));
+  check(exCheck.stdout.includes('内置通用词条 145 条齐全') && exCheck.stdout.includes('表内词条 112 个由表拥有'), 'extract --check：通用内置 145 + 表内 112（无类别 loc）', exCheck.stdout.slice(-260));
   const svcCheck = await runPython([path.join(HERE, 'serve.py'), '--check', '--root', FIXTURE_BASE]);
-  check(svcCheck.code === 0 && svcCheck.stdout.includes('校验通过'), 'serve.py --check 通过（新 schema 绑定/校验）', (svcCheck.stdout + svcCheck.stderr).slice(-300));
+  check(svcCheck.code === 0 && svcCheck.stdout.includes('校验通过') && svcCheck.stdout.includes('类别 50 条') && svcCheck.stdout.includes('本地化 257 条'), 'serve.py --check 通过（48/50/4/6/2/257）', (svcCheck.stdout + svcCheck.stderr).slice(-300));
 
-  const requiredFiles = ['index.html', 'editor.css', 'editor.js', 'config-core.js', 'serve.py', 'extract-localization.py', 'migrate-v2.py', 'builtin-keys.json', 'translation-memory.json', '打开配表工坊.cmd', 'README.md', 'verify.cjs', 'evidence/fixtures/ds-icon-sample.png'];
-  const missingFiles = requiredFiles.filter(function (f) { return !fs.existsSync(path.join(HERE, f)); });
-  check(missingFiles.length === 0, '工具文件齐全（含 migrate-v2.py / translation-memory.json）', missingFiles.join(', '));
   const html = fs.readFileSync(path.join(HERE, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(HERE, 'editor.css'), 'utf8');
   const edjs = fs.readFileSync(path.join(HERE, 'editor.js'), 'utf8');
-  const reqIds = ['git-sidebar', 'git-table-list', 'git-change-count', 'git-branch', 'git-head', 'btn-open-commit', 'git-push-row', 'btn-push', 'git-push-state', 'commit-modal', 'commit-layout', 'commit-left-panel', 'commit-table-list', 'commit-table-count', 'commit-diff-panel', 'commit-diff-title', 'commit-diff-summary', 'commit-diff-note', 'commit-diff-scroll', 'commit-diff-grid', 'commit-message', 'btn-commit', 'btn-cancel-commit', 'btn-close-commit', 'btn-sidebar-toggle', 'en-context-menu', 'ctx-sync-en', 'ctx-en-revert', 'cell-revert-menu', 'cell-revert-target', 'ctx-cell-revert', 'git-table-context-menu', 'git-table-revert-target', 'ctx-git-table-revert', 'row-context-menu', 'ctx-row-delete', 'ctx-row-insert-next', 'ctx-row-append', 'unity-note', 'tab-items', 'tab-upgrades', 'tab-consumables', 'tab-rarities', 'tab-localization', 'count-rarities', 'btn-save', 'btn-reload', 'validation-list', 'table-host'];
-  check(reqIds.every(function (id) { return html.includes('id="' + id + '"'); }), 'index.html 含左侧栏/提交/右键菜单/Unity 提示等必需控件');
-  check(!html.includes('id="git-diff-list"'), '侧栏不再有逐格 #git-diff-list（只有逻辑表列表 #git-table-list）');
-  check(html.includes('Unity Editor 会自动导入') && html.includes('Play 中会热重载配表 / 图标 / 文案') && html.includes('无需重启 Play') && html.includes('首次安装热重载脚本需 Unity 编译一次') && html.includes('独立 exe 仍需重新打包') && !html.includes('停止 Play'),
-    '页面 #unity-note 说明 Unity Editor 自动导入 / Play 热重载 / 首次编译热重载脚本一次 / 独立 exe 仍需重新打包（不再是旧「停止 Play / Ctrl+R」文案）');
-  check(edjs.includes('按中文同步英文') && edjs.includes('/api/ai/translate') && edjs.includes('deepseek-flash 翻译完成') && edjs.includes('deepseek-flash 翻译失败') && !edjs.includes('未找到该中文对应的英文，请手动填写'), 'editor.js 含同步按钮、deepseek-flash 翻译（未命中自动调用）与失败提示，旧「请手动填写」不再是唯一结果');
-  check(edjs.includes('/api/ai/icon') && edjs.includes('DS 生成图标') && edjs.includes('恢复图集') && edjs.includes('deepseek-flash 正在画') && edjs.includes('deepseek-flash 图标生成完成'), 'editor.js 含 DS 生成图标 / 恢复图集 / 等待提示');
-  check(css.includes('.is-uncommitted') && css.includes('.git-sidebar') && css.includes('.glyph-preview') && css.includes('.context-menu'), 'editor.css 含未提交高亮 / 侧栏 / glyph 预览 / 右键菜单样式');
-  check(css.includes('.git-table-list') && css.includes('.modal-backdrop') && css.includes('width: min(1360px, 96vw)') && css.includes('.commit-layout') && css.includes('.commit-left-panel') && css.includes('.commit-diff-table') && css.includes('.commit-diff-new') && css.includes('.commit-diff-old') && css.includes('.commit-diff-cell.is-empty') && css.includes('.glyph-btn') && !css.includes('.commit-change '),
-    'editor.css 含逻辑表侧栏 / 宽 1360px 两栏提交弹窗 / DT 差异网格（新值/旧值/空列 —）/ 图标按钮样式（旧 .commit-change 已移除）');
-  check(css.includes('.prob-value') && css.includes('.tools-note'), 'editor.css 含基础概率只读数值 / 工具区说明样式');
-  check(edjs.includes('buildRaritiesTable') && edjs.includes('handleAddItem') && edjs.includes('handleDeleteItem') && edjs.includes('updateProbabilityCells'), 'editor.js 含星级表 / 新增物品 / 删除自定义物品 / 概率实时刷新');
-  check(edjs.includes('＋ 新增物品') && !edjs.includes('内置物品不可删除') && edjs.includes('不可新增 / 删除') && edjs.includes('运行时按固定 id') && edjs.includes('提交所选表并推送') && edjs.includes('插入下一行') && edjs.includes('插入到最后一行') && edjs.includes('custom_icon_') && !html.includes('不自动 push') && !edjs.includes('不自动 push'),
-    'editor.js 已取消内置物品保护；含新增 / 提交所选表并推送 / 行号右键菜单 / 唯一占位 glyph 文案；不再写「不自动 push」；强化道具固定说明保留');
-  check(html.indexOf('id="tab-items"') < html.indexOf('id="tab-rarities"') && html.indexOf('id="tab-rarities"') < html.indexOf('id="tab-localization"'), '页签顺序：物品表 / 强化表 / 道具表 / 星级表 / 本地化文本（星级表在本地化前）');
-  check(!/(?:src|href)\s*=\s*["']https?:/i.test(html) && !/url\(\s*["']?https?:/i.test(css), '页面与样式零外部资源（无 CDN）');
-  check(!html.includes('catalog-atlas.js') && !edjs.includes('catalog-atlas.js') && !html.includes('data:image/png;base64'), '未复制 catalog-atlas.js / 未内嵌图集 base64（图集由 /api/atlas.png 提供）');
-  const cmdText = fs.readFileSync(path.join(HERE, '打开配表工坊.cmd'), 'utf8');
-  check(/cd\s+\/d\s+"%~dp0"/i.test(cmdText) && /python\s+serve\.py\s+--port\s+0\s+--open/.test(cmdText), '打开配表工坊.cmd 仍为 cd 脚本目录 + --port 0 --open');
+  const reqIds = ['tab-items', 'tab-categories', 'tab-upgrades', 'tab-consumables', 'tab-rarities', 'tab-localization', 'count-categories', 'count-rarities', 'btn-save', 'btn-reload', 'validation-list', 'table-host', 'en-context-menu', 'ctx-sync-en', 'ctx-en-revert', 'cell-revert-menu', 'cell-revert-target', 'ctx-cell-revert', 'git-table-context-menu', 'git-table-revert-target', 'ctx-git-table-revert', 'row-context-menu', 'ctx-row-delete', 'ctx-row-insert-next', 'ctx-row-append'];
+  check(reqIds.every(function (id) { return html.includes('id="' + id + '"'); }), 'index.html 含类别页签及原有表/提交/右键菜单等必需控件');
+  check(html.indexOf('id="tab-items"') < html.indexOf('id="tab-categories"') && html.indexOf('id="tab-categories"') < html.indexOf('id="tab-upgrades"') && html.indexOf('id="tab-upgrades"') < html.indexOf('id="tab-consumables"') && html.indexOf('id="tab-consumables"') < html.indexOf('id="tab-rarities"') && html.indexOf('id="tab-rarities"') < html.indexOf('id="tab-localization"'), '页签顺序：物品表 / 类别表 / 强化表 / 道具表 / 星级表 / 本地化文本');
+  check(edjs.includes('buildCategoriesTable') && edjs.includes('categorySelectHtml') && edjs.includes('handleAddCategory') && edjs.includes('handleDeleteCategory') && edjs.includes('data-field="categoryId"') && edjs.includes('＋ 新增类别') && edjs.includes('仍被 \' + used + \' 件物品使用，不能删除'), 'editor.js 含类别表渲染 / 类别下拉 / 新增类别 / 删除拦截');
+  check(edjs.includes('buildItemsTable') && edjs.includes('buildRaritiesTable') && edjs.includes('handleAddItem') && edjs.includes('handleDeleteItem') && edjs.includes('updateProbabilityCells') && edjs.includes('＋ 新增物品') && edjs.includes('提交所选表并推送'), 'editor.js 保留原物品/星级/概率/提交等功能');
+  check(edjs.includes('function onHostChange') && edjs.includes('setCategoryZh') && edjs.includes('setTableEn') && !edjs.includes("zhField: 'category'"), 'editor.js 类别 zh/en 走类别表 setter；旧 category loc 绑定不再存在');
+  check(edjs.includes('categoryDisplayById') && edjs.includes('field === \'categoryId\'') && edjs.includes('formatDiffValue') && edjs.includes('已回退') && edjs.includes('仍被 '), 'editor.js 含 categoryId diff/菜单显示旧/新类别 zh 与类别回退拦截');
+  check(css.includes('.category-select') && css.includes('.grid-categories') && css.includes('.is-uncommitted') && css.includes('.commit-diff-table') && css.includes('.context-menu'), 'editor.css 含类别下拉 / 类别表 / 既有网格/弹窗/右键菜单样式');
+  check(!/\b(categoryKey|categoryEn)\b/.test(catText + cfgText + locText), '三份 fixture 无旧 categoryKey/categoryEn 字段');
+  check(!html.includes('id="git-diff-list"'), '侧栏没有旧逐格 #git-diff-list');
   for (const f of ['editor.js', 'config-core.js', 'verify.cjs']) {
     const syn = spawnSync(process.execPath, ['--check', path.join(HERE, f)], { encoding: 'utf8' });
-    check(syn.status === 0, f + ' 通过 node --check 语法检查', (syn.stderr || '').slice(0, 200));
+    check(syn.status === 0, f + ' 通过 node --check', (syn.stderr || '').slice(0, 200));
   }
   check(realGitHead() === realHeadBefore, '基线阶段真实仓库 HEAD 未变化');
-
-  return { cat: cat, cfg: cfg, loc: loc, man: man, mem: mem, N: N, oldBaseline: oldBaseline, locKeys: locKeys, locZh: locZh };
+  return { cat: cat, cfg: cfg, loc: loc, man: man, mem: mem, N: N, locKeys: new Set(loc.entries.map(function (e) { return e.key; })), locZh: new Set(loc.entries.map(function (e) { return e.zh; })) };
 }
 
 // ======================= 2. 纯逻辑 =======================
@@ -534,32 +406,41 @@ async function pureLogicTests(ctx) {
   }
 
   const base = fresh();
-  check(Core.validateWorkspace(base).ok, '基线状态 validateWorkspace 通过（新 key schema）');
-  check(base.items[0].nameKey === '复古游戏卡带' && base.items[0].categoryKey === '怀旧潮玩' && base.items[0].descKey === '复古游戏卡带'.replace('复古游戏卡带', '八位机时代的绝版金卡，外壳磨得发亮，仍能读出像素小人的呼吸。据说这是某间午夜游戏厅最后一盘未开封的存货。'), '加载：物品 i301 的 name/category/desc 按 zh 匹配到稳定 key');
+  check(Core.validateWorkspace(base).ok, '基线状态 validateWorkspace 通过（v0.2.12 新 schema）');
+  check(base.items[0].nameKey === '复古游戏卡带' && base.items[0].categoryId === 'cat_001' && !('categoryKey' in base.items[0]) && base.items[0].descKey === '八位机时代的绝版金卡，外壳磨得发亮，仍能读出像素小人的呼吸。据说这是某间午夜游戏厅最后一盘未开封的存货。', '加载：物品 i301 的 name/desc 绑定 loc、categoryId=cat_001；无 categoryKey');
   check(base.upgrades[0].nameKey === '巨型钛金爪' && base.consumables[0].nameKey === FEVER_KEY && Core.getZhForKey(base, base.consumables[0].nameKey) === FEVER_KEY, '加载：强化/道具按 zh 绑定 key（fever = 狂热幸运券 ）');
-  check(base.loc.length === 304 && base.meta.builtinKeys.length === 145, '状态条目数正确（304 / 内置通用 key 145）');
-  // 本地化页可见性（单一入口）：Core.locStats / locRefs
+  check(base.loc.length === 257 && base.meta.builtinKeys.length === 145 && base.categories.length === 50, '状态条目数：loc 257 / 内置通用 key 145 / 类别 50');
   const lsBase = Core.locStats(base);
-  check(lsBase.total === 304 && lsBase.bound === 159 && lsBase.generic === 145 && lsBase.visibleIndexes.length === 145, 'locStats：总 304 / 绑定隐藏 159 / 通用可见 145');
-  check(lsBase.visibleIndexes.indexOf(keyIdx(base, '开始游戏')) >= 0 && lsBase.visibleIndexes.indexOf(keyIdx(base, '复古游戏卡带')) < 0 && lsBase.visibleIndexes.indexOf(keyIdx(base, '巨型钛金爪')) < 0 && lsBase.visibleIndexes.indexOf(keyIdx(base, FEVER_KEY)) < 0 && lsBase.visibleIndexes.indexOf(keyIdx(base, '潮流手办')) < 0,
-    '可见索引：通用词在可见列表；绑定词（物品名/强化名/fever/共享类别）不在可见列表');
+  check(lsBase.total === 257 && lsBase.bound === 112 && lsBase.generic === 145 && lsBase.visibleIndexes.length === 145, 'locStats：总 257 / 名称+描述绑定隐藏 112 / 通用可见 145');
+  check(lsBase.visibleIndexes.indexOf(keyIdx(base, '开始游戏')) >= 0 && lsBase.visibleIndexes.indexOf(keyIdx(base, '复古游戏卡带')) < 0 && lsBase.visibleIndexes.indexOf(keyIdx(base, '巨型钛金爪')) < 0 && lsBase.visibleIndexes.indexOf(keyIdx(base, FEVER_KEY)) < 0 && keyIdx(base, '潮流手办') < 0,
+    '可见索引：通用词可见；名称/描述/fever 绑定词隐藏；潮流手办 已无 loc 行');
   const refsBase = Core.locRefs(base);
-  check(refsBase['潮流手办'].length === 2 && refsBase['潮流手办'][0].table === 'items' && refsBase['潮流手办'][0].index === 2 && refsBase['潮流手办'][0].field === 'category' && refsBase['潮流手办'][1].index === 13, 'locRefs：共享 key 潮流手办 的 owning 位置（items[2].category / items[13].category）');
+  check(Object.keys(refsBase).every(function (k) { return refsBase[k].length === 1; }) && refsBase['复古游戏卡带'][0].table === 'items' && refsBase['复古游戏卡带'][0].field === 'name', 'locRefs：loc 只由名称/描述引用，无共享 key（类别已迁移 categoryId）');
   const stAddStat = fresh();
   const addStatIdx = Core.addLocEntry(stAddStat);
   stAddStat.loc[addStatIdx].zh = '新增通用'; stAddStat.loc[addStatIdx].en = 'New Generic';
   const lsAdd = Core.locStats(stAddStat);
-  check(lsAdd.total === 305 && lsAdd.bound === 159 && lsAdd.generic === 146 && lsAdd.visibleIndexes.indexOf(addStatIdx) >= 0, '新增自定义行：total 305 / bound 159 / generic 146，新行可见（原始索引 304）');
+  check(lsAdd.total === 258 && lsAdd.bound === 112 && lsAdd.generic === 146 && lsAdd.visibleIndexes.indexOf(addStatIdx) >= 0 && addStatIdx === 257, '新增自定义行：total 258 / bound 112 / generic 146，新行可见（原始索引 257）');
   const stBindStat = fresh();
   const bindIdx = Core.addLocEntry(stBindStat);
-  stBindStat.loc[bindIdx].zh = '潮流手办·改'; stBindStat.loc[bindIdx].en = 'Designer Toys Custom';
-  // 把 items[2].category（原共享 key 潮流手办）改绑到自定义 key：潮流手办 仍被 items[13] 引用 → 绑定条目 +1
-  stBindStat.items[2].categoryKey = stBindStat.loc[bindIdx].key;
+  stBindStat.loc[bindIdx].zh = '新绑定名称'; stBindStat.loc[bindIdx].en = 'New Bound Name';
+  stBindStat.items[0].nameKey = stBindStat.loc[bindIdx].key;
   const lsBind = Core.locStats(stBindStat);
-  check(lsBind.total === 305 && lsBind.bound === 160 && lsBind.generic === 145 && lsBind.visibleIndexes.indexOf(bindIdx) < 0 && lsBind.usage['潮流手办'] === 1 && lsBind.usage[stBindStat.loc[bindIdx].key] === 1, '自定义 key 被表引用后：绑定数 159→160、可见通用 145、该行从本地化页隐藏（原 key 仍被另一行引用）');
-  check(!Core.canDeleteLocEntry(stBindStat, bindIdx), '被表引用的自定义 key 不可删除（即使本地化页隐藏）');
+  check(lsBind.total === 258 && lsBind.bound === 112 && lsBind.generic === 146 && lsBind.visibleIndexes.indexOf(bindIdx) < 0 && lsBind.usage[stBindStat.loc[bindIdx].key] === 1 && lsBind.usage['复古游戏卡带'] === undefined, '自定义 key 被物品名称引用后：该词条隐藏、旧名称变未使用（bound 112 / generic 146 / total 258）');
+  check(!Core.canDeleteLocEntry(stBindStat, bindIdx) && Core.canDeleteLocEntry(stAddStat, addStatIdx), '被表引用的自定义 key 不可删除；未引用可删');
   check(base.glyphMap.glyphs.length === 48 && base.glyphMap.columns === 8 && base.glyphMap.rows === 6 && base.glyphMap.atlasUrl === '/api/atlas.png', '状态含 glyphMap（48 glyph / 8×6 / /api/atlas.png）');
   check(base.translationMemory.length === 305, '状态含 translationMemory（305 条）');
+  // 类别与物品显示派生
+  check(Core.getCategoryZhForId(base, 'cat_003') === '潮流手办' && Core.getCategoryZhForId(base, 'cat_001') === '怀旧潮玩' && Core.getCategoryById(base, 'cat_003').en === 'Designer Toys', '类别显示：cat_003 潮流手办 / Designer Toys、cat_001 怀旧潮玩');
+  check(Core.categoryUsage(base)['cat_003'] === 2 && Core.categoryUsageCount(base, 'cat_013') === 0 && Core.canDeleteCategory(base, 12) && !Core.canDeleteCategory(base, 0), '类别使用件数：cat_003=2；未使用 cat_013 可删；正在用 cat_001 不可删');
+  check(Core.buildPayload(base).catalog.items[0].categoryId === 'cat_001' && Core.buildPayload(base).catalog.items[0].category === '怀旧潮玩' && Core.buildPayload(base).config.categories.length === 50 && !('categoryEn' in Core.buildPayload(base).catalog.items[0]), 'buildPayload：物品带 categoryId + 派生 category，config.categories 50 条，无 categoryEn');
+  const stCatZh = fresh(); Core.setCategoryZh(stCatZh, 2, '潮流手办·新');
+  check(Core.buildPayload(stCatZh).catalog.items[2].category === '潮流手办·新' && Core.buildPayload(stCatZh).catalog.items[13].category === '潮流手办·新' && Core.buildPayload(stCatZh).catalog.items[0].category === '怀旧潮玩', '改类别 zh → 所有引用物品（i303/i404）的 catalog.category 同步变化，其他类别物品不变');
+  check(Core.validateWorkspace(stCatZh).ok, '改类别 zh 后校验通过');
+  const stCatEn = fresh(); Core.setCategoryEn(stCatEn, 2, 'Trendy Figures');
+  check(stCatEn.categories[2].en === 'Trendy Figures' && Core.buildPayload(stCatEn).catalog.items[0].category === '怀旧潮玩', '改类别 en → categories.en 更新，不影响 catalog category zh');
+  const stCatSwap = fresh(); Core.setItemCategoryId(stCatSwap, 0, 'cat_002');
+  check(stCatSwap.items[0].categoryId === 'cat_002' && Core.buildPayload(stCatSwap).catalog.items[0].category === '工艺摆件' && stCatSwap.loc.length === 257, 'item 改选类别 categoryId → payload category=工艺摆件；loc 仍 257，不产生类别词条');
 
   // ---- 星级表加载 / 默认值 / 单源派生 ----
   check(base.rarities.length === 4 && base.rarities.map(function (r) { return r.rarity; }).join(',') === '3,4,5,6', '加载：state.rarities 为 4 行（3,4,5,6★）');
@@ -706,10 +587,10 @@ async function pureLogicTests(ctx) {
   expectErr('物品：basePrice 非数字', function (st) { st.items[0].basePrice = 'abc'; }, 'basePrice 必须为正整数');
   expectErr('物品：glyph 为空', function (st) { st.items[0].glyph = ''; }, 'glyph 不能为空');
   expectErr('物品：中文名为空（改绑定 key 的 zh）', function (st) { Core.setTableZh(st, 'items', 0, 'name', '   '); }, '中文名不能为空');
-  expectErr('物品：类别中文为空', function (st) { Core.setTableZh(st, 'items', 0, 'category', ''); }, '类别中文不能为空');
+  expectErr('物品：categoryId 不存在', function (st) { st.items[0].categoryId = 'cat_999'; }, 'categoryId 必须引用类别表中的类别');
+  expectErr('物品：categoryId 为空', function (st) { st.items[0].categoryId = ''; }, 'categoryId 必须引用类别表中的类别');
   expectErr('物品：中文描述为空', function (st) { Core.setTableZh(st, 'items', 0, 'desc', ''); }, '中文描述不能为空');
   expectErr('物品：English name 为空', function (st) { Core.setTableEn(st, 'items', 0, 'nameEn', '   '); }, 'English name 不能为空');
-  expectErr('物品：English category 为空', function (st) { Core.setTableEn(st, 'items', 0, 'categoryEn', ''); }, 'English category 不能为空');
   expectErr('物品：某星级没有物品（3★ 全清空）', function (st) { st.items.forEach(function (it) { if (it.rarity === 3) it.rarity = 4; }); }, '3★ 没有任何物品');
   expectErr('物品：相邻星级价格带重叠', function (st) { st.items[0].basePrice = 25250; }, '价格带重叠：3★ 上限 25250 不低于 4★ 下限 25250');
   expectErr('物品：未绑定本地化词条（key 不存在）', function (st) { st.items[0].nameKey = '不存在的key'; }, '未绑定本地化词条');
@@ -720,21 +601,21 @@ async function pureLogicTests(ctx) {
   // ---- v0.2.7：取消内置物品保护，任意物品可删；独占绑定本地化随行清理 ----
   const stDel = fresh();
   check(Core.canDeleteItem(stDel, 0) && Core.canDeleteItem(stDel, 47) && !('builtinItemIds' in stDel.meta), '任意物品都可删除（i301/i612 与新增物品一致；meta 不再有 builtinItemIds）');
-  check(Core.deleteItem(stDel, 0) === true && stDel.items.length === 47 && stDel.loc.length === 301 &&
-    !stDel.loc.some(function (e) { return e.key === '复古游戏卡带' || e.key === '怀旧潮玩' || e.key === realCat.items[0].desc; }),
-    '删除原内置物品 i301：48→47、loc 304→301（独占的名称/类别/描述 3 条绑定词一并清理）');
-  check(Core.validateWorkspace(stDel).ok, '删除 i301 后校验通过（3★ 仍有 11 件）');
+  check(Core.deleteItem(stDel, 0) === true && stDel.items.length === 47 && stDel.loc.length === 255 &&
+    !stDel.loc.some(function (e) { return e.key === '复古游戏卡带' || e.key === realCat.items[0].desc; }) && stDel.categories.length === 50,
+    '删除 i301：48→47、loc 257→255（只清独占名称/描述 2 条绑定词；类别表不动）');
+  check(Core.validateWorkspace(stDel).ok && Core.categoryUsageCount(stDel, 'cat_001') === 0, '删除 i301 后校验通过（3★ 仍有 11 件）；cat_001 使用件数 0、类别仍保留');
   const stDelShared = fresh();
-  check(Core.deleteItem(stDelShared, 2) === true && stDelShared.items.length === 47 && stDelShared.loc.length === 302 &&
-    stDelShared.loc.some(function (e) { return e.key === '潮流手办' && e.zh === '潮流手办'; }) &&
+  check(Core.deleteItem(stDelShared, 2) === true && stDelShared.items.length === 47 && stDelShared.loc.length === 255 &&
+    stDelShared.categories.some(function (c) { return c.id === 'cat_003' && c.zh === '潮流手办'; }) &&
     !stDelShared.loc.some(function (e) { return e.key === '海盐汽水盲盒' || e.key === realCat.items[2].desc; }),
-    '删除共享类别行 i303（3★）：仍被 i402 引用的类别 潮流手办 保留，只删独占的名称/描述（304→302）');
-  check(Core.validateWorkspace(stDelShared).ok, '删除共享类别行后校验通过');
+    '删除共享类别行 i303（3★）：类别表 潮流手办(cat_003) 仍保留；只删独占名称/描述（257→255）');
+  check(Core.validateWorkspace(stDelShared).ok && Core.categoryUsageCount(stDelShared, 'cat_003') === 1, '删 i303 后校验通过；潮流手办仍被 i402 引用（usage=1）');
   const stDelSharedThenOwner = fresh();
   Core.deleteItem(stDelSharedThenOwner, 2);
-  check(Core.deleteItem(stDelSharedThenOwner, 12) === true && stDelSharedThenOwner.items.length === 46 && stDelSharedThenOwner.loc.length === 299 &&
-    !stDelSharedThenOwner.loc.some(function (e) { return e.key === '潮流手办'; }),
-    '再删唯一引用者 i402：共享类别 潮流手办 不再被引用 → 最后一条引用删除时随行清理（302→299）');
+  check(Core.deleteItem(stDelSharedThenOwner, 12) === true && stDelSharedThenOwner.items.length === 46 && stDelSharedThenOwner.loc.length === 253 &&
+    stDelSharedThenOwner.categories.some(function (c) { return c.id === 'cat_003'; }) && Core.categoryUsageCount(stDelSharedThenOwner, 'cat_003') === 0,
+    '再删 i402：类别表 潮流手办 仍保留（使用件数 0，可手动删除）；loc 255→253（只清自身名称/描述）');
   check(Core.validateWorkspace(stDelSharedThenOwner).ok, '共享类别双方都删除后校验通过（4★ 仍 11 件）');
   const stZeroStar = fresh();
   for (let dz = 0; dz < 12; dz++) Core.deleteItem(stZeroStar, 0);
@@ -743,46 +624,45 @@ async function pureLogicTests(ctx) {
     '删光 3★ 的 12 件物品 → 校验报「3★ 没有任何物品」错误（不可保存），直到加回或改星',
     JSON.stringify(zsVal.errors.slice(0, 2)));
 
-  // ---- 新增 / 删除物品（独占本地化清理） ----
+  // ---- 新增 / 删除物品（只新增 2 条 loc：名称/描述；类别走 categoryId） ----
   const stItem = fresh();
   const newIdx1 = Core.addItem(stItem);
   const newRow1 = stItem.items[newIdx1] || {};
-  check(newIdx1 === 48 && newRow1.id === 'i313' && newRow1.rarity === 3 && newRow1.basePrice === 10205 && newRow1.glyph === 'custom_icon_1', '新增物品：追加到第 49 行，id=i313、rarity=3、basePrice=同星最高+1=10205、glyph=唯一占位名 custom_icon_1', JSON.stringify(newRow1));
-  check(newRow1.nameKey === 'custom_1' && newRow1.categoryKey === 'custom_2' && newRow1.descKey === 'custom_3' && stItem.loc.length === 307, '新增物品：自动追加 3 条绑定的自定义本地化词条（custom_1/2/3），localization 304→307');
+  check(newIdx1 === 48 && newRow1.id === 'i313' && newRow1.rarity === 3 && newRow1.basePrice === 10205 && newRow1.glyph === 'custom_icon_1' && newRow1.categoryId === 'cat_001' && !('categoryKey' in newRow1), '新增物品：追加第 49 行，i313 / 3★ / 10205 / glyph=custom_icon_1 / 默认类别 cat_001（不生成类别词条）', JSON.stringify(newRow1));
+  check(newRow1.nameKey === 'custom_1' && newRow1.descKey === 'custom_2' && stItem.loc.length === 259, '新增物品：只追加 2 条绑定的自定义本地化词条（custom_1 名称 / custom_2 描述），loc 257→259', JSON.stringify(newRow1));
   const newNameLoc = stItem.loc[Core.findLocIndexByKey(stItem, 'custom_1')] || {};
-  const newCatLoc = stItem.loc[Core.findLocIndexByKey(stItem, 'custom_2')] || {};
-  const newDescLoc = stItem.loc[Core.findLocIndexByKey(stItem, 'custom_3')] || {};
-  check(newNameLoc.zh === '新物品 1' && newNameLoc.en === 'New Item 1' && newCatLoc.zh === '新类别 1' && newCatLoc.en === 'New Category 1' && newDescLoc.zh === '新物品 1 的占位描述。' && newDescLoc.en === 'Placeholder description for New Item 1.', '新增物品：名称/类别/描述的中英文默认值正确', JSON.stringify([newNameLoc, newCatLoc, newDescLoc]));
-  check(new Set(stItem.loc.map(function (e) { return e.zh; })).size === stItem.loc.length && new Set(stItem.loc.map(function (e) { return e.key; })).size === stItem.loc.length, '新增物品：localization zh 全局唯一、key 唯一（307 条）');
+  const newDescLoc = stItem.loc[Core.findLocIndexByKey(stItem, 'custom_2')] || {};
+  check(newNameLoc.zh === '新物品 1' && newNameLoc.en === 'New Item 1' && newDescLoc.zh === '新物品 1 的占位描述。' && newDescLoc.en === 'Placeholder description for New Item 1.', '新增物品：名称/描述的中英文默认值正确；类别不在 loc', JSON.stringify([newNameLoc, newDescLoc]));
+  check(new Set(stItem.loc.map(function (e) { return e.zh; })).size === stItem.loc.length && new Set(stItem.loc.map(function (e) { return e.key; })).size === stItem.loc.length, '新增物品：localization zh 全局唯一、key 唯一（259 条）');
   check(Core.validateWorkspace(stItem).ok, '新增物品后校验立即通过', JSON.stringify(Core.validateWorkspace(stItem).errors.slice(0, 3)));
-  check(Core.locStats(stItem).total === 307 && Core.locStats(stItem).bound === 162 && Core.locStats(stItem).generic === 145, '新增物品后：localization 307 / 表内绑定 162 / 通用仍 145');
+  check(Core.locStats(stItem).total === 259 && Core.locStats(stItem).bound === 114 && Core.locStats(stItem).generic === 145, '新增物品后：localization 259 / 表内绑定 114 / 通用仍 145');
   check(Core.canDeleteItem(stItem, 48) === true && Core.canDeleteItem(stItem, 0) === true, '新增物（第 49 行）可删除；原 48 件也同样可删');
   const mAdd = Core.probabilityModel(stItem);
   const add3 = stItem.items.filter(function (it) { return it.rarity === 3; });
   const sumAdd3 = add3.reduce(function (a, it) { return a + Math.pow(10205 / it.basePrice, 0.5); }, 0);
-  check(mAdd.rarities[3].count === 13 && mAdd.rarities[4].count === 12 && approx(mAdd.items[48].probability, mAdd.rarities[3].probability * (1 / sumAdd3), 1e-12) && approx(mAdd.items.reduce(function (a, x) { return a + x.probability; }, 0), 1, 1e-12), '新增物品后：3★ 件数 12→13，新物品概率按 (10205/新价格=1)/Σw × 64% 计算，总概率仍 = 1');
+  check(mAdd.rarities[3].count === 13 && mAdd.rarities[4].count === 12 && approx(mAdd.items[48].probability, mAdd.rarities[3].probability * (1 / sumAdd3), 1e-12) && approx(mAdd.items.reduce(function (a, x) { return a + x.probability; }, 0), 1, 1e-12), '新增物品后：3★ 件数 12→13，新物品概率按价格权重 × 64% 计算，总概率仍 = 1');
   const newIdx2 = Core.addItem(stItem);
-  check(newIdx2 === 49 && stItem.items[49].id === 'i314' && stItem.items[49].basePrice === 10206 && stItem.items[49].nameKey === 'custom_4' && stItem.items[49].categoryKey === 'custom_5' && stItem.items[49].descKey === 'custom_6' && stItem.loc.length === 310, '再次新增：id=i314、basePrice=10206、custom_4/5/6、localization 310');
-  check(stItem.loc[Core.findLocIndexByKey(stItem, 'custom_4')].zh === '新物品 2' && stItem.loc[Core.findLocIndexByKey(stItem, 'custom_5')].zh === '新类别 2', '再次新增：中文「新物品 2 / 新类别 2」');
+  check(newIdx2 === 49 && stItem.items[49].id === 'i314' && stItem.items[49].basePrice === 10206 && stItem.items[49].nameKey === 'custom_3' && stItem.items[49].descKey === 'custom_4' && stItem.loc.length === 261, '再次新增：id=i314、basePrice=10206、custom_3/4、localization 261');
+  check(stItem.loc[Core.findLocIndexByKey(stItem, 'custom_3')].zh === '新物品 2' && stItem.loc[Core.findLocIndexByKey(stItem, 'custom_4')].zh === '新物品 2 的占位描述。', '再次新增：中文「新物品 2」/描述正确');
   check(Core.validateWorkspace(stItem).ok && Core.probabilityModel(stItem).rarities[3].count === 14, '再次新增后校验通过、3★ 件数 14、概率总和 = 1');
-  check(Core.deleteItem(stItem, 49) === true && stItem.items.length === 49 && stItem.loc.length === 307 && !stItem.loc.some(function (e) { return ['custom_4', 'custom_5', 'custom_6'].indexOf(e.key) >= 0; }), '删除第 2 件自定义物品：只清理它独占的 custom_4/5/6 → localization 310→307');
-  check(Core.deleteItem(stItem, 48) === true && stItem.items.length === 48 && stItem.loc.length === 304 && !stItem.loc.some(function (e) { return ['custom_1', 'custom_2', 'custom_3'].indexOf(e.key) >= 0; }), '删除第 1 件自定义物品：localization 307→304，恢复 48 件');
-  check(Core.validateWorkspace(stItem).ok, '删除两件自定义物品后校验通过（回 48 / 304）');
+  check(Core.deleteItem(stItem, 49) === true && stItem.items.length === 49 && stItem.loc.length === 259 && !stItem.loc.some(function (e) { return ['custom_3', 'custom_4'].indexOf(e.key) >= 0; }), '删除第 2 件自定义物品：只清理它独占的 custom_3/4 → localization 261→259');
+  check(Core.deleteItem(stItem, 48) === true && stItem.items.length === 48 && stItem.loc.length === 257 && !stItem.loc.some(function (e) { return ['custom_1', 'custom_2'].indexOf(e.key) >= 0; }), '删除第 1 件自定义物品：localization 259→257，恢复 48 件');
+  check(Core.validateWorkspace(stItem).ok, '删除两件自定义物品后校验通过（回 48 / 257）');
   // 删除只清理独占 key：共享自定义 key 不删
   const stSharedDel = fresh();
   const sharedDelIdx = Core.addItem(stSharedDel);
-  stSharedDel.items[0].categoryKey = stSharedDel.items[sharedDelIdx].categoryKey;
-  check(Core.deleteItem(stSharedDel, sharedDelIdx) === true && stSharedDel.items.length === 48 && stSharedDel.loc.length === 305 &&
-    stSharedDel.loc.some(function (e) { return e.key === 'custom_2' && e.zh === '新类别 1'; }) && !stSharedDel.loc.some(function (e) { return e.key === 'custom_1' || e.key === 'custom_3'; }),
-    '删除自定义物品：被其它物品共享的自定义类别 key 不删，只删独占的 custom_1 / custom_3（loc 307→305）');
+  stSharedDel.items[0].nameKey = stSharedDel.items[sharedDelIdx].nameKey;
+  check(Core.deleteItem(stSharedDel, sharedDelIdx) === true && stSharedDel.items.length === 48 && stSharedDel.loc.length === 258 &&
+    stSharedDel.loc.some(function (e) { return e.key === 'custom_1' && e.zh === '新物品 1'; }) && !stSharedDel.loc.some(function (e) { return e.key === 'custom_2'; }),
+    '删除自定义物品：名称 key custom_1 仍被 i301 引用则保留，只删独占的 custom_2 描述（259→258）');
   check(Core.validateWorkspace(stSharedDel).ok, '共享自定义 key 的场景删除后校验通过');
   // 删除只清理独占 key：仍被其它行引用的绑定 key（此处 复古游戏卡带 仍被 i301 引用）不删
   const stBuiltinShared = fresh();
   const builtinShareIdx = Core.addItem(stBuiltinShared);
   stBuiltinShared.items[builtinShareIdx].nameKey = '复古游戏卡带';
-  check(Core.deleteItem(stBuiltinShared, builtinShareIdx) === true && stBuiltinShared.loc.length === 305 &&
-    stBuiltinShared.loc.some(function (e) { return e.key === '复古游戏卡带' && e.zh === '复古游戏卡带'; }) && stBuiltinShared.loc.some(function (e) { return e.key === '潮流手办'; }),
-    '删除新增物品：引用的绑定 key（复古游戏卡带）仍被 i301 引用，不误删；潮流手办等其它词条不受影响');
+  check(Core.deleteItem(stBuiltinShared, builtinShareIdx) === true && stBuiltinShared.loc.length === 258 &&
+    stBuiltinShared.loc.some(function (e) { return e.key === '复古游戏卡带' && e.zh === '复古游戏卡带'; }),
+    '删除新增物品：名称绑定的 复古游戏卡带 仍被 i301 引用不误删；只清独占描述（259→258）');
   check(Core.validateWorkspace(stBuiltinShared).ok, '绑定 key 共享场景删除后校验通过');
   // 200 上限：addItem 返回 -1 不改状态
   const stFull = fresh();
@@ -791,10 +671,10 @@ async function pureLogicTests(ctx) {
     pad++;
     const k = 'padKey' + pad, z = '填充词' + pad;
     stFull.loc.push({ key: k, zh: z, en: 'Pad ' + pad });
-    stFull.items.push({ id: 'pad' + pad, rarity: 3, basePrice: 1, glyph: 'cassette', nameKey: k, categoryKey: k, descKey: k });
+    stFull.items.push({ id: 'pad' + pad, rarity: 3, basePrice: 1, glyph: 'cassette', nameKey: k, descKey: k, categoryId: 'cat_001' });
   }
   const fullAddRet = Core.addItem(stFull);
-  check(stFull.items.length === 200 && fullAddRet === -1 && stFull.items.length === 200 && stFull.loc.length === 304 + (200 - 48), '物品达到 200 条上限：addItem 返回 -1，不追加物品 / 本地化（1–200 条）', JSON.stringify({ items: stFull.items.length, loc: stFull.loc.length, ret: fullAddRet, pad: pad }));
+  check(stFull.items.length === 200 && fullAddRet === -1 && stFull.loc.length === 257 + (200 - 48), '物品达到 200 条上限：addItem 返回 -1，不追加物品 / 本地化（1–200 条）', JSON.stringify({ items: stFull.items.length, loc: stFull.loc.length, ret: fullAddRet, pad: pad }));
   // 新增物上的校验错误（重复 id / 价格带 / 空字段）
   function expectNewItemErr(name, mutate, substr) {
     const st = fresh();
@@ -808,10 +688,10 @@ async function pureLogicTests(ctx) {
   expectNewItemErr('新增物品：价格越过 4★ 下限 → 价格带重叠', function (st) { st.items[48].basePrice = 30000; }, '价格带重叠');
   expectNewItemErr('新增物品：glyph 为空 → glyph 不能为空', function (st) { st.items[48].glyph = ''; }, 'glyph 不能为空');
   expectNewItemErr('新增物品：id 为空 → 缺少 id', function (st) { st.items[48].id = ' '; }, '缺少 id');
+  expectNewItemErr('新增物品：categoryId 不存在 → categoryId 校验', function (st) { st.items[48].categoryId = 'cat_999'; }, 'categoryId 必须引用类别表中的类别');
   expectNewItemErr('新增物品：新物品中文名为空 → 中文名不能为空', function (st) { Core.setLocZh(st, Core.findLocIndexByKey(st, 'custom_1'), '   '); }, '中文名不能为空');
   expectNewItemErr('新增物品：新物品 English name 为空 → English name 不能为空', function (st) { Core.setLocEn(st, Core.findLocIndexByKey(st, 'custom_1'), '   '); }, 'English name 不能为空');
-  expectNewItemErr('新增物品：新物品中文类别为空 → 类别中文不能为空', function (st) { Core.setLocZh(st, Core.findLocIndexByKey(st, 'custom_2'), ''); }, '类别中文不能为空');
-  expectNewItemErr('新增物品：新物品中文描述为空 → 中文描述不能为空', function (st) { Core.setLocZh(st, Core.findLocIndexByKey(st, 'custom_3'), ''); }, '中文描述不能为空');
+  expectNewItemErr('新增物品：新物品中文描述为空 → 中文描述不能为空', function (st) { Core.setLocZh(st, Core.findLocIndexByKey(st, 'custom_2'), ''); }, '中文描述不能为空');
 
   // ---- 强化校验 ----
   expectErr('强化：恰好 6 条', function (st) { st.upgrades.pop(); }, '强化表必须恰好 6 条');
@@ -904,12 +784,11 @@ async function pureLogicTests(ctx) {
   pp = Core.buildPayload(stLoc);
   check(pp.catalog.items[1].name === '蓝釉招财猫·改' && pp.catalog.items[1].nameEn === 'Blue-Glaze Lucky Cat Deluxe' && pp.catalog.items[1].nameKey === '蓝釉招财猫', '本地化表改 zh/en：物品表对应单元格同步（key 仍为 蓝釉招财猫）');
   check(Core.validateWorkspace(stLoc).ok, '本地化表改 zh/en 后校验通过');
-  // 共享类别：同一 key 被两行引用 → 改一次两行同步
+  // 共享类别：i303/i402 共用 categoryId cat_003 → 改类别表 zh 一次两行同步，diff 归类别表
   const stShared = fresh();
-  Core.setTableZh(stShared, 'items', 2, 'category', '潮流手办·改'); // i303
+  Core.setCategoryZh(stShared, 2, '潮流手办·改');
   pp = Core.buildPayload(stShared);
-  check(pp.catalog.items[2].category === '潮流手办·改' && pp.catalog.items[13].category === '潮流手办·改', '共享类别 key：改一处（i303）两行（i303/i402）同步新中文');
-  check(pp.catalog.items[2].categoryKey === '潮流手办' && pp.catalog.items[13].categoryKey === '潮流手办', '共享类别 key 保持稳定（潮流手办）');
+  check(pp.catalog.items[2].category === '潮流手办·改' && pp.catalog.items[13].category === '潮流手办·改' && pp.config.categories[2].zh === '潮流手办·改' && pp.config.categories[2].id === 'cat_003', '共享类别：改类别表 cat_003 zh → i303/i402 两行 catalog category 同步「潮流手办·改」，id cat_003 稳定');
   check(Core.validateWorkspace(stShared).ok, '共享类别改中文后校验通过（zh 仍唯一）');
 
   // 内置 key 不能直接改 key / 删 key；zh 可改
@@ -920,14 +799,15 @@ async function pureLogicTests(ctx) {
 
   // payload 形状
   const pl = Core.buildPayload(fresh());
-  check(Object.keys(pl.config).join(',') === 'rarities,upgrades,consumables', 'payload config 顶层顺序 = rarities, upgrades, consumables');
+  check(Object.keys(pl.config).join(',') === 'categories,rarities,upgrades,consumables', 'payload config 顶层顺序 = categories, rarities, upgrades, consumables');
+  check(pl.config.categories.length === 50 && JSON.stringify(pl.config.categories[0]) === JSON.stringify({ id: 'cat_001', zh: '怀旧潮玩', en: 'Retro Toys' }), 'payload config.categories = 50 条基线类别 id/zh/en');
   check(pl.config.rarities.length === 4 && Object.keys(pl.config.rarities[0]).join(',') === RARITY_FIELDS, 'payload config.rarities = 4 行、字段顺序 rarity,accent,sub,baseWeight,priceWeightExponent');
   check(pl.config.rarities[0].accent === '#6FA8A0' && pl.config.rarities[0].sub === '#3F6F68' && pl.config.rarities[0].baseWeight === 64 && pl.config.rarities[0].priceWeightExponent === 0.5, 'payload rarities[0] 值正确（64 / 0.5 / #6FA8A0 / #3F6F68）');
-  check(Object.keys(pl.catalog.items[0]).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub,nameKey,categoryKey,descKey,nameEn,categoryEn,descEn', 'payload 物品行 = 9 基础 + 3 key + 3 English');
+  check(Object.keys(pl.catalog.items[0]).join(',') === 'id,rarity,name,categoryId,category,basePrice,desc,glyph,accent,sub,nameKey,descKey,nameEn,descEn', 'payload 物品行 = categoryId + 派生 category + 2 key + 2 English（无 categoryKey/categoryEn）');
   check(Object.keys(pl.config.upgrades[0]).join(',') === 'id,name,tag,desc,maxLevel,baseCost,costScale,step,nameKey,descKey,nameEn,descEn', 'payload 强化行 = 8 基础 + 2 key + 2 English');
   check(Object.keys(pl.config.consumables[0]).join(',') === 'id,name,tag,desc,baseCost,nameKey,descKey,nameEn,descEn', 'payload 道具行 = 5 基础 + 2 key + 2 English');
   check(pl.localization.entries.length === N && Object.keys(pl.localization.entries[0]).join(',') === 'key,zh,en', 'payload localization 为 key/zh/en 并保留全部条目');
-  check(pl.catalog.items[0].nameEn === 'Retro Game Cartridge' && pl.catalog.items[0].categoryEn === 'Retro Toys', 'payload English 由绑定 key 派生');
+  check(pl.catalog.items[0].nameEn === 'Retro Game Cartridge' && pl.catalog.items[0].category === '怀旧潮玩' && pl.catalog.items[0].categoryId === 'cat_001', 'payload：名称 English 由绑定 key 派生；类别 category 由类别表 zh 派生');
   const stSnap = fresh();
   const snapBefore = Core.stateSnapshot(stSnap);
   stSnap.rarities[0].baseWeight = 50;
@@ -968,9 +848,9 @@ async function pureLogicTests(ctx) {
   check(Core.validateWorkspace(stOld).ok, '同步旧词条后校验通过（zh 唯一）');
   // 同 key 共享英文：改一个共享 key 的 en，两行读到同一值
   const stShareEn = fresh();
-  Core.setTableEn(stShareEn, 'items', 2, 'categoryEn', 'Designer Toys v2');
+  Core.setCategoryEn(stShareEn, 2, 'Designer Toys v2');
   pp = Core.buildPayload(stShareEn);
-  check(pp.catalog.items[2].categoryEn === 'Designer Toys v2' && pp.catalog.items[13].categoryEn === 'Designer Toys v2' && pp.catalog.items[2].categoryKey === pp.catalog.items[13].categoryKey, '同 key 共享 English：改 i303 类别英文同时反映到 i402');
+  check(pp.config.categories[2].en === 'Designer Toys v2' && pp.catalog.items[2].categoryId === pp.catalog.items[13].categoryId && pp.catalog.items[2].categoryId === 'cat_003' && pp.catalog.items[2].category === '潮流手办' && pp.catalog.items[13].category === '潮流手办', '共享类别 English：改类别表 cat_003 en 一次，两份物品 categoryId 仍同 cat_003；catalog category 仍取 zh 潮流手办');
 
   // ---- Glyph ----
   const g0 = Core.glyphInfo(base, 'cassette');
@@ -1034,12 +914,12 @@ async function pureLogicTests(ctx) {
   const stIns = fresh();
   const insIdx = Core.addItem(stIns, 1);
   check(insIdx === 1 && stIns.items.length === 49 && stIns.items[1].id === 'i313' && stIns.items[1].rarity === 3 &&
-    stIns.items[1].basePrice === 10205 && stIns.items[1].glyph === 'custom_icon_1' && stIns.items[1].nameKey === 'custom_1' &&
-    stIns.items[2].id === 'i302' && stIns.items[2].nameKey === '蓝釉招财猫' && stIns.loc.length === 307,
-    'addItem(state, 1) 插入下一行：新行在 index=1（原 i302 顺延到 index=2），i313 / 3★ / 10205 / glyph=custom_icon_1 / custom_1-3');
+    stIns.items[1].basePrice === 10205 && stIns.items[1].glyph === 'custom_icon_1' && stIns.items[1].nameKey === 'custom_1' && stIns.items[1].descKey === 'custom_2' &&
+    stIns.items[2].id === 'i302' && stIns.items[2].nameKey === '蓝釉招财猫' && stIns.loc.length === 259,
+    'addItem(state, 1) 插入下一行：新行在 index=1（原 i302 顺延到 index=2），i313 / 3★ / 10205 / glyph=custom_icon_1 / custom_1-2；loc 257→259');
   check(Core.validateWorkspace(stIns).ok, '插入下一行后校验通过');
   const appendIdx = Core.addItem(stIns, stIns.items.length);
-  check(appendIdx === 49 && stIns.items[49].id === 'i314' && stIns.items[49].nameKey === 'custom_4' && stIns.loc.length === 310, 'addItem(state, length) 追加到最后一行：i314 / custom_4-6');
+  check(appendIdx === 49 && stIns.items[49].id === 'i314' && stIns.items[49].nameKey === 'custom_3' && stIns.loc.length === 261, 'addItem(state, length) 追加到最后一行：i314 / custom_3-4；loc 261');
   check(stIns.items[1].glyph === 'custom_icon_1' && stIns.items[49].glyph === 'custom_icon_2',
     '新增 / 右键插入共用 addItem：glyph 占位依次递增 custom_icon_1 → custom_icon_2（同批新增不重复）');
   const stGlyph = fresh();
@@ -1090,9 +970,9 @@ async function pureLogicTests(ctx) {
   const gd = Core.groupDiff(stGroup, { available: true, baseline: baseObj });
   const gById = {};
   gd.groups.forEach(function (g) { gById[g.id] = g; });
-  check(gd.groups.map(function (g) { return g.id; }).join(',') === 'items,upgrades,consumables,rarities,localization' &&
-    gd.groups.map(function (g) { return g.label; }).join(',') === '物品表,强化表,道具表,星级表,本地化文本',
-    'groupDiff：逻辑表顺序 物品表/强化表/道具表/星级表/本地化文本');
+  check(gd.groups.map(function (g) { return g.id; }).join(',') === 'items,categories,upgrades,consumables,rarities,localization' &&
+    gd.groups.map(function (g) { return g.label; }).join(',') === '物品表,类别表,强化表,道具表,星级表,本地化文本' && gById.categories.count === 0,
+    'groupDiff：逻辑表顺序 物品表/类别表/强化表/道具表/星级表/本地化文本（无类别改动时 categories 0）');
   check(gd.count === gd.groups.reduce(function (a, g) { return a + g.count; }, 0) && gd.count === gd.groups.reduce(function (a, g) { return a + g.items.length; }, 0),
     'groupDiff：各逻辑表 count 之和 == diff.count（每格恰好归一组，自洽）');
   check(gById.items.count === 3 && gById.items.items.some(function (x) { return x.table === 'items' && x.field === 'icon'; }) &&
@@ -1118,35 +998,36 @@ async function pureLogicTests(ctx) {
   function drGroup(rd, id) { return rd.groups.filter(function (g) { return g.id === id; })[0]; }
   function drCell(row, field) { return (row.cells || []).filter(function (c) { return c.field === field; })[0] || null; }
   const drBase = Core.diffRows(base, { available: true, baseline: baseObj });
-  check(drBase.available && drBase.groups.length === 5 && drBase.groups.every(function (g) { return g.rows.length === 0 && g.columns.length === 0 && g.nativeCount === 0 && g.boundCount === 0 && g.rowCount === 0 && g.colCount === 0; }),
-    'diffRows：与基线一致时 5 个逻辑表均 0 行 / 0 列 / 0 原生 / 0 绑定');
+  check(drBase.available && drBase.groups.length === 6 && drBase.groups.every(function (g) { return g.rows.length === 0 && g.columns.length === 0 && g.nativeCount === 0 && g.boundCount === 0 && g.rowCount === 0 && g.colCount === 0; }),
+    'diffRows：与基线一致时 6 个逻辑表（含 categories）均 0 行 / 0 列 / 0 原生 / 0 绑定');
 
   // ① 新增 1 行物品：左栏「1 行 · 10 列」，右栏恰好 1 条数据行 + 10 个原生列（不是 16 条）
   const stDrNew1 = fresh(); const drNewIdx = Core.addItem(stDrNew1);
   const drNew1 = Core.diffRows(stDrNew1, { available: true, baseline: baseObj });
   const drItems1 = drGroup(drNew1, 'items'), drItemsRow1 = drItems1.rows[0] || {};
-  check(drNewIdx === 48 && drNew1.count === 16 && drItems1.count === 16 && drItems1.rows.length === 1 && drItems1.columns.length === 10 &&
-    drItems1.nativeCount === 10 && drItems1.boundCount === 6 && drItems1.rowCount === 1 && drItems1.colCount === 10,
-    'diffRows ① 新增 1 行物品：物品表 1 行 · 10 列（原生 10 列；总 16 格 = 10 原生 + 6 绑定本地化随表；不是 16 行）',
+  const ITEM_DIFF9 = 'id,rarity,name,nameEn,categoryId,basePrice,desc,descEn,glyph';
+  check(drNewIdx === 48 && drNew1.count === 13 && drItems1.count === 13 && drItems1.rows.length === 1 && drItems1.columns.length === 9 &&
+    drItems1.nativeCount === 9 && drItems1.boundCount === 4 && drItems1.rowCount === 1 && drItems1.colCount === 9,
+    'diffRows ① 新增 1 行物品：物品表 1 行 · 9 列（原生 9 列；总 13 格 = 9 原生 + 4 绑定本地化随表；不是 13 行）',
     JSON.stringify({ rows: drItems1.rows.length, cols: drItems1.columns.length, nativeCount: drItems1.nativeCount, boundCount: drItems1.boundCount }));
-  check(drItemsRow1.kind === 'added' && drItemsRow1.rowLabel === 'i313 · 新物品 1' && drItemsRow1.cells.length === 10 &&
-    drItemsRow1.cells.map(function (c) { return c.field; }).join(',') === 'id,rarity,name,nameEn,category,categoryEn,basePrice,desc,descEn,glyph' &&
+  check(drItemsRow1.kind === 'added' && drItemsRow1.rowLabel === 'i313 · 新物品 1' && drItemsRow1.cells.length === 9 &&
+    drItemsRow1.cells.map(function (c) { return c.field; }).join(',') === ITEM_DIFF9 &&
     drItemsRow1.cells.every(function (c) { return c.kind === 'added' && c.oldValue === null && c.newValue !== null; }) &&
     drCell(drItemsRow1, 'id').newValue === 'i313' && drCell(drItemsRow1, 'name').newValue === '新物品 1' &&
-    drCell(drItemsRow1, 'basePrice').newValue === '10205' && drCell(drItemsRow1, 'glyph').newValue === 'custom_icon_1',
-    'diffRows ①：1 条新增行 = i313 · 新物品 1，10 个新增列（id/rarity/中文名/English name/…/basePrice/desc/descEn/glyph），全为新增且 oldValue=null');
-  check(drItems1.columns.map(function (c) { return c.field; }).join(',') === 'id,rarity,name,nameEn,category,categoryEn,basePrice,desc,descEn,glyph' &&
+    drCell(drItemsRow1, 'categoryId').newValue === 'cat_001' && drCell(drItemsRow1, 'basePrice').newValue === '10205' && drCell(drItemsRow1, 'glyph').newValue === 'custom_icon_1',
+    'diffRows ①：1 条新增行 = i313 · 新物品 1，9 个新增列（id/rarity/中文名/English name/类别 categoryId/…/basePrice/desc/descEn/glyph），全为新增且 oldValue=null');
+  check(drItems1.columns.map(function (c) { return c.field; }).join(',') === ITEM_DIFF9 &&
     !drItems1.columns.some(function (c) { return c.field === 'zh' || c.field === 'en' || c.field === 'icon'; }) &&
     !drItems1.rows.some(function (r) { return r.cells.some(function (c) { return c.field === 'zh' || c.field === 'en'; }); }),
-    'diffRows ①：绑定本地化 zh/en 不作为物品表列或重复单元格；icon 无变更为 0 列；列顺序为物品原生的 DIFF_FIELDS 顺序');
+    'diffRows ①：绑定本地化 zh/en 不作为物品表列或重复单元格；旧 category/categoryEn 列不存在；列顺序为 DIFF_FIELDS');
 
   // ② 新增 2 行 → 2 条数据行
   const stDrNew2 = fresh(); Core.addItem(stDrNew2); Core.addItem(stDrNew2);
   const drItems2 = drGroup(Core.diffRows(stDrNew2, { available: true, baseline: baseObj }), 'items');
-  check(drItems2.rows.length === 2 && drItems2.columns.length === 10 && drItems2.nativeCount === 20 && drItems2.boundCount === 12 && drItems2.count === 32 &&
+  check(drItems2.rows.length === 2 && drItems2.columns.length === 9 && drItems2.nativeCount === 18 && drItems2.boundCount === 8 && drItems2.count === 26 &&
     drItems2.rows.map(function (r) { return r.kind + '|' + r.rowLabel; }).join(' ; ') === 'added|i313 · 新物品 1 ; added|i314 · 新物品 2' &&
-    drItems2.rows.every(function (r) { return r.cells.length === 10; }),
-    'diffRows ② 新增 2 行物品：2 条数据行（i313→i314）、10 列不变（原生 20 格 / 绑定 12 格 / 总 32 格），每行 10 个新增格',
+    drItems2.rows.every(function (r) { return r.cells.length === 9; }),
+    'diffRows ② 新增 2 行物品：2 条数据行（i313→i314）、9 列不变（原生 18 格 / 绑定 8 格 / 总 26 格），每行 9 个新增格',
     JSON.stringify({ rows: drItems2.rows.length, cols: drItems2.columns.length, native: drItems2.nativeCount, bound: drItems2.boundCount }));
 
   // ③ 强化 name + nameEn + step（含绑定 loc）：1 行 3 列，不出现 key= 重复行
@@ -1193,16 +1074,16 @@ async function pureLogicTests(ctx) {
   const dmAdded = drMixG.rows.filter(function (r) { return r.kind === 'added'; })[0] || {};
   const dmDeleted = drMixG.rows.filter(function (r) { return r.kind === 'deleted'; })[0] || {};
   check(drMixG.rows.map(function (r) { return r.kind; }).join(',') === 'changed,added,deleted' && drMixG.rows.length === 3 &&
-    drMixG.columns.map(function (c) { return c.field; }).join(',') === 'id,rarity,name,nameEn,category,categoryEn,basePrice,desc,descEn,glyph' &&
-    drMixG.nativeCount === 22 && drMixG.boundCount === 12 && drMixG.count === 34,
-    'diffRows ⑥ 混合修改+新增+删除：恰好 3 条数据行（modified i301 / added i313 / deleted i302）；列并集 10 个原生列；原生 22 格 / 绑定 12 格 / 总 34 格', JSON.stringify(drMixG.rows.map(function (r) { return r.kind + ':' + r.rowLabel; })));
+    drMixG.columns.map(function (c) { return c.field; }).join(',') === ITEM_DIFF9 &&
+    drMixG.nativeCount === 20 && drMixG.boundCount === 8 && drMixG.count === 28,
+    'diffRows ⑥ 混合修改+新增+删除：恰好 3 条数据行（modified i301 / added i313 / deleted i302）；列并集 9 个原生列；原生 20 格 / 绑定 8 格 / 总 28 格', JSON.stringify({ rows: drMixG.rows.map(function (r) { return r.kind + ':' + r.rowLabel; }), n: drMixG.nativeCount, b: drMixG.boundCount }));
   check(dmChanged.rowLabel === 'i301 · 复古游戏卡带' && dmChanged.cells.length === 2 && drCell(dmChanged, 'basePrice').oldValue === '4660' && drCell(dmChanged, 'basePrice').newValue === '4670' &&
     drCell(dmChanged, 'glyph').oldValue === 'cassette' && drCell(dmChanged, 'glyph').newValue === 'cat' && !drCell(dmChanged, 'name') && !drCell(dmChanged, 'rarity'),
     'diffRows ⑥ 修改行：只带改过的 basePrice / glyph 两格旧→新；其余原生列不在 cells（供 UI 显示 —）');
-  check(dmAdded.cells.length === 10 && dmAdded.cells.every(function (c) { return c.kind === 'added' && c.oldValue === null; }) && drCell(dmAdded, 'id').newValue === 'i313' &&
-    dmDeleted.rowLabel === 'i302 · 蓝釉招财猫' && dmDeleted.cells.length === 10 && dmDeleted.cells.every(function (c) { return c.kind === 'deleted' && c.newValue === null; }) &&
-    drCell(dmDeleted, 'id').oldValue === 'i302' && drCell(dmDeleted, 'name').oldValue === '蓝釉招财猫',
-    'diffRows ⑥ 新增行只有新值（oldValue=null）；删除行按 rowLabel 聚合成 1 行 10 格旧值（newValue=null，含旧 id i302 / 旧名 蓝釉招财猫）');
+  check(dmAdded.cells.length === 9 && dmAdded.cells.every(function (c) { return c.kind === 'added' && c.oldValue === null; }) && drCell(dmAdded, 'id').newValue === 'i313' &&
+    dmDeleted.rowLabel === 'i302 · 蓝釉招财猫' && dmDeleted.cells.length === 9 && dmDeleted.cells.every(function (c) { return c.kind === 'deleted' && c.newValue === null; }) &&
+    drCell(dmDeleted, 'id').oldValue === 'i302' && drCell(dmDeleted, 'name').oldValue === '蓝釉招财猫' && drCell(dmDeleted, 'categoryId').oldValue === 'cat_002',
+    'diffRows ⑥ 新增行只有新值（oldValue=null）；删除行按 rowLabel 聚合成 1 行 9 格旧值（newValue=null，含旧 id i302 / 旧名 蓝釉招财猫 / 旧类别 cat_002）');
 
   // ---- v0.2.10：按表 / 按单元格一键回退（HEAD 基线；共享 loc / 新增行 / 保留其他表） ----
   function rvCounts(st) {
@@ -1219,8 +1100,8 @@ async function pureLogicTests(ctx) {
   rv.rarities[0].accent = '#AA11BB'; rv.rarities[0].baseWeight = 80;
   const rvLocIdx = Core.findLocIndexByKey(rv, '开始游戏'); Core.setLocZh(rv, rvLocIdx, '开始游戏·回退矩阵'); Core.setLocEn(rv, rvLocIdx, 'Start Game Revert Matrix');
   Core.addItem(rv);
-  check(JSON.stringify(rvCounts(rv)) === JSON.stringify({ items: 19, upgrades: 5, consumables: 0, rarities: 2, localization: 2 }) && rv.items.length === 49 && rv.loc.length === 307,
-    'v0.2.10 回退矩阵前置：items 19（新增行 16 + i301 name/basePrice 3）/ upgrades 5（name/nameEn/step 3 原生 + 绑定 loc zh/en 2）/ rarities 2 / localization 2 实际 ' + JSON.stringify(rvCounts(rv)) + '，49 件 / 307 loc');
+  check(rvCounts(rv).items === 16 && rvCounts(rv).categories === 0 && rvCounts(rv).upgrades === 5 && rvCounts(rv).consumables === 0 && rvCounts(rv).rarities === 2 && rvCounts(rv).localization === 2 && rv.items.length === 49 && rv.loc.length === 259,
+    'v0.2.12 回退矩阵前置：items 16（新增行 13 = 9 原生 + 4 绑定 loc + i301 name/basePrice 3）/ upgrades 5 / rarities 2 / localization 2 / categories 0；49 件 / 259 loc 实际 ' + JSON.stringify(rvCounts(rv)));
   // 先回退强化表：仅 upgrades 及它拥有的绑定 loc 回 baseline；其他全保留
   const rvUp = Core.revertTable(rv, rvGit, 'upgrades');
   check(rvUp.ok && rvUp.changed && rvUp.table === 'upgrades' && rvUp.label === '强化表' && rvUp.revertedCount === 5 && rvUp.remainingCount === 0 && rvCounts(rv).upgrades === 0,
@@ -1228,13 +1109,13 @@ async function pureLogicTests(ctx) {
   check(Core.getZhForKey(rv, '巨型钛金爪') === '巨型钛金爪' && Core.getEnForKey(rv, '巨型钛金爪') === 'Giant Titanium Claw' && String(rv.upgrades[0].step) === '0.05',
     'revertTable(upgrades)：强化 name/nameEn 绑定的 loc zh/en 回 baseline，step 回 0.05');
   check(rv.items.length === 49 && rv.items[0].basePrice === 4670 && Core.getZhForKey(rv, '复古游戏卡带') === '复古游戏卡带·回退矩阵' && Core.getZhForKey(rv, '开始游戏') === '开始游戏·回退矩阵' &&
-    rv.rarities[0].accent === '#AA11BB' && rv.rarities[0].baseWeight === 80 && rvCounts(rv).items === 19 && rvCounts(rv).rarities === 2 && rvCounts(rv).localization === 2 && rvCounts(rv).consumables === 0,
-    'revertTable(upgrades)：其他表 / 通用 loc / 新增物品 / 星级修改全部保留（items 19 / rarities 2 / localization 2）');
+    rv.rarities[0].accent === '#AA11BB' && rv.rarities[0].baseWeight === 80 && rvCounts(rv).items === 16 && rvCounts(rv).rarities === 2 && rvCounts(rv).localization === 2 && rvCounts(rv).consumables === 0,
+    'revertTable(upgrades)：其他表 / 通用 loc / 新增物品 / 星级修改全部保留（items 16 / rarities 2 / localization 2）');
   // 再回退物品表：items 含新增行与绑定 loc 归零；accent 派生自当前（未回退的）星级；星级/通用 loc 保留
   const rvItems = Core.revertTable(rv, rvGit, 'items');
-  check(rvItems.ok && rvItems.changed && rvItems.table === 'items' && rvItems.revertedCount === 19 && rvItems.remainingCount === 0 &&
-    rv.items.length === 48 && rv.loc.length === 304 && !rvKey(rv, 'custom_1') && rv.items[0].basePrice === 4660 && Core.getZhForKey(rv, '复古游戏卡带') === '复古游戏卡带' && Core.getEnForKey(rv, '复古游戏卡带') === 'Retro Game Cartridge',
-    'revertTable(items)：恢复 HEAD 48 件（新增物品移除 + custom loc 清理）、basePrice/name 及绑定 loc 回 baseline；items 19→0', JSON.stringify(rvItems));
+  check(rvItems.ok && rvItems.changed && rvItems.table === 'items' && rvItems.revertedCount === 16 && rvItems.remainingCount === 0 &&
+    rv.items.length === 48 && rv.loc.length === 257 && !rvKey(rv, 'custom_1') && !rvKey(rv, 'custom_2') && rv.items[0].basePrice === 4660 && Core.getZhForKey(rv, '复古游戏卡带') === '复古游戏卡带' && Core.getEnForKey(rv, '复古游戏卡带') === 'Retro Game Cartridge',
+    'revertTable(items)：恢复 HEAD 48 件（新增物品移除 + custom_1/2 loc 清理）、basePrice/name 及绑定 loc 回 baseline；items 16→0', JSON.stringify(rvItems));
   check(rv.rarities[0].accent === '#AA11BB' && rv.rarities[0].baseWeight === 80 && Core.itemColors(rv, 3).accent === '#AA11BB' && Core.getZhForKey(rv, '开始游戏') === '开始游戏·回退矩阵' &&
     rvCounts(rv).rarities === 2 && rvCounts(rv).localization === 2,
     'revertTable(items)：当前星级未提交改动保留（#AA11BB / 80）且物品派生色取当前星级；通用 loc 修改保留；items 回退后剩 rarities 2 + localization 2');
@@ -1253,12 +1134,13 @@ async function pureLogicTests(ctx) {
 
   // 删除行 / 共享 key 的表级回退
   const rvDel = fresh(); Core.deleteItem(rvDel, 0);
-  check(Core.revertTable(rvDel, rvGit, 'items').ok && rvDel.items.length === 48 && rvDel.loc.length === 304 && Core.getZhForKey(rvDel, '复古游戏卡带') === '复古游戏卡带' && rvCounts(rvDel).items === 0,
-    'revertTable(items) 恢复被删行：deleteItem(i301) 后回退 → 48 件 / 304 loc / 旧名与独占绑定词恢复 / diff 0');
-  const rvShared = fresh(); Core.setTableZh(rvShared, 'items', 2, 'category', '潮流手办·回退');
-  check(rvCounts(rvShared).items === 3, '前置：改共享类别 潮流手办 zh（i303 / i404? 两行引用）→ items 3 项（两行 category + 绑定 loc zh）', JSON.stringify(rvCounts(rvShared)));
-  check(Core.revertTable(rvShared, rvGit, 'items').ok && Core.getZhForKey(rvShared, '潮流手办') === '潮流手办' && Core.getZhForKey(rvShared, rvShared.items[2].categoryKey) === '潮流手办' && rvCounts(rvShared).items === 0,
-    'revertTable(items) 共享 key（两物品行共用 潮流手办）：回退 items → 两行引用格都回 baseline（同一 loc key），diff 0、词条保留');
+  check(Core.revertTable(rvDel, rvGit, 'items').ok && rvDel.items.length === 48 && rvDel.loc.length === 257 && Core.getZhForKey(rvDel, '复古游戏卡带') === '复古游戏卡带' && rvCounts(rvDel).items === 0,
+    'revertTable(items) 恢复被删行：deleteItem(i301) 后回退 → 48 件 / 257 loc / 旧名与独占名称/描述绑定词恢复 / diff 0');
+  const rvShared = fresh(); Core.setCategoryZh(rvShared, 2, '潮流手办·回退');
+  check(rvCounts(rvShared).categories === 1 && rvCounts(rvShared).items === 0, '前置：改共享类别 cat_003 zh → diff 只在 categories 1 项（不重复计入 items，两行物品共享派生）', JSON.stringify(rvCounts(rvShared)));
+  const rvCatRes = Core.revertTable(rvShared, rvGit, 'categories');
+  check(rvCatRes.ok && rvCatRes.revertedCount === 1 && rvCatRes.label === '类别表' && rvShared.categories[2].zh === '潮流手办' && rvShared.items[2].categoryId === 'cat_003' && rvShared.items[13].categoryId === 'cat_003' && Core.buildPayload(rvShared).catalog.items[2].category === '潮流手办' && rvCounts(rvShared).categories === 0,
+    'revertTable(categories)：恢复类别基线（cat_003 zh 潮流手办），物品 categoryId 不变并同步显示；diff 0');
   // localization 回退不能动绑定 loc
   const rvGeneric = fresh(); const rvBoundKey = rvGeneric.items[0].nameKey;
   Core.setTableZh(rvGeneric, 'items', 0, 'name', '复古游戏卡带·绑定保留'); Core.setLocZh(rvGeneric, Core.findLocIndexByKey(rvGeneric, '开始游戏'), '开始游戏·通用改');
@@ -1301,14 +1183,43 @@ async function pureLogicTests(ctx) {
   check(rcUnchanged.ok && rcUnchanged.changed === false, 'cellRevertInfo：已与 HEAD 一致格 → ok:true changed:false（UI 不弹回退菜单、不劫持原生右键）');
   check(Core.cellRevertInfo(fresh(), rvGit, 'upgrades', 0, 'id').ok === false && Core.cellRevertInfo(fresh(), rvGit, 'rarities', 0, 'rarity').ok === false && Core.cellRevertInfo(fresh(), rvGit, 'items', 0, 'accent').ok === false,
     'cellRevertInfo：只读 / 非可编辑字段（upgrades.id、rarities.rarity、items.accent）→ ok:false');
-  // 共享类别 zh / en：只回退一个语言，同步两行
-  const rcShared = fresh(); Core.setTableZh(rcShared, 'items', 2, 'category', '潮流手办·单格'); Core.setTableEn(rcShared, 'items', 2, 'categoryEn', 'Trendy Custom');
-  check(Core.revertCell(rcShared, rvGit, 'items', 2, 'category').ok && Core.getZhForKey(rcShared, '潮流手办') === '潮流手办' && Core.getEnForKey(rcShared, '潮流手办') === 'Trendy Custom' &&
-    rcShared.items.filter(function (it) { return it.categoryKey === '潮流手办'; }).every(function (it) { return Core.getZhForKey(rcShared, it.categoryKey) === '潮流手办'; }) &&
-    Core.cellRevertInfo(rcShared, rvGit, 'items', 2, 'categoryEn').changed === true && Core.cellRevertInfo(rcShared, rvGit, 'items', 13, 'categoryEn').changed === true,
-    'revertCell(共享类别 zh)：只还原该语言的 key zh 到 baseline → 两引用行同步回「潮流手办」；en 仍为未提交值，两行 en 都仍 changed');
-  check(Core.revertCell(rcShared, rvGit, 'items', 2, 'categoryEn').ok && Core.getEnForKey(rcShared, '潮流手办') === 'Designer Toys' && Core.computeDiff(rcShared, rvGit).count === 0,
-    'revertCell(共享类别 en)：再回退该语言 → 两行同步回 baseline；共享 loc key 保留，diff=0');
+  // 类别表单格 zh / en + 物品 categoryId 下拉单格回退
+  const rcShared = fresh(); Core.setCategoryZh(rcShared, 2, '潮流手办·单格'); Core.setCategoryEn(rcShared, 2, 'Trendy Custom');
+  const rcCZ = Core.cellRevertInfo(rcShared, rvGit, 'categories', 2, 'zh');
+  check(rcCZ.ok && rcCZ.changed && !rcCZ.addedRow && rcCZ.oldValue === '潮流手办' && rcCZ.newValue === '潮流手办·单格' && rcCZ.rowLabel === 'cat_003 · 潮流手办·单格' && rvCounts(rcShared).categories === 2,
+    'cellRevertInfo(categories.zh)：只改类别表一格 → categories 2 项（zh+en），items 0（不重复计物品）');
+  check(Core.revertCell(rcShared, rvGit, 'categories', 2, 'zh').ok && rcShared.categories[2].zh === '潮流手办' && rcShared.categories[2].en === 'Trendy Custom' && Core.buildPayload(rcShared).catalog.items[2].category === '潮流手办' && Core.buildPayload(rcShared).catalog.items[13].category === '潮流手办' && rcShared.categories[2].en === 'Trendy Custom' && rvCounts(rcShared).categories === 1,
+    'revertCell(categories.zh)：只还原类别 zh → 潮流手办，两引用物品 catalog category 同步；类别 en 仍 Trendy Custom');
+  check(Core.revertCell(rcShared, rvGit, 'categories', 2, 'en').ok && rcShared.categories[2].en === 'Designer Toys' && Core.computeDiff(rcShared, rvGit).count === 0,
+    'revertCell(categories.en)：回退 en → Designer Toys；类别单格回退 diff=0');
+  const rcCatSel = fresh(); Core.setItemCategoryId(rcCatSel, 0, 'cat_002');
+  const rcCatSelInfo = Core.cellRevertInfo(rcCatSel, rvGit, 'items', 0, 'categoryId');
+  check(rcCatSelInfo.ok && rcCatSelInfo.changed && rcCatSelInfo.fieldLabel === '类别' && rcCatSelInfo.oldValue === 'cat_001' && rcCatSelInfo.newValue === 'cat_002' && rvCounts(rcCatSel).items === 1 && rvCounts(rcCatSel).categories === 0,
+    'cellRevertInfo(items.categoryId)：换类别只产生 items 1 项（field categoryId，old cat_001 → new cat_002；UI 显示 怀旧潮玩→工艺摆件）');
+  check(Core.revertCell(rcCatSel, rvGit, 'items', 0, 'categoryId').ok && rcCatSel.items[0].categoryId === 'cat_001' && Core.buildPayload(rcCatSel).catalog.items[0].category === '怀旧潮玩' && Core.computeDiff(rcCatSel, rvGit).count === 0,
+    'revertCell(items.categoryId)：回退下拉选中类别 → cat_001，catalog category 同步回 怀旧潮玩；diff0');
+  const rcAddCat = fresh(); const rcAddCatIdx = Core.addCategory(rcAddCat);
+  check(rcAddCatIdx === 50 && rcAddCat.categories[50].id === 'cat_051' && rcAddCat.categories[50].zh === '新类别 1' && rcAddCat.categories[50].en === 'New Category 1' && rcAddCat.loc.length === 257, 'addCategory：自动 cat_051 / 新类别 1 / New Category 1，不增加 loc 词条');
+  check(Core.cellRevertInfo(rcAddCat, rvGit, 'categories', 50, 'zh').addedRow === true, 'cellRevertInfo(新增类别 zh)：addedRow=true（任意格回退移除整行）');
+  check(Core.revertCell(rcAddCat, rvGit, 'categories', 50, 'zh').ok && rcAddCat.categories.length === 50 && Core.computeDiff(rcAddCat, rvGit).count === 0, 'revertCell(新增类别任意格)：未使用则移除整行；categories 恢复 50、diff0');
+  const rcAddCatUsed = fresh(); const rcAddCatUsedIdx = Core.addCategory(rcAddCatUsed); const rcNewCatId = rcAddCatUsed.categories[rcAddCatUsedIdx].id; rcAddCatUsed.items[0].categoryId = rcNewCatId;
+  const rcAddCatUsedInfo = Core.cellRevertInfo(rcAddCatUsed, rvGit, 'categories', rcAddCatUsedIdx, 'en');
+  const rcAddCatUsedRes = Core.revertCell(rcAddCatUsed, rvGit, 'categories', rcAddCatUsedIdx, 'en');
+  check(rcAddCatUsedInfo.addedRow === true && rcAddCatUsedRes.ok === false && rcAddCatUsedRes.reason === 'category-in-use' && rcAddCatUsedRes.error.includes('仍被 1 件物品使用，不能删除') && rcAddCatUsed.categories.length === 51 && rcAddCatUsed.items[0].categoryId === rcNewCatId && Core.validateWorkspace(rcAddCatUsed).ok,
+    'revertCell(新增类别任意格，被引用)：阻止移除整行（ok:false, category-in-use「仍被 1 件物品使用，不能删除」），类别仍在、不崩溃');
+  Core.revertCell(rcAddCatUsed, rvGit, 'items', 0, 'categoryId');
+  check(rcAddCatUsed.items[0].categoryId === 'cat_001' && Core.revertCell(rcAddCatUsed, rvGit, 'categories', rcAddCatUsedIdx, 'en').ok && rcAddCatUsed.categories.length === 50, '把引用该新增类别的物品 categoryId 先回退到 cat_001 → 新增类别使用件数 0，可再右键任意格回退移除整行');
+  const rcCatTable = fresh(); Core.setCategoryZh(rcCatTable, 2, '潮流手办·表回退'); rcCatTable.items[0].basePrice = 4682;
+  const rcCatTableRes = Core.revertTable(rcCatTable, rvGit, 'categories');
+  check(rcCatTableRes.ok && rcCatTableRes.revertedCount === 1 && rcCatTable.categories[2].zh === '潮流手办' && rcCatTable.items[0].basePrice === 4682 && rvCounts(rcCatTable).items === 1 && rvCounts(rcCatTable).categories === 0,
+    'revertTable(categories)：只还原类别表 1 项，items 的 basePrice 4682 修改保留（items 1 / categories 0）');
+  const rcCatNewRef = fresh(); const rcNewCatIdx2 = Core.addCategory(rcCatNewRef); rcCatNewRef.items[0].categoryId = rcCatNewRef.categories[50].id;
+  const rcCatNewRefUsages = Core.categoryUsage(rcCatNewRef);
+  check(rcCatNewRefUsages['cat_051'] === 1 && Core.validateWorkspace(rcCatNewRef).ok, '新增类别 cat_051 被 i301 引用后校验通过（使用件数 1，分类仍有效）');
+  const rcCatNewBack = Core.revertTable(rcCatNewRef, rvGit, 'categories');
+  const rcCatNewVal = Core.validateWorkspace(rcCatNewRef);
+  check(rcCatNewBack.ok && rcCatNewBack.changed && rcCatNewRef.categories.length === 50 && rcCatNewRef.items[0].categoryId === 'cat_051' && !rcCatNewVal.ok && rcCatNewVal.errors.some(function (e) { return e.table === 'items' && e.field === 'categoryId'; }) && rcCatNewRef.items[0].basePrice === 4660,
+    '表级 revertTable(categories) 回退掉被引用的新增 cat_051：不崩溃；保留物品引用 → 校验报 items.categoryId 无效（提示先改物品类别）');
   // 星级 accent / baseWeight 单格
   const rcRar = fresh(); rcRar.rarities[0].accent = '#aa11bb'; rcRar.rarities[0].baseWeight = 81;
   check(Core.cellRevertInfo(rcRar, rvGit, 'rarities', 0, 'accent').changed && Core.cellRevertInfo(rcRar, rvGit, 'rarities', 0, 'accent').oldValue === '#6FA8A0' &&
@@ -1326,14 +1237,14 @@ async function pureLogicTests(ctx) {
   const rcAddInfo = Core.cellRevertInfo(rcAdd, rvGit, 'items', rcAddIdx, 'glyph');
   check(rcAddInfo.ok && rcAddInfo.changed && rcAddInfo.addedRow && rcAddInfo.fieldLabel === 'glyph' && rcAddInfo.rowLabel === 'i313 · 新物品 1', 'cellRevertInfo(新增物品 glyph)：addedRow=true，菜单文案提示整行移除', JSON.stringify(rcAddInfo));
   const rcAddRes = Core.revertCell(rcAdd, rvGit, 'items', rcAddIdx, 'glyph');
-  check(rcAddRes.ok && rcAddRes.changed && rcAddRes.addedRow && rcAddRes.removedRow && rcAdd.items.length === 48 && rcAdd.loc.length === 304 && !rvKey(rcAdd, 'custom_1') && rcAdd.items[0].basePrice === 4681 && rvCounts(rcAdd).items === 1 && rvCounts(rcAdd).localization === 0,
-    'revertCell(新增物品任意格 glyph)：移除整条新增行 + 独占 custom_1..3 loc（49→48 / 307→304）；其他行 basePrice 4681 仍保留（items 1）');
+  check(rcAddRes.ok && rcAddRes.changed && rcAddRes.addedRow && rcAddRes.removedRow && rcAdd.items.length === 48 && rcAdd.loc.length === 257 && !rvKey(rcAdd, 'custom_1') && !rvKey(rcAdd, 'custom_2') && rcAdd.items[0].basePrice === 4681 && rvCounts(rcAdd).items === 1 && rvCounts(rcAdd).localization === 0,
+    'revertCell(新增物品任意格 glyph)：移除整条新增行 + 独占 custom_1/2（名称/描述）loc（49→48 / 259→257）；其他行 basePrice 4681 仍保留（items 1）');
   // 新增通用 loc：任意格回退 → 移除整条；已有通用 loc 修改保留
   const rcAddLoc = fresh(); Core.setLocEn(rcAddLoc, Core.findLocIndexByKey(rcAddLoc, '开始游戏'), 'Start Game Keep'); const rcNewLocI = Core.addLocEntry(rcAddLoc); rcAddLoc.loc[rcNewLocI].zh = '新增词条'; rcAddLoc.loc[rcNewLocI].en = 'New Entry';
   const rcAddLocInfo = Core.cellRevertInfo(rcAddLoc, rvGit, 'localization', rcNewLocI, 'en');
   check(rcAddLocInfo.ok && rcAddLocInfo.addedRow && rcAddLocInfo.rowLabel === 'key=custom_1', 'cellRevertInfo(新增通用词条 en)：addedRow=true / key=custom_1');
-  check(Core.revertCell(rcAddLoc, rvGit, 'localization', rcNewLocI, 'en').ok && rcAddLoc.loc.length === 304 && !rvKey(rcAddLoc, 'custom_1') && Core.getEnForKey(rcAddLoc, '开始游戏') === 'Start Game Keep' && rvCounts(rcAddLoc).localization === 1,
-    'revertCell(新增通用词条任意格 en)：移除整条自定义词条（305→304），已有通用词条 en 修改保留（localization 1）');
+  check(Core.revertCell(rcAddLoc, rvGit, 'localization', rcNewLocI, 'en').ok && rcAddLoc.loc.length === 257 && !rvKey(rcAddLoc, 'custom_1') && Core.getEnForKey(rcAddLoc, '开始游戏') === 'Start Game Keep' && rvCounts(rcAddLoc).localization === 1,
+    'revertCell(新增通用词条任意格 en)：移除整条自定义词条（258→257），已有通用词条 en 修改保留（localization 1）');
   // 改 items id 后按 nameKey 识别旧行 → 回退 id 一格而非移除整行
   const rcId = fresh(); rcId.items[0].id = 'i999';
   const rcIdInfo = Core.cellRevertInfo(rcId, rvGit, 'items', 0, 'id');
@@ -1550,8 +1461,8 @@ async function httpTests(tmpBase, ctx) {
     check(!('builtinItemIds' in data.meta) && Object.keys(data.meta).sort().join(',') === 'builtinKeys,loadedAt,paths', 'GET meta 不再有 builtinItemIds（仅 builtinKeys / paths / loadedAt；原 48 件物品可删）');
     check(data.catalog.items[0].accent === '#6FA8A0' && data.catalog.items[0].sub === '#3F6F68' && data.catalog.items[12].accent === '#9A82B8' && data.catalog.items[24].accent === '#D8B25C' && data.catalog.items[36].accent === '#C24C58', 'GET 物品 accent/sub 由星级表派生（3/4/5/6★ 主色）');
     check(data.localization.entries.every(function (e) { return Object.keys(e).join(',') === 'key,zh,en'; }), 'GET localization 为 key/zh/en 结构');
-    check(data.catalog.items[0].nameKey === '复古游戏卡带' && data.catalog.items[0].categoryKey === '怀旧潮玩' && data.catalog.items[0].descKey === '八位机时代的绝版金卡，外壳磨得发亮，仍能读出像素小人的呼吸。据说这是某间午夜游戏厅最后一盘未开封的存货。', 'GET 物品按 zh 匹配回稳定 key（nameKey/categoryKey/descKey）');
-    check(data.catalog.items[0].nameEn === 'Retro Game Cartridge' && data.catalog.items[0].categoryEn === 'Retro Toys', 'GET 物品 English 列由绑定 key 派生');
+    check(data.catalog.items[0].nameKey === '复古游戏卡带' && data.catalog.items[0].categoryId === 'cat_001' && data.catalog.items[0].category === '怀旧潮玩' && data.catalog.items[0].descKey === '八位机时代的绝版金卡，外壳磨得发亮，仍能读出像素小人的呼吸。据说这是某间午夜游戏厅最后一盘未开封的存货。' && !('categoryKey' in data.catalog.items[0]) && !('categoryEn' in data.catalog.items[0]), 'GET 物品：name/desc 绑定 key、categoryId=cat_001、category=怀旧潮玩；无 categoryKey/categoryEn');
+    check(data.catalog.items[0].nameEn === 'Retro Game Cartridge' && data.config.categories.length === 50 && data.config.categories[0].id === 'cat_001' && data.catalog.items[2].categoryId === data.catalog.items[13].categoryId && data.catalog.items[2].category === '潮流手办', 'GET：name English 由 key 派生；config.categories 50 条；i303/i404 共享 cat_003 潮流手办');
     check(data.config.upgrades[0].nameKey === '巨型钛金爪' && data.config.upgrades[0].nameEn === 'Giant Titanium Claw', 'GET 强化 nameKey/nameEn 正确（clawSize）');
     check(data.config.consumables[0].nameKey === FEVER_KEY && data.config.consumables[0].name === FEVER_KEY && data.config.consumables[0].nameEn === FEVER_EN, 'GET 道具 fever：key=「狂热幸运券 」/ zh=「狂热幸运券 」/ en=Fever Ticket（用户数据保留）');
     check(Array.isArray(data.glyphMap.glyphs) && data.glyphMap.glyphs.length === 48 && data.glyphMap.columns === 8 && data.glyphMap.rows === 6 && data.glyphMap.tile === 384 && data.glyphMap.atlasUrl === '/api/atlas.png', 'GET glyphMap：48 glyph / 8×6 / tile 384 / atlasUrl');
@@ -1897,7 +1808,7 @@ async function httpTests(tmpBase, ctx) {
     after = projectHashes(repo);
     check(r.status === 200 && r.body && r.body.ok === true, 'R. 星级表 POST 保存成功', r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
     cfgDisk = readJson(p.config); catDisk = readJson(p.catalog);
-    check(Object.keys(cfgDisk).join(',') === 'rarities,upgrades,consumables' && cfgDisk.rarities.length === 4, 'R. game-config 落盘顶层顺序 rarities,upgrades,consumables');
+    check(Object.keys(cfgDisk).join(',') === 'categories,rarities,upgrades,consumables' && cfgDisk.rarities.length === 4 && cfgDisk.categories.length === 50, 'R. game-config 落盘顶层顺序 categories,rarities,upgrades,consumables（50 类别）');
     check(cfgDisk.rarities[0].accent === '#AA11BB' && cfgDisk.rarities[0].sub === '#3F6F68' && cfgDisk.rarities[0].baseWeight === 80 && cfgDisk.rarities[0].priceWeightExponent === 0.7, 'R. game-config.rarities[0] 落盘：accent 大写 #AA11BB / sub 不变 / baseWeight 80 / 指数 0.7', JSON.stringify(cfgDisk.rarities[0]));
     check(catDisk.items.filter(function (it) { return it.rarity === 3; }).length === 12 && catDisk.items.filter(function (it) { return it.rarity === 3; }).every(function (it) { return it.accent === '#AA11BB' && it.sub === '#3F6F68'; }), 'R. catalog.json：全部 12 件 3★ accent=#AA11BB / sub=#3F6F68（随星级表同步）');
     check(catDisk.items.filter(function (it) { return it.rarity !== 3; }).every(function (it) { var e = EXPECTED_RARITIES[it.rarity - 3]; return it.accent === e.accent && it.sub === e.sub; }), 'R. catalog.json：4★/5★/6★ accent/sub 不变');
@@ -1920,26 +1831,25 @@ async function httpTests(tmpBase, ctx) {
     check(Core.canDeleteItem(st, 0) === true && Core.canDeleteItem(st, 47) === true, 'I. HTTP 状态中任意物品都可删（含原 48 件）');
     const addIdx = Core.addItem(st);
     check(addIdx === 48 && st.items[48].id === 'i313' && st.items[48].basePrice === 10205, 'I. 新增物品：第 49 行 i313 / 3★ / basePrice 10205');
-    check(st.loc.length === N + 3 && Core.locStats(st).total === 307 && Core.locStats(st).bound === 162 && Core.locStats(st).generic === 145, 'I. 新增后 localization 307 / 表内绑定 162 / 通用 145');
+    check(st.loc.length === N + 2 && Core.locStats(st).total === 259 && Core.locStats(st).bound === 114 && Core.locStats(st).generic === 145, 'I. 新增后 localization 259 / 表内绑定 114 / 通用 145');
     check(Core.validateWorkspace(st).ok, 'I. 新增物品后 validateWorkspace 通过（1–200 条）');
     before = projectHashes(repo);
     r = await postPayload(server.url, Core.buildPayload(st));
     after = projectHashes(repo);
-    check(r.status === 200 && r.body.ok === true && r.body.summary.items === 49 && r.body.summary.localizationEntries === 307 && r.body.summary.rarities === 4, 'I. 新增物品 POST 保存成功：摘要 物品 49 / 本地化 307 / 星级 4', r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
+    check(r.status === 200 && r.body.ok === true && r.body.summary.items === 49 && r.body.summary.localizationEntries === 259 && r.body.summary.rarities === 4 && r.body.summary.categories === 50, 'I. 新增物品 POST 保存成功：摘要 物品 49 / 本地化 259 / 星级 4 / 类别 50', r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
     check(after.config === before.config && after.catalog !== before.catalog && after.localization !== before.localization, 'I. 新增物品只写 catalog + localization，game-config 字节不变');
     catDisk = readJson(p.catalog); locDisk = readJson(p.localization);
     const newDisk = catDisk.items[48] || {};
     check(catDisk.items.length === 49 && newDisk.id === 'i313' && newDisk.rarity === 3 && newDisk.basePrice === 10205 && newDisk.glyph === 'custom_icon_1', 'I. catalog.json 落盘 49 条：新增项 i313 / 3★ / basePrice 10205 / glyph=custom_icon_1（唯一占位名）');
-    check(newDisk.name === '新物品 1' && newDisk.category === '新类别 1' && newDisk.desc === '新物品 1 的占位描述。', 'I. catalog.json 新增项中文取绑定本地化默认值（新物品 1 / 新类别 1 / 描述占位）');
+    check(newDisk.name === '新物品 1' && newDisk.category === '怀旧潮玩' && newDisk.desc === '新物品 1 的占位描述。', 'I. catalog.json 新增项：名称/描述绑定默认值，category=所属类别表第一项 zh「怀旧潮玩」');
     check(newDisk.accent === '#6FA8A0' && newDisk.sub === '#3F6F68' && Object.keys(newDisk).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub', 'I. catalog.json 新增项 accent/sub 由星级表派生（大写）且仍为 9 字段', JSON.stringify(newDisk));
-    check(locDisk.entries.length === 307 && locDisk.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '新物品 1' && e.en === 'New Item 1'; }) &&
-      locDisk.entries.some(function (e) { return e.key === 'custom_2' && e.zh === '新类别 1' && e.en === 'New Category 1'; }) &&
-      locDisk.entries.some(function (e) { return e.key === 'custom_3' && e.zh === '新物品 1 的占位描述。' && e.en === 'Placeholder description for New Item 1.'; }), 'I. localization.json 落盘 307 条：新增 custom_1/2/3（zh 全局唯一 / en 非空）');
-    check(new Set(locDisk.entries.map(function (e) { return e.zh; })).size === 307 && new Set(locDisk.entries.map(function (e) { return e.key; })).size === 307, 'I. 落盘 localization 307 条 key / zh 均唯一');
+    check(locDisk.entries.length === 259 && locDisk.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '新物品 1' && e.en === 'New Item 1'; }) &&
+      locDisk.entries.some(function (e) { return e.key === 'custom_2' && e.zh === '新物品 1 的占位描述。' && e.en === 'Placeholder description for New Item 1.'; }) && !locDisk.entries.some(function (e) { return e.key === 'custom_3' || e.zh === '新类别 1'; }), 'I. localization.json 落盘 259 条：仅新增 custom_1 名称 / custom_2 描述（无类别词条）');
+    check(new Set(locDisk.entries.map(function (e) { return e.zh; })).size === 259 && new Set(locDisk.entries.map(function (e) { return e.key; })).size === 259, 'I. 落盘 localization 259 条 key / zh 均唯一');
     shot = await getData(server.url);
     let stNew = Core.hydrateWorkspace(shot.body);
-    check(shot.body.catalog.items.length === 49 && shot.body.localization.entries.length === 307 && Core.validateWorkspace(stNew).ok, 'I. 重新 GET：49 件 / 307 词条 / 校验通过');
-    check(Core.canDeleteItem(stNew, 48) === true && Core.canDeleteItem(stNew, 0) === true && Core.locStats(stNew).bound === 162 && Core.locStats(stNew).generic === 145, 'I. 重新 GET 后新增物可删、原 48 件同样可删；绑定 162 / 通用 145');
+    check(shot.body.catalog.items.length === 49 && shot.body.localization.entries.length === 259 && Core.validateWorkspace(stNew).ok, 'I. 重新 GET：49 件 / 259 词条 / 校验通过');
+    check(Core.canDeleteItem(stNew, 48) === true && Core.canDeleteItem(stNew, 0) === true && Core.locStats(stNew).bound === 114 && Core.locStats(stNew).generic === 145, 'I. 重新 GET 后新增物可删、原 48 件同样可删；绑定 114 / 通用 145');
     check(Core.probabilityModel(stNew).rarities[3].count === 13 && Core.probabilityModel(stNew).items[48].valid && Core.formatProbability(Core.probabilityModel(stNew).items[48].probability) !== '—', 'I. 重新 GET：3★ 件数 13、新增物基础概率有效');
     // 编辑新增物：改中文 / 英文 / 价格 / glyph
     Core.setTableZh(stNew, 'items', 48, 'name', '新物品 1·改');
@@ -1977,40 +1887,40 @@ async function httpTests(tmpBase, ctx) {
     shot = await getData(server.url);
     stNew = Core.hydrateWorkspace(shot.body);
     check(stNew.items.length === 49 && Core.canDeleteItem(stNew, 48) === true && Core.deleteItem(stNew, 48) === true, 'I. 重载后新增物仍可删除（deleteItem 成功）');
-    check(stNew.items.length === 48 && stNew.loc.length === 304 && !stNew.loc.some(function (e) { return e.key === 'custom_1' || e.key === 'custom_2' || e.key === 'custom_3'; }), 'I. 删除自定义物品：物品 49→48，localization 307→304（清理独占 3 条）');
-    check(Core.validateWorkspace(stNew).ok && Core.locStats(stNew).bound === 159 && Core.locStats(stNew).generic === 145, 'I. 删除自定义物品后校验通过、绑定 159 / 通用 145');
+    check(stNew.items.length === 48 && stNew.loc.length === 257 && !stNew.loc.some(function (e) { return e.key === 'custom_1' || e.key === 'custom_2' || e.key === 'custom_3'; }), 'I. 删除自定义物品：物品 49→48，localization 259→257（清理独占 2 条名称/描述）');
+    check(Core.validateWorkspace(stNew).ok && Core.locStats(stNew).bound === 112 && Core.locStats(stNew).generic === 145, 'I. 删除自定义物品后校验通过、绑定 112 / 通用 145');
     r = await postPayload(server.url, Core.buildPayload(stNew));
     shot = await getData(server.url);
     catDisk = readJson(p.catalog); locDisk = readJson(p.localization);
-    check(r.status === 200 && r.body.ok === true && catDisk.items.length === 48 && locDisk.entries.length === 304 && shot.body.catalog.items.length === 48 && shot.body.localization.entries.length === 304, 'I. 删除后保存成功：catalog 回 48 条 / localization 回 304 条，GET 回读一致');
-    check(!locDisk.entries.some(function (e) { return e.key === 'custom_1' || e.key === 'custom_2' || e.key === 'custom_3'; }), 'I. 删除自定义物品后其独占 3 条自定义本地化词条已从落盘 localization 清理');
+    check(r.status === 200 && r.body.ok === true && catDisk.items.length === 48 && locDisk.entries.length === 257 && shot.body.catalog.items.length === 48 && shot.body.localization.entries.length === 257, 'I. 删除后保存成功：catalog 回 48 条 / localization 回 257 条，GET 回读一致');
+    check(!locDisk.entries.some(function (e) { return e.key === 'custom_1' || e.key === 'custom_2' || e.key === 'custom_3'; }), 'I. 删除自定义物品后其独占 2 条自定义本地化词条已从落盘 localization 清理');
 
     // ---- I2. 删除原 48 件之一（i301）→ 47 / 301，保存 / 重载通过 ----
     shot = await getData(server.url);
     stNew = Core.hydrateWorkspace(shot.body);
-    check(Core.canDeleteItem(stNew, 0) && Core.deleteItem(stNew, 0) === true && stNew.items.length === 47 && stNew.loc.length === 301 &&
-      stNew.items[0].id === 'i302' && !stNew.loc.some(function (e) { return e.key === '复古游戏卡带' || e.key === '怀旧潮玩' || e.key === ctx.cat.items[0].desc; }),
-      'I2. 删除原 48 件之一 i301：47 件 / localization 301 条（清理独占 3 条绑定词），下一行 i302 顺延为 index 0');
+    check(Core.canDeleteItem(stNew, 0) && Core.deleteItem(stNew, 0) === true && stNew.items.length === 47 && stNew.loc.length === 255 &&
+      stNew.items[0].id === 'i302' && !stNew.loc.some(function (e) { return e.key === '复古游戏卡带' || e.key === ctx.cat.items[0].desc; }) && stNew.categories.some(function (c) { return c.id === 'cat_001'; }),
+      'I2. 删除原 48 件之一 i301：47 件 / localization 255 条（清理独占名称/描述 2 条绑定词），下一行 i302 顺延为 index 0');
     check(Core.validateWorkspace(stNew).ok, 'I2. 删除 i301 后校验通过');
     r = await postPayload(server.url, Core.buildPayload(stNew));
     shot = await getData(server.url);
-    check(r.status === 200 && r.body.ok === true && r.body.summary.items === 47 && r.body.summary.localizationEntries === 301 &&
-      shot.body.catalog.items.length === 47 && shot.body.localization.entries.length === 301 && !shot.body.localization.entries.some(function (e) { return e.key === '复古游戏卡带'; }),
-      'I2. 删除 i301 后 POST 保存成功 → GET 回读 47 件 / 301 条，绑定词 复古游戏卡带 不再在 localization');
-    // ---- I3. 删除共享类别行 i303（现 index 1）→ 保留仍被 i402 引用的 潮流手办 ----
+    check(r.status === 200 && r.body.ok === true && r.body.summary.items === 47 && r.body.summary.localizationEntries === 255 &&
+      shot.body.catalog.items.length === 47 && shot.body.localization.entries.length === 255 && !shot.body.localization.entries.some(function (e) { return e.key === '复古游戏卡带'; }),
+      'I2. 删除 i301 后 POST 保存成功 → GET 回读 47 件 / 255 条，绑定词 复古游戏卡带 不再在 localization');
+    // ---- I3. 删除共享类别行 i303（现 index 1）→ 类别表 cat_003 潮流手办 保留 ----
     const stSharedHttp = Core.hydrateWorkspace(shot.body);
     const row303 = stSharedHttp.items.findIndex(function (it) { return it.id === 'i303'; });
-    check(row303 === 1 && Core.deleteItem(stSharedHttp, row303) === true && stSharedHttp.items.length === 46 && stSharedHttp.loc.length === 299 &&
-      stSharedHttp.loc.some(function (e) { return e.key === '潮流手办' && e.zh === '潮流手办'; }) &&
+    check(row303 === 1 && Core.deleteItem(stSharedHttp, row303) === true && stSharedHttp.items.length === 46 && stSharedHttp.loc.length === 253 &&
+      stSharedHttp.categories.some(function (c) { return c.id === 'cat_003' && c.zh === '潮流手办'; }) && Core.categoryUsageCount(stSharedHttp, 'cat_003') === 1 &&
       !stSharedHttp.loc.some(function (e) { return e.key === '海盐汽水盲盒' || e.key === ctx.cat.items[2].desc; }),
-      'I3. 删除共享类别行 i303：只删独占的名称/描述（301→299），仍被 i402 引用的 潮流手办 保留');
+      'I3. 删除共享类别行 i303：只删独占名称/描述（255→253）；类别表 cat_003 潮流手办 保留且仍被 i402 引用（usage=1）');
     check(Core.validateWorkspace(stSharedHttp).ok, 'I3. 删除共享类别行后校验通过');
     r = await postPayload(server.url, Core.buildPayload(stSharedHttp));
     shot = await getData(server.url);
     const row402 = shot.body.catalog.items.filter(function (it) { return it.id === 'i402'; })[0] || {};
-    check(r.status === 200 && shot.body.catalog.items.length === 46 && row402.category === '潮流手办' && row402.categoryKey === '潮流手办' &&
-      shot.body.localization.entries.some(function (e) { return e.key === '潮流手办' && e.zh === '潮流手办'; }),
-      'I3. 保存后 GET：46 件，i402 仍绑定共享类别 潮流手办（category 字段与 binding 均保留）');
+    check(r.status === 200 && shot.body.catalog.items.length === 46 && row402.category === '潮流手办' && row402.categoryId === 'cat_003' &&
+      shot.body.config.categories.some(function (c) { return c.id === 'cat_003' && c.zh === '潮流手办'; }) && !shot.body.localization.entries.some(function (e) { return e.key === '潮流手办'; }),
+      'I3. 保存后 GET：46 件，i402 categoryId=cat_003 / category=潮流手办；类别仍在 config，loc 无类别词条');
   } finally {
     await stopServer(server);
   }
@@ -2229,7 +2139,7 @@ async function partialCommitTests(tmpBase, ctx) {
     check(hCfgA.rarities[0].accent === '#112233' && hCfgA.upgrades[0].name === baseCfg.upgrades[0].name && hCfgA.upgrades[0].step === baseCfg.upgrades[0].step &&
       JSON.stringify(hCfgA.consumables) === JSON.stringify(baseCfg.consumables),
       'P-A5. git show HEAD config：rarities 新 accent 已提交；未选强化表（巨型钛金爪·未选）与道具表保持基线', JSON.stringify(hCfgA.upgrades[0]));
-    check(hLocA.entries.length === 304 && locEntryOf(hLocA, '复古游戏卡带').zh === '复古游戏卡带·部分提交' && locEntryOf(hLocA, '复古游戏卡带').en === 'Retro Partial' &&
+    check(hLocA.entries.length === 257 && locEntryOf(hLocA, '复古游戏卡带').zh === '复古游戏卡带·部分提交' && locEntryOf(hLocA, '复古游戏卡带').en === 'Retro Partial' &&
       locEntryOf(hLocA, '巨型钛金爪').zh === baseLoc.entries.filter(function (e) { return e.key === '巨型钛金爪'; })[0].zh &&
       locEntryOf(hLocA, '巨型钛金爪').en === 'Giant Titanium Claw' && locEntryOf(hLocA, '开始游戏').en === 'Start Game',
       'P-A6. git show HEAD localization：items 独占绑定词随 items 提交新 zh/en；未选强化绑定词与通用词条保持基线');
@@ -2312,11 +2222,11 @@ async function partialCommitTests(tmpBase, ctx) {
   try {
     srv = await startServer(repoC);
     let g = await getData(srv.url); let st = Core.hydrateWorkspace(g.body);
-    check(Core.deleteItem(st, 0) === true, 'P-C1. 删除 i301（独占 3 条绑定的名称/类别/描述）');
+    check(Core.deleteItem(st, 0) === true && st.loc.length === 255, 'P-C1. 删除 i301（只清独占 2 条名称/描述绑定词；类别表不动）');
     const idx303 = st.items.findIndex(function (it) { return it.id === 'i303'; });
-    check(idx303 === 1 && Core.deleteItem(st, idx303) === true && st.items.length === 46 && st.loc.length === 299,
-      'P-C2. 再删除共享类别行 i303：46 件 / localization 299 条（只删独占 2 条，共享类别 潮流手办 保留）');
-    check(Core.validateWorkspace(st).ok && st.loc.some(function (e) { return e.key === '潮流手办' && e.zh === '潮流手办'; }), 'P-C3. 删除后校验通过、潮流手办 仍在');
+    check(idx303 === 1 && Core.deleteItem(st, idx303) === true && st.items.length === 46 && st.loc.length === 253,
+      'P-C2. 再删除共享类别行 i303：46 件 / localization 253 条（只删独占 2 条；类别表 cat_003 潮流手办 保留）');
+    check(Core.validateWorkspace(st).ok && st.categories.some(function (c) { return c.id === 'cat_003' && c.zh === '潮流手办'; }) && Core.categoryUsageCount(st, 'cat_003') === 1, 'P-C3. 删除后校验通过、categoryId cat_003 潮流手办 仍被 i402 引用（usage=1）');
     const rc = await postCommit(srv.url, { message: '配表更新 · 删除物品（含绑定 loc）', tables: ['items'], workspace: Core.buildPayload(st) });
     const cC = (rc.body && rc.body.commit) || {};
     check(rc.status === 200 && rc.body.ok === true && cC.pushed === true && JSON.stringify(cC.tables) === JSON.stringify(['items']) &&
@@ -2327,13 +2237,12 @@ async function partialCommitTests(tmpBase, ctx) {
     check(hCatC.items.length === 46 && !hCatC.items.some(function (it) { return it.id === 'i301' || it.id === 'i303'; }) &&
       hCatC.items.filter(function (it) { return it.id === 'i402'; })[0].category === '潮流手办',
       'P-C5. HEAD catalog：46 件（i301/i303 已删），i402 的共享类别 潮流手办 保持不变');
-    check(hLocC.entries.length === 299 && !hLocC.entries.some(function (e) { return e.key === '复古游戏卡带' || e.key === '海盐汽水盲盒' || e.key === baseCat.items[0].desc || e.key === baseCat.items[2].desc; }) &&
-      hLocC.entries.some(function (e) { return e.key === '潮流手办' && e.zh === '潮流手办'; }),
-      'P-C6. HEAD localization：独占绑定词（名称/类别/描述）随行删除（304→299），仍被 i402 引用的 潮流手办 保留');
-    check(JSON.stringify(hCfgC) === JSON.stringify(baseCfg), 'P-C7. HEAD game-config 保持基线（只选 items，不夹带别的表）');
+    check(hLocC.entries.length === 253 && !hLocC.entries.some(function (e) { return e.key === '复古游戏卡带' || e.key === '海盐汽水盲盒' || e.key === baseCat.items[0].desc || e.key === baseCat.items[2].desc; }) && !hLocC.entries.some(function (e) { return e.key === '潮流手办' || e.zh === '潮流手办'; }),
+      'P-C6. HEAD localization：独占绑定词（名称/描述）随行删除（257→253），类别 潮流手办 不在 loc（只在 config categories）');
+    check(JSON.stringify(hCfgC) === JSON.stringify(baseCfg), 'P-C7. HEAD game-config 保持基线（只选 items，不夹带别的表；类别表 cat_003 原样保留）');
     const gC = await getData(srv.url); const stC = Core.hydrateWorkspace(gC.body);
-    check(Core.computeDiff(stC, gC.body.git).count === 0 && Core.validateWorkspace(stC).ok && stC.loc.some(function (e) { return e.key === '潮流手办'; }),
-      'P-C8. 提交后 /api/data：diff=0、校验通过、共享类别保留（重载一致）');
+    check(Core.computeDiff(stC, gC.body.git).count === 0 && Core.validateWorkspace(stC).ok && stC.categories.some(function (c) { return c.id === 'cat_003' && c.zh === '潮流手办'; }) && Core.categoryUsageCount(stC, 'cat_003') === 1,
+      'P-C8. 提交后 /api/data：diff=0、校验通过、类别 cat_003 潮流手办 仍保留并被 i402 引用（重载一致）');
   } finally { await stopServer(srv); }
 
   // ---------- D. 错误输入：空选表 / 无实际差异 / 最终组合校验失败 / 空消息 / 校验失败 → 均不提交 ----------
@@ -2412,6 +2321,97 @@ async function partialCommitTests(tmpBase, ctx) {
       runGitText(bareOf(repoE), ['rev-parse', 'HEAD']).stdout === rc.body.commit.hash,
       'P-E5. 重试成功 commit：message 正确 / pushed=true / files 非空 / 临时 bare remote HEAD 一致（' + (rc.body.commit && rc.body.commit.files.join(',')) + '）');
   } finally { await stopServer(srv); }
+  // ---------- F. v0.2.12 类别表部分提交：只选 categories → catalog 类别文本派生 / 只选 items 换类别 → 用基线类别 zh / 缺类别校验失败 ----------
+  const repoCatA = makeCurrentSchemaGitRepo(tmpBase, 'partial-categories-a');
+  let srvCat = null;
+  try {
+    srvCat = await startServer(repoCatA);
+    const hCA0 = runGitText(repoCatA, ['rev-parse', 'HEAD']).stdout;
+    let g = await getData(srvCat.url); let st = Core.hydrateWorkspace(g.body);
+    Core.setCategoryZh(st, 2, '潮流手办·分类改');
+    Core.setCategoryEn(st, 2, 'Designer Toys Updated');
+    const newCatIdx = Core.addCategory(st);
+    Core.setItemCategoryId(st, 0, 'cat_001'); // 明确基线类别无效操作（保持）
+    st.items[0].basePrice = 4671; // 未选 items 修改
+    Core.setTableZh(st, 'items', 1, 'name', '未选物品改名');
+    check(newCatIdx === 50 && st.categories[50].id === 'cat_051' && st.categories[2].zh === '潮流手办·分类改' && st.categories[2].en === 'Designer Toys Updated' && st.items[0].basePrice === 4671 && st.loc.length === 257 && Core.validateWorkspace(st).ok,
+      'P-F1. 前置：只改类别表 cat_003 zh/en + 新增 cat_051；未选 items 改 i301.basePrice / i302.name → 完整工作区校验通过');
+    let rc = await postCommit(srvCat.url, { message: '配表更新 · 仅提交类别表（catalog 派生）', tables: ['categories'], workspace: Core.buildPayload(st) });
+    const cCA = (rc.body && rc.body.commit) || {};
+    const hCA1 = runGitText(repoCatA, ['rev-parse', 'HEAD']).stdout;
+    check(rc.status === 200 && rc.body.ok === true && cCA.hash === hCA1 && hCA1 !== hCA0 && cCA.pushed === true && JSON.stringify(cCA.tables) === JSON.stringify(['categories']) && JSON.stringify(cCA.files.slice().sort()) === JSON.stringify([DATA_RELS[0], DATA_RELS[1]].sort()),
+      'P-F2. 只选 categories 提交成功：tables=[categories]，实际文件 = catalog + config（catalog 类别文本随最终 categories 派生；localization 无类别词条不带）', rc.status + ' ' + JSON.stringify(rc.body && (rc.body.error || rc.body.errors || '')).slice(0, 500));
+    const hCatCA = gitShowJson(repoCatA, DATA_RELS[0]), hCfgCA = gitShowJson(repoCatA, DATA_RELS[1]), hLocCA = gitShowJson(repoCatA, DATA_RELS[2]);
+    check(hCfgCA.categories.length === 51 && hCfgCA.categories[2].zh === '潮流手办·分类改' && hCfgCA.categories[2].en === 'Designer Toys Updated' && hCfgCA.categories[50].id === 'cat_051' && hCfgCA.categories[50].zh === '新类别 1' && hCfgCA.categories[50].en === 'New Category 1' &&
+      JSON.stringify(hCfgCA.rarities) === JSON.stringify(baseCfg.rarities) && JSON.stringify(hCfgCA.upgrades) === JSON.stringify(baseCfg.upgrades) && JSON.stringify(hCfgCA.consumables) === JSON.stringify(baseCfg.consumables),
+      'P-F3. git show HEAD config：categories 51 条（cat_003 zh/en 新值 + cat_051）；rarities/upgrades/consumables 保持基线');
+    check(hCatCA.items.length === 48 && hCatCA.items[2].category === '潮流手办·分类改' && hCatCA.items[13].category === '潮流手办·分类改' && hCatCA.items[0].category === '怀旧潮玩' && hCatCA.items[0].basePrice === 4660 && hCatCA.items[1].name === '蓝釉招财猫' &&
+      hCatCA.items.every(function (it) { return !('categoryId' in it); }),
+      'P-F4. git show HEAD catalog：i303/i404 category 文本随类别表 zh 变为 潮流手办·分类改；未选 items 修改（i301.basePrice=4671 / i302 改名）未入库；catalog 仍只写 category 无 categoryId');
+    check(hLocCA.entries.length === 257 && !hLocCA.entries.some(function (e) { return e.zh === '潮流手办·分类改' || e.en === 'Designer Toys Updated' || e.zh === '新类别 1'; }) && JSON.stringify(hLocCA) === JSON.stringify(baseLoc),
+      'P-F5. git show HEAD localization 与基线完全相同（类别 zh/en 不进 loc；未选 items 改名 loc 未入库）');
+    let g2 = await getData(srvCat.url); let st2 = Core.hydrateWorkspace(g2.body); let d2 = Core.computeDiff(st2, g2.body.git);
+    const cnt2 = {}; Core.groupDiff(st2, g2.body.git, d2).groups.forEach(function (x) { cnt2[x.id] = x.count; });
+    check(d2.count === 3 && cnt2.items === 3 && cnt2.categories === 0 && cnt2.localization === 0 && st2.categories.length === 51 && st2.items[0].basePrice === 4671 && Core.getZhForKey(st2, st2.items[1].nameKey) === '未选物品改名',
+      'P-F6. 类别表提交后 /api/data：categories 归零；未选 items 修改（i301.basePrice + i302 name 原生/loc.zh）仍保留 3 项；完整工作区未丢', JSON.stringify(cnt2));
+    check(readJson(projectPaths(repoCatA).config).categories.length === 51 && readJson(projectPaths(repoCatA).config).categories[2].zh === '潮流手办·分类改' && readJson(projectPaths(repoCatA).catalog).items[2].category === '潮流手办·分类改' && readJson(projectPaths(repoCatA).catalog).items[0].basePrice === 4671,
+      'P-F7. 提交成功后磁盘仍是完整未选工作区：config categories 51 条、catalog i303 category 新 zh、i301 basePrice 4671 保留');
+    check(runGitText(bareOf(repoCatA), ['rev-parse', 'HEAD']).stdout === hCA1 && runGitText(repoCatA, ['log', '-1', '--format=%s', 'HEAD']).stdout === '配表更新 · 仅提交类别表（catalog 派生）', 'P-F8. 类别表部分提交自动 push 到临时 bare remote，message 正确');
+    // 再提交剩余 items（此时 categories 已同步，应只提交 items 的 3 项）
+    rc = await postCommit(srvCat.url, { message: '配表更新 · 提交剩余 items', tables: ['items'], workspace: Core.buildPayload(st2) });
+    check(rc.status === 200 && rc.body.ok === true && rc.body.commit && rc.body.commit.pushed === true && JSON.stringify(rc.body.commit.tables) === JSON.stringify(['items']), 'P-F9. 再提交剩余 items：成功并自动 push');
+  } finally { await stopServer(srvCat); }
+
+  const repoCatB = makeCurrentSchemaGitRepo(tmpBase, 'partial-categories-b');
+  srvCat = null;
+  try {
+    srvCat = await startServer(repoCatB);
+    let g = await getData(srvCat.url); let st = Core.hydrateWorkspace(g.body);
+    Core.setItemCategoryId(st, 0, 'cat_002'); // 换类别（未选 categories）
+    st.items[0].basePrice = 4671;
+    Core.setTableZh(st, 'items', 1, 'name', '选items改名');
+    Core.setCategoryZh(st, 2, '潮流手办·未选分类改');
+    Core.setCategoryEn(st, 2, 'Unselected Category En');
+    Core.addCategory(st); // 未选的新类别也不能进 commit
+    check(Core.validateWorkspace(st).ok, 'P-F10. 前置：items 换类别 cat_001→cat_002 + 改价/改名；categories 未选改 zh/en + 新类别 → 完整工作区校验通过');
+    const rc = await postCommit(srvCat.url, { message: '配表更新 · 只提交物品表换类别', tables: ['items'], workspace: Core.buildPayload(st) });
+    const cCB = (rc.body && rc.body.commit) || {};
+    const hCB1 = runGitText(repoCatB, ['rev-parse', 'HEAD']).stdout;
+    check(rc.status === 200 && rc.body.ok === true && cCB.pushed === true && JSON.stringify(cCB.tables) === JSON.stringify(['items']) && JSON.stringify(cCB.files.slice().sort()) === JSON.stringify([DATA_RELS[0], DATA_RELS[2]].sort()),
+      'P-F11. 只选 items 换类别提交成功：tables=[items]，文件 = catalog + localization（config 未选类别改动不进 commit）', rc.status + ' ' + JSON.stringify(rc.body && (rc.body.error || rc.body.errors || '')).slice(0, 500));
+    const hCatCB = gitShowJson(repoCatB, DATA_RELS[0]), hCfgCB = gitShowJson(repoCatB, DATA_RELS[1]), hLocCB = gitShowJson(repoCatB, DATA_RELS[2]);
+    check(hCatCB.items.length === 48 && hCatCB.items[0].category === '工艺摆件' && hCatCB.items[2].category === '潮流手办' && hCatCB.items[13].category === '潮流手办' && hCatCB.items[0].basePrice === 4671 && hCatCB.items[1].name === '选items改名' && !('categoryId' in hCatCB.items[0]),
+      'P-F12. git show HEAD catalog：i301 换到 cat_002 并用基线类别 zh「工艺摆件」写入 category；未选类别改 zh 不影响 HEAD 的 i303/i404（仍 潮流手办）；items 改价/改名已提交');
+    check(JSON.stringify(hCfgCB) === JSON.stringify(baseCfg) && hCfgCB.categories.length === 50 && hCfgCB.categories[2].zh === '潮流手办' && hCfgCB.categories[2].en === 'Designer Toys',
+      'P-F13. git show HEAD config 仍基线：categories 50 条（未选类别 zh/en 改动与 cat_051 均未入库）');
+    check(hLocCB.entries.length === 257 && locEntryOf(hLocCB, '蓝釉招财猫').zh === '选items改名' && !hLocCB.entries.some(function (e) { return e.key === '潮流手办' || e.zh === '潮流手办·未选分类改'; }), 'P-F14. git show HEAD localization：随 items 的名称改动入库；无类别词条');
+    const gB2 = await getData(srvCat.url); const stB2 = Core.hydrateWorkspace(gB2.body); const dB2 = Core.computeDiff(stB2, gB2.body.git); const cntB2 = {}; Core.groupDiff(stB2, gB2.body.git, dB2).groups.forEach(function (x) { cntB2[x.id] = x.count; });
+    check(dB2.count === 4 && cntB2.categories === 4 && cntB2.items === 0 && stB2.categories.length === 51 && stB2.categories[2].zh === '潮流手办·未选分类改' && stB2.categories[2].en === 'Unselected Category En' && readJson(projectPaths(repoCatB).config).categories.length === 51,
+      'P-F15. 提交后 /api/data：items 归零，未选 categories 修改（cat_003 zh+en 2 项 + 新增 cat_051 2 项）仍保留工作区，磁盘完整不丢（diff 4 categories）', JSON.stringify(cntB2));
+  } finally { await stopServer(srvCat); }
+
+  const repoCatC = makeCurrentSchemaGitRepo(tmpBase, 'partial-categories-c');
+  srvCat = null;
+  try {
+    srvCat = await startServer(repoCatC);
+    let g = await getData(srvCat.url); let st = Core.hydrateWorkspace(g.body);
+    Core.addCategory(st); Core.setItemCategoryId(st, 0, 'cat_051');
+    check(Core.validateWorkspace(st).ok, 'P-F16. 前置：完整工作区新增 cat_051 并让 i301 引用 → 校验通过');
+    const hCC0 = runGitText(repoCatC, ['rev-parse', 'HEAD']).stdout; const beforeCC = projectHashes(repoCatC);
+    const rc = await postCommit(srvCat.url, { message: '类别组合校验应失败', tables: ['items'], workspace: Core.buildPayload(st) });
+    check(rc.status === 400 && Array.isArray(rc.body.errors) && rc.body.errors.some(function (e) { return /categoryId/.test(e.field || '') || /categoryId/.test(e.message || ''); }) && /类别表|categoryId/.test(JSON.stringify(rc.body.errors)) &&
+      runGitText(repoCatC, ['rev-parse', 'HEAD']).stdout === hCC0 && rc.body.saved === true && readJson(projectPaths(repoCatC).config).categories.length === 51,
+      'P-F17. 只选 items 但 i301.categoryId=cat_051 不在最终基线 categories → 最终组合校验 400（categoryId 在类别表中不存在），HEAD 不变不提交；完整当前工作区已保存保留（saved=true，类别仍 51 条）', rc.status + ' ' + JSON.stringify(rc.body && (rc.body.errors || rc.body.error || '')).slice(0, 400));
+    // 类别表被选 + 物品引用新类别 → 应成功
+    const rc2 = await postCommit(srvCat.url, { message: '类别表与物品表一起提交新类别', tables: ['categories', 'items'], workspace: Core.buildPayload(st) });
+    check(rc2.status === 200 && rc2.body.ok === true && rc2.body.commit && rc2.body.commit.categories === undefined && JSON.stringify(rc2.body.commit.tables) === JSON.stringify(['items', 'categories']) && rc2.body.commit.pushed === true && rc2.body.commit.files.slice().sort().indexOf(DATA_RELS[1]) >= 0 && rc2.body.commit.files.slice().sort().indexOf(DATA_RELS[0]) >= 0,
+      'P-F18. 同一工作区选 categories + items 一起提交 → 成功：新 cat_051 与 i301 引用共同入库，catalog/config 同步', rc2.status + ' ' + JSON.stringify(rc2.body && (rc2.body.errors || rc2.body.error || '')).slice(0, 300));
+    const hCatCC = gitShowJson(repoCatC, DATA_RELS[0]), hCfgCC = gitShowJson(repoCatC, DATA_RELS[1]);
+    check(hCfgCC.categories.length === 51 && hCfgCC.categories[50].id === 'cat_051' && hCatCC.items[0].category === '新类别 1' && runGitText(bareOf(repoCatC), ['rev-parse', 'HEAD']).stdout === rc2.body.commit.hash,
+      'P-F19. git show HEAD：categories 51 含 cat_051，i301.category=新类别 1，临时 bare remote 同步');
+  } finally { await stopServer(srvCat); }
+  notes.push('类别表部分提交临时仓库：partial-categories-a / partial-categories-b / partial-categories-c（如 --keep-temp 保留）');
+
   notes.push('部分提交验证临时仓库：partial-a / partial-b / partial-c / partial-d / partial-e（如 --keep-temp 保留）');
 }
 
@@ -2674,10 +2674,10 @@ async function browserSmoke(tmpBase, ctx) {
 
     // ===================== 初始状态（新 schema HEAD=当前真实数据，diff=0） =====================
     check((await evalText('#mode-badge')).includes('本地服务器') && (await evalText('#validation-count')) === '通过', '浏览器：初始加载状态 / 本地服务器 / 校验通过');
-    check((await evalText('#load-state')).includes('本地化 304（表内 159 / 通用 145）') && (await evalText('#load-state')).includes('星级 4'), '浏览器：顶部载入摘要：本地化 304（表内 159 / 通用 145）、星级 4');
-    check((await evalText('#count-items')) === '48' && (await evalText('#count-rarities')) === '4' && (await evalText('#count-upgrades')) === '6' && (await evalText('#count-consumables')) === '2' && (await evalText('#count-localization')) === '145', '浏览器：页签计数 48 / 4（星级）/ 6 / 2 / 本地化页 145（只计通用可见）');
+    check((await evalText('#load-state')).includes('类别 50') && (await evalText('#load-state')).includes('本地化 257（表内 112 / 通用 145）') && (await evalText('#load-state')).includes('星级 4'), '浏览器：顶部载入摘要：类别 50、本地化 257（表内 112 / 通用 145）、星级 4');
+    check((await evalText('#count-items')) === '48' && (await evalText('#count-categories')) === '50' && (await evalText('#count-rarities')) === '4' && (await evalText('#count-upgrades')) === '6' && (await evalText('#count-consumables')) === '2' && (await evalText('#count-localization')) === '145', '浏览器：页签计数 48 / 类别 50 / 4（星级）/ 6 / 2 / 本地化页 145（只计通用可见）');
     const initInfo = await stateInfo();
-    check(initInfo.count === 0 && initInfo.total === 304 && initInfo.bound === 159 && initInfo.generic === 145 && initInfo.dirty === false && initInfo.valOk === true, '浏览器：初始 diff=0（HEAD 与当前真实数据一致）、state 304 / 159 / 145、未修改、校验通过');
+    check(initInfo.count === 0 && initInfo.total === 257 && initInfo.bound === 112 && initInfo.generic === 145 && initInfo.dirty === false && initInfo.valOk === true, '浏览器：初始 diff=0、state 257 / 112 / 145、未修改、校验通过');
     check((await count('#git-table-list li')) === 0 && (await count('#git-diff-list')) === 0 && (await count('.diff-item')) === 0, '浏览器：无修改时侧栏无逐格 diff 列表（旧 #git-diff-list / .diff-item 已移除）');
     check((await page.$eval('#git-empty', function (el) { return el.hidden; })) === false && (await evalText('#git-empty')).includes('与 HEAD 一致'), '浏览器：无修改时侧栏显示「与 HEAD 一致」');
     check((await evalText('#git-change-count')) === '0' && (await evalText('#top-change-count')) === '0' && (await page.$eval('#btn-open-commit', function (el) { return el.disabled; })) === true, '浏览器：变更计数 0；无变更时「提交到 Git…」按钮禁用');
@@ -2692,17 +2692,19 @@ async function browserSmoke(tmpBase, ctx) {
     check((await page.$eval('#git-push-row', function (el) { return el.hidden; })) === false && (await page.$eval('#btn-push', function (el) { return el.disabled; })) === true &&
       (await evalText('#btn-push')).includes('已同步'), '浏览器：有 upstream 且 ahead=0 → 侧栏显示「推送到远端（已同步）」且禁用');
     const tabOrder = await page.$$eval('.tabs .tab', function (els) { return els.map(function (e) { return e.dataset.tab; }); });
-    check(tabOrder.join(',') === 'items,upgrades,consumables,rarities,localization', '浏览器：5 个页签顺序 物品/强化/道具/星级/本地化');
+    check(tabOrder.join(',') === 'items,categories,upgrades,consumables,rarities,localization', '浏览器：6 个页签顺序 物品/类别/强化/道具/星级/本地化');
     const itemHeads = await page.$$eval('#table-host thead th', function (ths) { return ths.map(function (t) { return t.textContent.trim(); }); });
-    check(itemHeads.length === 13 && itemHeads.indexOf('基础概率') >= 0 && itemHeads.indexOf('操作') >= 0 && itemHeads.every(function (h) { return h !== 'accent' && h !== 'sub'; }), '浏览器：物品表 13 列：含只读「基础概率」与「操作」列，无 accent / sub 可编辑列');
+    check(itemHeads.length === 12 && itemHeads.indexOf('类别') >= 0 && itemHeads.indexOf('基础概率') >= 0 && itemHeads.indexOf('操作') >= 0 && itemHeads.indexOf('类别中文') < 0 && itemHeads.indexOf('English category') < 0 && itemHeads.every(function (h) { return h !== 'accent' && h !== 'sub'; }), '浏览器：物品表 12 列：类别为下拉单列，旧类别中文/English category 列已移除，含只读基础概率与操作');
+    check((await count('select[data-table="items"][data-field="categoryId"]')) === 48 && (await count('[data-table="items"][data-field="category"], [data-table="items"][data-field="categoryEn"]')) === 0, '浏览器：物品表 48 个类别下拉 categoryId；无旧 category/categoryEn 输入控件');
+    check((await page.$eval('select[data-table="items"][data-index="0"][data-field="categoryId"]', function (el) { return el.value + '|' + el.options[el.selectedIndex].textContent; })) === 'cat_001|怀旧潮玩 · Retro Toys' && (await page.$eval('select[data-table="items"][data-index="2"][data-field="categoryId"]', function (el) { return el.value; })) === 'cat_003', '浏览器：类别下拉默认显示 cat_001 怀旧潮玩 · Retro Toys；i303 选中 cat_003');
     check((await count('[data-table="items"][data-field="accent"], [data-table="items"][data-field="sub"]')) === 0, '浏览器：物品表不存在 accent/sub 输入控件（由星级表派生）');
     check((await evalText('[data-item-prob="0"]')) === '6.502%' && (await evalText('[data-item-prob="47"]')) === '0.136%', '浏览器：物品表基础概率初始显示 3 位小数（i301 6.502% / i612 0.136%）');
-    check((await count('#table-host tbody tr')) === 48 && (await count('#table-host .sync-btn')) === 144 && (await count('#table-host .glyph-preview')) === 48, '浏览器：物品表 48 行 / 144 个英文同步按钮 / 48 个 glyph 预览');
+    check((await count('#table-host tbody tr')) === 48 && (await count('#table-host .sync-btn')) === 96 && (await count('#table-host .glyph-preview')) === 48, '浏览器：物品表 48 行 / 96 个英文同步按钮（仅名称+描述）/ 48 个 glyph 预览');
     check((await count('[data-action="delete-item"]')) === 48 && (await page.$$eval('[data-action="delete-item"]', function (els) { return els.every(function (e) { return !e.disabled; }); })) === true, '浏览器：物品表 48 行（含原 48 件）删除按钮全部可用；取消内置保护');
     check((await page.$eval('#btn-add-item', function (el) { return el.disabled; })) === false && (await evalText('#btn-add-item')).includes('新增物品'), '浏览器：物品表工具区有「＋ 新增物品」按钮（可用）');
     check((await evalText('#table-hint')).includes('DS 生成图标') && (await evalText('#table-hint')).includes('右键 # 行号') && (await evalText('#table-footnote')).includes('任意物品都可删除'), '浏览器：物品表说明含 DS 生成图标 / 右键 # 行号 / 任意物品可删（不再说内置不可删）');
-    check((await page.$eval('[data-table="items"][data-index="2"][data-field="category"]', function (el) { return el.title; })).includes('同 key 共 2 处引用') && (await page.$eval('[data-table="items"][data-index="2"][data-field="category"]', function (el) { return el.getAttribute('data-shared-count'); })) === '2', '浏览器：共享类别 input title =「同 key 共 2 处引用…」且 data-shared-count=2');
-    check((await evalText('#table-footnote')).includes('共享 key：潮流手办') && (await evalText('#table-footnote')).includes('items[2].category / items[13].category'), '浏览器：物品表脚注标出共享 key 潮流手办及 owning 位置');
+    check((await evalText('#table-hint')).includes('类别表') && (await evalText('#table-hint')).includes('categoryId') && (await evalText('#table-footnote')).includes('只在类别表维护'), '浏览器：物品表说明强调类别下拉来自类别表、类别本地化只在类别表维护');
+    check((await page.$eval('select[data-table="items"][data-index="2"][data-field="categoryId"]', function (el) { return el.options[el.selectedIndex].textContent; })) === '潮流手办 · Designer Toys' && (await page.$eval('select[data-table="items"][data-index="13"][data-field="categoryId"]', function (el) { return el.value; })) === 'cat_003', '浏览器：i303/i404 两行类别下拉同选 cat_003 潮流手办 · Designer Toys（共享 categoryId，不再共享 loc key）');
 
     // glyph 图集预览（无 icon 时）仍正常：未知 glyph → 占位；改回 → 恢复
     await setVal('[data-table="items"][data-index="0"][data-field="glyph"]', 'no_such_glyph', ['input']);
@@ -2716,8 +2718,8 @@ async function browserSmoke(tmpBase, ctx) {
     const locRows = async function () { return page.$$eval('#table-host tr[data-loc-row]', function (els) { return els.length; }); };
     const rk0 = await page.$$eval('#table-host input.loc-key-input', function (els) { return els.map(function (e) { return e.value; }); });
     check(rk0.length === 145 && (await locRows()) === 145 && (await count('#table-host .sync-btn')) === 145, '浏览器：本地化页只渲染 145 行通用词条（绑定词条不渲染，不是置灰）');
-    check(rk0.indexOf('开始游戏') >= 0 && rk0.indexOf('复古游戏卡带') < 0 && rk0.indexOf('巨型钛金爪') < 0 && rk0.indexOf(FEVER_KEY) < 0 && rk0.indexOf('潮流手办') < 0, '浏览器：本地化页显示 开始游戏 等通用词，不显示绑定的 复古游戏卡带 / 巨型钛金爪 / 狂热幸运券 / 潮流手办');
-    check((await evalText('#table-hint')).includes('145') && (await evalText('#table-hint')).includes('159') && (await evalText('#table-hint')).includes('已隐藏') && (await evalText('#loc-filter-count')).includes('145 / 145') && (await evalText('#loc-filter-count')).includes('表内已隐藏 159'), '浏览器：本地化页说明 / 筛选计数 145 通用、159 隐藏');
+    check(rk0.indexOf('开始游戏') >= 0 && rk0.indexOf('复古游戏卡带') < 0 && rk0.indexOf('巨型钛金爪') < 0 && rk0.indexOf(FEVER_KEY) < 0 && rk0.indexOf('潮流手办') < 0 && rk0.indexOf('怀旧潮玩') < 0, '浏览器：本地化页显示 开始游戏 等通用词，不显示名称/描述绑定词与已迁出的类别词');
+    check((await evalText('#table-hint')).includes('145') && (await evalText('#table-hint')).includes('112') && (await evalText('#table-hint')).includes('类别') && (await evalText('#table-hint')).includes('已隐藏') && (await evalText('#loc-filter-count')).includes('145 / 145') && (await evalText('#loc-filter-count')).includes('表内已隐藏 112'), '浏览器：本地化页说明 / 筛选计数 145 通用、112 名称/描述隐藏；类别只在类别表');
     await setVal('#loc-filter', '开始游戏', ['input']);
     check((await locRows()) === 1 && (await evalText('#loc-filter-count')).includes('1 / 145'), '浏览器：筛选「开始游戏」→ 1 条通用词条');
     await setVal('#loc-filter', '复古游戏卡带', ['input']);
@@ -2725,6 +2727,19 @@ async function browserSmoke(tmpBase, ctx) {
     await setVal('#loc-filter', '', ['input']);
     check((await locRows()) === 145, '浏览器：清空筛选恢复 145 条通用词条');
     await snap('browser-localization.png');
+
+    // ===================== 类别表：50 条 / 唯一本地化入口 / 使用件数 / 删除未使用 =====================
+    await clickTab('categories', 50);
+    const catHeads = await page.$$eval('#table-host thead th', function (ths) { return ths.map(function (t) { return t.textContent.trim(); }); });
+    check(catHeads.length === 6 && catHeads[1].includes('id（只读）') && catHeads[2].includes('中文名 zh') && catHeads[3].includes('English name en') && catHeads[4].includes('使用件数') && catHeads[5] === '操作', '浏览器：类别表 6 列：# / id（只读）/ 中文名 zh / English name en / 使用件数（只读）/ 操作', JSON.stringify(catHeads));
+    check((await count('#table-host tbody tr')) === 50 && (await evalText('#btn-add-category')).includes('新增类别'), '浏览器：类别表渲染 50 行，工具区有「＋ 新增类别」');
+    check((await page.$eval('[data-table="categories"][data-index="0"][data-field="id"]', function (el) { return el.readOnly && el.value; })) === 'cat_001' && (await page.$eval('[data-table="categories"][data-index="49"][data-field="id"]', function (el) { return el.readOnly && el.value; })) === 'cat_050', '浏览器：既有类别 id cat_001..cat_050 只读');
+    check((await page.$eval('[data-table="categories"][data-index="2"][data-field="zh"]', function (el) { return el.value; })) === '潮流手办' && (await page.$eval('[data-table="categories"][data-index="2"][data-field="en"]', function (el) { return el.value; })) === 'Designer Toys', '浏览器：类别表 zh/en 在类别表直接编辑（潮流手办 / Designer Toys）');
+    const usageUi = await page.$$eval('[data-category-usage]', function (els) { return els.map(function (e) { return e.textContent; }); });
+    check(usageUi.length === 50 && usageUi[0] === '1' && usageUi[2] === '2' && usageUi[12] === '0' && usageUi[24] === '0' && usageUi[49] === '0', '浏览器：使用件数只读：cat_001=1、cat_003=2、cat_013/025/050=0');
+    check((await count('[data-action="delete-category"]:disabled')) === 47 && (await page.$eval('[data-action="delete-category"][data-index="0"]', function (el) { return el.disabled && el.title.includes('仍被 1 件物品使用，不能删除'); })) && (await page.$eval('[data-action="delete-category"][data-index="12"]', function (el) { return !el.disabled; })), '浏览器：使用中的 47 个类别删除按钮禁用并提示「仍被 N 件物品使用，不能删除」；未使用的 3 个可删');
+    check((await evalText('#table-hint')).includes('类别本地化') && (await evalText('#table-hint')).includes('唯一入口') && (await evalText('#table-footnote')).includes('categoryId') && (await evalText('#table-hint')).includes('仍被 N 件物品使用，不能删除'), '浏览器：类别表说明强调类别本地化唯一入口 / 物品表直接选它 / 使用中不可删 / zh 唯一');
+    await snap('browser-category-table.png');
 
     // ===================== 星级表基础（保留旧功能） =====================
     await clickTab('rarities', 4);
@@ -2776,13 +2791,62 @@ async function browserSmoke(tmpBase, ctx) {
     // 恢复干净状态 → 共享类别编辑（中文联动两行 / 同一 key）→ 重载
     let dlg = await reloadClean();
     check(dlg === 1 && (await evalText('#validation-count')) === '通过' && (await stateInfo()).count === 0, '浏览器：有未保存修改时重新载入 → 确认框 → 清理回到与 HEAD 一致');
-    await setVal('[data-table="items"][data-index="2"][data-field="category"]', '潮流手办·改', ['change']);
-    await sleep(300);
-    check((await page.$eval('[data-table="items"][data-index="13"][data-field="category"]', function (el) { return el.value; })) === '潮流手办·改' && (await page.$eval('[data-table="items"][data-index="2"][data-field="category"]', function (el) { return el.value; })) === '潮流手办·改', '浏览器：共享 key 改中文（items[2].category）→ items[13].category 同步显示');
-    check((await page.evaluate(function () { const s = window.__configEditor.getState(); const e = window.ConfigCore.getEntryByKey(s, '潮流手办'); return e.zh + '|' + s.items[2].categoryKey + '|' + s.items[13].categoryKey; })) === '潮流手办·改|潮流手办|潮流手办', '浏览器：共享类别 loc key 仍为 潮流手办，zh 更新；两行绑定同一 key');
-    check((await stateInfo()).count === 3, '浏览器：共享类别改中文 → diff 3 格（两行 category + loc.zh）；diff 按 id 对齐无额外噪声');
+    // ===================== 类别下拉换类别 / 类别表编辑 / 新增 / 删除 / 重复校验 =====================
+    await clickTab('items', 48);
+    const catSel = 'select[data-table="items"][data-index="0"][data-field="categoryId"]';
+    check((await page.$eval(catSel, function (el) { return el.options.length; })) === 50 && (await page.$eval(catSel, function (el) { return el.options[0].value + '|' + el.options[0].textContent; })) === 'cat_001|怀旧潮玩 · Retro Toys', '浏览器：i301 类别下拉 50 个选项来自类别表（按类别表顺序，显示 zh · English）');
+    await page.focus(catSel);
+    await snap('browser-category-dropdown.png');
+    await page.select(catSel, 'cat_002');
+    await sleep(320);
+    const swapInfo = await page.evaluate(function () { const s = window.__configEditor.getState(); const d = window.__configEditor.getDiff(); const sel = document.querySelector('select[data-table="items"][data-index="0"][data-field="categoryId"]'); return { catId: s.items[0].categoryId, catText: window.ConfigCore.buildPayload(s).catalog.items[0].category, loc: s.loc.length, count: d.count, itemCounts: d.items.filter(function (x) { return x.table === 'items'; }).map(function (x) { return x.field; }), sel: sel.value, cls: sel.classList.contains('is-uncommitted'), catDiff: d.items.filter(function (x) { return x.table === 'categories'; }).length, catUsage2: window.ConfigCore.categoryUsage(s)['cat_002'], catUsage1: window.ConfigCore.categoryUsage(s)['cat_001'] || 0, valOk: window.__configEditor.getValidation().ok }; });
+    check(swapInfo.catId === 'cat_002' && swapInfo.catText === '工艺摆件' && swapInfo.loc === 257 && swapInfo.count === 1 && swapInfo.itemCounts.join(',') === 'categoryId' && swapInfo.sel === 'cat_002' && swapInfo.cls === true && swapInfo.catDiff === 0 && swapInfo.catUsage2 === 2 && swapInfo.catUsage1 === 0 && swapInfo.valOk === true,
+      '浏览器：i301 下拉换类别 cat_001→cat_002 → payload category=工艺摆件；diff 仅 items.categoryId 1 项（categories 0）；loc 仍 257 无类别词条；高亮/校验/使用件数更新', JSON.stringify(swapInfo));
     dlg = await reloadClean();
-    check(dlg === 1 && (await stateInfo()).count === 0, '浏览器：共享类别编辑后重新载入恢复干净基线');
+    check(dlg === 1 && (await stateInfo()).count === 0, '浏览器：下拉换类别后重新载入 → 丢弃未保存修改恢复干净基线');
+    await clickTab('categories', 50);
+    await setVal('[data-table="categories"][data-index="2"][data-field="zh"]', '潮流手办·改', ['change']);
+    await sleep(280);
+    const catZhInfo = await page.evaluate(function () { const s = window.__configEditor.getState(); const p = window.ConfigCore.buildPayload(s); const d = window.__configEditor.getDiff(); const g = window.__configEditor.getLogicalGroups().groups; const c = {}; g.forEach(function (x) { c[x.id] = x.count; }); return { count: d.count, counts: c, i303: p.catalog.items[2].category, i404: p.catalog.items[13].category, other: p.catalog.items[0].category, zh: s.categories[2].zh, loc: s.loc.length }; });
+    check(catZhInfo.count === 1 && catZhInfo.counts.categories === 1 && catZhInfo.counts.items === 0 && catZhInfo.i303 === '潮流手办·改' && catZhInfo.i404 === '潮流手办·改' && catZhInfo.other === '怀旧潮玩' && catZhInfo.zh === '潮流手办·改' && catZhInfo.loc === 257,
+      '浏览器：类别表改 cat_003 zh 潮流手办·改 → 仅 categories 1 项（items 0，不重复计）；i303/i404 派生 category 同步变化，i301 不变', JSON.stringify(catZhInfo));
+    await setVal('[data-table="categories"][data-index="2"][data-field="en"]', 'Trendy Figures', ['input']);
+    await setVal('[data-table="categories"][data-index="2"][data-field="zh"]', '潮流手办', ['change']);
+    await sleep(260);
+    check((await stateInfo()).count === 1 && (await stateInfo()).counts.categories === 1 && (await page.$eval('[data-table="categories"][data-index="2"][data-field="en"]', function (el) { return el.value; })) === 'Trendy Figures', '浏览器：类别表改 en 单独 → categories diff 1（en）；en 输入显示新值');
+    await setVal('[data-table="categories"][data-index="2"][data-field="en"]', 'Designer Toys', ['input']);
+    await sleep(260);
+    check((await stateInfo()).count === 0 && (await stateInfo()).dirty === false, '浏览器：类别 zh/en 改回基线 → diff 0 / 与磁盘一致（类别表编辑可逆）');
+    // 新增类别 cat_051 → 使用 → 使用中不可删 → 未使用可删 → 重复 zh 校验
+    await page.click('#btn-add-category'); await sleep(280);
+    let addCatInfo = await page.evaluate(function () { const s = window.__configEditor.getState(); const d = window.__configEditor.getDiff(); return { len: s.categories.length, last: s.categories[50], loc: s.loc.length, count: d.count, cats: d.items.filter(function (x) { return x.table === 'categories'; }).length, val: window.__configEditor.getValidation().ok }; });
+    check(addCatInfo.len === 51 && addCatInfo.last.id === 'cat_051' && addCatInfo.last.zh === '新类别 1' && addCatInfo.last.en === 'New Category 1' && addCatInfo.loc === 257 && addCatInfo.count === 2 && addCatInfo.cats === 2 && addCatInfo.val === true,
+      '浏览器：＋ 新增类别 → cat_051 / 新类别 1 / New Category 1；只增类别（categories diff 2，items 0，loc 仍 257）', JSON.stringify(addCatInfo));
+    await clickTab('items', 48);
+    await page.select(catSel, 'cat_051'); await sleep(300);
+    const useNewCat = await page.evaluate(function () { const s = window.__configEditor.getState(); const d = window.__configEditor.getDiff(); const c = {}; d.items.forEach(function (x) { if (x.table === 'items' && x.field === 'categoryId') c.value = x.newValue; }); return { cat: s.items[0].categoryId, payload: window.ConfigCore.buildPayload(s).catalog.items[0].category, val: window.__configEditor.getValidation().ok, count: d.count, newValue: c.value, loc: s.loc.length }; });
+    check(useNewCat.cat === 'cat_051' && useNewCat.payload === '新类别 1' && useNewCat.val === true && useNewCat.count === 3 && useNewCat.newValue === 'cat_051' && useNewCat.loc === 257,
+      '浏览器：i301 下拉选择新增类别 cat_051 → 校验通过，diff 3（categories 2 + items.categoryId 1），loc 仍 257');
+    await clickTab('categories', 51);
+    check((await page.$eval('[data-action="delete-category"][data-index="50"]', function (el) { return el.disabled; })) === true && (await page.$eval('[data-action="delete-category"][data-index="50"]', function (el) { return el.title; })) === '仍被 1 件物品使用，不能删除' && (await page.$eval('[data-category-usage="50"]', function (el) { return el.textContent; })) === '1', '浏览器：新增类别被 i301 使用后 → 使用件数 1，删除按钮禁用 title「仍被 1 件物品使用，不能删除」');
+    dlg = await reloadClean();
+    check(dlg === 1 && (await stateInfo()).count === 0, '浏览器：引用新增类别后放弃重载 → 恢复 50 类别基线');
+    await clickTab('categories', 50);
+    await page.click('#btn-add-category'); await sleep(280);
+    await page.click('[data-action="delete-category"][data-index="50"]'); await sleep(280);
+    check((await count('[data-category-row]')) === 50 && (await stateInfo()).count === 0 && (await evalText('#toast')).includes('已删除未使用类别：cat_051'), '浏览器：新增 cat_051 未使用 → 点删除成功，回到 50 类别 / diff 0 / toast 说明');
+    await page.click('#btn-add-category'); await sleep(260);
+    await setVal('[data-table="categories"][data-index="50"][data-field="zh"]', '怀旧潮玩', ['change']);
+    await sleep(300);
+    const dupInfo = await page.evaluate(function () { const v = window.__configEditor.getValidation(); return { ok: v.ok, errs: v.errors.map(function (e) { return e.message; }), saveDisabled: document.getElementById('btn-save').disabled, valText: document.getElementById('validation-count').textContent, bad: (v.bad.categories || {})[50] || {} }; });
+    check(dupInfo.ok === false && dupInfo.errs.some(function (m) { return m.includes('类别中文重复') || m.includes('中文文本重复'); }) && dupInfo.saveDisabled === true && dupInfo.valText.includes('项错误') && dupInfo.bad.zh === true,
+      '浏览器：新增类别 zh 改成已有「怀旧潮玩」→ 校验失败定位 categories[50].zh（类别中文重复），保存禁用', JSON.stringify(dupInfo).slice(0, 400));
+    await setVal('[data-table="categories"][data-index="50"][data-field="en"]', '', ['input']);
+    await sleep(240);
+    const emptyEnInfo = await page.evaluate(function () { const v = window.__configEditor.getValidation(); return { ok: v.ok, errs: v.errors.map(function (e) { return e.message; }), bad: (v.bad.categories || {})[50] || {} }; });
+    check(emptyEnInfo.ok === false && emptyEnInfo.errs.some(function (m) { return m.includes('English name en 不能为空'); }) && emptyEnInfo.bad.en === true, '浏览器：新增类别 en 清空 → 校验失败定位 categories[50].en');
+    dlg = await reloadClean();
+    check(dlg === 1 && (await stateInfo()).count === 0 && (await count('[data-category-row]')) === 50, '浏览器：放弃重复/空值编辑重载 → 类别回 50 / diff 0');
     await clickTab('items', 48);
 
     // ===================== 主编辑流程：物品 / 强化 / 星级 / 通用词条 + DS 生成图标 =====================
@@ -3061,7 +3125,7 @@ async function browserSmoke(tmpBase, ctx) {
     check(hCatA.items[0].name === '复古游戏卡带·改' && hCatA.items[0].glyph === 'cat' && hCatA.items[0].desc === longDesc && hCatA.items[0].icon && hCatA.items[0].icon.indexOf('data:image/png;base64,') === 0 &&
       Object.keys(hCatA.items[0]).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub,icon', '浏览器提交 HEAD catalog：物品新名 / 新英文（在 loc）/ glyph / 长描述 / icon 字段顺序正确（第 10 字段）');
     check(hCfgA.rarities[0].accent === '#AA11BB' && hCfgA.rarities[0].baseWeight === 80 && hCfgA.upgrades[0].name !== '巨型钛金爪·改' && hCfgA.upgrades[0].name === ctx.cfg.upgrades[0].name, '浏览器提交 HEAD config：星级表 accent #AA11BB / baseWeight 80 已提交；未选强化表仍是基线（未选内容未入库）');
-    check(hLocA.entries.length === 304 && locEntryOf(hLocA, '复古游戏卡带').zh === '复古游戏卡带·改' && locEntryOf(hLocA, '复古游戏卡带').en === 'Retro Game Cartridge Custom' &&
+    check(hLocA.entries.length === 257 && locEntryOf(hLocA, '复古游戏卡带').zh === '复古游戏卡带·改' && locEntryOf(hLocA, '复古游戏卡带').en === 'Retro Game Cartridge Custom' &&
       locEntryOf(hLocA, ctx.cat.items[0].desc).zh === longDesc && locEntryOf(hLocA, '巨型钛金爪').zh === ctx.cfg.upgrades[0].name && locEntryOf(hLocA, '开始游戏').en === 'Start Game', '浏览器提交 HEAD localization：items 绑定 loc（含新英文 / 长描述）随 items；未选强化 loc 与通用词条维持基线');
     const stAfterLines = runGitText(repo, ['status', '--porcelain']).stdout.split(/\r?\n/).filter(Boolean);
     check(stAfterLines.some(function (l) { return l.trim() === 'M ' + DATA_RELS[1]; }) && stAfterLines.some(function (l) { return l.trim() === 'M ' + DATA_RELS[2]; }) && !stAfterLines.some(function (l) { return l.indexOf('catalog.json') >= 0; }) &&
@@ -3078,7 +3142,7 @@ async function browserSmoke(tmpBase, ctx) {
     }, null, 20000);
     await sleep(250);
     const saveText = await evalText('#save-summary');
-    check(saveText.includes('物品 48') && saveText.includes('星级 4') && saveText.includes('本地化 304 条'), '浏览器：保存回工程成功 → 摘要 物品 48 / 星级 4 / 本地化 304 条', saveText);
+    check(saveText.includes('物品 48') && saveText.includes('星级 4') && saveText.includes('本地化 257 条'), '浏览器：保存回工程成功 → 摘要 物品 48 / 星级 4 / 本地化 257 条', saveText);
     check((await stateInfo()).count === 6, '浏览器：保存不提交 → 未提交 diff 仍为 6');
     await page.click('#btn-reload');
     await waitFn(function () { return document.getElementById('toast').textContent.includes('已重新从磁盘载入三份配置表'); }, null, 15000);
@@ -3106,7 +3170,7 @@ async function browserSmoke(tmpBase, ctx) {
     await setVal('[data-table="localization"][data-index="' + N + '"][data-field="zh"]', '界面测试词条', ['change']);
     await sleep(260);
     await setVal('[data-table="localization"][data-index="' + N + '"][data-field="en"]', 'UI Test Entry', ['input']);
-    check((await evalText('#count-localization')) === '146' && (await evalText('#load-state')).includes('本地化 305（表内 159 / 通用 146）'), '浏览器：新增后本地化页签 146、载入摘要 305（表内 159 / 通用 146）');
+    check((await evalText('#count-localization')) === '146' && (await evalText('#load-state')).includes('本地化 258（表内 112 / 通用 146）'), '浏览器：新增后本地化页签 146、载入摘要 258（表内 112 / 通用 146）');
     check((await page.$eval('tr[data-loc-row="' + N + '"]', function (el) { return el.classList.contains('is-uncommitted-row'); })) === true, '浏览器：新增本地化行整行高亮（is-uncommitted-row）');
     await page.click('#btn-open-commit');
     await sleep(220);
@@ -3155,7 +3219,7 @@ async function browserSmoke(tmpBase, ctx) {
     check(runGitText(bareOf(repo), ['rev-parse', 'HEAD']).stdout === headAfterA, '浏览器：push 失败时临时 bare remote 仍停在 headAfterA（本地 HEAD 已前进到 headAfterB）');
     await snap('browser-push-failed.png');
     const hLocB = gitShowJson(repo, DATA_RELS[2]);
-    check(hLocB.entries.length === 305 && hLocB.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '界面测试词条' && e.en === 'UI Test Entry'; }) && locEntryOf(hLocB, '开始游戏').en === 'Start Game Now' &&
+    check(hLocB.entries.length === 258 && hLocB.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '界面测试词条' && e.en === 'UI Test Entry'; }) && locEntryOf(hLocB, '开始游戏').en === 'Start Game Now' &&
       locEntryOf(hLocB, '巨型钛金爪').zh === ctx.cfg.upgrades[0].name, '浏览器：HEAD localization 含 custom_1 与 开始游戏 en；未选强化绑定 zh 仍基线');
     // 修好临时 remote → 点侧栏「推送到远端」重试（不产生新 commit）→ ahead 归零、bare HEAD 到 headAfterB
     runGitText(repo, ['remote', 'set-url', 'origin', remoteUrl]);
@@ -3286,7 +3350,7 @@ async function browserItemFlow(tmpBase, ctx) {
       return page.evaluate(function (idx) {
         const s = window.__configEditor.getState();
         const r = s.items[idx] || null;
-        return r ? { id: r.id, rarity: r.rarity, basePrice: r.basePrice, glyph: r.glyph, nameKey: r.nameKey, categoryKey: r.categoryKey, descKey: r.descKey, icon: r.icon || '' } : null;
+        return r ? { id: r.id, rarity: r.rarity, basePrice: r.basePrice, glyph: r.glyph, nameKey: r.nameKey, categoryId: r.categoryId, descKey: r.descKey, icon: r.icon || '' } : null;
       }, index);
     };
     const activeInfo = async function () {
@@ -3320,7 +3384,7 @@ async function browserItemFlow(tmpBase, ctx) {
     await sleep(300);
 
     const init = await info();
-    check(init.items === 48 && init.loc === 304 && init.valOk === true && init.diff === 0, '增删流程：初始加载 物品 48 / 本地化 304 / 校验通过 / diff 0');
+    check(init.items === 48 && init.loc === 257 && init.valOk === true && init.diff === 0, '增删流程：初始加载 物品 48 / 本地化 257 / 校验通过 / diff 0');
     check((await count('[data-action="delete-item"]')) === 48 && (await page.$$eval('[data-action="delete-item"]', function (els) { return els.every(function (e) { return !e.disabled; }); })) === true, '增删流程：初始 48 个删除按钮全部可用（内置保护已取消）');
     check((await count('[data-action="generate-icon"]')) === 48 && (await count('[data-action="clear-icon"]')) === 48 && (await page.$$eval('[data-action="clear-icon"]', function (els) { return els.every(function (e) { return e.disabled; }); })) === true, '增删流程：每行有「DS 生成图标」按钮与禁用的「恢复图集」按钮（无 icon）');
     check((await count('#btn-add-item')) === 1 && (await page.$eval('#table-hint', function (el) { return el.textContent; })).includes('右键 # 行号'), '增删流程：保留「＋ 新增物品」按钮；说明含右键 # 行号');
@@ -3349,7 +3413,7 @@ async function browserItemFlow(tmpBase, ctx) {
     await page.click('#ctx-row-insert-next');
     await waitRows(49);
     const ins = await rowInfo(1);
-    check(ins && ins.id === 'i313' && ins.rarity === 3 && ins.basePrice === 10205 && ins.glyph === 'custom_icon_1' && ins.nameKey === 'custom_1' && ins.categoryKey === 'custom_2' && ins.descKey === 'custom_3', '增删流程：「插入下一行」→ 新行在 index=1（i313 / 3★ / basePrice=当前 3★ 最高+1=10205 / glyph=custom_icon_1 唯一占位 / 3 条 custom 本地化）', JSON.stringify(ins));
+    check(ins && ins.id === 'i313' && ins.rarity === 3 && ins.basePrice === 10205 && ins.glyph === 'custom_icon_1' && ins.nameKey === 'custom_1' && ins.descKey === 'custom_2' && ins.categoryId === 'cat_001' && !('categoryKey' in ins), '增删流程：「插入下一行」→ 新行在 index=1（i313 / 3★ / 10205 / glyph=custom_icon_1 / 默认类别 cat_001 / 2 条 custom 本地化）', JSON.stringify(ins));
     const ins2 = await rowInfo(2);
     check(ins2 && ins2.id === 'i302' && (await menuHidden()) === true, '增删流程：原 i302 顺延到 index=2；操作后右键菜单关闭');
     const glyphCheck = await page.evaluate(function (before) {
@@ -3362,9 +3426,9 @@ async function browserItemFlow(tmpBase, ctx) {
       '增删流程：插入行 glyph 唯一占位 custom_icon_1；已有 48 行 glyph 不变；下一个占位递增 custom_icon_2；预览显示「待生成图标」占位（非图集图、非坏图）', JSON.stringify(glyphCheck));
     await snap('browser-glyph-placeholder.png');
     let inf = await info();
-    check(inf.items === 49 && inf.loc === 307 && inf.total === 307 && inf.bound === 162 && inf.generic === 145 && inf.valOk === true && inf.dirty === true, '增删流程：插入后 49 件 / 307 词条（绑定 162 / 通用 145）/ 校验通过 / 未保存');
+    check(inf.items === 49 && inf.loc === 259 && inf.total === 259 && inf.bound === 114 && inf.generic === 145 && inf.valOk === true && inf.dirty === true, '增删流程：插入后 49 件 / 259 词条（绑定 114 / 通用 145）/ 校验通过 / 未保存');
     check(inf.diff < 40, '增删流程：插入中间行后 diff 按 id 对齐，不会把后续 47 行全部误报（实际 diff=' + inf.diff + '）');
-    check(inf.diff === 16, '增删流程：插入下一行 diff = 新行 10 个基础字段 + 3 条 custom loc × zh/en = 16（按 id 对齐）', '实际 ' + inf.diff);
+    check(inf.diff === 13, '增删流程：插入下一行 diff = 新行 9 个原生字段 + 2 条 custom loc × zh/en = 13（按 id 对齐）', '实际 ' + inf.diff);
     check((await page.$eval('td.row-num[data-row-num="1"]', function (el) { return el.textContent.trim(); })) === '2' && (await page.$eval('[data-action="delete-item"][data-index="1"]', function (el) { return el.disabled; })) === false, '增删流程：DOM 行号与新行删除按钮同步（新行行号 2、删除可用）');
 
     // ===================== v0.2.9：新增 1 行物品 → DT 弹窗左「1 行 · 10 列」+ 右 1 条新增行（不是 16 行逐格） =====================
@@ -3388,12 +3452,12 @@ async function browserItemFlow(tmpBase, ctx) {
         vals: vals, oldChanges: document.querySelectorAll('#commit-table-list .commit-change, #commit-diff-grid .commit-change').length
       };
     });
-    check(newRowModal.groups.length === 1 && newRowModal.groups[0].id === 'items' && newRowModal.groups[0].count === '1 行 · 10 列' && newRowModal.groups[0].checked === true && newRowModal.groups[0].preview === true &&
-      newRowModal.title === '物品表' && newRowModal.summary === '1 行 · 10 列' && newRowModal.bound === '6' && newRowModal.note.includes('另有 6 个绑定本地化格随表提交（不在网格重复显示）') &&
-      newRowModal.headers === 'id,rarity,name,nameEn,category,categoryEn,basePrice,desc,descEn,glyph' && newRowModal.rows === 1 && newRowModal.kinds === 'added' && newRowModal.labels === 'i313 · 新物品 1' &&
-      newRowModal.cells === 10 && newRowModal.news === 10 && newRowModal.olds === 0 && newRowModal.empty === 0 && newRowModal.oldChanges === 0 &&
-      newRowModal.vals.id === 'i313' && newRowModal.vals.name === '新物品 1' && newRowModal.vals.basePrice === '10205' && newRowModal.vals.glyph === 'custom_icon_1',
-      '增删流程（DT 弹窗）：新增 1 行物品 → 左栏只有物品表「1 行 · 10 列」；右栏恰好 1 条「新增」数据行 i313 · 新物品 1 / 10 个原生列（含 id/中文名/basePrice/glyph）=10 个新值格，不是 16 个字格或 16 行；绑定 6 格仅 header 提示', JSON.stringify(newRowModal));
+    check(newRowModal.groups.length === 1 && newRowModal.groups[0].id === 'items' && newRowModal.groups[0].count === '1 行 · 9 列' && newRowModal.groups[0].checked === true && newRowModal.groups[0].preview === true &&
+      newRowModal.title === '物品表' && newRowModal.summary === '1 行 · 9 列' && newRowModal.bound === '4' && newRowModal.note.includes('另有 4 个绑定本地化格随表提交（不在网格重复显示）') &&
+      newRowModal.headers === 'id,rarity,name,nameEn,categoryId,basePrice,desc,descEn,glyph' && newRowModal.rows === 1 && newRowModal.kinds === 'added' && newRowModal.labels === 'i313 · 新物品 1' &&
+      newRowModal.cells === 9 && newRowModal.news === 9 && newRowModal.olds === 0 && newRowModal.empty === 0 && newRowModal.oldChanges === 0 &&
+      newRowModal.vals.id === 'i313' && newRowModal.vals.name === '新物品 1' && newRowModal.vals.categoryId === '怀旧潮玩' && newRowModal.vals.basePrice === '10205' && newRowModal.vals.glyph === 'custom_icon_1',
+      '增删流程（DT 弹窗）：新增 1 行物品 → 左栏只有物品表「1 行 · 9 列」；右栏恰好 1 条「新增」数据行 i313 · 新物品 1 / 9 个原生列（含 id/中文名/类别 categoryId/basePrice/glyph）=9 个新值格；绑定 4 格仅 header 提示', JSON.stringify(newRowModal));
     await snap('browser-commit-modal-rows.png');
     await page.keyboard.press('Escape');
     await sleep(160);
@@ -3406,7 +3470,7 @@ async function browserItemFlow(tmpBase, ctx) {
     await waitFn(function () { return document.getElementById('toast').textContent.indexOf('deepseek-flash 翻译完成') >= 0; }, null, 10000);
     check((await page.$eval('[data-table="items"][data-index="1"][data-field="nameEn"]', function (el) { return el.value; })) === 'New Item 1' && (await evalText('#toast')).includes('deepseek-flash 翻译完成：New Item 1'), '增删流程：新行中文「新物品 1」↻（清空英文后点按钮）→ deepseek-flash（mock）翻译 New Item 1 写回，toast 说明翻译完成');
     inf = await info();
-    check(inf.valOk === true && inf.dirty === true && inf.diff === 16, '增删流程：新行翻译后校验恢复通过、diff 回到 16');
+    check(inf.valOk === true && inf.dirty === true && inf.diff === 13, '增删流程：新行翻译后校验恢复通过、diff 回到 13');
     // 空中文 → 提示先填中文，不发请求
     await setVal('[data-table="items"][data-index="1"][data-field="name"]', '', ['change']);
     await sleep(200);
@@ -3439,7 +3503,7 @@ async function browserItemFlow(tmpBase, ctx) {
     const newIcon1 = (await rowInfo(1)).icon;
     check(newIcon1.indexOf('data:image/png;base64,') === 0 && newIcon1.length === 59042 && (await evalText('#toast')).includes('deepseek-flash 图标生成完成'), '增删流程：新行生图成功 → icon=dataUrl（384 PNG）、预览 img、toast 完成');
     inf = await info();
-    check(inf.valOk === true && inf.dirty === true && inf.diff === 17, '增删流程：新行 icon 生成 → diff 16→17（items.icon 变更），校验通过');
+    check(inf.valOk === true && inf.dirty === true && inf.diff === 14, '增删流程：新行 icon 生成 → diff 13→14（items.icon 变更），校验通过');
     // 失败保留旧图标：名称带 mock 失败标记
     await setVal('[data-table="items"][data-index="1"][data-field="name"]', '失败测试__AI_FAIL__', ['change']);
     await page.click('[data-action="generate-icon"][data-index="1"]');
@@ -3458,12 +3522,12 @@ async function browserItemFlow(tmpBase, ctx) {
     await page.click('#btn-save');
     await waitFn(function () { const el = document.getElementById('save-summary'); return !!(el && el.textContent.includes('已保存') && !window.__configEditor.isDirty()); }, null, 20000);
     await sleep(250);
-    check((await evalText('#save-summary')).includes('物品 49') && (await evalText('#save-summary')).includes('本地化 307 条'), '增删流程：保存摘要 物品 49 / 本地化 307 条');
+    check((await evalText('#save-summary')).includes('物品 49') && (await evalText('#save-summary')).includes('本地化 259 条'), '增删流程：保存摘要 物品 49 / 本地化 259 条');
     const cat49 = readJson(p.catalog), loc307 = readJson(p.localization);
     const disk1 = cat49.items[1] || {};
-    check(cat49.items.length === 49 && loc307.entries.length === 307 && disk1.id === 'i313' && disk1.name === '新物品 1' && disk1.glyph === 'custom_icon_1' && disk1.accent === '#6FA8A0' && disk1.sub === '#3F6F68', '增删流程：保存落盘 catalog 49 条（新行在第 2 位 i313 / 3★ / glyph=custom_icon_1 唯一占位 / 默认 accent-sub） / localization 307 条');
+    check(cat49.items.length === 49 && loc307.entries.length === 259 && disk1.id === 'i313' && disk1.name === '新物品 1' && disk1.category === '怀旧潮玩' && disk1.glyph === 'custom_icon_1' && disk1.accent === '#6FA8A0' && disk1.sub === '#3F6F68', '增删流程：保存落盘 catalog 49 条（新行在第 2 位 i313 / 3★ / category=所属类别 zh 怀旧潮玩 / glyph 唯一占位 / 默认 accent-sub） / localization 259 条');
     check(Object.keys(disk1).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub,icon' && disk1.icon === newIcon1, '增删流程：catalog.json 写入 icon 且字段顺序为 9 基础字段后第 10 位 icon（data:image/png;base64,...）');
-    check(loc307.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '新物品 1' && e.en === 'New Item 1'; }) && loc307.entries.some(function (e) { return e.key === 'custom_2'; }) && loc307.entries.some(function (e) { return e.key === 'custom_3'; }), '增删流程：localization 307 条含 custom_1/2/3 绑定词条');
+    check(loc307.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '新物品 1' && e.en === 'New Item 1'; }) && loc307.entries.some(function (e) { return e.key === 'custom_2'; }) && !loc307.entries.some(function (e) { return e.key === 'custom_3' || e.zh === '新类别 1'; }), '增删流程：localization 259 条含 custom_1 名称 / custom_2 描述绑定词条，无类别词条');
     await page.click('#btn-reload');
     await waitFn(function () { return document.getElementById('toast').textContent.includes('已重新从磁盘载入三份配置表'); }, null, 15000);
     await sleep(250);
@@ -3472,12 +3536,12 @@ async function browserItemFlow(tmpBase, ctx) {
       const s = window.__configEditor.getState(); const el = document.querySelector('.glyph-preview[data-index="1"]');
       return { icon: s.items[1].icon || '', tag: el ? el.tagName : '', src: el ? (el.getAttribute('src') || '').slice(0, 30) : '', diff: window.__configEditor.getDiff().count, toast: document.getElementById('toast').textContent };
     });
-    check(inf.items === 49 && inf.loc === 307 && inf.valOk === true && reloaded.icon === newIcon1 && reloaded.tag === 'IMG' && reloaded.src.indexOf('data:image/png;base64,') === 0 && reloaded.diff === 17,
-      '增删流程：保存后重新载入 → 49 / 307 / icon 保留（重载后仍 img 预览）/ diff 17（相对未提交 HEAD）/ 校验通过');
+    check(inf.items === 49 && inf.loc === 259 && inf.valOk === true && reloaded.icon === newIcon1 && reloaded.tag === 'IMG' && reloaded.src.indexOf('data:image/png;base64,') === 0 && reloaded.diff === 14,
+      '增删流程：保存后重新载入 → 49 / 259 / icon 保留（重载后仍 img 预览）/ diff 14（相对未提交 HEAD）/ 校验通过');
     // 恢复图集 → 清空 icon、保存、重载
     await page.click('[data-action="clear-icon"][data-index="1"]');
     await sleep(240);
-    check((await rowInfo(1)).icon === '' && (await page.$eval('.glyph-preview[data-index="1"]', function (el) { return el.tagName; })) === 'DIV' && (await info()).diff === 16 && (await evalText('#toast')).includes('已恢复 glyph 图集预览'), '增删流程：「恢复图集」→ icon 清空（diff 17→16），预览回到 div 图集背景');
+    check((await rowInfo(1)).icon === '' && (await page.$eval('.glyph-preview[data-index="1"]', function (el) { return el.tagName; })) === 'DIV' && (await info()).diff === 13 && (await evalText('#toast')).includes('已恢复 glyph 图集预览'), '增删流程：「恢复图集」→ icon 清空（diff 14→13），预览回到 div 图集背景');
     await page.click('#btn-save');
     await waitFn(function () { const el = document.getElementById('save-summary'); return !!(el && el.textContent.includes('已保存') && !window.__configEditor.isDirty()); }, null, 20000);
     await sleep(220);
@@ -3492,12 +3556,12 @@ async function browserItemFlow(tmpBase, ctx) {
     await page.click('[data-action="delete-item"][data-index="1"]');
     await waitRows(48);
     inf = await info();
-    check(inf.items === 48 && inf.loc === 304 && inf.bound === 159 && inf.generic === 145 && inf.valOk === true && inf.diff === 0, '增删流程：点新增行「删除」→ 48 件 / loc 307→304（清理独占 custom_1/2/3）/ 校验通过 / diff 回到 0');
-    check(inf.keys.indexOf('custom_1') < 0 && inf.keys.indexOf('custom_3') < 0 && (await evalText('#toast')).includes('已删除物品 i313'), '增删流程：删除后独占自定义词条已清理，toast 提示已删除物品 i313');
+    check(inf.items === 48 && inf.loc === 257 && inf.bound === 112 && inf.generic === 145 && inf.valOk === true && inf.diff === 0, '增删流程：点新增行「删除」→ 48 件 / loc 259→257（清理独占 custom_1/2）/ 校验通过 / diff 回到 0');
+    check(inf.keys.indexOf('custom_1') < 0 && inf.keys.indexOf('custom_2') < 0 && (await evalText('#toast')).includes('已删除物品 i313'), '增删流程：删除后独占自定义词条已清理，toast 提示已删除物品 i313');
     await page.click('#btn-save');
     await waitFn(function () { const el = document.getElementById('save-summary'); return !!(el && el.textContent.includes('物品 48') && !window.__configEditor.isDirty()); }, null, 20000);
     await sleep(220);
-    check(readJson(p.catalog).items.length === 48 && readJson(p.localization).entries.length === 304, '增删流程：删除后保存落盘回到 48 件 / 304 条');
+    check(readJson(p.catalog).items.length === 48 && readJson(p.localization).entries.length === 257, '增删流程：删除后保存落盘回到 48 件 / 257 条');
     await page.click('#btn-reload');
     await waitFn(function () { return document.getElementById('toast').textContent.includes('已重新从磁盘载入三份配置表'); }, null, 15000);
     await sleep(220);
@@ -3539,8 +3603,8 @@ async function browserItemFlow(tmpBase, ctx) {
     await page.click('#ctx-row-append');
     await waitRows(49);
     const last = await rowInfo(48);
-    check(last && last.id === 'i313' && last.rarity === 3 && last.basePrice === 10205 && last.glyph === 'custom_icon_1' && last.nameKey === 'custom_1' && (await info()).diff === 16,
-      '增删流程：右键「插入到最后一行」→ 新行追加到末尾 index=48（i313 / 3★ / 10205 / glyph=custom_icon_1 / custom_1-3）');
+    check(last && last.id === 'i313' && last.rarity === 3 && last.basePrice === 10205 && last.glyph === 'custom_icon_1' && last.nameKey === 'custom_1' && last.descKey === 'custom_2' && last.categoryId === 'cat_001' && (await info()).diff === 13,
+      '增删流程：右键「插入到最后一行」→ 新行追加到末尾 index=48（i313 / 3★ / 10205 / glyph=custom_icon_1 / custom_1-2 / 默认类别 cat_001；diff 13）');
     // 再追加一行 → glyph 占位必须递增且唯一
     await page.evaluate(function () { document.querySelector('td.row-num[data-row-num="0"]').scrollIntoView({ block: 'center' }); });
     await sleep(180);
@@ -3548,8 +3612,8 @@ async function browserItemFlow(tmpBase, ctx) {
     await page.click('#ctx-row-append');
     await waitRows(50);
     const last2 = await rowInfo(49);
-    check(last2 && last2.id === 'i314' && last2.rarity === 3 && last2.basePrice === 10206 && last2.glyph === 'custom_icon_2' && last2.nameKey === 'custom_4' && (await info()).loc === 310 && (await info()).diff === 32,
-      '增删流程：再次「插入到最后一行」→ 新行 i314 / 3★ / 10206 / glyph=custom_icon_2 递增唯一 / custom_4-6（两行 diff 32）', JSON.stringify(last2));
+    check(last2 && last2.id === 'i314' && last2.rarity === 3 && last2.basePrice === 10206 && last2.glyph === 'custom_icon_2' && last2.nameKey === 'custom_3' && last2.descKey === 'custom_4' && last2.categoryId === 'cat_001' && (await info()).loc === 261 && (await info()).diff === 26,
+      '增删流程：再次「插入到最后一行」→ 新行 i314 / 3★ / 10206 / glyph=custom_icon_2 递增唯一 / custom_3-4（两行 diff 26 / loc 261）', JSON.stringify(last2));
     let dlg = await reloadClean();
     check(dlg === 1 && (await info()).items === 48 && (await info()).diff === 0, '增删流程：放弃两次插入到末尾的修改并重新载入 → 回 48 件 / diff 0');
 
@@ -3559,10 +3623,10 @@ async function browserItemFlow(tmpBase, ctx) {
     check((await info()).diff === 2, '增删流程（DT 混合前置）：i301 改 basePrice 4660→4670 + glyph cassette→cat → diff 2（同一行两格）');
     await page.click('#btn-add-item');
     await waitRows(49);
-    check((await info()).diff === 18, '增删流程（DT 混合前置）：再新增 i313 新物品 1（10 原生 + 6 绑定）→ diff 18');
+    check((await info()).diff === 15, '增删流程（DT 混合前置）：再新增 i313 新物品 1（9 原生 + 4 绑定）→ diff 15');
     await page.click('[data-action="delete-item"][data-index="1"]');
     await waitRows(48);
-    check((await info()).diff === 34, '增删流程（DT 混合前置）：再删除 i302 蓝釉招财猫（10 原生 + 6 绑定）→ diff 34 = 3 条原生记录（修改 i301 / 新增 i313 / 删除 i302）');
+    check((await info()).diff === 28, '增删流程（DT 混合前置）：再删除 i302 蓝釉招财猫（9 原生 + 4 绑定）→ diff 28 = 3 条原生记录（修改 i301 / 新增 i313 / 删除 i302）');
     await page.click('#btn-open-commit');
     await sleep(240);
     const mixModal = await page.evaluate(function () {
@@ -3593,19 +3657,19 @@ async function browserItemFlow(tmpBase, ctx) {
         rows: trs.map(readRow)
       };
     });
-    check(mixModal.leftGroups === 'items:3 行 · 10 列' && mixModal.title === '物品表' && mixModal.summary === '3 行 · 10 列' && mixModal.bound === '12' &&
-      mixModal.note.includes('另有 12 个绑定本地化格随表提交（不在网格重复显示）') &&
-      mixModal.headers === 'id,rarity,name,nameEn,category,categoryEn,basePrice,desc,descEn,glyph' && mixModal.rows.length === 3 &&
+    check(mixModal.leftGroups === 'items:3 行 · 9 列' && mixModal.title === '物品表' && mixModal.summary === '3 行 · 9 列' && mixModal.bound === '8' &&
+      mixModal.note.includes('另有 8 个绑定本地化格随表提交（不在网格重复显示）') &&
+      mixModal.headers === 'id,rarity,name,nameEn,categoryId,basePrice,desc,descEn,glyph' && mixModal.rows.length === 3 &&
       mixModal.rows.map(function (r) { return r.kind + ':' + r.badge + ':' + r.label; }).join(' | ') === 'changed:修改:i301 · 复古游戏卡带 | added:新增:i313 · 新物品 1 | deleted:删除:i302 · 蓝釉招财猫',
-      '增删流程（DT 混合）：同一物品表网格 3 条数据行 = 修改 i301 / 新增 i313 / 删除 i302；左栏 3 行 · 10 列；列并集 10 个原生列；绑定 12 格仅 header 提示', JSON.stringify(mixModal).slice(0, 900));
+      '增删流程（DT 混合）：同一物品表网格 3 条数据行 = 修改 i301 / 新增 i313 / 删除 i302；左栏 3 行 · 9 列；列并集 9 个原生列（categoryId 代替旧 category/categoryEn）；绑定 8 格仅 header 提示', JSON.stringify(mixModal).slice(0, 900));
     const mr = mixModal.rows;
-    check(mr[0].cells === 10 && mr[0].empty === 8 && mr[0].news === 2 && mr[0].olds === 2 && mr[0].newMap.basePrice === '4670' && mr[0].oldMap.basePrice.indexOf('旧：4660') === 0 &&
+    check(mr[0].cells === 9 && mr[0].empty === 7 && mr[0].news === 2 && mr[0].olds === 2 && mr[0].newMap.basePrice === '4670' && mr[0].oldMap.basePrice.indexOf('旧：4660') === 0 &&
       mr[0].newMap.glyph === 'cat' && mr[0].oldMap.glyph.indexOf('旧：cassette') === 0 && mr[0].dashes.indexOf('name=—') >= 0 && mr[0].dashes.indexOf('descEn=—') >= 0,
-      '增删流程（DT 混合修改行）：10 列中只 2 个改动格（basePrice 旧 4660→新 4670 / glyph 旧 cassette→新 cat）；其余 8 列显示 —（含 name=— / descEn=—）', JSON.stringify(mr[0]));
-    check(mr[1].cells === 10 && mr[1].news === 10 && mr[1].olds === 0 && mr[1].empty === 0 && mr[1].newMap.name === '新物品 1' && mr[1].newMap.glyph === 'custom_icon_1' && mr[1].newMap.basePrice === '10205',
-      '增删流程（DT 混合新增行）：10 列全部是新增新值（新物品 1 / custom_icon_1 / 10205），没有旧值或 —');
-    check(mr[2].cells === 10 && mr[2].news === 0 && mr[2].olds === 10 && mr[2].deletedNotes === 10 && mr[2].empty === 0 && mr[2].oldMap.name.indexOf('旧：蓝釉招财猫') === 0 && mr[2].oldMap.id.indexOf('旧：i302') === 0,
-      '增删流程（DT 混合删除行）：i302 仅 1 行 10 列，全部显示「旧：…」旧值 + 已删除（不显示新值），不再按字段拆成很多行');
+      '增删流程（DT 混合修改行）：9 列中只 2 个改动格（basePrice 旧 4660→新 4670 / glyph 旧 cassette→新 cat）；其余 7 列显示 —（含 name=— / descEn=—）', JSON.stringify(mr[0]));
+    check(mr[1].cells === 9 && mr[1].news === 9 && mr[1].olds === 0 && mr[1].empty === 0 && mr[1].newMap.name === '新物品 1' && mr[1].newMap.glyph === 'custom_icon_1' && mr[1].newMap.basePrice === '10205' && mr[1].newMap.categoryId === '怀旧潮玩',
+      '增删流程（DT 混合新增行）：9 列全部是新增新值（新物品 1 / custom_icon_1 / 10205 / 类别 cat_001 显示为怀旧潮玩），没有旧值或 —');
+    check(mr[2].cells === 9 && mr[2].news === 0 && mr[2].olds === 9 && mr[2].deletedNotes === 9 && mr[2].empty === 0 && mr[2].oldMap.name.indexOf('旧：蓝釉招财猫') === 0 && mr[2].oldMap.id.indexOf('旧：i302') === 0,
+      '增删流程（DT 混合删除行）：i302 仅 1 行 9 列，全部显示「旧：…」旧值 + 已删除（不显示新值），不再按字段拆成很多行');
     await page.keyboard.press('Escape');
     await sleep(150);
     check((await page.$eval('#commit-modal', function (el) { return el.hidden; })) === true, '增删流程（DT 混合）：Esc 关闭弹窗');
@@ -3616,8 +3680,8 @@ async function browserItemFlow(tmpBase, ctx) {
     await page.click('[data-action="delete-item"][data-index="0"]');
     await waitRows(47);
     inf = await info();
-    check(inf.items === 47 && inf.loc === 301 && inf.bound === 156 && inf.generic === 145 && inf.valOk === true && inf.diff === 16, '增删流程：删除原内置 i301（操作列按钮）→ 47 件 / loc 304→301（清理独占 3 条）/ 校验通过 / diff 16', JSON.stringify({ items: inf.items, loc: inf.loc, diff: inf.diff }));
-    check(inf.keys.indexOf('复古游戏卡带') < 0 && inf.keys.indexOf('怀旧潮玩') < 0 && (await rowInfo(0)).id === 'i302' && (await evalText('#toast')).includes('已删除物品 i301'), '增删流程：i301 独占绑定词（复古游戏卡带 / 怀旧潮玩 / 描述）被清理；下一行 i302 顶到 index 0；toast 提示');
+    check(inf.items === 47 && inf.loc === 255 && inf.bound === 110 && inf.generic === 145 && inf.valOk === true && inf.diff === 13, '增删流程：删除原 48 件之一 i301（操作列按钮）→ 47 件 / loc 257→255（清理独占名称/描述 2 条）/ 校验通过 / diff 13', JSON.stringify({ items: inf.items, loc: inf.loc, diff: inf.diff }));
+    check(inf.keys.indexOf('复古游戏卡带') < 0 && inf.keys.indexOf('复古游戏卡带') < 0 && (await rowInfo(0)).id === 'i302' && (await evalText('#toast')).includes('已删除物品 i301') && (await page.evaluate(function () { return window.__configEditor.getState().categories.some(function (c) { return c.id === 'cat_001'; }); })) === true, '增删流程：i301 独占绑定词（复古游戏卡带 / 描述）被清理；类别表 cat_001 保留；下一行 i302 顶到 index 0；toast 提示');
     await page.click('#btn-open-commit');
     await sleep(220);
     const delModal = await page.evaluate(function () {
@@ -3637,22 +3701,22 @@ async function browserItemFlow(tmpBase, ctx) {
         text: r ? r.textContent : '', oldChanges: document.querySelectorAll('#commit-modal .commit-change').length
       };
     });
-    check(delModal.groups === 'items' && delModal.left === '1 行 · 10 列' && delModal.title === '物品表' && delModal.summary === '1 行 · 10 列' && delModal.bound === '6' &&
-      delModal.note.includes('另有 6 个绑定本地化格随表提交（不在网格重复显示）') && delModal.rows === 1 && delModal.cols === 10 &&
-      delModal.kind === 'deleted' && delModal.badge === '删除' && delModal.label === 'i301 · 复古游戏卡带' && delModal.oldCount === 10 && delModal.newCount === 0 &&
-      delModal.deletedNotes === 10 && delModal.text.includes('i301') && delModal.text.includes('复古游戏卡带') && delModal.oldChanges === 0,
-      '增删流程：删除 i301 后打开提交弹窗：仅物品表组 1 行 · 10 列（原生删除 10 格 + 绑定 6 格随表，不重复成 16 行）；行首「删除」徽标 + 旧值 + 已删除，不出现在本地化文本组', JSON.stringify(delModal));
+    check(delModal.groups === 'items' && delModal.left === '1 行 · 9 列' && delModal.title === '物品表' && delModal.summary === '1 行 · 9 列' && delModal.bound === '4' &&
+      delModal.note.includes('另有 4 个绑定本地化格随表提交（不在网格重复显示）') && delModal.rows === 1 && delModal.cols === 9 &&
+      delModal.kind === 'deleted' && delModal.badge === '删除' && delModal.label === 'i301 · 复古游戏卡带' && delModal.oldCount === 9 && delModal.newCount === 0 &&
+      delModal.deletedNotes === 9 && delModal.text.includes('i301') && delModal.text.includes('复古游戏卡带') && delModal.oldChanges === 0,
+      '增删流程：删除 i301 后打开提交弹窗：仅物品表组 1 行 · 9 列（原生删除 9 格 + 绑定 4 格随表，不重复成 13 行）；行首「删除」徽标 + 旧值 + 已删除，不出现在本地化文本组', JSON.stringify(delModal));
     await page.click('#btn-cancel-commit');
     await sleep(160);
     await page.click('#btn-save');
     await waitFn(function () { const el = document.getElementById('save-summary'); return !!(el && el.textContent.includes('物品 47') && !window.__configEditor.isDirty()); }, null, 20000);
     await sleep(220);
-    check(readJson(p.catalog).items.length === 47 && readJson(p.localization).entries.length === 301, '增删流程：删除 i301 保存落盘 catalog 47 / localization 301');
+    check(readJson(p.catalog).items.length === 47 && readJson(p.localization).entries.length === 255, '增删流程：删除 i301 保存落盘 catalog 47 / localization 255');
     await page.click('#btn-reload');
     await waitFn(function () { return document.getElementById('toast').textContent.includes('已重新从磁盘载入三份配置表'); }, null, 15000);
     await sleep(220);
     inf = await info();
-    check(inf.items === 47 && inf.loc === 301 && inf.valOk === true && (await evalText('#count-items')) === '47' && inf.keys.indexOf('复古游戏卡带') < 0, '增删流程：删除 i301 后重新载入 → 47 件 / 301 条 / 校验通过 / 独占绑定词已不在 localization');
+    check(inf.items === 47 && inf.loc === 255 && inf.valOk === true && (await evalText('#count-items')) === '47' && inf.keys.indexOf('复古游戏卡带') < 0, '增删流程：删除 i301 后重新载入 → 47 件 / 255 条 / 校验通过 / 独占绑定词已不在 localization');
     // 通过弹窗提交删除（只选 items）
     await page.click('#btn-open-commit');
     await sleep(200);
@@ -3662,7 +3726,7 @@ async function browserItemFlow(tmpBase, ctx) {
     await sleep(250);
     const headAfterDel = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
     const hCatDel = gitShowJson(repo, DATA_RELS[0]), hLocDel = gitShowJson(repo, DATA_RELS[2]);
-    check(hCatDel.items.length === 47 && !hCatDel.items.some(function (it) { return it.id === 'i301'; }) && hLocDel.entries.length === 301 && !hLocDel.entries.some(function (e) { return e.key === '复古游戏卡带'; }) &&
+    check(hCatDel.items.length === 47 && !hCatDel.items.some(function (it) { return it.id === 'i301'; }) && hLocDel.entries.length === 255 && !hLocDel.entries.some(function (e) { return e.key === '复古游戏卡带'; }) &&
       JSON.stringify(gitShowJson(repo, DATA_RELS[1])) === JSON.stringify(ctx.cfg), '增删流程：弹窗提交删除 i301 → HEAD catalog 47 件 / localization 301 条（独占 loc 随 items 提交删除），config 仍基线');
     check((await count('#git-table-list .git-table-btn')) === 0 && (await evalText('#git-empty')).includes('与 HEAD 一致') && (await stateInfoVal(await info())) === true, '增删流程：提交删除后侧栏「与 HEAD 一致」、diff 0、校验通过');
 
@@ -3672,9 +3736,9 @@ async function browserItemFlow(tmpBase, ctx) {
     await page.click('#ctx-row-delete');
     await waitRows(46);
     inf = await info();
-    const row402 = await page.evaluate(function () { const s = window.__configEditor.getState(); const r = s.items.filter(function (it) { return it.id === 'i402'; })[0]; return r ? { categoryKey: r.categoryKey, category: window.ConfigCore.getZhForKey(s, r.categoryKey) } : null; });
-    check(inf.items === 46 && inf.loc === 299 && inf.valOk === true && inf.diff === 14 && inf.keys.indexOf('潮流手办') >= 0 && row402 && row402.category === '潮流手办' && row402.categoryKey === '潮流手办',
-      '增删流程：右键「删除该行」删 i303（共享类别行）→ 46 件，localization 301→299（只删独占名称+描述），仍被 i402 引用的 潮流手办 保留；diff 14', JSON.stringify({ items: inf.items, loc: inf.loc, diff: inf.diff, row402: row402 }));
+    const row402 = await page.evaluate(function () { const s = window.__configEditor.getState(); const r = s.items.filter(function (it) { return it.id === 'i402'; })[0]; return r ? { categoryId: r.categoryId, category: window.ConfigCore.getCategoryZhForId(s, r.categoryId), cat003: window.ConfigCore.getCategoryById(s, 'cat_003') } : null; });
+    check(inf.items === 46 && inf.loc === 253 && inf.valOk === true && inf.diff === 13 && inf.keys.indexOf('潮流手办') < 0 && row402 && row402.category === '潮流手办' && row402.categoryId === 'cat_003' && row402.cat003 && row402.cat003.zh === '潮流手办' && row402.cat003.en === 'Designer Toys',
+      '增删流程：右键「删除该行」删 i303 → 46 件，localization 255→253（只删独占名称+描述，无类别 loc）；类别表 cat_003 潮流手办/Designer Toys 保留且 i402 categoryId 仍 cat_003；diff 13', JSON.stringify({ items: inf.items, loc: inf.loc, diff: inf.diff, row402: row402 }));
     check(inf.keys.indexOf('海盐汽水盲盒') < 0, '增删流程：被删 i303 的独占名称 海盐汽水盲盒 已清理');
     await page.click('#btn-save');
     await waitFn(function () { const el = document.getElementById('save-summary'); return !!(el && el.textContent.includes('物品 46') && !window.__configEditor.isDirty()); }, null, 20000);
@@ -3683,7 +3747,7 @@ async function browserItemFlow(tmpBase, ctx) {
     await waitFn(function () { return document.getElementById('toast').textContent.includes('已重新从磁盘载入三份配置表'); }, null, 15000);
     await sleep(220);
     inf = await info();
-    check(inf.items === 46 && inf.loc === 299 && inf.valOk === true && inf.keys.indexOf('潮流手办') >= 0 && inf.diff === 14, '增删流程：删除共享类别行后保存 / 重载 → 46 件 / 299 条 / 潮流手办 仍在 / 校验通过 / diff 14');
+    check(inf.items === 46 && inf.loc === 253 && inf.valOk === true && (await page.evaluate(function () { return window.__configEditor.getState().categories.some(function (c) { return c.id === 'cat_003' && c.zh === '潮流手办'; }); })) === true && inf.diff === 13, '增删流程：删除共享类别行后保存 / 重载 → 46 件 / 253 条 / 类别表 cat_003 潮流手办 仍在 / 校验通过 / diff 13');
 
     // ===================== 删到 3★ 为空 → 校验错误「3★ 没有任何物品」、保存/提交禁用 → 重载恢复 =====================
     let removed = 0;
@@ -3704,7 +3768,7 @@ async function browserItemFlow(tmpBase, ctx) {
     check(zeroInfo.ok === false && zeroInfo.msgs.some(function (m) { return m.indexOf('3★ 没有任何物品') >= 0; }) && zeroInfo.saveDisabled === true && zeroInfo.commitDisabled === true && zeroInfo.countText.includes('项错误'),
       '增删流程：删光 3★ 物品 → 校验错误「3★ 没有任何物品」，保存 / 提交按钮禁用（不可保存，直到加回或改星）', JSON.stringify({ countText: zeroInfo.countText, msgs: zeroInfo.msgs.slice(0, 2) }));
     dlg = await reloadClean();
-    check(dlg === 1 && (await info()).items === 46 && (await info()).valOk === true && (await info()).diff === 14, '增删流程：放弃删空星修改并重新载入 → 恢复 46 件 / 校验通过 / diff 14');
+    check(dlg === 1 && (await info()).items === 46 && (await info()).valOk === true && (await info()).diff === 13, '增删流程：放弃删空星修改并重新载入 → 恢复 46 件 / 校验通过 / diff 13');
 
     check(pageErrors.length === 0, '增删流程：无 pageerror / console error / 失败请求', pageErrors.slice(0, 5).join(' | '));
     notes.push('增删流程浏览器截图：browser-row-context-menu.png（共 ' + shotsCount + ' 张）');
@@ -3776,6 +3840,7 @@ async function browserRevertFlow(tmpBase, ctx) {
     const openTableMenu = async function (id) { await page.click('#git-table-list .git-table-btn[data-git-table="' + id + '"]', { button: 'right' }); await sleep(180); };
     const scrollIntoCenter = async function (selector) { await page.$eval(selector, function (el) { el.scrollIntoView({ block: 'center', inline: 'center' }); }); await sleep(240); };
     const rightClickCell = async function (selector) { await scrollIntoCenter(selector); await page.click(selector, { button: 'right' }); await sleep(180); };
+    const count = async function (selector) { return page.$$eval(selector, function (els) { return els.length; }); };
     const tableMenuInfo = async function () {
       return page.evaluate(function () {
         const m = document.getElementById('git-table-context-menu'), r = m.getBoundingClientRect();
@@ -3815,9 +3880,9 @@ async function browserRevertFlow(tmpBase, ctx) {
     await page.click('#btn-add-item');
     await waitRows(49);
     const sc0 = await stateInfo();
-    check(sc0.count === 26 && sc0.items === 49 && sc0.loc === 307 && sc0.counts.items === 19 && sc0.counts.upgrades === 3 && sc0.counts.rarities === 2 && sc0.counts.localization === 2 && sc0.counts.consumables === 0,
-      '回退流程前置：改物品 name+basePrice、强化 name+step、星级 accent+baseWeight、通用 loc zh+en、新增物品 1 行 → diff 26（items 19 / upgrades 3 / rarities 2 / loc 2），49 件 / 307 loc', JSON.stringify(sc0));
-    check((await sidebarTables()).join(',') === 'items,upgrades,rarities,localization' && (await evalText('#git-change-count')) === '26', '回退流程前置：侧栏只列有变更的 4 张逻辑表（items,upgrades,rarities,localization），计数 26');
+    check(sc0.count === 23 && sc0.items === 49 && sc0.loc === 259 && sc0.counts.items === 16 && sc0.counts.upgrades === 3 && sc0.counts.rarities === 2 && sc0.counts.localization === 2 && sc0.counts.consumables === 0,
+      '回退流程前置：改物品 name+basePrice、强化 name+step、星级 accent+baseWeight、通用 loc zh+en、新增物品 1 行 → diff 23（items 16 / upgrades 3 / rarities 2 / loc 2），49 件 / 259 loc', JSON.stringify(sc0));
+    check((await sidebarTables()).join(',') === 'items,upgrades,rarities,localization' && (await evalText('#git-change-count')) === '23', '回退流程前置：侧栏只列有变更的 4 张逻辑表（items,upgrades,rarities,localization），计数 23');
 
     await openTableMenu('upgrades');
     const tm0 = await tableMenuInfo();
@@ -3851,9 +3916,9 @@ async function browserRevertFlow(tmpBase, ctx) {
     await sleep(200);
     const sA1 = await stateInfo();
     const a1 = await page.evaluate(function () { const s = window.__configEditor.getState(), C = window.ConfigCore; return { upName: C.getZhForKey(s, '巨型钛金爪'), upEn: C.getEnForKey(s, '巨型钛金爪'), upStep: String(s.upgrades[0].step), itemName: C.getZhForKey(s, '复古游戏卡带'), itemPrice: String(s.items[0].basePrice), locLen: s.loc.length, custom1: !!C.getEntryByKey(s, 'custom_1'), gzh: C.getZhForKey(s, '开始游戏'), gen: C.getEnForKey(s, '开始游戏'), rarAccent: String(s.rarities[0].accent).toUpperCase(), rarWeight: String(s.rarities[0].baseWeight) }; });
-    check(sA1.count === 23 && sA1.counts.items === 19 && sA1.counts.upgrades === 0 && sA1.counts.rarities === 2 && sA1.counts.localization === 2 && sA1.valOk === true,
-      '表级回退强化表 → 仅 upgrades 3 项归零（总 diff 26→23）；items 19 / rarities 2 / localization 2 保留；校验通过', JSON.stringify(sA1));
-    check(a1.upName === '巨型钛金爪' && a1.upEn === 'Giant Titanium Claw' && a1.upStep === '0.05' && a1.itemName === '复古游戏卡带·表回退' && a1.itemPrice === '4677' && a1.locLen === 307 && a1.custom1 === true &&
+    check(sA1.count === 20 && sA1.counts.items === 16 && sA1.counts.upgrades === 0 && sA1.counts.rarities === 2 && sA1.counts.localization === 2 && sA1.valOk === true,
+      '表级回退强化表 → 仅 upgrades 3 项归零（总 diff 23→20）；items 16 / rarities 2 / localization 2 保留；校验通过', JSON.stringify(sA1));
+    check(a1.upName === '巨型钛金爪' && a1.upEn === 'Giant Titanium Claw' && a1.upStep === '0.05' && a1.itemName === '复古游戏卡带·表回退' && a1.itemPrice === '4677' && a1.locLen === 259 && a1.custom1 === true &&
       a1.gzh === '开始游戏·表回退' && a1.gen === 'Start Game Table Revert' && a1.rarAccent === '#AA22CC' && a1.rarWeight === '80',
       '表级回退强化表：强化 name/nameEn 绑定 loc 与 step 全回 baseline（0.05）；物品修改 / 新增物品 / 星级 / 通用 loc 均保留', JSON.stringify(a1));
     check((await evalText('#toast')).includes('已回退 强化表 的 3 项更改到 HEAD') && (await sidebarTables()).join(',') === 'items,rarities,localization', '表级回退强化表：toast「已回退 强化表 的 3 项更改到 HEAD」；侧栏移除强化表（剩 items,rarities,localization）');
@@ -3869,25 +3934,25 @@ async function browserRevertFlow(tmpBase, ctx) {
     const diskCfg1 = readJson(p.config), diskCat1 = readJson(p.catalog), diskLoc1 = readJson(p.localization);
     check(diskCfg1.upgrades[0].name === ctx.cfg.upgrades[0].name && String(diskCfg1.upgrades[0].step) === '0.05' && diskCat1.items.length === 49 && diskCat1.items[0].basePrice === 4677 && diskCat1.items[0].name === '复古游戏卡带·表回退' &&
       String(diskCfg1.rarities[0].accent).toUpperCase() === '#AA22CC' && String(diskCfg1.rarities[0].baseWeight) === '80' &&
-      locEntryOf(diskLoc1, '开始游戏').en === 'Start Game Table Revert' && diskLoc1.entries.length === 307,
+      locEntryOf(diskLoc1, '开始游戏').en === 'Start Game Table Revert' && diskLoc1.entries.length === 259,
       '回退强化表后保存：磁盘 upgrades 回到 baseline（巨型钛金爪 / 0.05），其他表修改仍落盘（items 49 件/4677、星级 #AA22CC/80、通用 loc 修改）');
     const savedInfo = await stateInfo();
-    check(savedInfo.count === 23 && savedInfo.dirty === false && (await page.$eval('#btn-open-commit', function (el) { return el.disabled; })) === false, '回退强化表后保存：diff 仍 23（未提交），与磁盘一致，提交按钮可用（可再次提交）');
+    check(savedInfo.count === 20 && savedInfo.dirty === false && (await page.$eval('#btn-open-commit', function (el) { return el.disabled; })) === false, '回退强化表后保存：diff 仍 20（未提交），与磁盘一致，提交按钮可用（可再次提交）');
 
     // 再回退物品表（含新增行 / 绑定 loc / 保留星级 & 通用 loc）
     await openTableMenu('items');
     const tmItems = await tableMenuInfo();
-    check(tmItems.hidden === false && tmItems.btn.includes('一键回退「物品表」到 HEAD') && tmItems.target.includes('物品表 · 19 项变更'), '表级右键物品表：提示「物品表 · 19 项变更」+ 回退按钮', JSON.stringify(tmItems));
+    check(tmItems.hidden === false && tmItems.btn.includes('一键回退「物品表」到 HEAD') && tmItems.target.includes('物品表 · 16 项变更'), '表级右键物品表：提示「物品表 · 16 项变更」+ 回退按钮', JSON.stringify(tmItems));
     await page.click('#ctx-git-table-revert');
     await waitFn(function () { const g = window.__configEditor.getLogicalGroups().groups.filter(function (x) { return x.id === 'items'; })[0]; return g && g.count === 0; }, null, 5000);
     await sleep(200);
     const sA2 = await stateInfo();
     const a2 = await page.evaluate(function () { const s = window.__configEditor.getState(), C = window.ConfigCore; return { itemName: C.getZhForKey(s, '复古游戏卡带'), itemPrice: String(s.items[0].basePrice), id: s.items[0].id, items: s.items.length, locLen: s.loc.length, custom1: !!C.getEntryByKey(s, 'custom_1'), gzh: C.getZhForKey(s, '开始游戏'), gen: C.getEnForKey(s, '开始游戏'), rarAccent: String(s.rarities[0].accent).toUpperCase(), rarWeight: String(s.rarities[0].baseWeight), payloadAccent: C.buildPayload(s).catalog.items[0].accent }; });
-    check(sA2.count === 4 && sA2.counts.items === 0 && sA2.counts.upgrades === 0 && sA2.counts.rarities === 2 && sA2.counts.localization === 2 && sA2.items === 48 && sA2.loc === 304 && sA2.valOk === true,
-      '表级回退物品表 → 48 件 / 304 loc、items 19 归零；仅剩 rarities 2 + localization 2 = 4（新增行移除，items 绑定 loc 清理）', JSON.stringify(sA2));
-    check(a2.itemName === '复古游戏卡带' && a2.itemPrice === '4660' && a2.id === 'i301' && a2.items === 48 && a2.locLen === 304 && a2.custom1 === false && a2.gzh === '开始游戏·表回退' && a2.gen === 'Start Game Table Revert' && a2.rarAccent === '#AA22CC' && a2.rarWeight === '80' && String(a2.payloadAccent).toUpperCase() === '#AA22CC',
-      '表级回退物品表：恢复 i301 baseline name/basePrice、移除新增行与 custom_1..3；星级修改 #AA22CC/80 与通用 loc 修改保留；catalog accent 派生自当前星级 #AA22CC', JSON.stringify(a2));
-    check((await evalText('#toast')).includes('已回退 物品表 的 19 项更改到 HEAD') && (await sidebarTables()).join(',') === 'rarities,localization', '表级回退物品表：toast「已回退 物品表 的 19 项更改到 HEAD」；侧栏剩 rarities,localization');
+    check(sA2.count === 4 && sA2.counts.items === 0 && sA2.counts.upgrades === 0 && sA2.counts.rarities === 2 && sA2.counts.localization === 2 && sA2.items === 48 && sA2.loc === 257 && sA2.valOk === true,
+      '表级回退物品表 → 48 件 / 257 loc、items 16 归零；仅剩 rarities 2 + localization 2 = 4（新增行移除，items 绑定 loc 清理）', JSON.stringify(sA2));
+    check(a2.itemName === '复古游戏卡带' && a2.itemPrice === '4660' && a2.id === 'i301' && a2.items === 48 && a2.locLen === 257 && a2.custom1 === false && a2.gzh === '开始游戏·表回退' && a2.gen === 'Start Game Table Revert' && a2.rarAccent === '#AA22CC' && a2.rarWeight === '80' && String(a2.payloadAccent).toUpperCase() === '#AA22CC',
+      '表级回退物品表：恢复 i301 baseline name/basePrice、移除新增行与 custom_1/2；星级修改 #AA22CC/80 与通用 loc 修改保留；catalog accent 派生自当前星级 #AA22CC', JSON.stringify(a2));
+    check((await evalText('#toast')).includes('已回退 物品表 的 16 项更改到 HEAD') && (await sidebarTables()).join(',') === 'rarities,localization', '表级回退物品表：toast「已回退 物品表 的 16 项更改到 HEAD」；侧栏剩 rarities,localization');
     // 再回退星级表 → 保留通用 loc
     await openTableMenu('rarities');
     const tmRar = await tableMenuInfo();
@@ -3909,8 +3974,8 @@ async function browserRevertFlow(tmpBase, ctx) {
     await sleep(200);
     const sA4 = await stateInfo();
     const a4 = await page.evaluate(function () { const s = window.__configEditor.getState(), C = window.ConfigCore; return { gzh: C.getZhForKey(s, '开始游戏'), gen: C.getEnForKey(s, '开始游戏'), locLen: s.loc.length, items: s.items.length }; });
-    check(sA4.count === 0 && sA4.counts.localization === 0 && a4.gzh === '开始游戏' && a4.gen === 'Start Game' && a4.locLen === 304 && a4.items === 48 && sA4.dirty === true && sA4.valOk === true,
-      '表级回退本地化文本：通用 loc 2 项归 baseline（开始游戏 / Start Game），diff=0、304 loc / 48 件、校验通过；磁盘仍是上次保存版本所以 dirty=true（回退不写盘）', JSON.stringify({ sA4, a4 }));
+    check(sA4.count === 0 && sA4.counts.localization === 0 && a4.gzh === '开始游戏' && a4.gen === 'Start Game' && a4.locLen === 257 && a4.items === 48 && sA4.dirty === true && sA4.valOk === true,
+      '表级回退本地化文本：通用 loc 2 项归 baseline（开始游戏 / Start Game），diff=0、257 loc / 48 件、校验通过；磁盘仍是上次保存版本所以 dirty=true（回退不写盘）', JSON.stringify({ sA4, a4 }));
     check((await sidebarTables()).length === 0 && (await page.$eval('#git-empty', function (el) { return el.hidden; })) === false && (await evalText('#git-empty')).includes('与 HEAD 一致') && (await evalText('#git-change-count')) === '0' && (await evalText('#toast')).includes('已回退 本地化文本 的 2 项更改到 HEAD'),
       '表级回退全部完成：侧栏无变更表 → 显示「与 HEAD 一致」，计数 0，toast「已回退 本地化文本 的 2 项更改到 HEAD」');
     // 落盘 baseline，然后做一次新修改并通过弹窗提交（回退后仍可再次提交 + 自动 push 回归）
@@ -3919,8 +3984,8 @@ async function browserRevertFlow(tmpBase, ctx) {
     await sleep(200);
     const diskCat2 = readJson(p.catalog), diskCfg2 = readJson(p.config), diskLoc2 = readJson(p.localization);
     check(diskCat2.items.length === 48 && diskCat2.items[0].name === '复古游戏卡带' && diskCat2.items[0].basePrice === 4660 && String(diskCfg2.rarities[0].accent).toUpperCase() === '#6FA8A0' &&
-      locEntryOf(diskLoc2, '开始游戏').en === 'Start Game' && diskLoc2.entries.length === 304,
-      '回退后保存 baseline：catalog 48 件 / i301 4660、rarities #6FA8A0、开始游戏 en Start Game、304 loc 全部落盘；isDirty=false');
+      locEntryOf(diskLoc2, '开始游戏').en === 'Start Game' && diskLoc2.entries.length === 257,
+      '回退后保存 baseline：catalog 48 件 / i301 4660、rarities #6FA8A0、开始游戏 en Start Game、257 loc 全部落盘；isDirty=false');
     const headBeforeReCommit = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
     await setVal('[data-table="items"][data-index="0"][data-field="basePrice"]', '4665', ['input', 'change']);
     check((await stateInfo()).count === 1 && (await sidebarTables()).join(',') === 'items', '回退后再次修改：i301 basePrice 4660→4665 → diff 1，侧栏 items');
@@ -3996,25 +4061,97 @@ async function browserRevertFlow(tmpBase, ctx) {
     });
     await sleep(100);
     check(unchangedRc.notCancelled === true && unchangedRc.menuHidden === true && (await cellMenuInfo()).hidden === true, '未改的非 EN 单元格右键：不进回退菜单 / 不 preventDefault（dispatchEvent 返回 true，原生右键不被劫持）');
-    // 共享类别 zh / en 回退，同步两行
-    await setVal('[data-table="items"][data-index="2"][data-field="category"]', '潮流手办·单格', ['change']);
-    await setVal('[data-table="items"][data-index="2"][data-field="categoryEn"]', 'Trendy Custom', ['input']);
-    check((await stateInfo()).count === 6, '单元格共享类别：改 i303.category zh + categoryEn（潮流手办 被 i303 / i404 两行共用）→ items 6 项（2 行×2 字段 + loc zh/en）', JSON.stringify((await stateInfo()).counts));
-    await rightClickCell('[data-table="items"][data-index="2"][data-field="category"]');;
+    // ===================== v0.2.12：类别表 / 类别下拉单格回退 / 新增类别 / 类别表整表回退 =====================
+    await clickTab('categories', 50);
+    await setVal('[data-table="categories"][data-index="2"][data-field="zh"]', '潮流手办·单格', ['change']);
+    await sleep(260);
+    let catInfo = await stateInfo();
+    check(catInfo.count === 1 && catInfo.counts.categories === 1 && catInfo.counts.items === 0, '回退类别表 zh 前置：改 cat_003 zh → 仅 categories 1 项（items 0）', JSON.stringify(catInfo.counts));
+    await rightClickCell('[data-table="categories"][data-index="2"][data-field="zh"]');
+    const catMenu1 = await cellMenuInfo();
+    check(catMenu1.hidden === false && catMenu1.btn.includes('回退该单元格') && catMenu1.target.includes('cat_003') && catMenu1.target.includes('中文名 zh') && catMenu1.target.includes('潮流手办') && catMenu1.target.includes('潮流手办·单格'),
+      '类别表 zh 单格右键：菜单显示 rowLabel cat_003 / 中文名 zh / 旧 潮流手办 → 当前 潮流手办·单格', JSON.stringify(catMenu1));
     await page.click('#ctx-cell-revert');
-    await waitFn(function () { return window.__configEditor.getDiff().count === 3; }, null, 5000);
-    await sleep(160);
-    const sh1 = await page.evaluate(function () { const s = window.__configEditor.getState(), C = window.ConfigCore; return { zh: C.getZhForKey(s, '潮流手办'), en: C.getEnForKey(s, '潮流手办'), v2: document.querySelector('[data-table="items"][data-index="2"][data-field="category"]').value, v13: document.querySelector('[data-table="items"][data-index="13"][data-field="category"]').value }; });
-    check(sh1.zh === '潮流手办' && sh1.en === 'Trendy Custom' && sh1.v2 === '潮流手办' && sh1.v13 === '潮流手办' && (await evalText('#toast')).includes('已回退「类别中文」到 HEAD'),
-      '共享类别回退 zh：仅 loc.zh 回 baseline 潮流手办 → i303 与 i404 的 category DOM 同步回 baseline；categoryEn 仍 Trendy Custom；diff 6→3', JSON.stringify(sh1));
-    await rightClickCell('[data-table="items"][data-index="2"][data-field="categoryEn"]');;
-    const enMenu3 = await page.evaluate(function () { return { hidden: document.getElementById('en-context-menu').hidden, revertHidden: document.getElementById('ctx-en-revert').hidden }; });
-    check(enMenu3.hidden === false && enMenu3.revertHidden === false, '共享类别 EN 右键：回退项可见');
-    await page.click('#ctx-en-revert');
     await waitFn(function () { return window.__configEditor.getDiff().count === 0; }, null, 5000);
     await sleep(160);
-    const sh2 = await page.evaluate(function () { const s = window.__configEditor.getState(), C = window.ConfigCore; return { zh: C.getZhForKey(s, '潮流手办'), en: C.getEnForKey(s, '潮流手办'), v2: document.querySelector('[data-table="items"][data-index="2"][data-field="categoryEn"]').value, v13: document.querySelector('[data-table="items"][data-index="13"][data-field="categoryEn"]').value }; });
-    check(sh2.zh === '潮流手办' && sh2.en === 'Designer Toys' && sh2.v2 === 'Designer Toys' && sh2.v13 === 'Designer Toys' && (await evalText('#toast')).includes('已回退「English category」到 HEAD'), '共享类别回退 en：loc.en 同步回 baseline Designer Toys（两行 DOM 一致），diff 0', JSON.stringify(sh2));
+    let catAfter = await page.evaluate(function () { const s = window.__configEditor.getState(), C = window.ConfigCore; return { zh: s.categories[2].zh, en: s.categories[2].en, shown: document.querySelector('[data-table="categories"][data-index="2"][data-field="zh"]').value, i303: C.buildPayload(s).catalog.items[2].category, i404: C.buildPayload(s).catalog.items[13].category }; });
+    check(catAfter.zh === '潮流手办' && catAfter.en === 'Designer Toys' && catAfter.shown === '潮流手办' && catAfter.i303 === '潮流手办' && catAfter.i404 === '潮流手办' && (await evalText('#toast')).includes('已回退「中文名 zh」到 HEAD'),
+      '类别表 zh 单格回退：cat_003 zh 回 潮流手办（DOM 回显），i303/i404 派生 category 同步回；en Designer Toys 未变；toast 已回退中文名 zh', JSON.stringify(catAfter));
+    await setVal('[data-table="categories"][data-index="2"][data-field="en"]', 'Trendy Custom', ['input']);
+    await sleep(260);
+    await rightClickCell('[data-table="categories"][data-index="2"][data-field="en"]');
+    await page.click('#ctx-cell-revert');
+    await waitFn(function () { return window.__configEditor.getDiff().count === 0; }, null, 5000);
+    await sleep(160);
+    check((await page.evaluate(function () { const s = window.__configEditor.getState(); return s.categories[2].en; })) === 'Designer Toys' && (await evalText('#toast')).includes('已回退「English name en」到 HEAD'), '类别表 en 单格回退：trendy custom → Designer Toys，diff 0；toast 已回退 English name en');
+    // 物品表 categoryId 下拉单格回退
+    await clickTab('items', 48);
+    const catSel2 = 'select[data-table="items"][data-index="0"][data-field="categoryId"]';
+    await page.focus(catSel2);
+    await page.select(catSel2, 'cat_002');
+    await sleep(300);
+    catInfo = await stateInfo();
+    check(catInfo.count === 1 && catInfo.counts.items === 1 && catInfo.counts.categories === 0, '回退类别下拉前置：i301 categoryId cat_001→cat_002 → 仅 items 1 项（categories 0）');
+    await rightClickCell(catSel2);
+    const catMenu2 = await cellMenuInfo();
+    check(catMenu2.hidden === false && catMenu2.btn.includes('回退该单元格') && catMenu2.target.includes('i301') && catMenu2.target.includes('类别') && catMenu2.target.includes('怀旧潮玩') && catMenu2.target.includes('工艺摆件') && catMenu2.target.indexOf('cat_001') < 0 && catMenu2.target.indexOf('cat_002') < 0,
+      '类别下拉单格右键：菜单显示旧类别 zh 怀旧潮玩 → 当前 工艺摆件（不显示内部 id）', JSON.stringify(catMenu2));
+    await page.click('#ctx-cell-revert');
+    await waitFn(function () { return window.__configEditor.getDiff().count === 0; }, null, 5000);
+    await sleep(160);
+    const catSelBack = await page.evaluate(function () { const s = window.__configEditor.getState(), C = window.ConfigCore; return { id: s.items[0].categoryId, shown: document.querySelector('select[data-table="items"][data-index="0"][data-field="categoryId"]').value, payload: C.buildPayload(s).catalog.items[0].category }; });
+    check(catSelBack.id === 'cat_001' && catSelBack.shown === 'cat_001' && catSelBack.payload === '怀旧潮玩' && (await evalText('#toast')).includes('已回退「类别」到 HEAD'), '类别下拉单格回退：i301 categoryId → cat_001 / 下拉回显 / catalog category 回 怀旧潮玩；diff 0', JSON.stringify(catSelBack));
+    // 新增类别任意格回退 → 移除整行（未使用）；被引用时阻止并 toast
+    await clickTab('categories', 50);
+    await page.click('#btn-add-category'); await sleep(280);
+    await rightClickCell('[data-table="categories"][data-index="50"][data-field="zh"]');
+    const catMenu3 = await cellMenuInfo();
+    check(catMenu3.hidden === false && catMenu3.btn.includes('回退此新增行（移除整行）') && catMenu3.target.includes('cat_051') && catMenu3.target.includes('新增行：任意可编辑格回退会移除整行'), '新增类别任意格右键：回退按钮为「回退此新增行（移除整行）」+ cat_051 新增行说明');
+    await page.click('#ctx-cell-revert');
+    await waitFn(function () { return window.__configEditor.getDiff().count === 0; }, null, 5000);
+    await sleep(160);
+    check((await count('[data-category-row]')) === 50 && (await evalText('#toast')).includes('已回退新增行（移除整行）'), '新增类别未使用：任意格回退 → 移除整行 cat_051，类别回 50 / diff 0；toast 已回退新增行');
+    // 新增类别被物品引用：回退该类别应被阻止（toast 提示仍被 N 件物品使用）
+    await page.click('#btn-add-category'); await sleep(280);
+    await clickTab('items', 48);
+    await page.select(catSel2, 'cat_051'); await sleep(300);
+    check((await stateInfo()).count === 3 && (await stateInfo()).counts.categories === 2 && (await stateInfo()).counts.items === 1, '新增类别被引用前置：cat_051 + i301.categoryId=cat_051 → diff 3（categories 2 + items 1）');
+    await clickTab('categories', 51);
+    await rightClickCell('[data-table="categories"][data-index="50"][data-field="en"]');
+    await page.click('#ctx-cell-revert');
+    await sleep(300);
+    const catBlocked = await page.evaluate(function () { const s = window.__configEditor.getState(); return { len: s.categories.length, last: s.categories[50].id, toast: document.getElementById('toast').textContent, banner: document.getElementById('error-banner').textContent, bannerHidden: document.getElementById('error-banner').hidden, diff: window.__configEditor.getDiff().count }; });
+    check(catBlocked.len === 51 && catBlocked.last === 'cat_051' && catBlocked.toast.includes('仍被 1 件物品使用，不能删除') && catBlocked.bannerHidden === false && catBlocked.banner.includes('回退失败') && catBlocked.diff === 3,
+      '新增类别被引用时右键任意格回退：阻止移除整行，toast/错误条提示「仍被 1 件物品使用，不能删除」，类别仍在 / diff 仍 3 / 不崩溃', JSON.stringify(catBlocked));
+    await clickTab('items', 48);
+    await rightClickCell(catSel2);
+    await page.click('#ctx-cell-revert');
+    await waitFn(function () { return window.__configEditor.getDiff().count === 2; }, null, 5000);
+    await sleep(160);
+    await clickTab('categories', 51);
+    await rightClickCell('[data-table="categories"][data-index="50"][data-field="zh"]');
+    await page.click('#ctx-cell-revert');
+    await waitFn(function () { return window.__configEditor.getDiff().count === 0; }, null, 5000);
+    await sleep(160);
+    check((await count('[data-category-row]')) === 50, '先把物品类别改回 cat_001（items.categoryId 单格回退）→ 新增类别使用件数 0，再回退类别任意格成功移除 cat_051 → diff 0');
+    // 表级回退类别表：新增类别被引用时回退 categories → 校验失败提示但不崩溃，再回退物品 categoryId 修正
+    await page.click('#btn-add-category'); await sleep(280);
+    await clickTab('items', 48);
+    await page.select(catSel2, 'cat_051'); await sleep(300);
+    await openTableMenu('categories');
+    const catMenuT = await tableMenuInfo();
+    check(catMenuT.hidden === false && catMenuT.btn.includes('一键回退「类别表」到 HEAD') && catMenuT.target.includes('类别表 · 2 项变更'), '侧栏类别表右键：提示「类别表 · 2 项变更」+ 回退按钮（items.categoryId 1 项另归 items 组）', JSON.stringify(catMenuT));
+    await page.click('#ctx-git-table-revert');
+    await waitFn(function () { return window.__configEditor.getDiff().count === 1; }, null, 5000);
+    await sleep(200);
+    const catTableBack = await page.evaluate(function () { const s = window.__configEditor.getState(); const v = window.__configEditor.getValidation(); return { len: s.categories.length, itemCat: s.items[0].categoryId, diff: window.__configEditor.getDiff().count, ok: v.ok, err: v.errors[0] && v.errors[0].message, field: v.errors[0] && v.errors[0].field, banner: document.getElementById('error-banner').textContent, bannerHidden: document.getElementById('error-banner').hidden, toast: document.getElementById('toast').textContent }; });
+    check(catTableBack.len === 50 && catTableBack.itemCat === 'cat_051' && catTableBack.diff === 1 && catTableBack.ok === false && catTableBack.field === 'categoryId' && catTableBack.bannerHidden === false && catTableBack.banner.includes('校验未通过') && catTableBack.toast.includes('校验未通过'),
+      '表级回退类别表：恢复 50 条基线并移除 cat_051；仍被 i301 引用的 categoryId=cat_051 → 校验失败定位 items.categoryId，banner/toast 提示先改物品类别；不崩溃', JSON.stringify(catTableBack));
+    await rightClickCell(catSel2);
+    await page.click('#ctx-cell-revert');
+    await waitFn(function () { return window.__configEditor.getDiff().count === 0; }, null, 5000);
+    await sleep(160);
+    check((await stateInfo()).valOk === true && (await page.$eval('#error-banner', function (el) { return el.hidden; })) === true, '校验失败后右键物品 categoryId 下拉 → 单格回退到 cat_001，校验通过、错误条清除、diff 0');
     // 星级 accent / baseWeight 单格
     await clickTab('rarities', 4);
     await setVal('[data-table="rarities"][data-index="0"][data-field="accent"]', '#aa22cc', ['input']);
@@ -4053,7 +4190,7 @@ async function browserRevertFlow(tmpBase, ctx) {
     await clickTab('items', 48);
     await setVal('[data-table="items"][data-index="0"][data-field="basePrice"]', '4677', ['input', 'change']);
     await page.click('#btn-add-item'); await waitRows(49);
-    check((await stateInfo()).count === 17 && (await stateInfo()).items === 49, '新增物品任意格回退前置：i301 basePrice 4677 + 新增 1 行物品 → items 17 项 / 49 件');
+    check((await stateInfo()).count === 14 && (await stateInfo()).items === 49, '新增物品任意格回退前置：i301 basePrice 4677 + 新增 1 行物品 → items 14 项 / 49 件');
     await scrollIntoCenter('[data-table="items"][data-index="48"][data-field="glyph"]');
     await rightClickCell('[data-table="items"][data-index="48"][data-field="glyph"]');;
     const cmAdd = await cellMenuInfo();
@@ -4062,8 +4199,8 @@ async function browserRevertFlow(tmpBase, ctx) {
     await waitRows(48);
     const addAfter = await stateInfo();
     const addExtra = await page.evaluate(function () { const s = window.__configEditor.getState(), C = window.ConfigCore; return { items: s.items.length, loc: s.loc.length, custom1: !!C.getEntryByKey(s, 'custom_1'), price: String(s.items[0].basePrice), valid: C.validateWorkspace(s).ok }; });
-    check(addAfter.count === 1 && addAfter.counts.items === 1 && addExtra.items === 48 && addExtra.loc === 304 && addExtra.custom1 === false && addExtra.price === '4677' && addExtra.valid === true && (await evalText('#toast')).includes('已回退新增行（移除整行）'),
-      '新增物品任意格回退：移除整条新增行 + 清理 custom_1..3（49→48 / 307→304）；i301 basePrice 4677 保留（diff 17→1），校验通过', JSON.stringify({ addAfter, addExtra }));
+    check(addAfter.count === 1 && addAfter.counts.items === 1 && addExtra.items === 48 && addExtra.loc === 257 && addExtra.custom1 === false && addExtra.price === '4677' && addExtra.valid === true && (await evalText('#toast')).includes('已回退新增行（移除整行）'),
+      '新增物品任意格回退：移除整条新增行 + 清理 custom_1/2（名称/描述；49→48 / 259→257）；i301 basePrice 4677 保留（diff 14→1），校验通过', JSON.stringify({ addAfter, addExtra }));
     await rightClickCell('[data-table="items"][data-index="0"][data-field="basePrice"]');;
     await page.click('#ctx-cell-revert');
     await waitFn(function () { return window.__configEditor.getDiff().count === 0; }, null, 5000);
@@ -4075,7 +4212,7 @@ async function browserRevertFlow(tmpBase, ctx) {
     await setVal('[data-table="localization"][data-index="' + newLocIdx + '"][data-field="zh"]', '新增词条', ['change']);
     await setVal('[data-table="localization"][data-index="' + newLocIdx + '"][data-field="en"]', 'New Entry', ['input']);
     const beforeAddLoc = await stateInfo();
-    check(beforeAddLoc.count === 2 && beforeAddLoc.loc === 305, '新增通用词条前置：custom_1 zh/en → localization 2 项 / 305 条');
+    check(beforeAddLoc.count === 2 && beforeAddLoc.loc === 258, '新增通用词条前置：custom_1 zh/en → localization 2 项 / 258 条');
     await scrollIntoCenter('[data-table="localization"][data-index="' + newLocIdx + '"][data-field="zh"]');
     await rightClickCell('[data-table="localization"][data-index="' + newLocIdx + '"][data-field="zh"]');;
     const cmAddLoc = await cellMenuInfo();
@@ -4084,8 +4221,8 @@ async function browserRevertFlow(tmpBase, ctx) {
     await sleep(280);
     const addLocAfter = await stateInfo();
     const addLocExtra = await page.evaluate(function () { const s = window.__configEditor.getState(); return { loc: s.loc.length, custom1: s.loc.some(function (e) { return e.key === 'custom_1'; }) }; });
-    check(addLocAfter.count === 0 && addLocAfter.loc === 304 && addLocExtra.loc === 304 && addLocExtra.custom1 === false && (await evalText('#toast')).includes('已回退新增行（移除整行）'),
-      '新增通用词条任意格回退：整条 custom_1 移除（305→304），diff 0；toast 已回退新增行');
+    check(addLocAfter.count === 0 && addLocAfter.loc === 257 && addLocExtra.loc === 257 && addLocExtra.custom1 === false && (await evalText('#toast')).includes('已回退新增行（移除整行）'),
+      '新增通用词条任意格回退：整条 custom_1 移除（258→257），diff 0；toast 已回退新增行');
     check(pageErrors.length === 0, '回退流程：全程无 pageerror / console error / 失败请求', pageErrors.slice(0, 4).join(' | '));
   } catch (e) {
     check(false, '浏览器回退流程异常', e && e.stack ? e.stack.split('\n').slice(0, 8).join(' | ') : String(e));
@@ -4105,7 +4242,7 @@ function stateInfoVal(inf) { return !!(inf && inf.valOk === true && inf.diff ===
 // ======================= 主流程 =======================
 
 async function main() {
-console.log('亿万娃娃屋 · 配表工坊验证 v0.2.10（' + new Date().toISOString() + '）');
+console.log('亿万娃娃屋 · 配表工坊验证 v0.2.12（' + new Date().toISOString() + '）');
   console.log('工程根目录：' + ROOT);
   console.log('Python：' + PYTHON + '   Node：' + process.version);
   const realBefore = realHashes();
@@ -4153,7 +4290,7 @@ console.log('亿万娃娃屋 · 配表工坊验证 v0.2.10（' + new Date().toIS
     root: ROOT,
     node: process.version,
     python: PYTHON,
-    version: '0.2.10',
+    version: '0.2.12',
     args: ARGS,
     passed: passed,
     failed: failed,

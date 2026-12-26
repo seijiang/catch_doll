@@ -1,0 +1,1289 @@
+{
+  "entries": [
+    {
+      "key": "亿万娃娃屋",
+      "zh": "亿万娃娃屋",
+      "en": "Billion-Dollar Dollhouse"
+    },
+    {
+      "key": "抓空娃娃山，凑齐一亿就逃跑",
+      "zh": "抓空娃娃山，凑齐一亿就逃跑",
+      "en": "Clear the dolls. Make ¥100M. Escape!"
+    },
+    {
+      "key": "开始游戏",
+      "zh": "开始游戏",
+      "en": "Start Game"
+    },
+    {
+      "key": "自由模式",
+      "zh": "自由模式",
+      "en": "Free Mode"
+    },
+    {
+      "key": "设置",
+      "zh": "设置",
+      "en": "Settings"
+    },
+    {
+      "key": "游戏设置",
+      "zh": "游戏设置",
+      "en": "Game Settings"
+    },
+    {
+      "key": "退出游戏",
+      "zh": "退出游戏",
+      "en": "Quit Game"
+    },
+    {
+      "key": "暂停",
+      "zh": "暂停",
+      "en": "Paused"
+    },
+    {
+      "key": "继续游戏",
+      "zh": "继续游戏",
+      "en": "Resume"
+    },
+    {
+      "key": "音效设置",
+      "zh": "音效设置",
+      "en": "Audio Settings"
+    },
+    {
+      "key": "图鉴",
+      "zh": "图鉴",
+      "en": "Collection"
+    },
+    {
+      "key": "操作说明",
+      "zh": "操作说明",
+      "en": "Controls"
+    },
+    {
+      "key": "重新开始",
+      "zh": "重新开始",
+      "en": "Restart"
+    },
+    {
+      "key": "关闭",
+      "zh": "关闭",
+      "en": "Close"
+    },
+    {
+      "key": "返回",
+      "zh": "返回",
+      "en": "Back"
+    },
+    {
+      "key": "语言",
+      "zh": "语言",
+      "en": "Language"
+    },
+    {
+      "key": "全屏",
+      "zh": "全屏",
+      "en": "Fullscreen"
+    },
+    {
+      "key": "全屏：开",
+      "zh": "全屏：开",
+      "en": "Fullscreen: On"
+    },
+    {
+      "key": "全屏：关",
+      "zh": "全屏：关",
+      "en": "Fullscreen: Off"
+    },
+    {
+      "key": "全屏：On",
+      "zh": "全屏：On",
+      "en": "Fullscreen: On"
+    },
+    {
+      "key": "全屏：Off",
+      "zh": "全屏：Off",
+      "en": "Fullscreen: Off"
+    },
+    {
+      "key": "语言：中文",
+      "zh": "语言：中文",
+      "en": "Language: Chinese"
+    },
+    {
+      "key": "语言：English",
+      "zh": "语言：English",
+      "en": "Language: English"
+    },
+    {
+      "key": "语言：英文",
+      "zh": "语言：英文",
+      "en": "Language: English"
+    },
+    {
+      "key": "中文",
+      "zh": "中文",
+      "en": "中文"
+    },
+    {
+      "key": "跳过",
+      "zh": "跳过",
+      "en": "Skip"
+    },
+    {
+      "key": "跳过 · Esc",
+      "zh": "跳过 · Esc",
+      "en": "Skip · Esc"
+    },
+    {
+      "key": "这是哪？",
+      "zh": "这是哪？",
+      "en": "Where am I?"
+    },
+    {
+      "key": "我怎么在这？",
+      "zh": "我怎么在这？",
+      "en": "Why am I here?"
+    },
+    {
+      "key": "欢迎来到巨型娃娃屋",
+      "zh": "欢迎来到巨型娃娃屋",
+      "en": "Welcome to the Giant Doll House."
+    },
+    {
+      "key": "只有赚到一个亿才能离开哦",
+      "zh": "只有赚到一个亿才能离开哦",
+      "en": "You need one hundred million to leave."
+    },
+    {
+      "key": "往前走看看吧",
+      "zh": "往前走看看吧",
+      "en": "Go ahead and take a look around."
+    },
+    {
+      "key": "鼠标",
+      "zh": "鼠标",
+      "en": "Mouse"
+    },
+    {
+      "key": "滚轮",
+      "zh": "滚轮",
+      "en": "Wheel"
+    },
+    {
+      "key": "空格",
+      "zh": "空格",
+      "en": "Space"
+    },
+    {
+      "key": "移动（自由区 / 天车）",
+      "zh": "移动（自由区 / 天车）",
+      "en": "Move (roam / crane)"
+    },
+    {
+      "key": "接管 / 退出操控台",
+      "zh": "接管 / 退出操控台",
+      "en": "Take over / exit console"
+    },
+    {
+      "key": "移动环视，抓取时拖动转向",
+      "zh": "移动环视，抓取时拖动转向",
+      "en": "Look around; drag to turn while grabbing"
+    },
+    {
+      "key": "抓取时缩放视角",
+      "zh": "抓取时缩放视角",
+      "en": "Scroll to zoom while grabbing"
+    },
+    {
+      "key": "下爪，再按一次停止",
+      "zh": "下爪，再按一次停止",
+      "en": "Drop claw; press again to stop"
+    },
+    {
+      "key": "切换视角",
+      "zh": "切换视角",
+      "en": "Switch camera"
+    },
+    {
+      "key": "暂停 / 继续",
+      "zh": "暂停 / 继续",
+      "en": "Pause / resume"
+    },
+    {
+      "key": "打开/关闭商店",
+      "zh": "打开/关闭商店",
+      "en": "Open / close shop"
+    },
+    {
+      "key": "按Tab打开商店",
+      "zh": "按Tab打开商店",
+      "en": "Tab: Shop"
+    },
+    {
+      "key": "大门钥匙",
+      "zh": "大门钥匙",
+      "en": "Gate Key"
+    },
+    {
+      "key": "更大的娃娃屋",
+      "zh": "更大的娃娃屋",
+      "en": "A Bigger Dollhouse"
+    },
+    {
+      "key": "新目标：10 亿",
+      "zh": "新目标：10 亿",
+      "en": "New goal: ¥1 billion"
+    },
+    {
+      "key": "所有的钱，凝成一把钥匙",
+      "zh": "所有的钱，凝成一把钥匙",
+      "en": "All that money becomes one key."
+    },
+    {
+      "key": "钥匙飞向大门",
+      "zh": "钥匙飞向大门",
+      "en": "The key flies to the door."
+    },
+    {
+      "key": "门开了……",
+      "zh": "门开了……",
+      "en": "The door opens..."
+    },
+    {
+      "key": "打开娃娃",
+      "zh": "打开娃娃",
+      "en": "Open Dolls"
+    },
+    {
+      "key": "能力强化",
+      "zh": "能力强化",
+      "en": "Upgrades"
+    },
+    {
+      "key": "稀有品相：开卡 4★ 起",
+      "zh": "稀有品相：开卡 4★ 起",
+      "en": "Rare grade: cards 4★ and up"
+    },
+    {
+      "key": "珍品品相：开卡 5★ 起",
+      "zh": "珍品品相：开卡 5★ 起",
+      "en": "Treasure grade: cards 5★ and up"
+    },
+    {
+      "key": "单抽",
+      "zh": "单抽",
+      "en": "Single"
+    },
+    {
+      "key": "十连",
+      "zh": "十连",
+      "en": "Ten"
+    },
+    {
+      "key": "全开",
+      "zh": "全开",
+      "en": "Open All"
+    },
+    {
+      "key": "仓库需 10 只",
+      "zh": "仓库需 10 只",
+      "en": "Need 10 dolls in stock"
+    },
+    {
+      "key": "仓库暂无娃娃",
+      "zh": "仓库暂无娃娃",
+      "en": "No dolls in stock"
+    },
+    {
+      "key": "可用余额",
+      "zh": "可用余额",
+      "en": "Balance"
+    },
+    {
+      "key": "夹取中：爪类强化将在本次夹取结束后生效",
+      "zh": "夹取中：爪类强化将在本次夹取结束后生效",
+      "en": "Grabbing: claw upgrades apply after this grab"
+    },
+    {
+      "key": "全部",
+      "zh": "全部",
+      "en": "All"
+    },
+    {
+      "key": "3★ 精良",
+      "zh": "3★ 精良",
+      "en": "3★ Fine"
+    },
+    {
+      "key": "4★ 史诗",
+      "zh": "4★ 史诗",
+      "en": "4★ Epic"
+    },
+    {
+      "key": "5★ 传说",
+      "zh": "5★ 传说",
+      "en": "5★ Legend"
+    },
+    {
+      "key": "6★ 神话",
+      "zh": "6★ 神话",
+      "en": "6★ Mythic"
+    },
+    {
+      "key": "精良",
+      "zh": "精良",
+      "en": "Fine"
+    },
+    {
+      "key": "史诗",
+      "zh": "史诗",
+      "en": "Epic"
+    },
+    {
+      "key": "传说",
+      "zh": "传说",
+      "en": "Legend"
+    },
+    {
+      "key": "神话",
+      "zh": "神话",
+      "en": "Mythic"
+    },
+    {
+      "key": "成功逃离娃娃屋！",
+      "zh": "成功逃离娃娃屋！",
+      "en": "You escaped the Dollhouse!"
+    },
+    {
+      "key": "继续收集",
+      "zh": "继续收集",
+      "en": "Keep Collecting"
+    },
+    {
+      "key": "重新开始？",
+      "zh": "重新开始？",
+      "en": "Restart?"
+    },
+    {
+      "key": "继续当前旅程",
+      "zh": "继续当前旅程",
+      "en": "Keep Playing"
+    },
+    {
+      "key": "确认重新开始",
+      "zh": "确认重新开始",
+      "en": "Confirm Restart"
+    },
+    {
+      "key": "重新开始会清空资金、强化、图鉴与娃娃仓库，\n且无法恢复。\n\n确定要重新开始吗？",
+      "zh": "重新开始会清空资金、强化、图鉴与娃娃仓库，\n且无法恢复。\n\n确定要重新开始吗？",
+      "en": "Restarting clears your money, upgrades, collection and doll stock.\nThis cannot be undone.\n\nAre you sure you want to restart?"
+    },
+    {
+      "key": "重新开始！新的 1 亿挑战来了",
+      "zh": "重新开始！新的 1 亿挑战来了",
+      "en": "Restarted! A fresh ¥100 million challenge awaits."
+    },
+    {
+      "key": "本批藏品",
+      "zh": "本批藏品",
+      "en": "This Batch"
+    },
+    {
+      "key": "一键全翻",
+      "zh": "一键全翻",
+      "en": "Reveal All"
+    },
+    {
+      "key": "再拆",
+      "zh": "再拆",
+      "en": "Open Again"
+    },
+    {
+      "key": "收钱离场",
+      "zh": "收钱离场",
+      "en": "Collect & Leave"
+    },
+    {
+      "key": "点击拆开",
+      "zh": "点击拆开",
+      "en": "Tap to Open"
+    },
+    {
+      "key": "点击翻开",
+      "zh": "点击翻开",
+      "en": "Tap to flip"
+    },
+    {
+      "key": "暂无描述",
+      "zh": "暂无描述",
+      "en": "No description"
+    },
+    {
+      "key": "单抽拆封",
+      "zh": "单抽拆封",
+      "en": "Single Pull"
+    },
+    {
+      "key": "点击礼盒或按回车拆开",
+      "zh": "点击礼盒或按回车拆开",
+      "en": "Click the gift or press Enter to open"
+    },
+    {
+      "key": "草莓奶油下，藏着一件了不得的宝贝！",
+      "zh": "草莓奶油下，藏着一件了不得的宝贝！",
+      "en": "Something precious is hiding below!"
+    },
+    {
+      "key": "咦，有件藏品在闪闪发光～",
+      "zh": "咦，有件藏品在闪闪发光～",
+      "en": "Ooh, something is sparkling!"
+    },
+    {
+      "key": "软乎乎的，好像藏着惊喜。",
+      "zh": "软乎乎的，好像藏着惊喜。",
+      "en": "So soft... a nice surprise!"
+    },
+    {
+      "key": "拆开看看，里面藏着什么？",
+      "zh": "拆开看看，里面藏着什么？",
+      "en": "Open it and see what's inside."
+    },
+    {
+      "key": "幸运加成已激活！",
+      "zh": "幸运加成已激活！",
+      "en": "Lucky boost activated!"
+    },
+    {
+      "key": "1亿到手！大门钥匙已到手",
+      "zh": "1亿到手！大门钥匙已到手",
+      "en": "¥100M reached! The gate key is yours."
+    },
+    {
+      "key": "出口禁夹",
+      "zh": "出口禁夹",
+      "en": "No drop at exit"
+    },
+    {
+      "key": "停止",
+      "zh": "停止",
+      "en": "Stop"
+    },
+    {
+      "key": "夹紧中",
+      "zh": "夹紧中",
+      "en": "Gripping"
+    },
+    {
+      "key": "上升中",
+      "zh": "上升中",
+      "en": "Rising"
+    },
+    {
+      "key": "送往出口",
+      "zh": "送往出口",
+      "en": "Delivering"
+    },
+    {
+      "key": "放下中",
+      "zh": "放下中",
+      "en": "Lowering"
+    },
+    {
+      "key": "下爪",
+      "zh": "下爪",
+      "en": "Drop"
+    },
+    {
+      "key": "尚未入藏",
+      "zh": "尚未入藏",
+      "en": "Not collected yet"
+    },
+    {
+      "key": "累计成交",
+      "zh": "累计成交",
+      "en": "Total sales"
+    },
+    {
+      "key": "收藏旅程",
+      "zh": "收藏旅程",
+      "en": "Collector journey"
+    },
+    {
+      "key": "抓获",
+      "zh": "抓获",
+      "en": "Dolls caught"
+    },
+    {
+      "key": "开启",
+      "zh": "开启",
+      "en": "Opened"
+    },
+    {
+      "key": "最高单件",
+      "zh": "最高单件",
+      "en": "Best single item"
+    },
+    {
+      "key": "未发现 · ",
+      "zh": "未发现 · ",
+      "en": "Unknown · "
+    },
+    {
+      "key": " · 已入藏",
+      "zh": " · 已入藏",
+      "en": " · Collected"
+    },
+    {
+      "key": " · 尚未入藏，抽到后解锁记录",
+      "zh": " · 尚未入藏，抽到后解锁记录",
+      "en": " · Not collected; pull to unlock records"
+    },
+    {
+      "key": "成交价 ",
+      "zh": "成交价 ",
+      "en": "Sale price "
+    },
+    {
+      "key": "最高成交 ",
+      "zh": "最高成交 ",
+      "en": "Best sale "
+    },
+    {
+      "key": " · 已收藏 ×",
+      "zh": " · 已收藏 ×",
+      "en": " · Owned ×"
+    },
+    {
+      "key": "触发富豪竞价 · 整批加价 +",
+      "zh": "触发富豪竞价 · 整批加价 +",
+      "en": "Lucky bidder bonus: +"
+    },
+    {
+      "key": "（不计入面价）",
+      "zh": "（不计入面价）",
+      "en": " (not included in face value)"
+    },
+    {
+      "key": "已满级",
+      "zh": "已满级",
+      "en": "MAX"
+    },
+    {
+      "key": "升级",
+      "zh": "升级",
+      "en": "Upgrade"
+    },
+    {
+      "key": "使用",
+      "zh": "使用",
+      "en": "Use"
+    },
+    {
+      "key": "强化成功！",
+      "zh": "强化成功！",
+      "en": "Upgraded!"
+    },
+    {
+      "key": "无",
+      "zh": "无",
+      "en": "None"
+    },
+    {
+      "key": "已强化 · ",
+      "zh": "已强化 · ",
+      "en": "Upgraded: "
+    },
+    {
+      "key": "（本次夹取结束后生效）",
+      "zh": "（本次夹取结束后生效）",
+      "en": " (applies after this grab)"
+    },
+    {
+      "key": "点金已生效 · ",
+      "zh": "点金已生效 · ",
+      "en": "Golden blessing: "
+    },
+    {
+      "key": " 只娃娃升品质",
+      "zh": " 只娃娃升品质",
+      "en": " dolls upgraded"
+    },
+    {
+      "key": "幸运加成剩余 ",
+      "zh": "幸运加成剩余 ",
+      "en": "Lucky boost: "
+    },
+    {
+      "key": "最近获得：还没有入仓记录",
+      "zh": "最近获得：还没有入仓记录",
+      "en": "Recent: No items yet"
+    },
+    {
+      "key": "最近获得：",
+      "zh": "最近获得：",
+      "en": "Recent: "
+    },
+    {
+      "key": "还没有娃娃，先去抓一只",
+      "zh": "还没有娃娃，先去抓一只",
+      "en": "No dolls yet. Catch one first!"
+    },
+    {
+      "key": "F  接管操控台",
+      "zh": "F  接管操控台",
+      "en": "F  Use console"
+    },
+    {
+      "key": "F  用钥匙打开大门",
+      "zh": "F  用钥匙打开大门",
+      "en": "F  Use gate key"
+    },
+    {
+      "key": "仓库空了",
+      "zh": "仓库空了",
+      "en": "Stock empty"
+    },
+    {
+      "key": "再拆 ",
+      "zh": "再拆 ",
+      "en": "Open "
+    },
+    {
+      "key": " 件",
+      "zh": " 件",
+      "en": " more"
+    },
+    {
+      "key": "跳过演出",
+      "zh": "跳过演出",
+      "en": "Skip Intro"
+    },
+    {
+      "key": "继续",
+      "zh": "继续",
+      "en": "Continue"
+    },
+    {
+      "key": "确定",
+      "zh": "确定",
+      "en": "Confirm"
+    },
+    {
+      "key": "取消",
+      "zh": "取消",
+      "en": "Cancel"
+    },
+    {
+      "key": "图鉴详情",
+      "zh": "图鉴详情",
+      "en": "Collection Details"
+    },
+    {
+      "key": "稀有度",
+      "zh": "稀有度",
+      "en": "Rarity"
+    },
+    {
+      "key": "已入藏",
+      "zh": "已入藏",
+      "en": "Collected"
+    },
+    {
+      "key": "未发现",
+      "zh": "未发现",
+      "en": "Undiscovered"
+    },
+    {
+      "key": "极品",
+      "zh": "极品",
+      "en": "Treasure"
+    },
+    {
+      "key": "普通娃",
+      "zh": "普通娃",
+      "en": "Normal dolls"
+    },
+    {
+      "key": "优质娃",
+      "zh": "优质娃",
+      "en": "Quality dolls"
+    },
+    {
+      "key": "稀有娃",
+      "zh": "稀有娃",
+      "en": "Rare dolls"
+    },
+    {
+      "key": "复古游戏卡带",
+      "zh": "复古游戏卡带",
+      "en": "Retro Game Cartridge"
+    },
+    {
+      "key": "八位机时代的绝版金卡，外壳磨得发亮，仍能读出像素小人的呼吸。据说这是某间午夜游戏厅最后一盘未开封的存货。",
+      "zh": "八位机时代的绝版金卡，外壳磨得发亮，仍能读出像素小人的呼吸。据说这是某间午夜游戏厅最后一盘未开封的存货。",
+      "en": "A mint-condition gold cartridge from the 8-bit era, still rumored to hold the last unopened copy from a midnight arcade."
+    },
+    {
+      "key": "蓝釉招财猫",
+      "zh": "蓝釉招财猫",
+      "en": "Blue-Glaze Lucky Cat"
+    },
+    {
+      "key": "老窑烧出的蓝釉小猫高举左手，铃铛里塞着一枚旧铜钱。据说把它放在收银台边，深夜也会替主人招来一点好运。",
+      "zh": "老窑烧出的蓝釉小猫高举左手，铃铛里塞着一枚旧铜钱。据说把它放在收银台边，深夜也会替主人招来一点好运。",
+      "en": "A hand-raised blue-glaze cat with an old coin tucked in its bell, said to bring a little luck to any counter it sits on."
+    },
+    {
+      "key": "海盐汽水盲盒",
+      "zh": "海盐汽水盲盒",
+      "en": "Sea Salt Soda Box"
+    },
+    {
+      "key": "透明瓶身里浮着细小的气泡，摇晃时会发出海浪退潮般的沙沙声。打开盲盒的人总会先闻到一股咸咸的夏日海风。",
+      "zh": "透明瓶身里浮着细小的气泡，摇晃时会发出海浪退潮般的沙沙声。打开盲盒的人总会先闻到一股咸咸的夏日海风。",
+      "en": "A clear bottle of tiny bubbles that sounds like waves at dusk; open it and catch a salty summer sea breeze."
+    },
+    {
+      "key": "发条铁皮机器人",
+      "zh": "发条铁皮机器人",
+      "en": "Clockwork Tin Robot"
+    },
+    {
+      "key": "拧紧发条后，它会迈着僵硬的方步前进，胸口偶尔迸出几点橙色火星。旧货摊主说，它的出厂年份比微波炉还早。",
+      "zh": "拧紧发条后，它会迈着僵硬的方步前进，胸口偶尔迸出几点橙色火星。旧货摊主说，它的出厂年份比微波炉还早。",
+      "en": "Wind it up and it marches on stiff square steps, occasionally sparking orange at its chest."
+    },
+    {
+      "key": "极光玻璃弹珠",
+      "zh": "极光玻璃弹珠",
+      "en": "Aurora Glass Marble"
+    },
+    {
+      "key": "球心封着一缕翠绿与紫罗兰交织的极光，转动时像有小型星云在玻璃里流动。孩子们曾用它赢下整条巷子的玻璃珠。",
+      "zh": "球心封着一缕翠绿与紫罗兰交织的极光，转动时像有小型星云在玻璃里流动。孩子们曾用它赢下整条巷子的玻璃珠。",
+      "en": "A marble holding a ribbon of green and violet aurora, like a tiny nebula drifting inside the glass."
+    },
+    {
+      "key": "霓虹唱片黑胶",
+      "zh": "霓虹唱片黑胶",
+      "en": "Neon Vinyl Record"
+    },
+    {
+      "key": "千禧年夜店限量发行的彩胶唱片，沟槽里压着一段从未公开的混音。夜深时放到唱机上，封套边缘会映出淡淡的虹光。",
+      "zh": "千禧年夜店限量发行的彩胶唱片，沟槽里压着一段从未公开的混音。夜深时放到唱机上，封套边缘会映出淡淡的虹光。",
+      "en": "A limited neon record from the turn of the millennium, with an unreleased remix pressed into its grooves."
+    },
+    {
+      "key": "银壳拍立得",
+      "zh": "银壳拍立得",
+      "en": "Silver Instant Camera"
+    },
+    {
+      "key": "银色金属机身带着细密划痕，快门声却依旧清脆利落。每张吐出的相纸都会慢慢浮出一点旧街区的暖色。",
+      "zh": "银色金属机身带着细密划痕，快门声却依旧清脆利落。每张吐出的相纸都会慢慢浮出一点旧街区的暖色。",
+      "en": "A scratched silver instant camera with a crisp shutter; each photo slowly warms into an old neighborhood glow."
+    },
+    {
+      "key": "冰晶雪花八音盒",
+      "zh": "冰晶雪花八音盒",
+      "en": "Ice Crystal Music Box"
+    },
+    {
+      "key": "打开盒盖，一枚六角冰晶会缓缓旋转，奏出冬夜圆舞曲。雪花是用真正的冰洲石薄片打磨而成。",
+      "zh": "打开盒盖，一枚六角冰晶会缓缓旋转，奏出冬夜圆舞曲。雪花是用真正的冰洲石薄片打磨而成。",
+      "en": "An ice-crystal music box: a hexagon turns slowly and plays a winter waltz on genuine Iceland spar."
+    },
+    {
+      "key": "青花瓷茶宠",
+      "zh": "青花瓷茶宠",
+      "en": "Blue-and-White Tea Pet"
+    },
+    {
+      "key": "青花小兽盘在茶盘一角，浇上热茶便会从釉色里泛出一层浅浅的绯色。老茶客说它喝过的茶比人还多。",
+      "zh": "青花小兽盘在茶盘一角，浇上热茶便会从釉色里泛出一层浅浅的绯色。老茶客说它喝过的茶比人还多。",
+      "en": "A blue-and-white porcelain beast on the tea tray that blushes faintly when hot tea is poured over it."
+    },
+    {
+      "key": "深海蓝托帕石",
+      "zh": "深海蓝托帕石",
+      "en": "Deep-Sea Blue Topaz"
+    },
+    {
+      "key": "从深海矿脉切出的冰蓝裸石，切割面干净得像一汪不会起风的水。对光时可见内部细如游丝的天然冰裂。",
+      "zh": "从深海矿脉切出的冰蓝裸石，切割面干净得像一汪不会起风的水。对光时可见内部细如游丝的天然冰裂。",
+      "en": "A cold blue topaz cut from a deep-sea vein, clear as windless water, with fine natural feathers inside."
+    },
+    {
+      "key": "航天员徽章套装",
+      "zh": "航天员徽章套装",
+      "en": "Astronaut Badge Set"
+    },
+    {
+      "key": "三枚纯银珐琅徽章纪念同一艘飞船的入轨、对接与返航，背面的编号各不相同。收藏者常把它们并排摆在绒布盒里。",
+      "zh": "三枚纯银珐琅徽章纪念同一艘飞船的入轨、对接与返航，背面的编号各不相同。收藏者常把它们并排摆在绒布盒里。",
+      "en": "Three silver-enamel badges marking one spacecraft's orbit, docking and return, each with its own number."
+    },
+    {
+      "key": "镀铬赛博耳机",
+      "zh": "镀铬赛博耳机",
+      "en": "Chrome Cyber Headset"
+    },
+    {
+      "key": "镜面镀铬外壳反射着桌灯，耳罩内衬却柔软得像旧沙发。它是某位调音师离职时带走的限量监听款。",
+      "zh": "镜面镀铬外壳反射着桌灯，耳罩内衬却柔软得像旧沙发。它是某位调音师离职时带走的限量监听款。",
+      "en": "Mirror-chrome cyber headphones with soft cushions and a limited monitoring sound tuned by a retiring engineer."
+    },
+    {
+      "key": "紫晶占星怀表",
+      "zh": "紫晶占星怀表",
+      "en": "Amethyst Star Watch"
+    },
+    {
+      "key": "表盖内嵌一片紫晶，月相盘随着发条缓慢运行，能显示当夜的潮汐与星座。每到整点，表芯会发出极轻的一声钟响。",
+      "zh": "表盖内嵌一片紫晶，月相盘随着发条缓慢运行，能显示当夜的潮汐与星座。每到整点，表芯会发出极轻的一声钟响。",
+      "en": "A violet crystal pocket watch whose moon disc tracks tides and constellations; a tiny chime sounds on the hour."
+    },
+    {
+      "key": "暗夜机甲手办",
+      "zh": "暗夜机甲手办",
+      "en": "Midnight Mecha Figure"
+    },
+    {
+      "key": "电镀紫与枪灰相间的限量涂装，关节可动，指节处刻着细密的装甲编号。底座背面印着一位已退休原型师的签名。",
+      "zh": "电镀紫与枪灰相间的限量涂装，关节可动，指节处刻着细密的装甲编号。底座背面印着一位已退休原型师的签名。",
+      "en": "A limited purple-and-gunmetal mecha figure with movable joints, fine armor numbers and a retired sculptor's signature."
+    },
+    {
+      "key": "薰衣草琉璃香水",
+      "zh": "薰衣草琉璃香水",
+      "en": "Lavender Parfum"
+    },
+    {
+      "key": "百年工坊吹制的水晶瓶身，盛着琥珀色的薰衣草香精，瓶塞是手工打磨的琉璃珠。开瓶时先是花香，随后是一缕冷冽的松木。",
+      "zh": "百年工坊吹制的水晶瓶身，盛着琥珀色的薰衣草香精，瓶塞是手工打磨的琉璃珠。开瓶时先是花香，随后是一缕冷冽的松木。",
+      "en": "A hand-blown crystal bottle of amber lavender parfum, stoppered with glass, opening into a cool cedar note."
+    },
+    {
+      "key": "电音全息合成器",
+      "zh": "电音全息合成器",
+      "en": "Holo Synth Keyboard"
+    },
+    {
+      "key": "琴键上方悬浮着会随音高流动的全息波形，面板上有传奇制作人的亲笔签名。它的模拟滤波器据说是用旧电台零件改的。",
+      "zh": "琴键上方悬浮着会随音高流动的全息波形，面板上有传奇制作人的亲笔签名。它的模拟滤波器据说是用旧电台零件改的。",
+      "en": "A synth with floating holo-waves that follow pitch, signed by a legendary producer, using vintage radio filters."
+    },
+    {
+      "key": "星云魔方密匣",
+      "zh": "星云魔方密匣",
+      "en": "Nebula Puzzle Box"
+    },
+    {
+      "key": "钛合金盒面刻着星图，转动每一面都会听到极轻的机括声。传说只有按正确星序拼合，暗格才会弹出一枚银色钥匙。",
+      "zh": "钛合金盒面刻着星图，转动每一面都会听到极轻的机括声。传说只有按正确星序拼合，暗格才会弹出一枚银色钥匙。",
+      "en": "A titanium puzzle box carved with star charts; align the stars correctly and a silver key may click out."
+    },
+    {
+      "key": "幻蝶标本油画",
+      "zh": "幻蝶标本油画",
+      "en": "Morpho Butterfly Art"
+    },
+    {
+      "key": "画框里封着一只完整的蓝闪蝶，磷粉在暗处会泛出幽紫微光。画家在翅膀下藏了一行极小的拉丁文题记。",
+      "zh": "画框里封着一只完整的蓝闪蝶，磷粉在暗处会泛出幽紫微光。画家在翅膀下藏了一行极小的拉丁文题记。",
+      "en": "A framed blue morpho butterfly whose scales glow faintly violet in shadow, hiding a tiny Latin inscription."
+    },
+    {
+      "key": "夜光紫玉扳指",
+      "zh": "夜光紫玉扳指",
+      "en": "Glow Purple Jade Ring"
+    },
+    {
+      "key": "春带彩紫玉打磨的扳指，白天温润如脂，入夜后会透出一层朦胧的紫光。内壁留着上一位主人的指温弧度。",
+      "zh": "春带彩紫玉打磨的扳指，白天温润如脂，入夜后会透出一层朦胧的紫光。内壁留着上一位主人的指温弧度。",
+      "en": "A creamy purple jade archer's ring that glows softly at night and keeps the shape of its former owner."
+    },
+    {
+      "key": "浮空磁悬地球仪",
+      "zh": "浮空磁悬地球仪",
+      "en": "Levitating Globe"
+    },
+    {
+      "key": "球体悬在黄铜底座上方缓缓自转，星图经纬是用极细的银线蚀刻而成。底座里藏着一枚老式罗盘。",
+      "zh": "球体悬在黄铜底座上方缓缓自转，星图经纬是用极细的银线蚀刻而成。底座里藏着一枚老式罗盘。",
+      "en": "A globe hovering and turning over a brass base, etched with star lines and hiding an old compass below."
+    },
+    {
+      "key": "黑曜石武士面具",
+      "zh": "黑曜石武士面具",
+      "en": "Obsidian Samurai Mask"
+    },
+    {
+      "key": "匠人用整块黑曜石打磨出眉骨与颧线，边缘以紫金描出云纹。面具内侧还留着淡淡的松烟香。",
+      "zh": "匠人用整块黑曜石打磨出眉骨与颧线，边缘以紫金描出云纹。面具内侧还留着淡淡的松烟香。",
+      "en": "A mask carved from one piece of obsidian with purple-gold cloud lines and a lingering pine-smoke scent."
+    },
+    {
+      "key": "紫罗兰星光蓝宝",
+      "zh": "紫罗兰星光蓝宝",
+      "en": "Violet Star Sapphire"
+    },
+    {
+      "key": "六射星线在紫罗兰底色上流动，转动角度时像有一朵小花在宝石里开合。它来自一座早已封矿的老坑。",
+      "zh": "六射星线在紫罗兰底色上流动，转动角度时像有一朵小花在宝石里开合。它来自一座早已封矿的老坑。",
+      "en": "A six-ray star sapphire over violet stone, its star blooming and closing as you turn it."
+    },
+    {
+      "key": "限量联名潮流鞋",
+      "zh": "限量联名潮流鞋",
+      "en": "Limited Collab Shoes"
+    },
+    {
+      "key": "全球仅三百双的联名配色，鞋盒里附着一张手写数字卡和原厂缎带。鞋底的紫罗兰色胶边仍带着未下地的光泽。",
+      "zh": "全球仅三百双的联名配色，鞋盒里附着一张手写数字卡和原厂缎带。鞋底的紫罗兰色胶边仍带着未下地的光泽。",
+      "en": "One of only 300 signed collab sneakers, with a hand-numbered card, original ribbon and glossy violet soles."
+    },
+    {
+      "key": "秘银炼金术天平",
+      "zh": "秘银炼金术天平",
+      "en": "Mithril Alchemy Scales"
+    },
+    {
+      "key": "黄铜与秘银打造的古老天平，托盘灵敏度至今能称出一粒灰尘的重量。底座刻着炼金术士的箴言：轻与重皆是幻象。",
+      "zh": "黄铜与秘银打造的古老天平，托盘灵敏度至今能称出一粒灰尘的重量。底座刻着炼金术士的箴言：轻与重皆是幻象。",
+      "en": "An ancient brass-and-mithril scale that can weigh a grain of dust, engraved: light and heavy are illusions."
+    },
+    {
+      "key": "24K黄金招财熊",
+      "zh": "24K黄金招财熊",
+      "en": "24K Gold Lucky Bear"
+    },
+    {
+      "key": "千足金箔满覆的联名金熊，掌心托着一枚可转动的玉璧。出窑时金箔在灯光下会泛起近乎液态的暖光。",
+      "zh": "千足金箔满覆的联名金熊，掌心托着一枚可转动的玉璧。出窑时金箔在灯光下会泛起近乎液态的暖光。",
+      "en": "A collectible bear covered in fine gold leaf, holding a turning jade disc that glows like liquid amber."
+    },
+    {
+      "key": "陀飞轮镂空金表",
+      "zh": "陀飞轮镂空金表",
+      "en": "Gold Skeleton Watch"
+    },
+    {
+      "key": "玫瑰金表壳内悬浮着每分钟旋转一周的陀飞轮，夹板手工倒角并饰以日内瓦纹。表背刻着制表师的编号与签名。",
+      "zh": "玫瑰金表壳内悬浮着每分钟旋转一周的陀飞轮，夹板手工倒角并饰以日内瓦纹。表背刻着制表师的编号与签名。",
+      "en": "A rose-gold openwork watch with a floating tourbillon, hand-beveled bridges and a signed case back."
+    },
+    {
+      "key": "法老黄金圣甲虫",
+      "zh": "法老黄金圣甲虫",
+      "en": "Pharaoh Gold Scarab"
+    },
+    {
+      "key": "古埃及圣甲虫以纯金铸成，背甲嵌着青金石与绿松石拼接的尼罗河星图。底部滚痕显示它曾被某位祭司握在手心。",
+      "zh": "古埃及圣甲虫以纯金铸成，背甲嵌着青金石与绿松石拼接的尼罗河星图。底部滚痕显示它曾被某位祭司握在手心。",
+      "en": "An ancient Egyptian scarab cast in pure gold with lapis and turquoise stars from the Nile on its shell."
+    },
+    {
+      "key": "皇家金丝珐琅蛋",
+      "zh": "皇家金丝珐琅蛋",
+      "en": "Royal Gold Enamel Egg"
+    },
+    {
+      "key": "皇家工坊以金丝掐出藤蔓纹样，蛋壳覆以酒红珐琅釉，内藏一只会扇动翅膀的微型发条凤凰。转动底部旋钮，蛋内会响起八音盒。",
+      "zh": "皇家工坊以金丝掐出藤蔓纹样，蛋壳覆以酒红珐琅釉，内藏一只会扇动翅膀的微型发条凤凰。转动底部旋钮，蛋内会响起八音盒。",
+      "en": "A royal gold-wire enamel egg with a tiny clockwork phoenix and a music box hidden inside."
+    },
+    {
+      "key": "纯金初代游戏机",
+      "zh": "纯金初代游戏机",
+      "en": "Solid Gold Console"
+    },
+    {
+      "key": "电子娱乐史上唯一一台纯金机壳的家用游戏机，手柄与卡带槽同样镀金。据说它开机时散热风扇的声音被录进了博物馆档案。",
+      "zh": "电子娱乐史上唯一一台纯金机壳的家用游戏机，手柄与卡带槽同样镀金。据说它开机时散热风扇的声音被录进了博物馆档案。",
+      "en": "The only solid-gold home console in electronic history, with gold controllers and cartridge slot."
+    },
+    {
+      "key": "太阳神黄金面具",
+      "zh": "太阳神黄金面具",
+      "en": "Sun God Gold Mask"
+    },
+    {
+      "key": "印加祭司的炽阳礼冠以整块黄金锤揲成形，额心镶着一枚红宝石。灯光下眉眼的金箔会随角度明灭，像正午的日轮。",
+      "zh": "印加祭司的炽阳礼冠以整块黄金锤揲成形，额心镶着一枚红宝石。灯光下眉眼的金箔会随角度明灭，像正午的日轮。",
+      "en": "An Inca sun-priest mask hammered from one gold sheet, a ruby at its brow, shimmering like noon."
+    },
+    {
+      "key": "天外来客铁陨石",
+      "zh": "天外来客铁陨石",
+      "en": "Iron Meteorite Visitor"
+    },
+    {
+      "key": "切面上布满维斯台登纹，那是太空里花了百万年才缓慢结晶的纹路。入手冰凉沉重，仿佛握住一小块沉默的星核。",
+      "zh": "切面上布满维斯台登纹，那是太空里花了百万年才缓慢结晶的纹路。入手冰凉沉重，仿佛握住一小块沉默的星核。",
+      "en": "An iron meteorite slice showing Widmanstätten lines that took a million years to grow in space."
+    },
+    {
+      "key": "鎏金青铜飞马尊",
+      "zh": "鎏金青铜飞马尊",
+      "en": "Gilt Bronze Pegasus"
+    },
+    {
+      "key": "青铜铸马昂首欲飞，鬃毛与羽翼间错金银丝，纹路细过发丝。底座内壁有工匠留下的年号与一个模糊的指印。",
+      "zh": "青铜铸马昂首欲飞，鬃毛与羽翼间错金银丝，纹路细过发丝。底座内壁有工匠留下的年号与一个模糊的指印。",
+      "en": "A gilt bronze winged horse inlaid with silver and gold threads so fine they outshine hair."
+    },
+    {
+      "key": "金钻皇冠权杖",
+      "zh": "金钻皇冠权杖",
+      "en": "Gold Crown Scepter"
+    },
+    {
+      "key": "权杖顶端镶着一百零八颗黄钻，围绕一颗主石排成星芒。杖身以黑檀木为芯，外覆镂空金套，握在手里却意外地轻。",
+      "zh": "权杖顶端镶着一百零八颗黄钻，围绕一颗主石排成星芒。杖身以黑檀木为芯，外覆镂空金套，握在手里却意外地轻。",
+      "en": "A scepter crowned with 108 yellow diamonds around a central stone, set on ebony and surprisingly light."
+    },
+    {
+      "key": "百克拉艳彩黄钻",
+      "zh": "百克拉艳彩黄钻",
+      "en": "Fancy Yellow Diamond"
+    },
+    {
+      "key": "百克拉的艳彩黄钻，内部纯净得几乎看不见瑕疵，转动时火彩像被点燃的蜂蜜。附带一份古老的欧洲拍卖行证书。",
+      "zh": "百克拉的艳彩黄钻，内部纯净得几乎看不见瑕疵，转动时火彩像被点燃的蜂蜜。附带一份古老的欧洲拍卖行证书。",
+      "en": "A 100-carat fancy yellow diamond with near-flawless clarity and honey-colored fire, with an old auction certificate."
+    },
+    {
+      "key": "金龙盘玉传国印",
+      "zh": "金龙盘玉传国印",
+      "en": "Golden Dragon Jade Seal"
+    },
+    {
+      "key": "羊脂白玉方印，印钮是一条盘踞的赤金游龙，龙鳞以微雕层层刻出。印面只刻着两个字，却无人能辨认其篆体。",
+      "zh": "羊脂白玉方印，印钮是一条盘踞的赤金游龙，龙鳞以微雕层层刻出。印面只刻着两个字，却无人能辨认其篆体。",
+      "en": "A white jade imperial seal topped by a coiling gold dragon, its two seal characters still unreadable."
+    },
+    {
+      "key": "黄金超跑车模",
+      "zh": "黄金超跑车模",
+      "en": "Gold Supercar Model"
+    },
+    {
+      "key": "1:8 比例的孤品车模，车身覆以纯金箔，引擎盖与尾翼使用真实碳纤维。每一扇车门都能以接近实车的方式开启。",
+      "zh": "1:8 比例的孤品车模，车身覆以纯金箔，引擎盖与尾翼使用真实碳纤维。每一扇车门都能以接近实车的方式开启。",
+      "en": "A one-of-one 1:8 supercar model in gold leaf with real carbon fiber hood and wing, all doors opening."
+    },
+    {
+      "key": "绯红星核红宝石",
+      "zh": "绯红星核红宝石",
+      "en": "Crimson Star-Core Ruby"
+    },
+    {
+      "key": "抹谷无烧鸽血红，内部仿佛囚着一团静止的星云火焰。转动时红色火彩层层翻涌，像一颗仍在呼吸的恒星核心。",
+      "zh": "抹谷无烧鸽血红，内部仿佛囚着一团静止的星云火焰。转动时红色火彩层层翻涌，像一颗仍在呼吸的恒星核心。",
+      "en": "A Mogok unheated pigeon-blood ruby whose inner red fire rolls like the slow breathing of a star."
+    },
+    {
+      "key": "赤焰龙皇翡翠雕",
+      "zh": "赤焰龙皇翡翠雕",
+      "en": "Blazing Dragon Jade"
+    },
+    {
+      "key": "极罕的红翡原石雕成腾龙，龙身鳞片借着玉色由赤转橙，龙眼嵌两颗极小的火欧珀。匠人用了整整三年才顺着玉纹刻完最后一爪。",
+      "zh": "极罕的红翡原石雕成腾龙，龙身鳞片借着玉色由赤转橙，龙眼嵌两颗极小的火欧珀。匠人用了整整三年才顺着玉纹刻完最后一爪。",
+      "en": "A rare red jade carved into a rising dragon, scales shifting from red to orange, eyes set with fire opals."
+    },
+    {
+      "key": "女皇红钻加冕冠",
+      "zh": "女皇红钻加冕冠",
+      "en": "Empress Diamond Crown"
+    },
+    {
+      "key": "九枚红钻拱卫中央主钻，冠圈以酒红丝绒衬里，金丝掐出皇室百合纹。传说每位戴上它的人都会听见遥远的加冕钟声。",
+      "zh": "九枚红钻拱卫中央主钻，冠圈以酒红丝绒衬里，金丝掐出皇室百合纹。传说每位戴上它的人都会听见遥远的加冕钟声。",
+      "en": "A coronation crown of nine red diamonds around a main diamond, lined in wine-red velvet and gold lilies."
+    },
+    {
+      "key": "涅槃火凤琉璃灯",
+      "zh": "涅槃火凤琉璃灯",
+      "en": "Phoenix Glass Lamp"
+    },
+    {
+      "key": "琉璃灯芯裹着一缕永不熄灭的绯红神焰，灯罩上的火凤在光影中展翅盘旋。据说它曾在一场大火里独自燃烧了三天三夜。",
+      "zh": "琉璃灯芯裹着一缕永不熄灭的绯红神焰，灯罩上的火凤在光影中展翅盘旋。据说它曾在一场大火里独自燃烧了三天三夜。",
+      "en": "A glass lamp holding an undying crimson flame; its fire phoenix circles in the light and once burned for three days."
+    },
+    {
+      "key": "红魔限量超跑钥",
+      "zh": "红魔限量超跑钥",
+      "en": "Red Demon Supercar Key"
+    },
+    {
+      "key": "一枚红宝石压制的超跑钥匙，附带一份可转让的限量超跑所有权证书。钥匙背面刻着编号 001 与引擎的签名拓印。",
+      "zh": "一枚红宝石压制的超跑钥匙，附带一份可转让的限量超跑所有权证书。钥匙背面刻着编号 001 与引擎的签名拓印。",
+      "en": "A ruby-pressed supercar key with a transferable ownership certificate and an engine signature on the back."
+    },
+    {
+      "key": "时间奇点红金仪",
+      "zh": "时间奇点红金仪",
+      "en": "Time Singularity Core"
+    },
+    {
+      "key": "由齿轮、水晶与赤金环组成的复杂仪器，据说能推演宇宙纪元的起落。当所有环同时对齐，中心会凝出一粒微小的红光。",
+      "zh": "由齿轮、水晶与赤金环组成的复杂仪器，据说能推演宇宙纪元的起落。当所有环同时对齐，中心会凝出一粒微小的红光。",
+      "en": "A complex gear, crystal and red-gold instrument said to map the rise and fall of cosmic ages."
+    },
+    {
+      "key": "创世盲盒初代娃",
+      "zh": "创世盲盒初代娃",
+      "en": "Genesis Blind Box Doll"
+    },
+    {
+      "key": "全球仅存的一号初代盲盒娃娃，漆面如新，连出厂纸盒与编号卡都完好无损。它是整个潮玩世界的起点，也是无数藏家梦中的圣杯。",
+      "zh": "全球仅存的一号初代盲盒娃娃，漆面如新，连出厂纸盒与编号卡都完好无损。它是整个潮玩世界的起点，也是无数藏家梦中的圣杯。",
+      "en": "The only known number-one first-edition blind box doll, paint like new, with its original box and number card."
+    },
+    {
+      "key": "猩红新星反物质",
+      "zh": "猩红新星反物质",
+      "en": "Scarlet Nova Antimatter"
+    },
+    {
+      "key": "磁约束力场中跃动的红矮星碎片，被封装在双层水晶球里。靠近时能感到细微的静电让汗毛轻轻竖起。",
+      "zh": "磁约束力场中跃动的红矮星碎片，被封装在双层水晶球里。靠近时能感到细微的静电让汗毛轻轻竖起。",
+      "en": "A red-dwarf shard dancing in a magnetic field inside a double crystal sphere, raising the hair with static."
+    },
+    {
+      "key": "赤霄名剑陨铁锻",
+      "zh": "赤霄名剑陨铁锻",
+      "en": "Chixiao Meteorite Sword"
+    },
+    {
+      "key": "以天外陨铁反复折叠锻打的古剑，剑刃上流淌着熔岩般的赤纹，剑格镶着一颗暗红宝石。出鞘时空气里会留下一丝铁锈与雪松的味道。",
+      "zh": "以天外陨铁反复折叠锻打的古剑，剑刃上流淌着熔岩般的赤纹，剑格镶着一颗暗红宝石。出鞘时空气里会留下一丝铁锈与雪松的味道。",
+      "en": "An ancient sword folded from meteoric iron with lava-like red veins and a dark ruby at the guard."
+    },
+    {
+      "key": "黑金无限黑钻卡",
+      "zh": "黑金无限黑钻卡",
+      "en": "Black Gold Diamond Card"
+    },
+    {
+      "key": "一张没有任何额度上限的黑金卡片，象征顶级拍卖行的永久席位。卡面在灯下只隐约浮出一行烫金编号，其余全是沉默的黑色。",
+      "zh": "一张没有任何额度上限的黑金卡片，象征顶级拍卖行的永久席位。卡面在灯下只隐约浮出一行烫金编号，其余全是沉默的黑色。",
+      "en": "A black-gold card with no spending limit and a permanent auction-house seat; only a gold number breaks the black."
+    },
+    {
+      "key": "命运之轮红圣杯",
+      "zh": "命运之轮红圣杯",
+      "en": "Wheel of Fate Chalice"
+    },
+    {
+      "key": "百年拍卖行的压轴圣杯，杯身以红玛瑙与鎏金交错镶嵌，杯沿刻着无法破译的古老铭文。据说用它盛过的酒会映出饮者最渴望的未来。",
+      "zh": "百年拍卖行的压轴圣杯，杯身以红玛瑙与鎏金交错镶嵌，杯沿刻着无法破译的古老铭文。据说用它盛过的酒会映出饮者最渴望的未来。",
+      "en": "A centerpiece chalice of red agate and gilt, engraved with an unreadable inscription that shows your deepest wish."
+    },
+    {
+      "key": "亿万密室逃生钥",
+      "zh": "亿万密室逃生钥",
+      "en": "Million-Dollar Exit Key"
+    },
+    {
+      "key": "巨型娃娃屋的传说钥匙，以红金双色金属锻造，钥匙柄上嵌着整间珍品店的微缩浮雕。只有集齐满室珍品的人，才有资格听见它转动时的轻响。",
+      "zh": "巨型娃娃屋的传说钥匙，以红金双色金属锻造，钥匙柄上嵌着整间珍品店的微缩浮雕。只有集齐满室珍品的人，才有资格听见它转动时的轻响。",
+      "en": "The legendary key to the Giant Dollhouse, red-gold forged, with the whole shop carved on its bow."
+    },
+    {
+      "key": "正在布置娃娃屋",
+      "zh": "正在布置娃娃屋",
+      "en": "Preparing the Dollhouse"
+    },
+    {
+      "key": "娃娃屋已就绪",
+      "zh": "娃娃屋已就绪",
+      "en": "The Dollhouse is ready"
+    },
+    {
+      "key": "巨型钛金爪",
+      "zh": "巨型钛金爪",
+      "en": "Giant Titanium Claw"
+    },
+    {
+      "key": "顶级拍卖行渠道",
+      "zh": "顶级拍卖行渠道",
+      "en": "Top Auction Channel"
+    },
+    {
+      "key": "超导液压锁扣",
+      "zh": "超导液压锁扣",
+      "en": "Super Hydraulic Grip"
+    },
+    {
+      "key": "欧皇透视雷达",
+      "zh": "欧皇透视雷达",
+      "en": "Lucky Vision Radar"
+    },
+    {
+      "key": "涡轮龙门电机",
+      "zh": "涡轮龙门电机",
+      "en": "Turbo Gantry Motor"
+    },
+    {
+      "key": "富豪竞价加价",
+      "zh": "富豪竞价加价",
+      "en": "Tycoon Bid Bonus"
+    },
+    {
+      "key": "狂热幸运券 ",
+      "zh": "狂热幸运券 ",
+      "en": "Fever Ticket"
+    },
+    {
+      "key": "神娃点金脉冲",
+      "zh": "神娃点金脉冲",
+      "en": "Golden Doll Blessing"
+    },
+    {
+      "key": "扩大机械爪张开跨度与承托面；Lv4 起升级为 6 瓣爪（3→6 瓣），能否抓住仍由接触、夹持与滑落决定",
+      "zh": "扩大机械爪张开跨度与承托面；Lv4 起升级为 6 瓣爪（3→6 瓣），能否抓住仍由接触、夹持与滑落决定",
+      "en": "Widens the claw's reach and cradle; becomes a 6-prong claw from Lv4. Contact, grip and slip still decide whether a doll holds."
+    },
+    {
+      "key": "提升所有藏品拍卖成交价百分比，直冲 1 亿元大关的核心引擎",
+      "zh": "提升所有藏品拍卖成交价百分比，直冲 1 亿元大关的核心引擎",
+      "en": "Boosts the auction value of every collectible — the core engine toward ¥100 million."
+    },
+    {
+      "key": "增强爪瓣闭合扭矩与承托垫面积/摩擦；实际抓取只数仍由接触与滑落决定",
+      "zh": "增强爪瓣闭合扭矩与承托垫面积/摩擦；实际抓取只数仍由接触与滑落决定",
+      "en": "Increases closing torque, pad area and friction. Counts still depend on contact and slip."
+    },
+    {
+      "key": "提升高星藏品出货权重：5★ 传说与 6★ 神话出现率更高",
+      "zh": "提升高星藏品出货权重：5★ 传说与 6★ 神话出现率更高",
+      "en": "Raises high-rarity odds: 5★ Legend and 6★ Mythic collectibles appear more often."
+    },
+    {
+      "key": "全面提升天车平移、下探、拉升与运送速度，节奏丝滑飞快",
+      "zh": "全面提升天车平移、下探、拉升与运送速度，节奏丝滑飞快",
+      "en": "Speeds up gantry travel, descent, lift and delivery for silky-fast moves."
+    },
+    {
+      "key": "每件藏品独立判定富豪举牌；触发时不改卡片面价，而是在本批总额外再加价等同于该件面价的一笔金额（整批加价）",
+      "zh": "每件藏品独立判定富豪举牌；触发时不改卡片面价，而是在本批总额外再加价等同于该件面价的一笔金额（整批加价）",
+      "en": "Each collectible can trigger a tycoon bid. The card value stays the same; the batch earns an extra amount equal to its face value."
+    },
+    {
+      "key": "接下来15抽幸运提升\n仅影响藏品",
+      "zh": "接下来15抽幸运提升\n仅影响藏品",
+      "en": "Lucky boost for the next 15 pulls\nCollectibles only"
+    },
+    {
+      "key": "从上往下升级普通娃\n1-24只，不足24只全升",
+      "zh": "从上往下升级普通娃\n1-24只，不足24只全升",
+      "en": "Upgrade top normal dolls\n1-24; all if under 24"
+    }
+  ]
+}

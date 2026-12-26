@@ -1,0 +1,41 @@
+{
+  "items": 51,
+  "categories": 50,
+  "localization_entries": 263,
+  "categories_used": 50,
+  "shared_category": {
+    "zh": "潮流手办",
+    "id": "cat_003",
+    "used": 2
+  },
+  "recent_items": [
+    {
+      "id": "i610",
+      "name": "黑金无限黑钻卡",
+      "category": "财富图腾",
+      "categoryId": "cat_047",
+      "glyph": "blackcard"
+    },
+    {
+      "id": "i611",
+      "name": "命运之轮红圣杯",
+      "category": "神话圣遗",
+      "categoryId": "cat_048",
+      "glyph": "chalice"
+    },
+    {
+      "id": "i612",
+      "name": "亿万密室逃生钥",
+      "category": "终极秘宝",
+      "categoryId": "cat_049",
+      "glyph": "escape_key"
+    },
+    {
+      "id": "i613",
+      "name": "折扇",
+      "category": "历史遗物",
+      "categoryId": "cat_050",
+      "glyph": "fan"
+    }
+  ]
+}

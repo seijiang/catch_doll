@@ -1,4 +1,5 @@
-// 亿万娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.10；浏览器与 Node 共用；零第三方依赖，不发网络请求）
+// 巨型娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.12；浏览器与 Node 共用；零第三方依赖，不发网络请求）
+// v0.2.12：categories 表 / items.categoryId 引用与派生 category / diff / 部分提交 / 类别表与 categoryId 单格回退。
 // 数据模型：
 //   localization.json = { entries: [{ key, zh, en }] } —— key 稳定；zh 可编辑；en 可编辑。
 //   物品 / 强化 / 道具表不存文本，只用 *Key 绑定到 localization 条目；catalog.json / game-config.json 写盘时中文取绑定 zh。
@@ -36,7 +37,6 @@
   // 表内文本字段 ↔ 绑定 key 字段 ↔ 英文列（DOM 字段名）
   var ITEM_PAIRS = [
     { keyField: 'nameKey', zhField: 'name', enField: 'nameEn', zhLabel: '中文名', enLabel: 'English name', zhRequired: '中文名不能为空' },
-    { keyField: 'categoryKey', zhField: 'category', enField: 'categoryEn', zhLabel: '类别中文', enLabel: 'English category', zhRequired: '类别中文不能为空' },
     { keyField: 'descKey', zhField: 'desc', enField: 'descEn', zhLabel: '中文描述', enLabel: 'English description', zhRequired: '中文描述不能为空' }
   ];
   var UPGRADE_PAIRS = [
@@ -46,11 +46,12 @@
   var CONSUMABLE_PAIRS = UPGRADE_PAIRS;
   var EN_PAIRS_BY_TABLE = { items: ITEM_PAIRS, upgrades: UPGRADE_PAIRS, consumables: CONSUMABLE_PAIRS };
   var TABLES = ['items', 'upgrades', 'consumables'];
-  var TABLE_LABELS = { items: '物品表', upgrades: '强化表', consumables: '道具表', rarities: '星级表', localization: '本地化表' };
+  var TABLE_LABELS = { items: '物品表', categories: '类别表', upgrades: '强化表', consumables: '道具表', rarities: '星级表', localization: '本地化表' };
   var LOCALIZATION_LABEL = '本地化表';
   // 提交用的逻辑表分组（侧栏与提交弹窗共用）：绑定 loc 变更归 owning 表；本地化文本只含未绑定通用词条。
   var LOGICAL_TABLES = [
     { id: 'items', label: '物品表', tab: 'items', note: 'items 字段 + icon + 被 items 引用的本地化变更' },
+    { id: 'categories', label: '类别表', tab: 'categories', note: '类别表是类别本地化的唯一入口（zh / en）；物品表按 categoryId 下拉引用，改类别 zh 的派生同步归类别表，不重复计入物品表' },
     { id: 'upgrades', label: '强化表', tab: 'upgrades', note: 'upgrades + 其绑定的本地化变更' },
     { id: 'consumables', label: '道具表', tab: 'consumables', note: 'consumables + 其绑定的本地化变更' },
     { id: 'rarities', label: '星级表', tab: 'rarities', note: 'rarities（同步 catalog 同星 accent / sub）' },
@@ -90,9 +91,12 @@
   var DIFF_FIELDS = {
     items: [
       { field: 'id', label: 'id' }, { field: 'rarity', label: '星级 rarity' }, { field: 'name', label: '中文名' },
-      { field: 'nameEn', label: 'English name' }, { field: 'category', label: '类别中文' }, { field: 'categoryEn', label: 'English category' },
+      { field: 'nameEn', label: 'English name' }, { field: 'categoryId', label: '类别' },
       { field: 'basePrice', label: '固定价值 basePrice' }, { field: 'desc', label: '中文描述' }, { field: 'descEn', label: 'English description' },
       { field: 'glyph', label: 'glyph' }, { field: 'icon', label: '图标 icon' }
+    ],
+    categories: [
+      { field: 'zh', label: '中文名 zh' }, { field: 'en', label: 'English name en' }
     ],
     rarities: [
       { field: 'rarity', label: 'rarity' }, { field: 'accent', label: '主色 accent' }, { field: 'sub', label: '深色 sub' },
@@ -388,6 +392,76 @@
     return state.loc.some(function (e) { return e.zh === zh && (locUsage(state)[e.key] || 0) > 0; });
   }
 
+  // ===================== 类别表（v0.2.12） =====================
+
+  function getCategoryById(state, id) {
+    var k = text(id);
+    var list = (state && Array.isArray(state.categories)) ? state.categories : [];
+    for (var i = 0; i < list.length; i++) if (text(list[i] && list[i].id) === k) return list[i];
+    return null;
+  }
+  function getCategoryIndex(state, id) {
+    var k = text(id);
+    var list = (state && Array.isArray(state.categories)) ? state.categories : [];
+    for (var i = 0; i < list.length; i++) if (text(list[i] && list[i].id) === k) return i;
+    return -1;
+  }
+  function getCategoryZhForId(state, id) {
+    var c = getCategoryById(state, id);
+    return c ? text(c.zh) : '';
+  }
+  function categoryUsage(state) {
+    var usage = {};
+    ((state && state.items) || []).forEach(function (it) {
+      var id = text(it && it.categoryId);
+      if (id !== '') usage[id] = (usage[id] || 0) + 1;
+    });
+    return usage;
+  }
+  function nextCategoryId(state) {
+    var used = {};
+    ((state && state.categories) || []).forEach(function (c) { used[text(c && c.id)] = true; });
+    for (var n = 1; n < 100000; n++) {
+      var id = 'cat_' + ('000' + n).slice(-3);
+      if (!used[id]) return id;
+    }
+    return '';
+  }
+  function nextCategoryNumber(state) {
+    var usedZh = {}, usedEn = {};
+    ((state && state.categories) || []).forEach(function (c) { usedZh[text(c && c.zh)] = true; usedEn[text(c && c.en)] = true; });
+    for (var n = 1; n < 100000; n++) {
+      if (!usedZh['新类别 ' + n] && !usedEn['New Category ' + n]) return n;
+    }
+    return 1;
+  }
+  // 新增类别：自动 cat_NNN（最小未用）+ 唯一默认 zh/en；返回新行 index（失败 -1）。
+  function addCategory(state) {
+    if (!state) return -1;
+    if (!Array.isArray(state.categories)) state.categories = [];
+    var id = nextCategoryId(state);
+    if (!id) return -1;
+    var n = nextCategoryNumber(state);
+    state.categories.push({ id: id, zh: '新类别 ' + n, en: 'New Category ' + n });
+    return state.categories.length - 1;
+  }
+  function categoryUsageCount(state, id) {
+    var k = text(id);
+    return ((state && state.items) || []).filter(function (it) { return text(it && it.categoryId) === k; }).length;
+  }
+  function canDeleteCategory(state, index) {
+    var c = state && state.categories ? state.categories[index] : null;
+    if (!c) return false;
+    return categoryUsageCount(state, c.id) === 0;
+  }
+  function deleteCategory(state, index) {
+    var c = state && state.categories ? state.categories[index] : null;
+    if (!c) return false;
+    if (categoryUsageCount(state, c.id) > 0) return false;
+    state.categories.splice(index, 1);
+    return true;
+  }
+
   // ===================== 规范化（写盘格式） =====================
 
   function canonicalItemFromState(state, row) {
@@ -396,7 +470,7 @@
       id: text(row.id),
       rarity: toInt(row.rarity),
       name: getZhForKey(state, row.nameKey),
-      category: getZhForKey(state, row.categoryKey),
+      category: getCategoryZhForId(state, row.categoryId),
       basePrice: toInt(row.basePrice),
       desc: getZhForKey(state, row.descKey),
       glyph: text(row.glyph),
@@ -433,6 +507,7 @@
   }
   function serializeConfig(state) {
     var obj = {
+      categories: (state.categories || []).map(function (r) { return { id: text(r.id), zh: text(r.zh), en: text(r.en) }; }),
       rarities: (state.rarities || []).map(canonicalRarityFromState),
       upgrades: state.upgrades.map(function (r) { return canonicalUpgradeFromState(state, r); }),
       consumables: state.consumables.map(function (r) { return canonicalConsumableFromState(state, r); })
@@ -447,24 +522,28 @@
 
   // ===================== 工作区状态 =====================
 
-  function copyItemForEdit(raw, byKey, byZh) {
+  function copyItemForEdit(raw, byKey, byZh, catByZh) {
     raw = raw || {};
-    function bind(keyField, zhField, enField) {
+    function bind(keyField, zhField) {
       var k = raw[keyField];
       if (typeof k === 'string' && Object.prototype.hasOwnProperty.call(byKey, k)) return k;
       var zh = text(raw[zhField]);
       if (zh !== '' && Object.prototype.hasOwnProperty.call(byZh, zh)) return text(byZh[zh].key);
       return null;
     }
+    var catId = text(raw.categoryId);
+    if (catId === '' || !catByZh || !Object.prototype.hasOwnProperty.call(catByZh, text(raw.category))) {
+      if (catByZh && Object.prototype.hasOwnProperty.call(catByZh, text(raw.category))) catId = text(catByZh[text(raw.category)]);
+    }
     return {
       id: text(raw.id),
       rarity: raw.rarity === null || raw.rarity === undefined ? '' : raw.rarity,
+      categoryId: catId,
       basePrice: raw.basePrice === null || raw.basePrice === undefined ? '' : raw.basePrice,
       glyph: text(raw.glyph),
       icon: text(raw.icon),
-      nameKey: bind('nameKey', 'name', 'nameEn'),
-      categoryKey: bind('categoryKey', 'category', 'categoryEn'),
-      descKey: bind('descKey', 'desc', 'descEn')
+      nameKey: bind('nameKey', 'name'),
+      descKey: bind('descKey', 'desc')
     };
   }
 
@@ -540,7 +619,13 @@
     var maps = buildLocMaps(loc);
     var byKey = maps.byKey;
     var byZh = maps.byZh;
-    var items = (Array.isArray(catalog.items) ? catalog.items : []).map(function (raw) { return copyItemForEdit(raw, byKey, byZh); });
+    var categories = (Array.isArray(config.categories) ? config.categories : []).map(function (raw) {
+      raw = raw || {};
+      return { id: text(raw.id), zh: text(raw.zh), en: text(raw.en) };
+    });
+    var catByZh = {};
+    categories.forEach(function (c) { if (c.zh !== '' && !Object.prototype.hasOwnProperty.call(catByZh, c.zh)) catByZh[c.zh] = c.id; });
+    var items = (Array.isArray(catalog.items) ? catalog.items : []).map(function (raw) { return copyItemForEdit(raw, byKey, byZh, catByZh); });
     var rarities;
     if (config.rarities === undefined || config.rarities === null) {
       rarities = DEFAULT_RARITIES.map(copyRarityForEdit); // 旧 schema（无 rarities）→ 默认 4 行
@@ -555,6 +640,7 @@
     var builtinKeys = Array.isArray(meta.builtinKeys) ? meta.builtinKeys.map(text) : [];
     return {
       items: items,
+      categories: categories,
       rarities: rarities,
       upgrades: upgrades,
       consumables: consumables,
@@ -585,17 +671,18 @@
         items: (state.items || []).map(function (row) {
           var colors = itemColors(state, row.rarity);
           var item = {
-            id: text(row.id), rarity: toInt(row.rarity), name: zh(row.nameKey), category: zh(row.categoryKey),
+            id: text(row.id), rarity: toInt(row.rarity), name: zh(row.nameKey), categoryId: text(row.categoryId), category: getCategoryZhForId(state, row.categoryId),
             basePrice: toInt(row.basePrice), desc: zh(row.descKey), glyph: text(row.glyph),
             accent: colors.accent, sub: colors.sub,
-            nameKey: row.nameKey, categoryKey: row.categoryKey, descKey: row.descKey,
-            nameEn: en(row.nameKey), categoryEn: en(row.categoryKey), descEn: en(row.descKey)
+            nameKey: row.nameKey, descKey: row.descKey,
+            nameEn: en(row.nameKey), descEn: en(row.descKey)
           };
           if (text(row.icon) !== '') item.icon = text(row.icon);
           return item;
         })
       },
       config: {
+        categories: (state.categories || []).map(function (row) { return { id: text(row.id), zh: text(row.zh), en: text(row.en) }; }),
         rarities: (state.rarities || []).map(canonicalRarityFromState),
         upgrades: (state.upgrades || []).map(function (row) {
           return {
@@ -618,8 +705,9 @@
   // 「未保存修改」比较：只包含可编辑内容（不含 baseline/git）。
   function stateSnapshot(state) {
     return JSON.stringify({
-      catalog: { items: (state.items || []).map(function (r) { return { id: r.id, rarity: r.rarity, basePrice: r.basePrice, glyph: r.glyph, icon: text(r.icon), nameKey: r.nameKey, categoryKey: r.categoryKey, descKey: r.descKey }; }) },
+      catalog: { items: (state.items || []).map(function (r) { return { id: r.id, rarity: r.rarity, categoryId: r.categoryId, basePrice: r.basePrice, glyph: r.glyph, icon: text(r.icon), nameKey: r.nameKey, descKey: r.descKey }; }) },
       config: {
+        categories: (state.categories || []).map(function (r) { return { id: r.id, zh: r.zh, en: r.en }; }),
         rarities: (state.rarities || []).map(function (r) { return { rarity: r.rarity, accent: r.accent, sub: r.sub, baseWeight: r.baseWeight, priceWeightExponent: r.priceWeightExponent }; }),
         upgrades: (state.upgrades || []).map(function (r) { return { id: r.id, tag: r.tag, maxLevel: r.maxLevel, baseCost: r.baseCost, costScale: r.costScale, step: r.step, nameKey: r.nameKey, descKey: r.descKey }; }),
         consumables: (state.consumables || []).map(function (r) { return { id: r.id, tag: r.tag, baseCost: r.baseCost, nameKey: r.nameKey, descKey: r.descKey }; })
@@ -666,6 +754,21 @@
   function setLocEn(state, index, value) {
     if (!state.loc[index]) return false;
     state.loc[index].en = text(value);
+    return true;
+  }
+  function setCategoryZh(state, index, value) {
+    if (!state.categories || !state.categories[index]) return false;
+    state.categories[index].zh = text(value);
+    return true;
+  }
+  function setCategoryEn(state, index, value) {
+    if (!state.categories || !state.categories[index]) return false;
+    state.categories[index].en = text(value);
+    return true;
+  }
+  function setItemCategoryId(state, index, categoryId) {
+    if (!state.items || !state.items[index]) return false;
+    state.items[index].categoryId = text(categoryId);
     return true;
   }
 
@@ -741,7 +844,7 @@
   }
 
   // 新增一件物品：默认 3★、id 唯一（i313、i314…）、basePrice=当前 3★ 最大值+1、glyph=唯一占位名 custom_icon_N；
-  // 同时追加 3 条绑定的自定义本地化词条（名称/类别/描述，key 为 custom_N；zh 全局唯一；英文非空）。
+  // 同时追加 2 条绑定的自定义本地化词条（名称 / 描述，key 为 custom_N）；类别直接引用类别表 categoryId（默认第一类）。
   // insertIndex 可省略（= 追加到末尾）；传入 0..length 时插入到该位置（右键「插入下一行」= index+1）。
   // 返回新物品在 state.items 中的索引；达到 200 条上限时返回 -1。
   function addItem(state, insertIndex) {
@@ -762,8 +865,6 @@
     var glyph = nextPlaceholderGlyph(state);
     var nameKey = nextCustomKey(state);
     state.loc.push({ key: nameKey, zh: '新物品 ' + n, en: 'New Item ' + n });
-    var categoryKey = nextCustomKey(state);
-    state.loc.push({ key: categoryKey, zh: '新类别 ' + n, en: 'New Category ' + n });
     var descKey = nextCustomKey(state);
     state.loc.push({ key: descKey, zh: '新物品 ' + n + ' 的占位描述。', en: 'Placeholder description for New Item ' + n + '.' });
     var pos = (insertIndex === null || insertIndex === undefined) ? state.items.length : toInt(insertIndex);
@@ -771,7 +872,8 @@
     if (pos > state.items.length) pos = state.items.length;
     state.items.splice(pos, 0, {
       id: id, rarity: rarity, basePrice: maxPrice + 1, glyph: glyph,
-      nameKey: nameKey, categoryKey: categoryKey, descKey: descKey
+      categoryId: (state.categories && state.categories[0] && state.categories[0].id) || '',
+      nameKey: nameKey, descKey: descKey
     });
     return pos;
   }
@@ -781,7 +883,7 @@
   function deleteItem(state, index) {
     if (!canDeleteItem(state, index)) return false;
     var row = state.items[index];
-    var keys = [row.nameKey, row.categoryKey, row.descKey];
+    var keys = [row.nameKey, row.descKey];
     state.items.splice(index, 1);
     var usage = locUsage(state);
     var remove = [];
@@ -876,7 +978,7 @@
 
   // ===================== 校验 =====================
 
-  function makeEmptyBad() { return { items: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} }; }
+  function makeEmptyBad() { return { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} }; }
   function markBad(bad, table, index, field) {
     if (!bad[table] || index === null || index === undefined || index < 0) return;
     if (!bad[table][index]) bad[table][index] = {};
@@ -888,6 +990,7 @@
     var bad = makeEmptyBad();
     state = state || {};
     var items = Array.isArray(state.items) ? state.items : [];
+    var categories = Array.isArray(state.categories) ? state.categories : [];
     var rarities = Array.isArray(state.rarities) ? state.rarities : [];
     var upgrades = Array.isArray(state.upgrades) ? state.upgrades : [];
     var consumables = Array.isArray(state.consumables) ? state.consumables : [];
@@ -975,6 +1078,29 @@
       if (!Object.prototype.hasOwnProperty.call(seenRarity, r)) add('rarities', null, null, '星级表缺少 rarity：' + r + '（必须 3–6 各一行）');
     });
 
+    // ---------- 类别表（类别本地化的唯一入口；id 稳定、zh 唯一） ----------
+    if (categories.length < 1) add('categories', null, null, '类别表至少需要 1 条类别，当前 0 条');
+    var seenCategoryIds = {}, seenCategoryZh = {};
+    var categoryById = {};
+    categories.forEach(function (raw, i) {
+      raw = raw || {};
+      var cid = text(raw.id).trim();
+      var czh = text(raw.zh);
+      var cen = text(raw.en);
+      var clabel = '类别表第 ' + (i + 1) + ' 行' + (cid ? '（' + cid + '）' : '');
+      if (!cid) add('categories', i, 'id', clabel + '：id 不能为空');
+      else if (Object.prototype.hasOwnProperty.call(seenCategoryIds, cid)) {
+        add('categories', i, 'id', '类别表 id 重复：' + cid + '（第 ' + (seenCategoryIds[cid] + 1) + ' 行与第 ' + (i + 1) + ' 行）');
+        markBad(bad, 'categories', seenCategoryIds[cid], 'id');
+      } else { seenCategoryIds[cid] = i; categoryById[cid] = raw; }
+      if (isBlank(czh)) add('categories', i, 'zh', clabel + '：中文名 zh 不能为空');
+      else if (Object.prototype.hasOwnProperty.call(seenCategoryZh, czh)) {
+        add('categories', i, 'zh', '类别中文重复：' + JSON.stringify(czh) + '（类别表第 ' + (seenCategoryZh[czh] + 1) + ' 行与第 ' + (i + 1) + ' 行）——类别中文 zh 必须唯一');
+        markBad(bad, 'categories', seenCategoryZh[czh], 'zh');
+      } else seenCategoryZh[czh] = i;
+      if (isBlank(cen)) add('categories', i, 'en', clabel + '：English name en 不能为空');
+    });
+
     // ---------- 物品表 ----------
     if (items.length < ITEM_MIN || items.length > ITEM_MAX) add('items', null, null, '物品表必须为 ' + ITEM_MIN + '–' + ITEM_MAX + ' 条，当前 ' + items.length + ' 条');
     var seenItemIds = {};
@@ -993,6 +1119,8 @@
 
       var texts = {};
       ITEM_PAIRS.forEach(function (p) { texts[p.zhField] = checkBinding('items', i, p, raw, label); });
+      var catId = text(raw.categoryId);
+      if (catId === '' || !Object.prototype.hasOwnProperty.call(categoryById, catId)) add('items', i, 'categoryId', label + '：categoryId 必须引用类别表中的类别' + (catId ? '（找不到 ' + JSON.stringify(catId) + '）' : '（为空）'));
 
       if (isBlank(raw.glyph)) add('items', i, 'glyph', label + '：glyph 不能为空');
       var iconCheck = validateIconDataUrl(raw.icon);
@@ -1094,7 +1222,7 @@
   }
 
   function emptyDiff(available) {
-    return { available: !!available, count: 0, items: [], marks: { items: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} }, addedRowKeys: [], deletedKeys: [] };
+    return { available: !!available, count: 0, items: [], marks: { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} }, addedRowKeys: [], deletedKeys: [] };
   }
 
   function computeDiff(state, git) {
@@ -1159,9 +1287,15 @@
       });
     }
 
-    // ----- 三张表：按稳定 id 对齐后对比字段值（插入 / 删除中间行不会把后续行误报为逐格变更） -----
+    // ----- 类别表：基线 categories；item.categoryId 对比用类别 id（显示名由 UI 映射），改类别 zh 只归 categories -----
+    var bCatsRaw = Array.isArray(bCfg.categories) ? bCfg.categories : [];
+    var bCatIdByZh = {};
+    bCatsRaw.forEach(function (c) { if (c && text(c.zh) !== '' && !Object.prototype.hasOwnProperty.call(bCatIdByZh, text(c.zh))) bCatIdByZh[text(c.zh)] = text(c.id); });
+
+    // ----- 表：按稳定 id 对齐后对比字段值（插入 / 删除中间行不会把后续行误报为逐格变更） -----
     var tableDefs = [
       { table: 'items', current: state.items, baseline: bCat, pairs: ITEM_PAIRS },
+      { table: 'categories', current: state.categories, baseline: bCatsRaw, pairs: [] },
       { table: 'upgrades', current: state.upgrades, baseline: bUps, pairs: UPGRADE_PAIRS },
       { table: 'consumables', current: state.consumables, baseline: bCons, pairs: CONSUMABLE_PAIRS }
     ];
@@ -1188,14 +1322,21 @@
         if (oldRow) oldEntry = baselineRowTexts(oldRow, bMaps, def.pairs);
         var rowLabel = rowId + (rowZh ? ' · ' + rowZh : '');
         if (!rowZh && oldEntry.primaryZh) rowLabel = rowId + ' · ' + oldEntry.primaryZh;
+        if (table === 'categories') {
+          var cname = curRow ? text(curRow.zh) : text(oldRow && oldRow.zh);
+          rowLabel = rowId + (cname ? ' · ' + cname : '');
+        }
         DIFF_FIELDS[table].forEach(function (df) {
           var field = df.field;
           var oldVal;
           var newVal;
-          if (field === 'name' || field === 'category' || field === 'desc') {
+          if (field === 'categoryId') {
+            oldVal = oldRow ? (text(oldRow.categoryId) || bCatIdByZh[text(oldRow.category)] || '') : '';
+            newVal = curRow ? text(curRow.categoryId) : '';
+          } else if (field === 'name' || field === 'desc') {
             oldVal = oldRow ? text(oldRow[field]) : '';
             newVal = curRow ? curEntry.zhFor(field) : '';
-          } else if (field === 'nameEn' || field === 'categoryEn' || field === 'descEn') {
+          } else if (field === 'nameEn' || field === 'descEn') {
             oldVal = oldRow ? oldEntry.enFor(field) : '';
             newVal = curRow ? curEntry.enFor(field) : '';
           } else {
@@ -1292,7 +1433,7 @@
     var items = (baseline.catalog && Array.isArray(baseline.catalog.items)) ? baseline.catalog.items : [];
     for (var i = 0; i < items.length; i++) {
       var it = items[i] || {};
-      if (text(it.name) === zh || text(it.category) === zh || text(it.desc) === zh) return 'items';
+      if (text(it.name) === zh || text(it.desc) === zh) return 'items';
     }
     var cfg = baseline.config || {};
     var ups = Array.isArray(cfg.upgrades) ? cfg.upgrades : [];
@@ -1407,7 +1548,8 @@
   // ===================== v0.2.10：按表 / 按单元格回退到 HEAD =====================
 
   var CELL_REVERT_NATIVE = {
-    items: ['id', 'rarity', 'basePrice', 'glyph', 'icon'],
+    items: ['id', 'rarity', 'categoryId', 'basePrice', 'glyph', 'icon'],
+    categories: ['zh', 'en'],
     upgrades: ['tag', 'maxLevel', 'baseCost', 'costScale', 'step'],
     consumables: ['tag', 'baseCost'],
     rarities: ['accent', 'sub', 'baseWeight', 'priceWeightExponent']
@@ -1496,6 +1638,7 @@
     var row = (table === 'localization' ? state.loc : state[table]) && (table === 'localization' ? state.loc : state[table])[index];
     if (!row) return '';
     if (table === 'localization') return 'key=' + text(row.key);
+    if (table === 'categories') { var cid = text(row.id), cz = text(row.zh); return cid + (cz ? ' · ' + cz : ''); }
     if (table === 'rarities') { var rv = text(row.rarity); return 'rarity=' + rv + ' · ' + rv + '★'; }
     var id = text(row.id), nm = row.nameKey ? getZhForKey(state, row.nameKey) : '';
     return id + (nm ? ' · ' + nm : '');
@@ -1572,6 +1715,11 @@
         var k = text(state.loc[idx] && state.loc[idx].key);
         if ((locUsage(state)[k] || 0) > 0) return { ok: false, reason: 'still-bound', error: '该词条仍被表引用，请在对应物品 / 强化 / 道具表回退' };
         state.loc.splice(idx, 1);
+      } else if (table === 'categories') {
+        var catId = text(state.categories[idx] && state.categories[idx].id);
+        var catUsed = categoryUsageCount(state, catId);
+        if (catUsed > 0) return { ok: false, reason: 'category-in-use', error: '仍被 ' + catUsed + ' 件物品使用，不能删除该类别；请先在物品表改选其他类别' };
+        state.categories.splice(idx, 1);
       } else {
         var row = state[table] && state[table][idx];
         if (!row) return { ok: false, reason: 'no-row' };
@@ -1648,6 +1796,7 @@
     });
 
     if (table === 'items') state.items = cloneRevertValue(baseState.items);
+    else if (table === 'categories') state.categories = cloneRevertValue(baseState.categories);
     else if (table === 'upgrades') state.upgrades = cloneRevertValue(baseState.upgrades);
     else if (table === 'consumables') state.consumables = cloneRevertValue(baseState.consumables);
     else if (table === 'rarities') state.rarities = cloneRevertValue(baseState.rarities);
@@ -1728,6 +1877,14 @@
     EN_PAIRS_BY_TABLE: EN_PAIRS_BY_TABLE,
     TABLES: TABLES,
     TABLE_LABELS: TABLE_LABELS,
+    getCategoryById: getCategoryById,
+    getCategoryIndex: getCategoryIndex,
+    getCategoryZhForId: getCategoryZhForId,
+    categoryUsage: categoryUsage,
+    categoryUsageCount: categoryUsageCount,
+    addCategory: addCategory,
+    canDeleteCategory: canDeleteCategory,
+    deleteCategory: deleteCategory,
     LOGICAL_TABLES: LOGICAL_TABLES,
     ICON_PREFIX: ICON_PREFIX,
     MAX_ICON_BYTES: MAX_ICON_BYTES,
@@ -1770,6 +1927,9 @@
     setTableEn: setTableEn,
     setLocZh: setLocZh,
     setLocEn: setLocEn,
+    setCategoryZh: setCategoryZh,
+    setCategoryEn: setCategoryEn,
+    setItemCategoryId: setItemCategoryId,
     addLocEntry: addLocEntry,
     canDeleteLocEntry: canDeleteLocEntry,
     deleteLocEntry: deleteLocEntry,

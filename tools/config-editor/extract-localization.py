@@ -356,9 +356,10 @@ def load_memory(path: Path) -> dict[str, str]:
 
 
 def load_table_texts(root: Path) -> set[str]:
-    """读取三张表当前引用的中文文本（items name/category/desc + upgrades/consumables name/desc）。
+    """读取三张表当前引用的中文文本（items name/desc + upgrades/consumables name/desc）。
 
     用于判定「表内词条由 owning 表拥有」：被表引用的代码词条归表，不再算内置通用 key。
+    v0.2.12：类别已独立成 game-config categories（zh/en），不再是 localization 词条，不参与这里统计。
     文件缺失/格式异常时返回空集合（只影响内置键分类，不阻断 C# 词条提取）。
     """
     used: set[str] = set()
@@ -368,7 +369,7 @@ def load_table_texts(root: Path) -> set[str]:
             for it in cat["items"]:
                 if not isinstance(it, dict):
                     continue
-                for f in ("name", "category", "desc"):
+                for f in ("name", "desc"):
                     v = it.get(f)
                     if isinstance(v, str) and v:
                         used.add(v)

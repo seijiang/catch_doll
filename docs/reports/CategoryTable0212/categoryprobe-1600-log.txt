@@ -1,0 +1,6 @@
+运行环境 0.2.12 NVIDIA GeForce RTX 5070 Ti 6.244123 娃娃=1672
+配置加载 loaded=True err= 强化=巨型钛金爪/lv12/cost4000/x1.8/step0.05 本地化覆盖=9 开始=开始游戏
+start 1600x900 文字溢出 
+类别探针 物品=51 类别数=50 篮球=篮球/体育娱乐/basketball
+类别探针 英文OK=50/50 篮球类别英文=Sports and Entertainment 潮流手办英文=Designer Toys 缺失=
+PASS 类别表运行时：51件/50类别英文翻译全部可用（不含 localization 类别词条）

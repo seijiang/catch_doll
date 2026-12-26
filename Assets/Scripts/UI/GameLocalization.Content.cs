@@ -166,7 +166,7 @@ namespace CatchDoll.UI
             Exact["全面提升天车平移、下探、拉升与运送速度，节奏丝滑飞快"] = "Speeds up gantry travel, descent, lift and delivery for silky-fast moves.";
             Exact["每件藏品独立判定富豪举牌；触发时不改卡片面价，而是在本批总额外再加价等同于该件面价的一笔金额（整批加价）"] = "Each collectible can trigger a tycoon bid. The card value stays the same; the batch earns an extra amount equal to its face value.";
             Exact["接下来15抽幸运提升\n仅影响藏品"] = "Lucky boost for the next 15 pulls\nCollectibles only";
-            Exact["从上往下升级普通娃\n1-24只，不足24只全升"] = "Upgrade top normal dolls\n1-24; all if under 24";
+            Exact["升级24只普通娃娃"] = "Upgrade 24 normal dolls";
             Exact["跳过 · Esc"] = "Skip · Esc";
         }
     }

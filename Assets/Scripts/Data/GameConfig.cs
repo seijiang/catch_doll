@@ -37,8 +37,17 @@ namespace CatchDoll.Data
     }
 
     [Serializable]
+    public class CategoryConfigRecord
+    {
+        public string id;     // 稳定类别 id（物品表下拉框按 id 引用）
+        public string zh;     // 类别中文（物品 catalog.category 显示值即此 zh）
+        public string en;     // 类别英文（本地化翻译 物品.category 用；不再放 localization.json）
+    }
+
+    [Serializable]
     public class GameConfigFile
     {
+        public CategoryConfigRecord[] categories;
         public RarityConfigRecord[] rarities;
         public UpgradeConfigRecord[] upgrades;
         public ConsumableConfigRecord[] consumables;
