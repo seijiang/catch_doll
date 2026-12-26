@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// 亿万娃娃屋 · 配表工坊 · 验证脚本（v0.2.7）
+// 亿万娃娃屋 · 配表工坊 · 验证脚本（v0.2.8）
 // 用法：
 //   node tools/config-editor/verify.cjs                # 全部验证（含无头浏览器冒烟，若本机可用）
 //   node tools/config-editor/verify.cjs --no-browser   # 跳过无头浏览器
 //   node tools/config-editor/verify.cjs --keep-temp    # 保留临时目录便于排查
 //
-// 覆盖：真实数据基线（稳定 key / rarities / 内置物品 id / 翻译记忆 / 提取器）；纯逻辑校验/编辑/同步/diff/glyph/概率/增删物品；
-//       迁移与提取脚本夹具；临时 Git 仓库上的 HTTP 保存与提交（隔离、保留无关暂存、失败不写盘/不提交）；
-//       无 Git 降级；无头浏览器（五表含星级表、概率实时刷新、物品增删、glyph 预览、同步按钮/右键菜单、左侧修改栏、未提交高亮、保存、提交、校验/重载、截图）。
-// 所有写入仅发生在系统临时目录副本；绝不向真实工程 POST、绝不提交真实仓库（验证前后比较真实文件哈希与真实 HEAD）。
+// 覆盖：稳定 fixture 基线（evidence/fixtures/base48 的 48 件 c72aa94 快照，自包含不依赖真实数据后续修改）；
+//       纯逻辑校验/编辑/同步/diff/glyph 占位/概率/增删物品；迁移与提取脚本夹具；临时 Git 仓库 + 临时 bare remote 上的
+//       HTTP 保存/按表提交/自动 push 成功·失败·重试；无 Git 降级；无头浏览器（提交弹窗/推送状态/右键/glyph/AI mock/截图）。
+// 所有写入仅发生在系统临时目录副本；绝不向真实工程 POST、绝不提交/推送真实仓库；验证前后比较真实工程文件哈希与真实 HEAD。
 'use strict';
 
 const fs = require('fs');
@@ -26,10 +26,17 @@ const DATA_RELS = [
   'Assets/Resources/Config/game-config.json',
   'Assets/Resources/Config/localization.json'
 ];
-const REAL = {
+// 稳定 fixture（git c72aa94 的 48 件 / 304 本地化新 schema 快照）：验证不依赖真实数据被用户继续编辑。
+const FIXTURE_BASE = path.join(HERE, 'evidence', 'fixtures', 'base48');
+const ACTUAL = {
   catalog: path.join(ROOT, DATA_RELS[0]),
   config: path.join(ROOT, DATA_RELS[1]),
-  localization: path.join(ROOT, DATA_RELS[2]),
+  localization: path.join(ROOT, DATA_RELS[2])
+};
+const REAL = {
+  catalog: path.join(FIXTURE_BASE, DATA_RELS[0]),
+  config: path.join(FIXTURE_BASE, DATA_RELS[1]),
+  localization: path.join(FIXTURE_BASE, DATA_RELS[2]),
   manifest: path.join(HERE, 'builtin-keys.json'),
   memory: path.join(HERE, 'translation-memory.json'),
   atlas: path.join(ROOT, 'Assets', 'Resources', 'FairgroundIcons', 'Treasures.png')
@@ -108,15 +115,16 @@ function runGitText(cwd, args) {
   return { code: r.status, stdout: (r.stdout || '').trim(), stderr: (r.stderr || '').trim() };
 }
 function gitShowBytesFromReal(rel) {
-  return execFileSync('git', ['-C', ROOT, 'show', 'HEAD:' + rel], { maxBuffer: 64 * 1024 * 1024 });
+  // 稳定 fixture（c72aa94 快照）的对应文件字节；不再是真实仓库 HEAD（用户数据可能继续变化）。
+  return fs.readFileSync(path.join(FIXTURE_BASE, rel));
 }
 function realGitHead() {
   try { return runGitText(ROOT, ['rev-parse', 'HEAD']).stdout; } catch (e) { return ''; }
 }
 function realHashes() {
   return {
-    catalog: hashFile(REAL.catalog), config: hashFile(REAL.config),
-    localization: hashFile(REAL.localization), manifest: hashFile(REAL.manifest), memory: hashFile(REAL.memory),
+    catalog: hashFile(ACTUAL.catalog), config: hashFile(ACTUAL.config),
+    localization: hashFile(ACTUAL.localization), manifest: hashFile(REAL.manifest), memory: hashFile(REAL.memory),
   };
 }
 function projectPaths(rootDir) {
@@ -156,6 +164,21 @@ function makeOldBaselineFiles() {
   return { catalog: JSON.stringify(oldBase.catalog, null, 2) + '\n', config: JSON.stringify(oldBase.config, null, 2) + '\n', localization: JSON.stringify(oldBase.localization, null, 2) + '\n' };
 }
 
+// 为临时仓库创建临时 bare remote 并配置 upstream=origin/<branch>（等价 clone 出带 origin 的仓库）。
+// 只在系统临时目录内操作，绝不涉及真实 origin。
+function attachBareRemote(repo, bareName) {
+  const bare = path.join(path.dirname(repo), (bareName || (path.basename(repo) + '-bare')) + '.git');
+  if (fs.existsSync(bare)) fs.rmSync(bare, { recursive: true, force: true });
+  let r = runGitText(repo, ['clone', '--bare', '-q', repo, bare]);
+  if (r.code !== 0) throw new Error('创建临时 bare remote 失败：' + r.stderr);
+  r = runGitText(repo, ['remote', 'add', 'origin', bare]);
+  if (r.code !== 0) throw new Error('临时仓库 remote add origin 失败：' + r.stderr);
+  r = runGitText(repo, ['push', '-q', '-u', 'origin', 'HEAD']);
+  if (r.code !== 0) throw new Error('临时仓库配置 upstream 失败：' + r.stderr);
+  return bare;
+}
+function bareOf(repo) { return path.join(path.dirname(repo), path.basename(repo) + '-bare.git'); }
+
 // 临时 Git 仓库：HEAD = 合成的旧 schema 三份数据（等价 v0.2.4 HEAD，+ notes.txt）；工作区 = 真实当前数据（新 schema + 用户改动）；
 // 额外制造一个已暂存的无关文件 unrelated-staged.txt 与未跟踪文件 untracked.txt，用于验证提交隔离。
 function makeTempGitRepo(parentDir, name) {
@@ -179,6 +202,7 @@ function makeTempGitRepo(parentDir, name) {
   fs.writeFileSync(path.join(repo, 'unrelated-staged.txt'), 'should stay staged and never be committed\n', 'utf8');
   runGitText(repo, ['add', 'unrelated-staged.txt']);
   fs.writeFileSync(path.join(repo, 'untracked.txt'), 'untracked file, leave me alone\n', 'utf8');
+  attachBareRemote(repo, name + '-bare');
   return repo;
 }
 function currentDiskState(repoDir, builtinKeys, memory) {
@@ -438,10 +462,13 @@ async function baselineTests(realBefore, realHeadBefore) {
   check(Core.computeDiff(stReal, { available: false }).available === false && Core.computeDiff(stReal, { available: false }).count === 0, 'diff：无 Git 时可用降级（available=false / count=0）');
 
   // 提取器 / 服务 --check / 静态
-  const exCheck = await runPython([path.join(HERE, 'extract-localization.py'), '--check']);
+  const exCheck = await runPython([path.join(HERE, 'extract-localization.py'), '--check', '--root', FIXTURE_BASE,
+    '--main-cs', path.join(ROOT, 'Assets/Scripts/UI/GameLocalization.cs'),
+    '--content-cs', path.join(ROOT, 'Assets/Scripts/UI/GameLocalization.Content.cs'),
+    '--out', REAL.localization, '--manifest', REAL.manifest, '--memory', REAL.memory]);
   check(exCheck.code === 0 && exCheck.stdout.includes('通过'), 'extract-localization.py --check 通过（303 匹配 + 1 翻译记忆旧词条）', (exCheck.stdout + exCheck.stderr).slice(-400));
   check(exCheck.stdout.includes('翻译记忆旧词条 1 条'), 'extract --check 识别翻译记忆覆盖旧代码词条（用户改名不丢）', exCheck.stdout.slice(-260));
-  const svcCheck = await runPython([path.join(HERE, 'serve.py'), '--check']);
+  const svcCheck = await runPython([path.join(HERE, 'serve.py'), '--check', '--root', FIXTURE_BASE]);
   check(svcCheck.code === 0 && svcCheck.stdout.includes('校验通过'), 'serve.py --check 通过（新 schema 绑定/校验）', (svcCheck.stdout + svcCheck.stderr).slice(-300));
 
   const requiredFiles = ['index.html', 'editor.css', 'editor.js', 'config-core.js', 'serve.py', 'extract-localization.py', 'migrate-v2.py', 'builtin-keys.json', 'translation-memory.json', '打开配表工坊.cmd', 'README.md', 'verify.cjs', 'evidence/fixtures/ds-icon-sample.png'];
@@ -450,17 +477,19 @@ async function baselineTests(realBefore, realHeadBefore) {
   const html = fs.readFileSync(path.join(HERE, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(HERE, 'editor.css'), 'utf8');
   const edjs = fs.readFileSync(path.join(HERE, 'editor.js'), 'utf8');
-  const reqIds = ['git-sidebar', 'git-table-list', 'git-change-count', 'git-branch', 'git-head', 'btn-open-commit', 'commit-modal', 'commit-table-list', 'commit-message', 'btn-commit', 'btn-cancel-commit', 'btn-close-commit', 'btn-sidebar-toggle', 'en-context-menu', 'ctx-sync-en', 'row-context-menu', 'ctx-row-delete', 'ctx-row-insert-next', 'ctx-row-append', 'unity-note', 'tab-items', 'tab-upgrades', 'tab-consumables', 'tab-rarities', 'tab-localization', 'count-rarities', 'btn-save', 'btn-reload', 'validation-list', 'table-host'];
+  const reqIds = ['git-sidebar', 'git-table-list', 'git-change-count', 'git-branch', 'git-head', 'btn-open-commit', 'git-push-row', 'btn-push', 'git-push-state', 'commit-modal', 'commit-table-list', 'commit-message', 'btn-commit', 'btn-cancel-commit', 'btn-close-commit', 'btn-sidebar-toggle', 'en-context-menu', 'ctx-sync-en', 'row-context-menu', 'ctx-row-delete', 'ctx-row-insert-next', 'ctx-row-append', 'unity-note', 'tab-items', 'tab-upgrades', 'tab-consumables', 'tab-rarities', 'tab-localization', 'count-rarities', 'btn-save', 'btn-reload', 'validation-list', 'table-host'];
   check(reqIds.every(function (id) { return html.includes('id="' + id + '"'); }), 'index.html 含左侧栏/提交/右键菜单/Unity 提示等必需控件');
   check(!html.includes('id="git-diff-list"'), '侧栏不再有逐格 #git-diff-list（只有逻辑表列表 #git-table-list）');
-  check(html.includes('写入的是工程 JSON；回到 Unity 请先停止 Play') && html.includes('不会热更新配置'), '页面含 Unity 刷新提示文案（停止 Play / Ctrl+R / 旧 Play 不热更新）');
+  check(html.includes('Unity Editor 会自动导入') && html.includes('Play 中会热重载配表 / 图标 / 文案') && html.includes('无需重启 Play') && html.includes('首次安装热重载脚本需 Unity 编译一次') && html.includes('独立 exe 仍需重新打包') && !html.includes('停止 Play'),
+    '页面 #unity-note 说明 Unity Editor 自动导入 / Play 热重载 / 首次编译热重载脚本一次 / 独立 exe 仍需重新打包（不再是旧「停止 Play / Ctrl+R」文案）');
   check(edjs.includes('按中文同步英文') && edjs.includes('/api/ai/translate') && edjs.includes('deepseek-flash 翻译完成') && edjs.includes('deepseek-flash 翻译失败') && !edjs.includes('未找到该中文对应的英文，请手动填写'), 'editor.js 含同步按钮、deepseek-flash 翻译（未命中自动调用）与失败提示，旧「请手动填写」不再是唯一结果');
   check(edjs.includes('/api/ai/icon') && edjs.includes('DS 生成图标') && edjs.includes('恢复图集') && edjs.includes('deepseek-flash 正在画') && edjs.includes('deepseek-flash 图标生成完成'), 'editor.js 含 DS 生成图标 / 恢复图集 / 等待提示');
   check(css.includes('.is-uncommitted') && css.includes('.git-sidebar') && css.includes('.glyph-preview') && css.includes('.context-menu'), 'editor.css 含未提交高亮 / 侧栏 / glyph 预览 / 右键菜单样式');
   check(css.includes('.git-table-list') && css.includes('.modal-backdrop') && css.includes('.commit-change') && css.includes('.glyph-btn'), 'editor.css 含逻辑表侧栏 / 提交弹窗 / 具体变更 / 图标按钮样式');
   check(css.includes('.prob-value') && css.includes('.tools-note'), 'editor.css 含基础概率只读数值 / 工具区说明样式');
   check(edjs.includes('buildRaritiesTable') && edjs.includes('handleAddItem') && edjs.includes('handleDeleteItem') && edjs.includes('updateProbabilityCells'), 'editor.js 含星级表 / 新增物品 / 删除自定义物品 / 概率实时刷新');
-  check(edjs.includes('＋ 新增物品') && !edjs.includes('内置物品不可删除') && edjs.includes('不可新增 / 删除') && edjs.includes('运行时按固定 id') && edjs.includes('提交所选表到 Git') && edjs.includes('插入下一行') && edjs.includes('插入到最后一行'), 'editor.js 已取消内置物品保护；含新增 / 提交所选表 / 行号右键菜单文案；强化道具固定说明保留');
+  check(edjs.includes('＋ 新增物品') && !edjs.includes('内置物品不可删除') && edjs.includes('不可新增 / 删除') && edjs.includes('运行时按固定 id') && edjs.includes('提交所选表并推送') && edjs.includes('插入下一行') && edjs.includes('插入到最后一行') && edjs.includes('custom_icon_') && !html.includes('不自动 push') && !edjs.includes('不自动 push'),
+    'editor.js 已取消内置物品保护；含新增 / 提交所选表并推送 / 行号右键菜单 / 唯一占位 glyph 文案；不再写「不自动 push」；强化道具固定说明保留');
   check(html.indexOf('id="tab-items"') < html.indexOf('id="tab-rarities"') && html.indexOf('id="tab-rarities"') < html.indexOf('id="tab-localization"'), '页签顺序：物品表 / 强化表 / 道具表 / 星级表 / 本地化文本（星级表在本地化前）');
   check(!/(?:src|href)\s*=\s*["']https?:/i.test(html) && !/url\(\s*["']?https?:/i.test(css), '页面与样式零外部资源（无 CDN）');
   check(!html.includes('catalog-atlas.js') && !edjs.includes('catalog-atlas.js') && !html.includes('data:image/png;base64'), '未复制 catalog-atlas.js / 未内嵌图集 base64（图集由 /api/atlas.png 提供）');
@@ -717,7 +746,7 @@ async function pureLogicTests(ctx) {
   const stItem = fresh();
   const newIdx1 = Core.addItem(stItem);
   const newRow1 = stItem.items[newIdx1] || {};
-  check(newIdx1 === 48 && newRow1.id === 'i313' && newRow1.rarity === 3 && newRow1.basePrice === 10205 && newRow1.glyph === 'cassette', '新增物品：追加到第 49 行，id=i313、rarity=3、basePrice=同星最高+1=10205、glyph=cassette', JSON.stringify(newRow1));
+  check(newIdx1 === 48 && newRow1.id === 'i313' && newRow1.rarity === 3 && newRow1.basePrice === 10205 && newRow1.glyph === 'custom_icon_1', '新增物品：追加到第 49 行，id=i313、rarity=3、basePrice=同星最高+1=10205、glyph=唯一占位名 custom_icon_1', JSON.stringify(newRow1));
   check(newRow1.nameKey === 'custom_1' && newRow1.categoryKey === 'custom_2' && newRow1.descKey === 'custom_3' && stItem.loc.length === 307, '新增物品：自动追加 3 条绑定的自定义本地化词条（custom_1/2/3），localization 304→307');
   const newNameLoc = stItem.loc[Core.findLocIndexByKey(stItem, 'custom_1')] || {};
   const newCatLoc = stItem.loc[Core.findLocIndexByKey(stItem, 'custom_2')] || {};
@@ -1004,12 +1033,26 @@ async function pureLogicTests(ctx) {
   const stIns = fresh();
   const insIdx = Core.addItem(stIns, 1);
   check(insIdx === 1 && stIns.items.length === 49 && stIns.items[1].id === 'i313' && stIns.items[1].rarity === 3 &&
-    stIns.items[1].basePrice === 10205 && stIns.items[1].glyph === 'cassette' && stIns.items[1].nameKey === 'custom_1' &&
+    stIns.items[1].basePrice === 10205 && stIns.items[1].glyph === 'custom_icon_1' && stIns.items[1].nameKey === 'custom_1' &&
     stIns.items[2].id === 'i302' && stIns.items[2].nameKey === '蓝釉招财猫' && stIns.loc.length === 307,
-    'addItem(state, 1) 插入下一行：新行在 index=1（原 i302 顺延到 index=2），i313 / 3★ / 10205 / cassette / custom_1-3');
+    'addItem(state, 1) 插入下一行：新行在 index=1（原 i302 顺延到 index=2），i313 / 3★ / 10205 / glyph=custom_icon_1 / custom_1-3');
   check(Core.validateWorkspace(stIns).ok, '插入下一行后校验通过');
   const appendIdx = Core.addItem(stIns, stIns.items.length);
   check(appendIdx === 49 && stIns.items[49].id === 'i314' && stIns.items[49].nameKey === 'custom_4' && stIns.loc.length === 310, 'addItem(state, length) 追加到最后一行：i314 / custom_4-6');
+  check(stIns.items[1].glyph === 'custom_icon_1' && stIns.items[49].glyph === 'custom_icon_2',
+    '新增 / 右键插入共用 addItem：glyph 占位依次递增 custom_icon_1 → custom_icon_2（同批新增不重复）');
+  const stGlyph = fresh();
+  check(Core.nextPlaceholderGlyph(stGlyph) === 'custom_icon_1' && Core.nextPlaceholderGlyph(Core.hydrateRaw(clone(realCat), clone(realCfg), clone(realLoc), ctx.man.keys, null, ctx.mem)) === 'custom_icon_1',
+    'nextPlaceholderGlyph 初始：custom_icon_1（避开现有 cassette / fan 等全部已有 glyph 与 48 图集键）');
+  stGlyph.items[0].glyph = 'fan';
+  stGlyph.items[1].glyph = 'custom_icon_1';
+  check(Core.nextPlaceholderGlyph(stGlyph) === 'custom_icon_2' && Core.validateWorkspace(stGlyph).ok,
+    'nextPlaceholderGlyph：避开已有 glyph=fan 与 custom_icon_1 → custom_icon_2；非图集 glyph（fan / custom_icon_N）仍通过 validateWorkspace（只校验非空，不限 48 图集键）');
+  const stGlyphAdd = fresh();
+  stGlyphAdd.items[0].glyph = 'fan';
+  const gi = Core.addItem(stGlyphAdd);
+  check(gi === 48 && stGlyphAdd.items[48].glyph === 'custom_icon_1' && stGlyphAdd.items[0].glyph === 'fan' && Core.validateWorkspace(stGlyphAdd).ok,
+    'addItem 不改已有行 glyph（fan 保留）；新行取 custom_icon_1；非图集 glyph 校验通过');
 
   // ---- v0.2.7：可选 icon 字段（data:image/png;base64,...） ----
   const iconB64 = fs.readFileSync(path.join(HERE, 'evidence', 'fixtures', 'ds-icon-sample.png')).toString('base64');
@@ -1326,7 +1369,7 @@ async function httpTests(tmpBase, ctx) {
     let after = projectHashes(repo);
     check(r.status === 200 && r.body && r.body.ok === true, '基线 POST /api/save 成功', 'status=' + r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
     check(sameHashes(before, after), '无修改回存：三份文件字节不变（幂等）');
-    check(JSON.stringify(after) === JSON.stringify({ catalog: ctx.realHashes.catalog, config: ctx.realHashes.config, localization: ctx.realHashes.localization }), '临时仓库保存后的三文件与真实当前三文件逐字节一致（含 CRLF 换行风格）');
+  check(JSON.stringify(after) === JSON.stringify({ catalog: hashFile(REAL.catalog), config: hashFile(REAL.config), localization: hashFile(REAL.localization) }), '临时仓库保存后的三文件与稳定 fixture（c72aa94 快照）逐字节一致（含 CRLF 换行风格）');
     const sum0 = r.body.summary || {};
     check(sum0.items === 48 && sum0.rarities === 4 && sum0.upgrades === 6 && sum0.consumables === 2 && sum0.localizationEntries === N, '保存摘要：48 / 4 / 6 / 2 / ' + N);
     check(sum0.bytes && sum0.totalBytes === sum0.bytes.catalog + sum0.bytes.config + sum0.bytes.localization && sum0.totalBytes > 0, '保存摘要：bytes / totalBytes 正确');
@@ -1490,7 +1533,7 @@ async function httpTests(tmpBase, ctx) {
     const newHead = head();
     const c = commitBody.commit || {};
     check(newHead !== preCommitHead && c.hash === newHead && c.short === newHead.slice(0, 7), 'G4. HEAD 前进，commit.hash/short 与新 HEAD 一致');
-    check(c.message === commitMessage && c.pushed === false && JSON.stringify(c.files.slice().sort()) === JSON.stringify(DATA_RELS.slice().sort()), 'G4. commit.message 正确、files=三份数据、pushed=false');
+    check(c.message === commitMessage && c.pushed === true && !c.pushError && JSON.stringify(c.files.slice().sort()) === JSON.stringify(DATA_RELS.slice().sort()), 'G4. commit.message 正确、files=三份数据、pushed=true（自动 push 成功）');
     const showOut = runGitText(repo, ['show', '--name-only', '--format=%s', 'HEAD']).stdout;
     const showLines = showOut.split(/\r?\n/).filter(Boolean);
     check(showLines[0] === commitMessage, 'G4. git log HEAD 提交说明正确（' + showLines[0] + '）');
@@ -1507,10 +1550,16 @@ async function httpTests(tmpBase, ctx) {
     const catHeadNow = execFileSync('git', ['-C', repo, 'show', 'HEAD:' + DATA_RELS[0]]);
     check(catHeadNow.equals(fs.readFileSync(p.catalog)) && execFileSync('git', ['-C', repo, 'show', 'HEAD:' + DATA_RELS[2]]).equals(fs.readFileSync(p.localization)), 'G4. HEAD 中 catalog/localization 与磁盘当前内容一致');
     check(commitBody.git && commitBody.git.available && commitBody.git.head.hash === newHead && commitBody.git.head.short === newHead.slice(0, 7), 'G4. 响应 git 信息已刷新到新 HEAD');
+    const apiBare = bareOf(repo);
+    const branchNow = runGitText(repo, ['rev-parse', '--abbrev-ref', 'HEAD']).stdout;
+    check(runGitText(apiBare, ['rev-parse', 'HEAD']).stdout === newHead && runGitText(repo, ['ls-remote', 'origin', 'refs/heads/' + branchNow]).stdout.indexOf(newHead) >= 0,
+      'G4b. 自动 push 成功：临时 bare remote HEAD 与 git ls-remote 均前进到新 HEAD');
+    check(commitBody.git.ahead === 0 && commitBody.git.hasUpstream === true && !!commitBody.git.upstream, 'G4c. 响应 git：ahead=0 / hasUpstream / upstream（' + commitBody.git.upstream + '）');
     check(commitBody.git.baseline && commitBody.git.baseline.localization.entries[0].key === '亿万娃娃屋', 'G4. 响应基线刷新为新 schema HEAD（含 key）');
     check(commitBody.summary && commitBody.summary.items === 48 && commitBody.summary.localizationEntries === N, 'G4. 响应 summary 含条目数/字节/时间');
     shot = await getData(server.url);
     check(shot.body.git.head.hash === newHead && shot.body.git.baseline.catalog.items[0].name === '复古游戏卡带·改', 'G4. 提交后重新 GET：git 基线/HEAD 为新提交内容');
+    check(shot.body.git.ahead === 0 && shot.body.git.hasUpstream === true, 'G4. 提交后重新 GET：git.ahead=0 / hasUpstream=true（已同步）');
     const stAfterCommit = Core.hydrateWorkspace(shot.body);
     const diffAfter = Core.computeDiff(stAfterCommit, shot.body.git);
     check(diffAfter.count === 0 && diffAfter.available === true, 'G4. 提交后相对 HEAD 的逐格 diff = 0（高亮/侧栏清空依据）');
@@ -1524,6 +1573,7 @@ async function httpTests(tmpBase, ctx) {
     check(rs6.status === 200, 'G6. 仅本地化改动经 /api/save 保存成功');
     rc = await postCommit(server.url, { message: '配表更新 2026-12-26 15:35 · 仅提交已保存修改' });
     check(rc.status === 200 && rc.body.ok === true && rc.body.saved === false, 'G6. 无 workspace 提交（先保存后 commit）成功，saved=false');
+    check(rc.body.commit && rc.body.commit.pushed === true && runGitText(apiBare, ['rev-parse', 'HEAD']).stdout === rc.body.commit.hash, 'G6. 无 workspace 提交后同样自动 push 到临时 bare remote');
     const showOut2 = runGitText(repo, ['show', '--name-only', '--format=', 'HEAD']).stdout.split(/\r?\n/).filter(Boolean);
     check(JSON.stringify(showOut2) === JSON.stringify([DATA_RELS[2]]), 'G6. 只改了 localization → 提交只包含该文件（仍只允许三数据路径）', JSON.stringify(showOut2));
     check(runGitText(repo, ['diff', '--cached', '--name-only']).stdout === 'unrelated-staged.txt', 'G6. 第二次提交后 unrelated-staged.txt 仍在暂存区');
@@ -1652,7 +1702,7 @@ async function httpTests(tmpBase, ctx) {
     check(after.config === before.config && after.catalog !== before.catalog && after.localization !== before.localization, 'I. 新增物品只写 catalog + localization，game-config 字节不变');
     catDisk = readJson(p.catalog); locDisk = readJson(p.localization);
     const newDisk = catDisk.items[48] || {};
-    check(catDisk.items.length === 49 && newDisk.id === 'i313' && newDisk.rarity === 3 && newDisk.basePrice === 10205 && newDisk.glyph === 'cassette', 'I. catalog.json 落盘 49 条：新增项 i313 / 3★ / basePrice 10205 / glyph cassette');
+    check(catDisk.items.length === 49 && newDisk.id === 'i313' && newDisk.rarity === 3 && newDisk.basePrice === 10205 && newDisk.glyph === 'custom_icon_1', 'I. catalog.json 落盘 49 条：新增项 i313 / 3★ / basePrice 10205 / glyph=custom_icon_1（唯一占位名）');
     check(newDisk.name === '新物品 1' && newDisk.category === '新类别 1' && newDisk.desc === '新物品 1 的占位描述。', 'I. catalog.json 新增项中文取绑定本地化默认值（新物品 1 / 新类别 1 / 描述占位）');
     check(newDisk.accent === '#6FA8A0' && newDisk.sub === '#3F6F68' && Object.keys(newDisk).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub', 'I. catalog.json 新增项 accent/sub 由星级表派生（大写）且仍为 9 字段', JSON.stringify(newDisk));
     check(locDisk.entries.length === 307 && locDisk.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '新物品 1' && e.en === 'New Item 1'; }) &&
@@ -1886,7 +1936,7 @@ async function aiHttpTests(tmpBase, ctx) {
 
 // ======================= 4c. 按逻辑表部分提交 =======================
 
-function makeCurrentSchemaGitRepo(parentDir, name) {
+function makeCurrentSchemaGitRepo(parentDir, name, noRemote) {
   const repo = path.join(parentDir, name);
   fs.mkdirSync(repo, { recursive: true });
   const keys = ['catalog', 'config', 'localization'];
@@ -1906,13 +1956,14 @@ function makeCurrentSchemaGitRepo(parentDir, name) {
   fs.writeFileSync(path.join(repo, 'unrelated-staged.txt'), 'should stay staged and never be committed\n', 'utf8');
   runGitText(repo, ['add', 'unrelated-staged.txt']);
   fs.writeFileSync(path.join(repo, 'untracked.txt'), 'untracked file, leave me alone\n', 'utf8');
+  if (!noRemote) attachBareRemote(repo, name + '-bare');
   return repo;
 }
 function gitShowJson(repo, rel) { return JSON.parse(runGitText(repo, ['show', 'HEAD:' + rel]).stdout); }
 function locEntryOf(loc, key) { return loc.entries.filter(function (e) { return e.key === key; })[0] || null; }
 
 async function partialCommitTests(tmpBase, ctx) {
-  section('4c. 按逻辑表部分提交（HEAD=当前新 schema 数据）：只提交所选表 / 其余保留 / 不经 git add / 失败恢复 / 不 push');
+  section('4c. 按逻辑表部分提交（HEAD=fixture 新 schema 数据，临时 bare remote）：只提交所选表 / 其余保留 / 不经 git add / 失败恢复 / 自动 push');
   const iconDataUrl = 'data:image/png;base64,' + fs.readFileSync(path.join(HERE, 'evidence', 'fixtures', 'ds-icon-sample.png')).toString('base64');
   const baseCat = readJson(REAL.catalog), baseCfg = readJson(REAL.config), baseLoc = readJson(REAL.localization);
 
@@ -1924,7 +1975,7 @@ async function partialCommitTests(tmpBase, ctx) {
     const headA0 = runGitText(repoA, ['rev-parse', 'HEAD']).stdout;
     let g = await getData(srv.url);
     let st = Core.hydrateWorkspace(g.body);
-    check(g.body.git.available === true && g.body.git.head.hash === headA0, 'P-A0. 新 schema 临时仓库 HEAD 可用（当前真实 48/304 数据）');
+    check(g.body.git.available === true && g.body.git.head.hash === headA0 && g.body.git.hasUpstream === true && g.body.git.ahead === 0, 'P-A0. 新 schema 临时仓库 HEAD 可用（稳定 fixture 48/304 数据）+ 临时 bare remote upstream / ahead=0');
     Core.setTableZh(st, 'items', 0, 'name', '复古游戏卡带·部分提交');
     Core.setTableEn(st, 'items', 0, 'nameEn', 'Retro Partial');
     st.items[0].icon = iconDataUrl;
@@ -1936,10 +1987,13 @@ async function partialCommitTests(tmpBase, ctx) {
     let rc = await postCommit(srv.url, { message: '配表更新 · 部分提交 A（物品+星级）', tables: ['items', 'rarities'], workspace: Core.buildPayload(st) });
     const cA = (rc.body && rc.body.commit) || {};
     const headA1 = runGitText(repoA, ['rev-parse', 'HEAD']).stdout;
-    check(rc.status === 200 && rc.body.ok === true && cA.hash === headA1 && cA.hash !== headA0 && cA.short === headA1.slice(0, 7) && cA.message === '配表更新 · 部分提交 A（物品+星级）' && cA.pushed === false,
-      'P-A2. 只选 items+rarities 部分提交成功：HEAD 前进、commit.hash/short/message 正确、pushed=false', rc.status + ' ' + JSON.stringify(rc.body && (rc.body.error || rc.body.errors || '')).slice(0, 400));
+    check(rc.status === 200 && rc.body.ok === true && cA.hash === headA1 && cA.hash !== headA0 && cA.short === headA1.slice(0, 7) && cA.message === '配表更新 · 部分提交 A（物品+星级）' && cA.pushed === true,
+      'P-A2. 只选 items+rarities 部分提交成功：HEAD 前进、commit.hash/short/message 正确、pushed=true（自动推送）', rc.status + ' ' + JSON.stringify(rc.body && (rc.body.error || rc.body.errors || '')).slice(0, 400));
     check(JSON.stringify(cA.tables) === JSON.stringify(['items', 'rarities']) && JSON.stringify(cA.files.slice().sort()) === JSON.stringify(DATA_RELS.slice().sort()),
       'P-A3. commit.tables = [items, rarities]；本次实际变化三文件（catalog/config/localization）都在 commit.files', JSON.stringify({ tables: cA.tables, files: cA.files }));
+    check(runGitText(bareOf(repoA), ['rev-parse', 'HEAD']).stdout === headA1 &&
+      runGitText(bareOf(repoA), ['show', '--name-only', '--format=', 'HEAD']).stdout.split(/\r?\n/).filter(Boolean).sort().join(',') === DATA_RELS.slice().sort().join(','),
+      'P-A3b. 自动 push 成功：临时 bare remote HEAD = 新 HEAD（提交只含三数据文件，内容与局部 commit 一致）');
     const hCatA = gitShowJson(repoA, DATA_RELS[0]), hCfgA = gitShowJson(repoA, DATA_RELS[1]), hLocA = gitShowJson(repoA, DATA_RELS[2]);
     check(hCatA.items.length === 48 && hCatA.items[0].name === '复古游戏卡带·部分提交' && hCatA.items[0].icon === iconDataUrl &&
       hCatA.items.filter(function (it) { return it.rarity === 3; }).every(function (it) { return it.accent === '#112233'; }) &&
@@ -1974,7 +2028,7 @@ async function partialCommitTests(tmpBase, ctx) {
     const payloadRemain = Core.buildPayload(st2);
     rc = await postCommit(srv.url, { message: '配表更新 · 提交剩余强化与通用词条', tables: ['upgrades', 'localization'], workspace: payloadRemain });
     const cA2 = (rc.body && rc.body.commit) || {};
-    check(rc.status === 200 && rc.body.ok === true && cA2.hash !== headA1 && JSON.stringify(cA2.tables) === JSON.stringify(['upgrades', 'localization']) &&
+    check(rc.status === 200 && rc.body.ok === true && cA2.pushed === true && cA2.hash !== headA1 && JSON.stringify(cA2.tables) === JSON.stringify(['upgrades', 'localization']) &&
       JSON.stringify(cA2.files) === JSON.stringify([DATA_RELS[1], DATA_RELS[2]]),
       'P-A11. 再提交剩余 upgrades + localization 成功：只含 config / localization 两文件（catalog 与新 HEAD 一致不再带上）', JSON.stringify(cA2.files));
     const hCatA2 = gitShowJson(repoA, DATA_RELS[0]), hCfgA2 = gitShowJson(repoA, DATA_RELS[1]), hLocA2 = gitShowJson(repoA, DATA_RELS[2]);
@@ -1982,7 +2036,8 @@ async function partialCommitTests(tmpBase, ctx) {
       locEntryOf(hLocA2, '开始游戏').en === 'Start Game Unsubmitted' && hCatA2.items[0].name === '复古游戏卡带·部分提交' && hCatA2.items[0].icon === iconDataUrl,
       'P-A12. 第二次提交后 HEAD：强化 / 通用词条 / 物品新值 / icon 全部落库，值一致');
     const g3 = await getData(srv.url); const st3 = Core.hydrateWorkspace(g3.body);
-    check(Core.computeDiff(st3, g3.body.git).count === 0 && runGitText(repoA, ['status', '--porcelain']).stdout.split(/\r?\n/).filter(Boolean).filter(function (l) { return l.indexOf('unrelated-staged.txt') < 0 && l.indexOf('untracked.txt') < 0; }).length === 0,
+    check(Core.computeDiff(st3, g3.body.git).count === 0 && runGitText(repoA, ['status', '--porcelain']).stdout.split(/\r?\n/).filter(Boolean).filter(function (l) { return l.indexOf('unrelated-staged.txt') < 0 && l.indexOf('untracked.txt') < 0; }).length === 0 &&
+      runGitText(bareOf(repoA), ['rev-parse', 'HEAD']).stdout === cA2.hash && g3.body.git.ahead === 0,
       'P-A13. 全部提交后：diff=0，配表工作区干净；无关 staged / untracked 仍保留');
   } finally { await stopServer(srv); }
 
@@ -1998,9 +2053,10 @@ async function partialCommitTests(tmpBase, ctx) {
     check(Core.validateWorkspace(st).ok, 'P-B1. 改星级 accent + 未选物品名称/价格 后校验通过');
     const rc = await postCommit(srv.url, { message: '配表更新 · 只提交星级表', tables: ['rarities'], workspace: Core.buildPayload(st) });
     const cB = (rc.body && rc.body.commit) || {};
-    check(rc.status === 200 && rc.body.ok === true && JSON.stringify(cB.tables) === JSON.stringify(['rarities']) &&
+    check(rc.status === 200 && rc.body.ok === true && cB.pushed === true && JSON.stringify(cB.tables) === JSON.stringify(['rarities']) &&
       JSON.stringify(cB.files.slice().sort()) === JSON.stringify([DATA_RELS[0], DATA_RELS[1]].sort()),
       'P-B2. 只选 rarities 提交成功：commit.files 仅 catalog + config（localization 与基线一致不带）', JSON.stringify(cB.files));
+    check(runGitText(bareOf(repoB), ['rev-parse', 'HEAD']).stdout === cB.hash, 'P-B2b. 只选 rarities 的提交也已 push 到临时 bare remote（HEAD 前进到所选表提交）');
     const hCatB = gitShowJson(repoB, DATA_RELS[0]), hCfgB = gitShowJson(repoB, DATA_RELS[1]), hLocB = gitShowJson(repoB, DATA_RELS[2]);
     check(hCatB.items.length === 48 && hCatB.items[0].name === '复古游戏卡带' && hCatB.items[0].basePrice === 4660 && !('icon' in hCatB.items[0]),
       'P-B3. 未选 items：HEAD catalog 中物品名字 / 价格仍为基线（未把「未选物品改名」带进 commit）');
@@ -2036,9 +2092,10 @@ async function partialCommitTests(tmpBase, ctx) {
     check(Core.validateWorkspace(st).ok && st.loc.some(function (e) { return e.key === '潮流手办' && e.zh === '潮流手办'; }), 'P-C3. 删除后校验通过、潮流手办 仍在');
     const rc = await postCommit(srv.url, { message: '配表更新 · 删除物品（含绑定 loc）', tables: ['items'], workspace: Core.buildPayload(st) });
     const cC = (rc.body && rc.body.commit) || {};
-    check(rc.status === 200 && rc.body.ok === true && JSON.stringify(cC.tables) === JSON.stringify(['items']) &&
+    check(rc.status === 200 && rc.body.ok === true && cC.pushed === true && JSON.stringify(cC.tables) === JSON.stringify(['items']) &&
       JSON.stringify(cC.files) === JSON.stringify([DATA_RELS[0], DATA_RELS[2]]),
       'P-C4. 选 items 删除提交成功：commit.files = catalog + localization（config 无变化）', JSON.stringify(cC.files));
+    check(runGitText(bareOf(repoC), ['rev-parse', 'HEAD']).stdout === cC.hash, 'P-C4b. 删除提交已 push 到临时 bare remote');
     const hCatC = gitShowJson(repoC, DATA_RELS[0]), hLocC = gitShowJson(repoC, DATA_RELS[2]), hCfgC = gitShowJson(repoC, DATA_RELS[1]);
     check(hCatC.items.length === 46 && !hCatC.items.some(function (it) { return it.id === 'i301' || it.id === 'i303'; }) &&
       hCatC.items.filter(function (it) { return it.id === 'i402'; })[0].category === '潮流手办',
@@ -2124,10 +2181,128 @@ async function partialCommitTests(tmpBase, ctx) {
     fs.unlinkSync(hook);
     rc = await postCommit(srv.url, { message: '重试：修复后提交所选表', tables: ['items', 'rarities'] });
     check(rc.status === 200 && rc.body.ok === true && rc.body.commit && rc.body.commit.hash !== hE0, 'P-E4. 移除 hook 后重试（不带 workspace，提交已保存的当前工作区）→ 成功');
-    check(rc.body.commit && rc.body.commit.message === '重试：修复后提交所选表' && rc.body.commit.pushed === false && rc.body.commit.files.length >= 2,
-      'P-E5. 重试成功 commit：message 正确 / pushed=false / files 非空（' + (rc.body.commit && rc.body.commit.files.join(',')) + '）');
+    check(rc.body.commit && rc.body.commit.message === '重试：修复后提交所选表' && rc.body.commit.pushed === true && rc.body.commit.files.length >= 2 &&
+      runGitText(bareOf(repoE), ['rev-parse', 'HEAD']).stdout === rc.body.commit.hash,
+      'P-E5. 重试成功 commit：message 正确 / pushed=true / files 非空 / 临时 bare remote HEAD 一致（' + (rc.body.commit && rc.body.commit.files.join(',')) + '）');
   } finally { await stopServer(srv); }
   notes.push('部分提交验证临时仓库：partial-a / partial-b / partial-c / partial-d / partial-e（如 --keep-temp 保留）');
+}
+
+// ======================= 4d. 自动 push / 手动 push 补救 =======================
+
+async function pushTests(tmpBase, ctx) {
+  section('4d. 自动 push：临时 bare remote 前进 / 坏路径·被拒时保留本地 commit + ahead / POST /api/push 重试 / 无 upstream');
+  const JSON_HEADERS = { 'Content-Type': 'application/json' };
+  const postPush = async function (url) {
+    return httpJson(url + 'api/push', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({}) });
+  };
+
+  // ---------- 有临时 bare remote + upstream：成功 → 坏路径失败 → 手动 push 成功 → 被拒 → 手动 push 成功 → 累积 unpushed 一并推送 ----------
+  const repo = makeCurrentSchemaGitRepo(tmpBase, 'push-repo');
+  const bare = bareOf(repo);
+  let srv = null;
+  try {
+    srv = await startServer(repo);
+    const g0 = await getData(srv.url);
+    check(g0.body.git.available === true && g0.body.git.hasUpstream === true && g0.body.git.ahead === 0 &&
+      /^origin\//.test(g0.body.git.upstream || '') && runGitText(repo, ['remote', 'get-url', 'origin']).stdout === bare,
+      'PUSH-0. 临时仓库带 origin（临时 bare remote）与 upstream=' + g0.body.git.upstream + '，ahead=0（绝无真实 origin）');
+
+    let st = Core.hydrateWorkspace(g0.body);
+    Core.setLocEn(st, Core.findLocIndexByKey(st, '开始游戏'), 'Push Sync 1');
+    let rc = await postCommit(srv.url, { message: '推送测试 提交 1', tables: ['localization'], workspace: Core.buildPayload(st) });
+    const h1 = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
+    check(rc.status === 200 && rc.body.ok === true && rc.body.commit && rc.body.commit.pushed === true && !rc.body.commit.pushError &&
+      rc.body.commit.short === h1.slice(0, 7) && runGitText(bare, ['rev-parse', 'HEAD']).stdout === h1 && rc.body.git.ahead === 0 &&
+      runGitText(repo, ['ls-remote', 'origin']).stdout.indexOf(h1) >= 0,
+      'PUSH-1. 自动 push 成功：commit.pushed=true、无 pushError、ahead=0、临时 bare HEAD 与 git ls-remote 均到新 HEAD', rc.status + ' ' + JSON.stringify(rc.body && (rc.body.error || rc.body.commit)));
+
+    // 把临时 remote 改成坏路径 → 自动 push 失败但本地 commit 保留
+    const goodUrl = runGitText(repo, ['remote', 'get-url', 'origin']).stdout;
+    const badUrl = goodUrl + '-missing-for-test';
+    runGitText(repo, ['remote', 'set-url', 'origin', badUrl]);
+    st = Core.hydrateWorkspace((await getData(srv.url)).body);
+    Core.setLocEn(st, Core.findLocIndexByKey(st, '设置'), 'Settings Push Fail');
+    rc = await postCommit(srv.url, { message: '推送测试 提交 2 远端坏路径', tables: ['localization'], workspace: Core.buildPayload(st) });
+    const h2 = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
+    check(rc.status === 200 && rc.body.ok === true && rc.body.commit && rc.body.commit.hash === h2 && h2 !== h1 &&
+      rc.body.commit.pushed === false && /git push 失败/.test(rc.body.commit.pushError || '') &&
+      runGitText(bare, ['rev-parse', 'HEAD']).stdout === h1 && rc.body.git.ahead === 1 && rc.body.git.hasUpstream === true,
+      'PUSH-2. 远端坏路径：本地 commit 保留（HEAD 前进）/ 响应仍 ok:true + pushed:false + pushError / bare 仍 h1 / ahead=1', JSON.stringify({ pushed: rc.body.commit && rc.body.commit.pushed, err: rc.body.commit && rc.body.commit.pushError, ahead: rc.body.git && rc.body.git.ahead }));
+    const g2 = await getData(srv.url); const st2 = Core.hydrateWorkspace(g2.body);
+    check(g2.body.git.ahead === 1 && g2.body.git.hasUpstream === true && st2.loc.some(function (e) { return e.key === '设置' && e.en === 'Settings Push Fail'; }) &&
+      Core.computeDiff(st2, g2.body.git).count === 0,
+      'PUSH-3. 失败后 /api/data：ahead=1、新内容已本地提交（diff=0）、数据不丢');
+    let pr = await postPush(srv.url);
+    check(pr.status === 502 && pr.body.ok === false && pr.body.pushed === false && /git push 失败/.test(pr.body.error || '') &&
+      pr.body.git && pr.body.git.ahead === 1 && runGitText(repo, ['rev-parse', 'HEAD']).stdout === h2,
+      'PUSH-4. 坏远端时 POST /api/push → 502 {ok:false,pushed:false,error}，HEAD/ahead 不变', JSON.stringify(pr.body && pr.body.error));
+
+    // 修好 remote → POST /api/push 只推送不 commit → ahead 归零 → bare/ls-remote 前进
+    runGitText(repo, ['remote', 'set-url', 'origin', goodUrl]);
+    const headBeforePush = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
+    pr = await postPush(srv.url);
+    check(pr.status === 200 && pr.body.ok === true && pr.body.pushed === true && pr.body.head === h2 && pr.body.short === h2.slice(0, 7) &&
+      pr.body.ahead === 0 && pr.body.git && pr.body.git.ahead === 0 && !!pr.body.upstream &&
+      runGitText(repo, ['rev-parse', 'HEAD']).stdout === headBeforePush && runGitText(bare, ['rev-parse', 'HEAD']).stdout === h2 &&
+      runGitText(repo, ['ls-remote', 'origin']).stdout.indexOf(h2) >= 0,
+      'PUSH-5. 修好远端后 POST /api/push → 200 pushed:true、ahead=0、bare HEAD=h2、不产生新 commit（HEAD 不变）');
+    let g3 = await getData(srv.url);
+    check(g3.body.git.ahead === 0 && Core.computeDiff(Core.hydrateWorkspace(g3.body), g3.body.git).count === 0, 'PUSH-6. push 成功后 GET /api/data：ahead=0、diff=0');
+
+    // bare remote 的 pre-receive 拒绝 → 自动 push 失败仍保留本地 commit；移除 hook 后 /api/push 成功
+    const hook = path.join(bare, 'hooks', 'pre-receive');
+    fs.mkdirSync(path.dirname(hook), { recursive: true });
+    fs.writeFileSync(hook, '#!/bin/sh\necho rejected by verify pre-receive >&2\nexit 1\n', 'utf8');
+    try { fs.chmodSync(hook, 0o755); } catch (e) { /* Windows 可忽略 */ }
+    st = Core.hydrateWorkspace(g3.body);
+    Core.setLocEn(st, Core.findLocIndexByKey(st, '设置'), 'Settings Push Rejected');
+    rc = await postCommit(srv.url, { message: '推送测试 提交 3 被远端拒绝', tables: ['localization'], workspace: Core.buildPayload(st) });
+    const h3 = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
+    check(rc.status === 200 && rc.body.ok === true && rc.body.commit && rc.body.commit.hash === h3 && rc.body.commit.pushed === false &&
+      /git push 失败/.test(rc.body.commit.pushError || '') && rc.body.git.ahead === 1 && runGitText(bare, ['rev-parse', 'HEAD']).stdout === h2,
+      'PUSH-7. bare remote pre-receive 拒绝：本地 commit 仍成功、pushed:false + pushError、ahead=1、远端仍 h2', JSON.stringify(rc.body.commit && rc.body.commit.pushError));
+    fs.unlinkSync(hook);
+    pr = await postPush(srv.url);
+    check(pr.status === 200 && pr.body.ok === true && pr.body.pushed === true && pr.body.head === h3 && pr.body.ahead === 0 &&
+      runGitText(bare, ['rev-parse', 'HEAD']).stdout === h3, 'PUSH-8. 移除拒绝 hook 后 POST /api/push 成功 → pushed:true、ahead=0、bare HEAD=h3');
+
+    // 此前已有本地未推送提交（手工 local-extra commit，ahead=1）→ 再自动 commit 时普通 git push 一并推送多个提交
+    fs.writeFileSync(path.join(repo, 'local-extra.txt'), 'local extra unpushed commit\n', 'utf8');
+    runGitText(repo, ['add', 'local-extra.txt']);
+    runGitText(repo, ['commit', '-qm', 'local extra unpushed']);
+    const g4 = await getData(srv.url);
+    check(g4.body.git.ahead === 1, 'PUSH-9a. 手工制造 1 个本地未推送提交（不影响配表数据）→ ahead=1');
+    st = Core.hydrateWorkspace(g4.body);
+    Core.setLocEn(st, Core.findLocIndexByKey(st, '开始游戏'), 'Push Sync After Local Extra');
+    rc = await postCommit(srv.url, { message: '推送测试 提交 4 带上本地领先', tables: ['localization'], workspace: Core.buildPayload(st) });
+    const h4 = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
+    check(rc.status === 200 && rc.body.ok === true && rc.body.commit && rc.body.commit.pushed === true && rc.body.git.ahead === 0 &&
+      runGitText(bare, ['rev-parse', 'HEAD']).stdout === h4 && runGitText(bare, ['cat-file', '-e', 'HEAD:local-extra.txt']).code === 0,
+      'PUSH-9. 自动 push 一并推送此前 unpushed 提交：bare HEAD=h4、local-extra.txt 在远端、ahead=0');
+  } finally { await stopServer(srv); }
+
+  // ---------- 无 remote / 无 upstream：本地 commit 仍成功，pushed:false + pushError；/api/push 409 ----------
+  const repoN = makeCurrentSchemaGitRepo(tmpBase, 'push-no-remote', true);
+  let srvN = null;
+  try {
+    srvN = await startServer(repoN);
+    const g = await getData(srvN.url);
+    check(g.body.git.available === true && g.body.git.hasUpstream === false && g.body.git.upstream === null && g.body.git.ahead === null,
+      'PUSH-10. 无 remote 仓库：git.available=true / hasUpstream=false / upstream=null / ahead=null');
+    let st = Core.hydrateWorkspace(g.body);
+    Core.setLocEn(st, Core.findLocIndexByKey(st, '开始游戏'), 'No Remote Yet');
+    const h0 = runGitText(repoN, ['rev-parse', 'HEAD']).stdout;
+    let rc = await postCommit(srvN.url, { message: '无 remote 提交', tables: ['localization'], workspace: Core.buildPayload(st) });
+    const h1 = runGitText(repoN, ['rev-parse', 'HEAD']).stdout;
+    check(rc.status === 200 && rc.body.ok === true && rc.body.commit && rc.body.commit.pushed === false && /upstream/.test(rc.body.commit.pushError || '') &&
+      h1 !== h0 && rc.body.git.hasUpstream === false && rc.body.git.ahead === null,
+      'PUSH-11. 无 remote：本地 commit 成功、pushed:false + pushError（无 upstream），不假装提交失败', JSON.stringify(rc.body.commit && rc.body.commit.pushError));
+    let pr = await postPush(srvN.url);
+    check(pr.status === 409 && pr.body.ok === false && pr.body.pushed === false && /upstream/.test(pr.body.error || '') && runGitText(repoN, ['rev-parse', 'HEAD']).stdout === h1,
+      'PUSH-12. 无 upstream 时 POST /api/push → 409 {ok:false,pushed:false,error}，HEAD 不变');
+  } finally { await stopServer(srvN); }
+  notes.push('push 验证临时仓库：push-repo / push-no-remote 及各自 bare remote（*.git，位于临时目录；如 --keep-temp 保留）');
 }
 
 // ======================= 5. 无头浏览器冒烟 =======================
@@ -2280,8 +2455,15 @@ async function browserSmoke(tmpBase, ctx) {
     check((await page.$eval('#git-empty', function (el) { return el.hidden; })) === false && (await evalText('#git-empty')).includes('与 HEAD 一致'), '浏览器：无修改时侧栏显示「与 HEAD 一致」');
     check((await evalText('#git-change-count')) === '0' && (await evalText('#top-change-count')) === '0' && (await page.$eval('#btn-open-commit', function (el) { return el.disabled; })) === true, '浏览器：变更计数 0；无变更时「提交到 Git…」按钮禁用');
     check(/^配表更新 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(await page.$eval('#commit-message', function (el) { return el.value; })), '浏览器：提交说明默认值为「配表更新 YYYY-MM-DD HH:mm」（#commit-message 在弹窗内）');
-    check((await evalText('#unity-note')).includes('停止 Play') && (await evalText('#unity-note')).includes('Ctrl+R') && (await evalText('#unity-note')).includes('不会热更新配置') && (await evalText('#unity-note')).includes('不会热更新配置'), '浏览器：左侧栏保留 Unity 刷新提示短句');
-    check((await evalText('#git-sidebar')).includes('不自动 push') && (await evalText('#git-sidebar')).includes('提交到 Git…'), '浏览器：侧栏底部为「提交到 Git…」按钮 + 仅本地 commit / 不自动 push 提示（旧提交说明输入框已移入弹窗）');
+    const unityNote0 = await evalText('#unity-note');
+    check(unityNote0.includes('Unity Editor 会自动导入') && unityNote0.includes('Play 中会热重载配表 / 图标 / 文案') && unityNote0.includes('无需重启 Play') &&
+      unityNote0.includes('首次安装热重载脚本需 Unity 编译一次') && unityNote0.includes('独立 exe 仍需重新打包') && !unityNote0.includes('停止 Play'),
+      '浏览器：#unity-note 已改为 Unity 自动导入 / Play 热重载（无需重启 Play；首次编译热重载脚本一次；独立 exe 仍需重新打包）');
+    const sideText0 = await evalText('#git-sidebar');
+    check(sideText0.includes('提交到 Git…') && sideText0.includes('push 当前分支到 origin') && sideText0.includes('不 force') && sideText0.includes('推送到远端') && !sideText0.includes('不自动 push'),
+      '浏览器：侧栏说明改为提交后自动 push（不 force；失败可点「推送到远端」重试），不再写「不自动 push」');
+    check((await page.$eval('#git-push-row', function (el) { return el.hidden; })) === false && (await page.$eval('#btn-push', function (el) { return el.disabled; })) === true &&
+      (await evalText('#btn-push')).includes('已同步'), '浏览器：有 upstream 且 ahead=0 → 侧栏显示「推送到远端（已同步）」且禁用');
     const tabOrder = await page.$$eval('.tabs .tab', function (els) { return els.map(function (e) { return e.dataset.tab; }); });
     check(tabOrder.join(',') === 'items,upgrades,consumables,rarities,localization', '浏览器：5 个页签顺序 物品/强化/道具/星级/本地化');
     const itemHeads = await page.$$eval('#table-host thead th', function (ths) { return ths.map(function (t) { return t.textContent.trim(); }); });
@@ -2466,6 +2648,8 @@ async function browserSmoke(tmpBase, ctx) {
     await page.click('#btn-open-commit');
     await sleep(250);
     check((await page.$eval('#commit-modal', function (el) { return el.hidden; })) === false, '浏览器：点击「提交到 Git…」弹出模态框 #commit-modal');
+    check((await evalText('#btn-commit')) === '提交所选表并推送' && (await evalText('#commit-modal')).includes('自动 push') && (await evalText('#commit-modal')).includes('不 force') && !(await evalText('#commit-modal')).includes('不自动 push'),
+      '浏览器：弹窗按钮文本为「提交所选表并推送」，弹窗说明自动 push / 不 force / 不 pull-rebase（不再写仅本地 commit 不自动 push）');
     const modalInfo = await page.evaluate(function () {
       return Array.from(document.querySelectorAll('[data-commit-group]')).map(function (g) {
         const cb = g.querySelector('input[data-commit-table]');
@@ -2526,8 +2710,12 @@ async function browserSmoke(tmpBase, ctx) {
     await sleep(300);
     const headAfterA = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
     const toastA = await evalText('#toast');
-    check(headAfterA !== headBeforeA && toastA.includes('已提交到 Git：') && toastA.includes(headAfterA.slice(0, 7)) && toastA.includes('未 push'), '浏览器：只提交所选表成功 → 弹窗关闭、toast 含新 HEAD 短 hash、仅本地 commit 未 push：' + toastA.slice(0, 90), toastA);
+    check(headAfterA !== headBeforeA && toastA.includes('已提交并推送：') && toastA.includes(headAfterA.slice(0, 7)) && toastA.includes('已推送到'), '浏览器：只提交所选表成功 → 弹窗关闭、toast「已提交并推送」含新 HEAD 短 hash：' + toastA.slice(0, 90), toastA);
     check(runGitText(repo, ['log', '-1', '--format=%s', 'HEAD']).stdout === msg1 && (await page.$eval('#commit-modal', function (el) { return el.hidden; })) === true, '浏览器：commit message 与弹窗输入一致；提交成功关闭弹窗');
+    check(runGitText(bareOf(repo), ['rev-parse', 'HEAD']).stdout === headAfterA && runGitText(repo, ['ls-remote', 'origin']).stdout.indexOf(headAfterA) >= 0,
+      '浏览器：自动 push 成功 → 临时 bare remote HEAD 与 git ls-remote 到新 HEAD（只含所选表提交）');
+    check((await page.$eval('#btn-push', function (el) { return el.disabled; })) === true && (await evalText('#btn-push')).includes('已同步') &&
+      (await page.evaluate(function () { return window.__configEditor.getGit().ahead; })) === 0, '浏览器：提交并推送后侧栏「推送到远端（已同步）」禁用、gitInfo.ahead=0');
     const afterPartial = await stateInfo();
     check(afterPartial.count === 6 && afterPartial.counts.upgrades === 5 && afterPartial.counts.localization === 1 && afterPartial.counts.items === 0 && afterPartial.counts.rarities === 0 && afterPartial.dirty === false && afterPartial.valOk === true,
       '浏览器：提交后重载状态 → diff 只剩未选的 强化表 5 + 本地化文本 1 = 6；选中表归零；校验通过', JSON.stringify(afterPartial.counts));
@@ -2594,6 +2782,9 @@ async function browserSmoke(tmpBase, ctx) {
     check(addedBadge.count === 3 && addedBadge.added === 2 && addedBadge.text.includes('custom_1') && addedBadge.text.includes('新增'), '浏览器：弹窗本地化文本组 = 开始游戏 en 修改 + custom_1 新增 zh/en（带「新增」标记）', JSON.stringify(addedBadge));
     // 只选本地化文本提交
     await page.evaluate(function () { const cb = document.querySelector('#commit-table-list input[data-commit-table="upgrades"]'); cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); });
+    // 故意把临时 remote 指向坏路径 → 本次自动 push 失败，但本地 commit 必须成功保留
+    const remoteUrl = runGitText(repo, ['remote', 'get-url', 'origin']).stdout;
+    runGitText(repo, ['remote', 'set-url', 'origin', remoteUrl + '-broken-browser']);
     const msg2 = '配表更新 · 浏览器提交通用词条';
     await setVal('#commit-message', msg2, ['input']);
     await page.click('#btn-commit');
@@ -2602,9 +2793,32 @@ async function browserSmoke(tmpBase, ctx) {
     const headAfterB = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
     check(headAfterB !== headAfterA && runGitText(repo, ['log', '-1', '--format=%s', 'HEAD']).stdout === msg2 && (await sidebarTables()).join(',') === 'upgrades' && (await evalText('#git-change-count')) === '5',
       '浏览器：再选本地化文本提交 → HEAD 前进；侧栏只剩未提交的强化表（5 项）');
+    const toastFailB = await evalText('#toast');
+    const failUi = await page.evaluate(function () {
+      return { banner: document.getElementById('error-banner').textContent, bannerHidden: document.getElementById('error-banner').hidden, pushHidden: document.getElementById('git-push-row').hidden, pushDisabled: document.getElementById('btn-push').disabled, pushText: document.getElementById('btn-push').textContent, pushState: document.getElementById('git-push-state').textContent, ahead: window.__configEditor.getGit().ahead };
+    });
+    check(toastFailB.includes('已本地提交 ' + headAfterB.slice(0, 7)) && toastFailB.includes('但 push 失败'), '浏览器：自动 push 失败 → toast「已本地提交 <short>，但 push 失败：…」（本地 commit 已成功，不假装没提交）', toastFailB);
+    check(failUi.bannerHidden === false && failUi.banner.includes('已本地提交 ' + headAfterB.slice(0, 7)) && failUi.banner.includes('push 失败') &&
+      failUi.pushHidden === false && failUi.pushDisabled === false && failUi.pushText.includes('待推送 1') && failUi.ahead === 1,
+      '浏览器：push 失败后显示警告 banner；侧栏「推送到远端（待推送 1）」可见且可点；ahead=1', JSON.stringify(failUi));
+    check(runGitText(bareOf(repo), ['rev-parse', 'HEAD']).stdout === headAfterA, '浏览器：push 失败时临时 bare remote 仍停在 headAfterA（本地 HEAD 已前进到 headAfterB）');
+    await snap('browser-push-failed.png');
     const hLocB = gitShowJson(repo, DATA_RELS[2]);
     check(hLocB.entries.length === 305 && hLocB.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '界面测试词条' && e.en === 'UI Test Entry'; }) && locEntryOf(hLocB, '开始游戏').en === 'Start Game Now' &&
       locEntryOf(hLocB, '巨型钛金爪').zh === ctx.cfg.upgrades[0].name, '浏览器：HEAD localization 含 custom_1 与 开始游戏 en；未选强化绑定 zh 仍基线');
+    // 修好临时 remote → 点侧栏「推送到远端」重试（不产生新 commit）→ ahead 归零、bare HEAD 到 headAfterB
+    runGitText(repo, ['remote', 'set-url', 'origin', remoteUrl]);
+    await page.click('#btn-push');
+    await waitFn(function () { return document.getElementById('toast').textContent.indexOf('已推送到远端：') >= 0; }, null, 15000);
+    await sleep(220);
+    const pushOkUi = await page.evaluate(function () {
+      return { toast: document.getElementById('toast').textContent, bannerHidden: document.getElementById('error-banner').hidden, pushDisabled: document.getElementById('btn-push').disabled, pushText: document.getElementById('btn-push').textContent, ahead: window.__configEditor.getGit().ahead };
+    });
+    check(pushOkUi.toast.includes('已推送到远端：' + headAfterB.slice(0, 7)) && pushOkUi.pushDisabled === true && pushOkUi.pushText.includes('已同步') && pushOkUi.ahead === 0 && pushOkUi.bannerHidden === true,
+      '浏览器：修好远端后点「推送到远端」→ toast「已推送到远端：<short>」、警告清除、按钮回「已同步」禁用、ahead=0', JSON.stringify(pushOkUi));
+    check(runGitText(bareOf(repo), ['rev-parse', 'HEAD']).stdout === headAfterB && runGitText(repo, ['rev-parse', 'HEAD']).stdout === headAfterB &&
+      runGitText(repo, ['ls-remote', 'origin']).stdout.indexOf(headAfterB) >= 0, '浏览器：手动 push 成功 → 临时 bare remote HEAD 与 ls-remote 到 headAfterB，HEAD 未变（无新 commit）');
+    await snap('browser-push-synced.png');
     // 最后提交 upgrades → diff 0
     await page.click('#btn-open-commit');
     await sleep(220);
@@ -2616,6 +2830,9 @@ async function browserSmoke(tmpBase, ctx) {
     const headFinal = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
     const hCfgFinal = gitShowJson(repo, DATA_RELS[1]);
     check(hCfgFinal.upgrades[0].name === '巨型钛金爪·改' && hCfgFinal.upgrades[0].step === 0.06 && (await evalText('#toast')).includes(headFinal.slice(0, 7)), '浏览器：最后提交强化表成功（HEAD 含强化新名与 step 0.06），toast 含短 hash');
+    check(runGitText(bareOf(repo), ['rev-parse', 'HEAD']).stdout === headFinal && (await evalText('#toast')).includes('已提交并推送：') &&
+      (await page.evaluate(function () { return window.__configEditor.getGit().ahead; })) === 0 && (await page.$eval('#btn-push', function (el) { return el.disabled; })) === true,
+      '浏览器：最后提交也自动 push 到临时 bare remote（HEAD 一致）→ toast「已提交并推送」、ahead=0、推送到远端（已同步）禁用');
     check((await evalText('#git-empty')).includes('与 HEAD 一致') && (await stateInfo()).count === 0 && (await count('#git-table-list li')) === 0 && (await count('.is-uncommitted')) === 0 && (await count('.is-uncommitted-row')) === 0,
       '浏览器：全部提交后侧栏「与 HEAD 一致」、计数 0、未提交高亮全清');
     check((await page.$eval('#btn-open-commit', function (el) { return el.disabled; })) === true && (await stateInfo()).dirty === false && (await stateInfo()).valOk === true, '浏览器：全部提交后无变更 → 提交按钮禁用、与磁盘一致、校验通过');
@@ -2769,6 +2986,7 @@ async function browserItemFlow(tmpBase, ctx) {
     await clickTab('items', 48);
 
     // ===================== 右键「插入下一行」 =====================
+    const glyphsBeforeInsert = await page.evaluate(function () { return window.__configEditor.getState().items.map(function (it) { return it.glyph; }); });
     await page.$eval('[data-table="items"][data-index="0"][data-field="name"]', function (el) { el.focus(); });
     await openRowMenu(0);
     check((await menuHidden()) === false && (await evalText('#row-context-menu')).includes('删除该行') && (await evalText('#row-context-menu')).includes('插入下一行') && (await evalText('#row-context-menu')).includes('插入到最后一行'), '增删流程：物品表 # 单元格右键 → 自定义菜单显示 3 项（删除该行 / 插入下一行 / 插入到最后一行）');
@@ -2780,9 +2998,18 @@ async function browserItemFlow(tmpBase, ctx) {
     await page.click('#ctx-row-insert-next');
     await waitRows(49);
     const ins = await rowInfo(1);
-    check(ins && ins.id === 'i313' && ins.rarity === 3 && ins.basePrice === 10205 && ins.glyph === 'cassette' && ins.nameKey === 'custom_1' && ins.categoryKey === 'custom_2' && ins.descKey === 'custom_3', '增删流程：「插入下一行」→ 新行在 index=1（i313 / 3★ / basePrice=当前 3★ 最高+1=10205 / glyph cassette / 3 条 custom 本地化）', JSON.stringify(ins));
+    check(ins && ins.id === 'i313' && ins.rarity === 3 && ins.basePrice === 10205 && ins.glyph === 'custom_icon_1' && ins.nameKey === 'custom_1' && ins.categoryKey === 'custom_2' && ins.descKey === 'custom_3', '增删流程：「插入下一行」→ 新行在 index=1（i313 / 3★ / basePrice=当前 3★ 最高+1=10205 / glyph=custom_icon_1 唯一占位 / 3 条 custom 本地化）', JSON.stringify(ins));
     const ins2 = await rowInfo(2);
     check(ins2 && ins2.id === 'i302' && (await menuHidden()) === true, '增删流程：原 i302 顺延到 index=2；操作后右键菜单关闭');
+    const glyphCheck = await page.evaluate(function (before) {
+      const s = window.__configEditor.getState();
+      const el = document.querySelector('.glyph-preview[data-index="1"]');
+      return { item0: s.items[0].glyph, shiftedUnchanged: s.items.slice(2).map(function (it) { return it.glyph; }).join('|') === before.slice(1).join('|'), nextPlaceholder: window.ConfigCore.nextPlaceholderGlyph(s), cls: el ? el.className : '', title: el ? el.title : '', pseudo: el ? getComputedStyle(el, '::after').content : '', bg: el ? getComputedStyle(el).backgroundImage : '' };
+    }, glyphsBeforeInsert);
+    check(glyphCheck.item0 === 'cassette' && glyphCheck.shiftedUnchanged === true && glyphCheck.nextPlaceholder === 'custom_icon_2' &&
+      glyphCheck.cls.indexOf('is-unknown') >= 0 && glyphCheck.cls.indexOf('glyph-preview') >= 0 && glyphCheck.title.indexOf('占位') >= 0 && glyphCheck.pseudo.indexOf('待生成图标') >= 0 && glyphCheck.bg === 'none',
+      '增删流程：插入行 glyph 唯一占位 custom_icon_1；已有 48 行 glyph 不变；下一个占位递增 custom_icon_2；预览显示「待生成图标」占位（非图集图、非坏图）', JSON.stringify(glyphCheck));
+    await snap('browser-glyph-placeholder.png');
     let inf = await info();
     check(inf.items === 49 && inf.loc === 307 && inf.total === 307 && inf.bound === 162 && inf.generic === 145 && inf.valOk === true && inf.dirty === true, '增删流程：插入后 49 件 / 307 词条（绑定 162 / 通用 145）/ 校验通过 / 未保存');
     check(inf.diff < 40, '增删流程：插入中间行后 diff 按 id 对齐，不会把后续 47 行全部误报（实际 diff=' + inf.diff + '）');
@@ -2851,7 +3078,7 @@ async function browserItemFlow(tmpBase, ctx) {
     check((await evalText('#save-summary')).includes('物品 49') && (await evalText('#save-summary')).includes('本地化 307 条'), '增删流程：保存摘要 物品 49 / 本地化 307 条');
     const cat49 = readJson(p.catalog), loc307 = readJson(p.localization);
     const disk1 = cat49.items[1] || {};
-    check(cat49.items.length === 49 && loc307.entries.length === 307 && disk1.id === 'i313' && disk1.name === '新物品 1' && disk1.glyph === 'cassette' && disk1.accent === '#6FA8A0' && disk1.sub === '#3F6F68', '增删流程：保存落盘 catalog 49 条（新行在第 2 位 i313 / 3★ / 默认 accent-sub） / localization 307 条');
+    check(cat49.items.length === 49 && loc307.entries.length === 307 && disk1.id === 'i313' && disk1.name === '新物品 1' && disk1.glyph === 'custom_icon_1' && disk1.accent === '#6FA8A0' && disk1.sub === '#3F6F68', '增删流程：保存落盘 catalog 49 条（新行在第 2 位 i313 / 3★ / glyph=custom_icon_1 唯一占位 / 默认 accent-sub） / localization 307 条');
     check(Object.keys(disk1).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub,icon' && disk1.icon === newIcon1, '增删流程：catalog.json 写入 icon 且字段顺序为 9 基础字段后第 10 位 icon（data:image/png;base64,...）');
     check(loc307.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '新物品 1' && e.en === 'New Item 1'; }) && loc307.entries.some(function (e) { return e.key === 'custom_2'; }) && loc307.entries.some(function (e) { return e.key === 'custom_3'; }), '增删流程：localization 307 条含 custom_1/2/3 绑定词条');
     await page.click('#btn-reload');
@@ -2929,10 +3156,19 @@ async function browserItemFlow(tmpBase, ctx) {
     await page.click('#ctx-row-append');
     await waitRows(49);
     const last = await rowInfo(48);
-    check(last && last.id === 'i313' && last.rarity === 3 && last.basePrice === 10205 && last.glyph === 'cassette' && last.nameKey === 'custom_1' && (await info()).diff === 16,
-      '增删流程：右键「插入到最后一行」→ 新行追加到末尾 index=48（i313 / 3★ / 10205 / custom_1-3）');
+    check(last && last.id === 'i313' && last.rarity === 3 && last.basePrice === 10205 && last.glyph === 'custom_icon_1' && last.nameKey === 'custom_1' && (await info()).diff === 16,
+      '增删流程：右键「插入到最后一行」→ 新行追加到末尾 index=48（i313 / 3★ / 10205 / glyph=custom_icon_1 / custom_1-3）');
+    // 再追加一行 → glyph 占位必须递增且唯一
+    await page.evaluate(function () { document.querySelector('td.row-num[data-row-num="0"]').scrollIntoView({ block: 'center' }); });
+    await sleep(180);
+    await openRowMenu(0);
+    await page.click('#ctx-row-append');
+    await waitRows(50);
+    const last2 = await rowInfo(49);
+    check(last2 && last2.id === 'i314' && last2.rarity === 3 && last2.basePrice === 10206 && last2.glyph === 'custom_icon_2' && last2.nameKey === 'custom_4' && (await info()).loc === 310 && (await info()).diff === 32,
+      '增删流程：再次「插入到最后一行」→ 新行 i314 / 3★ / 10206 / glyph=custom_icon_2 递增唯一 / custom_4-6（两行 diff 32）', JSON.stringify(last2));
     let dlg = await reloadClean();
-    check(dlg === 1 && (await info()).items === 48 && (await info()).diff === 0, '增删流程：放弃插入到末尾的修改并重新载入 → 回 48 件 / diff 0');
+    check(dlg === 1 && (await info()).items === 48 && (await info()).diff === 0, '增删流程：放弃两次插入到末尾的修改并重新载入 → 回 48 件 / diff 0');
 
     // ===================== 删除原 48 件之一 i301（操作列按钮）→ 保存 / 重载 / 弹窗「删除」标记 =====================
     await page.click('[data-action="delete-item"][data-index="0"]');
@@ -3034,7 +3270,7 @@ function stateInfoVal(inf) { return !!(inf && inf.valOk === true && inf.diff ===
 // ======================= 主流程 =======================
 
 async function main() {
-  console.log('亿万娃娃屋 · 配表工坊验证 v0.2.7（' + new Date().toISOString() + '）');
+console.log('亿万娃娃屋 · 配表工坊验证 v0.2.8（' + new Date().toISOString() + '）');
   console.log('工程根目录：' + ROOT);
   console.log('Python：' + PYTHON + '   Node：' + process.version);
   const realBefore = realHashes();
@@ -3051,6 +3287,7 @@ async function main() {
     await httpTests(tmpBase, ctx);
     await aiHttpTests(tmpBase, ctx);
     await partialCommitTests(tmpBase, ctx);
+    await pushTests(tmpBase, ctx);
     await browserSmoke(tmpBase, ctx);
     await browserItemFlow(tmpBase, ctx);
   } catch (e) {
@@ -3080,7 +3317,7 @@ async function main() {
     root: ROOT,
     node: process.version,
     python: PYTHON,
-    version: '0.2.7',
+    version: '0.2.8',
     args: ARGS,
     passed: passed,
     failed: failed,

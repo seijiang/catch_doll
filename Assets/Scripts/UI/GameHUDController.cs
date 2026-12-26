@@ -357,6 +357,24 @@ namespace CatchDoll.UI
             GalleryUI.Place(_escapeFill.rectTransform, 0f, 0f, progress, 1f);
         }
         private void PulseScreenFade() { if (this != null) FlashScreen(); }
+        /// <summary>配表热重载后刷新 UI 缓存：重建商店行；活动中的图鉴/HUD 用新目录重算；不重启 Play。</summary>
+        public void RefreshAfterConfigHotReload()
+        {
+            if (_store == null) return;
+            if (_collectionDetail != null && _collectionDetail.IsOpen) _collectionDetail.Hide();
+            if (_shopContent != null)
+            {
+                GalleryUI.Clear(_shopContent);
+                _shopRows.Clear();
+            }
+            RefreshBrandVisuals();
+            RefreshHUD();
+            if (Active(_boxShopModal) && _boxShopTab == 1)
+            {
+                EnsureShopContent();
+                RefreshShopContentInPlace();
+            }
+        }
         public void RefreshHUD()
         {
             CandyScreenFx.OnPulse = PulseScreenFade;

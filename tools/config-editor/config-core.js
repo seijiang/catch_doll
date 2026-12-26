@@ -1,4 +1,4 @@
-// 亿万娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.7；浏览器与 Node 共用；零第三方依赖，不发网络请求）
+// 亿万娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.8；浏览器与 Node 共用；零第三方依赖，不发网络请求）
 // 数据模型：
 //   localization.json = { entries: [{ key, zh, en }] } —— key 稳定；zh 可编辑；en 可编辑。
 //   物品 / 强化 / 道具表不存文本，只用 *Key 绑定到 localization 条目；catalog.json / game-config.json 写盘时中文取绑定 zh。
@@ -726,7 +726,21 @@
     return 1;
   }
 
-  // 新增一件物品：默认 3★、id 唯一（i313、i314…）、basePrice=当前 3★ 最大值+1、glyph=cassette；
+  // 新行 glyph 唯一占位名：custom_icon_1、custom_icon_2…（避开所有现有物品 glyph 与图集键）。
+  // glyph 不是文件名：它只是图集键 / 唯一占位名；icon 是 catalog.json 里的内嵌 data URL，不落单独文件。
+  function nextPlaceholderGlyph(state) {
+    var used = {};
+    (state && Array.isArray(state.items) ? state.items : []).forEach(function (it) { used[text(it && it.glyph)] = true; });
+    var atlas = (state && state.glyphMap && Array.isArray(state.glyphMap.glyphs)) ? state.glyphMap.glyphs : DEFAULT_GLYPH_MAP.glyphs;
+    atlas.forEach(function (g) { used[text(g)] = true; });
+    for (var n = 1; n < 100000; n++) {
+      var cand = 'custom_icon_' + n;
+      if (!used[cand]) return cand;
+    }
+    return 'custom_icon_1';
+  }
+
+  // 新增一件物品：默认 3★、id 唯一（i313、i314…）、basePrice=当前 3★ 最大值+1、glyph=唯一占位名 custom_icon_N；
   // 同时追加 3 条绑定的自定义本地化词条（名称/类别/描述，key 为 custom_N；zh 全局唯一；英文非空）。
   // insertIndex 可省略（= 追加到末尾）；传入 0..length 时插入到该位置（右键「插入下一行」= index+1）。
   // 返回新物品在 state.items 中的索引；达到 200 条上限时返回 -1。
@@ -745,6 +759,7 @@
     var id = nextItemId(state, rarity);
     if (!id) return -1;
     var n = nextNewItemNumber(state);
+    var glyph = nextPlaceholderGlyph(state);
     var nameKey = nextCustomKey(state);
     state.loc.push({ key: nameKey, zh: '新物品 ' + n, en: 'New Item ' + n });
     var categoryKey = nextCustomKey(state);
@@ -755,7 +770,7 @@
     if (isNaN(pos) || pos < 0) pos = state.items.length;
     if (pos > state.items.length) pos = state.items.length;
     state.items.splice(pos, 0, {
-      id: id, rarity: rarity, basePrice: maxPrice + 1, glyph: 'cassette',
+      id: id, rarity: rarity, basePrice: maxPrice + 1, glyph: glyph,
       nameKey: nameKey, categoryKey: categoryKey, descKey: descKey
     });
     return pos;
@@ -1430,6 +1445,7 @@
     deleteLocEntry: deleteLocEntry,
     canDeleteItem: canDeleteItem,
     nextItemId: nextItemId,
+    nextPlaceholderGlyph: nextPlaceholderGlyph,
     addItem: addItem,
     deleteItem: deleteItem,
     buildMemoryMap: buildMemoryMap,

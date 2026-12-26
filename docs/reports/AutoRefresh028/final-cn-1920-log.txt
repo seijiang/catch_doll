@@ -1,0 +1,237 @@
+运行环境 0.2.8 NVIDIA GeForce RTX 5070 Ti 6.749742 娃娃=1672
+配置加载 loaded=True err= 强化=巨型钛金爪/lv12/cost4000/x1.8/step0.05 本地化覆盖=4 开始=开始游戏
+start 1920x1080 文字溢出 
+settings 1920x1080 文字溢出 
+settings-en 1920x1080 文字溢出 
+help 1920x1080 文字溢出 
+roam 1920x1080 文字溢出 
+entry-hover 1920x1080 文字溢出 
+PASS 入口 hover：scale 1.000→1.065→1.000 hovered=False
+goal-0 1920x1080 文字溢出 
+goal-50000 1920x1080 文字溢出 
+goal-1000000 1920x1080 文字溢出 
+goal-2500000 1920x1080 文字溢出 
+goal-50000000 1920x1080 文字溢出 
+goal-99999999 1920x1080 文字溢出 
+goal-100000000 1920x1080 文字溢出 
+claw 1920x1080 文字溢出 
+俯视帧时间毫秒 p50=16.6667 p95=16.7656 max=112.4203
+drop 1920x1080 文字溢出 
+catch 1920x1080 文字溢出 
+lift 1920x1080 文字溢出 
+warehouse 1920x1080 文字溢出 
+shop 1920x1080 文字溢出 
+shop-end 1920x1080 文字溢出 
+效果行=2 爪径 ×1.00 · 3 瓣 <color=#DA3658>→ ×1.05 · 3 瓣</color>
+效果行=1 售价 +0% <color=#DA3658>→ +26%</color>
+效果行=1 夹持力 ×1.00 <color=#DA3658>→ ×1.08</color>
+效果行=1 幸运权重 +0.00 <color=#DA3658>→ +0.65</color>
+效果行=1 速度 ×1.00 <color=#DA3658>→ ×1.09</color>
+效果行=2 整批加价概率 0.0% <color=#DA3658>→ 3.5%（+面价）</color>
+效果行=2 接下来15抽幸运提升
+仅影响藏品
+效果行=2 从上往下升级普通娃
+1-24只，本次升24只
+PASS 点金 普通=0 预计=0 实际=0
+PASS 点金 普通=1 预计=1 实际=1
+PASS 点金 普通=9 预计=9 实际=9
+PASS 点金 普通=24 预计=24 实际=24
+PASS 点金 普通=31 预计=24 实际=24
+box 1920x1080 文字溢出 
+burst 1920x1080 文字溢出 
+cards 1920x1080 文字溢出 
+卡背=3/Mystery/False,3/Mystery/False,3/Mystery/False,4/Mystery/False,5/Mystery/False,5/Mystery/False,3/Mystery/False,3/Mystery/False,3/Mystery/False,4/Mystery/False
+turn 1920x1080 文字溢出 
+ten 1920x1080 文字溢出 
+pause 1920x1080 文字溢出 
+collection 1920x1080 文字溢出 
+single 1920x1080 文字溢出 
+测试0 PASS=1 FAIL=0
+测试1 PASS=97 FAIL=0
+测试2 PASS=26 FAIL=0
+测试3 PASS=11 FAIL=0
+测试4 PASS=12 FAIL=0
+测试5 PASS=17 FAIL=0
+测试6 PASS=11 FAIL=0
+结束 错误=0
+
+setup100 opened=True 卡片=100 批次=100 揭晓=100 形态(普通/优质/稀有)=80/15/5 整批加价=0
+PASS 展列 phase=Results 批次=100 卡片=100 揭晓=100 receipt=True 整批加价=0 顶部位置=1.000 统计条=无 精简卡=星级/名称/价格
+
+PASS 100连卡片顺序==ExecuteGachaPull开卡顺序（非价值排序）
+PASS 100张卡片描述数据与 item.desc 一致（隐藏但可进详情）
+PASS 100张卡片无形态/品相：无 FormPill/FormLabel/FormAura、无形态/品相/成色/全新品文案，类别=item.category
+PASS 十连/全开卡面只留 星级/名称/价格（类别与描述隐藏、无NEW标签、星级药丸加宽占满顶部）
+PASS 100连药丸/名称字号：星级≥16 名称≥25（实测 21.9/32.8）
+PASS 抽卡金额/计数 Noto 粗体：卡片价/总额/整批加价/横幅/拆封数/可见范围/再拆数量（40 件）；卡片名称仍快乐体
+PASS 抽卡顶部无稀有度统计条（无 summaryCountsText / Counts 节点）
+PASS 横幅/提示只按星级无形态（头=True 无形态=True）
+PASS 翻牌节奏 .10/.30/.44/.54(3★快) + 停顿
+PASS 展示字体站酷快乐体已加载（卡片名称用 KuaiLe）
+PASS 展列 phase=Results 批次=100 卡片=100 揭晓=100 receipt=True 整批加价=0 顶部位置=1.000 统计条=无 精简卡=星级/名称/价格
+
+PASS 100连可见文字溢出=0
+PASS 全开/100连滚到底最后一张完整可见 bottom=-314.7 top=82.2 view=(x:-901.44, y:-332.73, width:1802.88, height:665.46)
+PASS 圆角9-slice[抽卡/100连]：圆角Image=723 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 单抽一次结算/重复OpenBatch被拒/关闭两次不重付 spentOpened=1
+PASS 保底计数仍推进（不显示，仅数值）：5★/6★ 计数 0/29→0/30（本次★5，10抽5★/45抽6★规则保留）
+PASS 关闭后旧卡片已清理
+PASS 单抽卡在视口垂直居中 偏移=-0.05
+PASS 单抽卡保留完整描述与类别（=item.category，无形态/品相）=52字/怀旧潮玩
+PASS 单抽字号：星级/名/价/描述/类别 24.1/41.6/50.3/20.8（min 14.6）/19.7
+PASS 点击已翻开卡片打开详情浮层
+PASS 详情只保留关闭按钮（buttons=Close, 空白无按钮=True 无提示=True）
+PASS 详情关闭按钮位于面板右上角
+PASS 详情：无形/品相/药丸宽/字体；字号 20/22(min15)/33/20/19 无形态=True Meta=怀旧潮玩 药丸加宽=True）
+PASS 详情关闭后收起
+PASS 顶栏仅品牌/资金/目标（无按钮、Escape 已删/无副题与全景/商店/图鉴/音效按钮）
+PASS 全 HUD 无「午夜玻璃珍品店」小字/副题
+PASS 入口合并为单入口礼盒：无 ShopEntry/ShopEntryLabel/ShopEntryLabelBg/ShopIcon 残留=0；不挡摇杆/下爪且在画布内=True；徽标=38==待开启 38；标签=按Tab打开商店
+PASS 入口标签深底浅字：单入口 BoxEntryLabelBg 深可可 Pill+奶油字 KuaiLe20「按Tab打开商店」172×32 在图标正下方、不挡图标/入口/摇杆/下爪/KeyBadge（bg=172×32 α=0.90 对比=12.5 图标下方=True 字在底上=True 层序=True 画布内=True 不挡点击=True）
+PASS 票面×38
+PASS 无保底
+PASS 字号（64）
+PASS 数字粗体
+PASS 圆角9-slice[HUD(抓取)]：圆角Image=10 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 目标进度条圆角裁切、比例和达标边界（0%隐藏=True；0% w=0.2 h=20.4 圆角=0.1/0.1=True；1% w=4.6 h=20.4 圆角=2.3/2.3=True；2% w=11.5 h=20.4 圆角=5.7/5.7=True；50% w=229.3 h=20.4 圆角=10.2/10.2=True；100% w=458.6 h=20.4 圆角=10.2/10.2=True）
+PASS BoxEntry（礼盒）打开共享面板并定位「打开娃娃」Tab（打开=True tab=0）
+PASS 圆角9-slice[开盒面板]：圆角Image=16 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 面板内 Tab 可切换到「能力强化」；顶部 Tab 文案=「打开娃娃」/「能力强化」4 字不挤/不溢出/在面板内不重叠（文案OK=True 布局OK=True）
+PASS 圆角9-slice[商店面板]：圆角Image=63 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 面板顶部无「午夜玻璃珍品店」品牌小字
+PASS 商店精简：每项仅名称/等级或道具/效果/价格（格子=8/8 缺项=0 长描述=0 道具Tag=0 升级缺Tag=0 当前→下一级=6）
+PASS 商店字号 24/24/28/24/24/27）
+PASS 商店数字：余额/等级/价格 Noto 粗体；可用余额与升级/使用动作仍快乐体（等级粗体=True 价格粗体=True 动作快乐体=True）
+PASS HUD画布与射线组件
+PASS 重置确认独立模态框（最上层）
+PASS 下爪/出口禁夹按钮状态
+PASS 藏品详情浮层
+PASS 顶栏仅品牌/资金/目标（无按钮/无副题/无旧入口）
+PASS 右下角单入口 BoxEntry（礼盒；无 ShopEntry/购物车入口）徽标=38 待开启=38 高亮=True 可点=是 标签=深可可圆角/奶油字「按Tab打开商店」
+PASS 双Tab面板 打开=True 当前Tab=能力强化 Tab文案=打开娃娃/能力强化 开盒按钮=单抽/十连/全开 可用=111 十连=亮 α=1.00/1.00/1.00（全开=一次开完仓库全部，当前待开启=38） 品牌小字=无
+PASS 商店行缓存/原地刷新：已构建 8/8 行（每行 Purchase/Tag/Effect/Price/Label 引用齐全，内容子物体=8）；升级/购买/Notify 不再销毁重建
+PASS 提示卡结构：Notice→Shadow/Frame→Body→Accent+Message（深可可边框+奶油实底+柔和投影，全部不接射线；高=58 底亮=True 深边=True 投影α=0.28 不接射线=True 圆角适配=True）
+PASS 暂停菜单：继续游戏/设置/图鉴/重新开始/退出；设置内包含 AudioSettingsModal 0–100（值=80 标签=音效 80）与操作说明；无独立音效/操作说明按钮（无 PauseSound）
+PASS 操作说明/音效设置层级：MenuRoot 下，设置<操作说明<音效设置；按来源返回暂停或设置
+PASS 金额/计数使用 Noto 粗体（资金/目标/开盒数量/徽标/余额/图鉴数量/音效数值），中文标签仍快乐体
+PASS 开盒票面极简：娃娃图标 + 「× 38」（待开启=38，无待开启/品质/最近/空态文案；徽标=38）
+PASS 入仓飞行动效层（在飞token=0 最近品质=0 最近文本=「」 飞入数=0 脉冲=0.55s）
+PASS 图鉴挂在暂停菜单层（关闭回暂停；无重新开始按钮）
+PASS 操作说明面板无冗余重置入口
+PASS 操作说明八格，含鼠标与滚轮
+PASS 开始页：三按钮（无 ControlsBar/WASD 提示）+ 设置菜单（操作说明/音效设置/关闭，无内联滑条）+ Help/AudioSettingsModal 层级（设置<操作说明<音效设置）
+PASS 自由区 HUD/钥匙槽：TopHUD 无按钮、单入口礼盒/摇杆/下爪/KeyBadge(KeyIcon+「大门钥匙」)/KeyFlightLayer 齐备；入口标签「按Tab打开商店」（ShopIcon 不再挂 HUD）
+PASS 开始页/暂停已删除「午夜玻璃珍品店」小字
+PASS ShopScroll 格子=8 列=2 宽=1377.1/1377.1
+SKIP CollectionScroll 未打开
+SKIP 抽卡舞台未打开
+PASS 关闭按钮收起面板
+PASS Tab 快捷键（抓取区，开关）：关→打开「打开娃娃」Tab；再按 Tab→关闭；礼盒→打开娃娃；开在「能力强化」→Tab 关闭；ESC 仍关（娃娃/能力强化）（开娃娃=True 再按关=True 礼盒娃娃=True 能力强化=True/True ESC=True）
+PASS 开盒Tab十连：面板收起并打开全屏抽卡舞台 卡片=10 面板=False
+PASS 仓库有娃娃：再拆显示「10 件」且可用、收钱离场在右侧(.78–.975)可用（再拆=True 收钱=True/True）
+PASS 仓库空：再拆按钮隐藏（无「仓库空了」）、收钱离场补位加宽(.57–.975)且可点关闭（剩余=28 隐藏=True 加宽=True 可用=True 已关闭=True）
+PASS 入仓触发：token在飞=3 层内=3 徽标=2 脉冲=1.00 最近品质=1 文案=「入仓 +2 只（含优质娃娃）」 accent=Sky
+PASS 暂停菜单：继续/设置(文字设置/≥26，位于原音效设置位)/图鉴/重新开始/退出，无独立音效设置或操作说明按钮、无内联滑条/PauseSound、无品牌小字（timeScale=0）
+PASS 圆角9-slice[暂停面板]：圆角Image=7 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 暂停→设置→音效设置：AudioSettingsModal 盖在设置之上（标题「音效设置」+音效标签+滑条+返回，仅 3 文本）、暂停保持 timeScale=0（文本=3）
+PASS 音效滑条：min=0/max=100/整数/当前值=80（引擎值=80，默认常量=80）/标签「音效 80」Noto粗体
+PASS 音效面板样式：奶油 Pill 底板+适配、薄荷轨道、草莓填充、爱心圆钮（同旧暂停滑条）=True
+PASS 暂停面板排布：标题→继续游戏→设置→图鉴→重新开始→退出，全在面板内/不重叠/无文字溢出（inside=True overlap=False order=True overflow=0）
+PASS 音量滑条联动：35 更新标签并写引擎、0=静音、SetMasterVolume(35)生效、恢复原值 35→True 0→True 直接SetMasterVolume(35)=True 恢复=True（原值=80）
+PASS 细条/按钮圆角自适应：Track/Fill(height≈20) 圆角=高度一半；改尺寸后 multiplier 自动更新、恢复后还原（Track h=21.9 圆角=10.9/10.9 Fill 圆角=10.9/10.9；Track缩到8px→m 2.74→7.50 圆角=4.0 恢复=True；按钮缩到28px→m 1.38→3.14 圆角=14.0 恢复=True）
+PASS 暂停音效设置「返回」/ESC/重开读值：返回→设置→仍在暂停(timeScale=0)、引擎=35 重开读 35（实测 35）、ESC 逐层回设置再回暂停（close=True reopen=True escSettings=True escPause=True）
+PASS 暂停设置→操作说明打开：盖在设置/暂停菜单上、暂停保持 timeScale=0
+PASS 键位表：格子=8/8 短描述=8 最长=12 字 标签=3 最小字号=20/26 无溢出=True 图标正确=True KeyTab→「Tab」/Desc_7=「打开/关闭商店」 无开盒图标/旧项=True 缺关键词=无 缺键帽=无
+PASS 圆角9-slice[操作说明键位表]：圆角Image=51 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 面板圆角自适应：改 HelpCell_0 高度后 multiplier 自动更新、恢复后还原（HelpCell_0 h=153.6→24.0 m 1.00→2.00 圆角=12.0 恢复=True）
+PASS ESC/HandleEscape 先关操作说明回设置（设置与暂停仍在，paused=True timeScale=0）
+PASS 操作说明「关闭」按钮收起并回到设置（timeScale 保持 0）
+PASS 操作说明层级：MenuRoot 下、设置/暂停之上；ESC 关闭设置回暂停（关闭后再 ESC 才恢复游戏）
+PASS 暂停字号 34/24/28/26/26）
+PASS 暂停「图鉴」：中文快乐体 + 数量(37/49) Noto 粗体
+PASS 暂停中打开图鉴：图鉴盖在暂停菜单上且 timeScale 仍为 0
+PASS 圆角9-slice[图鉴]：圆角Image=261 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 图鉴内无「重新开始…」按钮
+PASS 图鉴字号 20/24/21/22/22）
+PASS 图鉴数字（记录=最高 ¥4,660 · ×9）
+PASS 图鉴详情只保留关闭按钮且无形态/品相（buttons=Close, 无形态=True），关闭后回图鉴、暂停保持
+PASS 关闭图鉴后回到暂停菜单（timeScale 仍为 0）
+PASS 暂停菜单重开确认框显示在最上层、取消后恢复游戏（paused=False timeScale=1）
+PASS 继续游戏恢复：paused=False timeScale=1
+PASS 开始页：品牌+tagline保留、无 ControlsBar/Controls/WASD/鼠标/接管/保底提示、无溢出、非暂停（在开始页=True paused=False timeScale=0 文本=4）
+PASS 开始页三按钮：StartGame/StartSettings/StartQuit=开始游戏/设置/退出游戏（字号 50/31/31 ≥26、无溢出、在卡片内=True、不重叠=True）
+PASS 圆角9-slice[开始页]：圆角Image=2 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 设置菜单打开：盖在开始页上、开始三按钮禁点、非暂停/timeScale不变(0)、音效设置/操作说明/语言/全屏/关闭 五按钮(≥26、无内联滑条、无动效开关)（文本=6 禁点=True 层级=True 顺序=True）
+PASS 圆角9-slice[设置菜单]：圆角Image=8 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 语言切换：开始页设置为 English（标题/操作说明/音效设置/语言/全屏/关闭即时更新）→ 再切回中文；当前=Chinese
+PASS Steam 默认语言规则：english/japanese→English、schinese/tchinese/空→中文；本机实际探测=Chinese（未登录或读不到时中文）
+PASS 设置→操作说明：HelpModal 盖在设置之上（键位表 8 格/键帽图标齐全，含 KeyTab「Tab」→「打开/关闭商店」）、设置仍在、开始按钮仍禁点、非暂停/timeScale=0（cells=8）
+PASS 操作说明 8 格布局：2列×4行（Tab 第 8 格在右下）、全在面板内/互不重叠、Desc/键帽区/文字都在格内（cells=8 行=4 全在面板内=True 不重叠=True Desc在格内=True Keys在格内=True 字在格内=True）
+PASS 操作说明「关闭」→ 回设置面板（设置仍在、开始按钮仍禁点、非暂停/timeScale=0）
+PASS ESC 关操作说明 → 回设置面板（不直接回开始页、开始按钮仍禁点、timeScale=0）
+PASS 设置→音效设置：AudioSettingsModal 盖在设置/操作说明之上（标题「音效设置」+音效标签+滑条+返回，仅 3 文本）、设置仍在、开始按钮禁点、非暂停/timeScale=0（文本=3）
+PASS 音效设置滑条：min=0/max=100/整数/当前值=80（引擎/默认=80）/标签「音效 80」Noto粗体/同款样式（奶油Pill底+适配/薄荷轨/草莓填充/圆钮=True）
+PASS 设置音效联动：35 更新标签并写引擎、0=静音、恢复原值（原值=80）35→True 0→True 恢复=True
+PASS 圆角9-slice[音效设置面板]：圆角Image=14 全Sliced/fillCenter、有效border≤min边/2、带适配（非Sliced=0 超界=0 缺适配=0）
+PASS 音效设置「返回」/ESC/重开读值：返回→设置面板、引擎=35 重开读 35（实测 35）、ESC→设置面板（开始按钮仍禁点、timeScale=0）
+PASS 开始页 ESC 顺序：AudioSettings → 设置 → 开始页（逐层关闭、开始按钮恢复可点、非暂停/timeScale=0；audio=True 关audio=True 关设置=True）
+PASS 开始游戏：StartGame 点击进入游戏、菜单收起、非暂停、timeScale 恢复=1
+PASS 两入口共用引擎：开始页设 35 → 暂停→设置→音效设置读 35（实测 35、ESC 逐层回暂停 timeScale=0）→ 恢复原值并继续游戏（paused=False timeScale=1）
+PASS 开盒空仓/hover：三键全禁用置暗(α≈0.74)无边框；单抽「仓库暂无娃娃」、十连「仓库需 10 只」、全开「仓库暂无娃娃」气泡显示/移出隐藏=True；触发十连/全开不开卡（文本=单抽/十连/全开 α=0.74/0.74/0.74 打开=False）
+PASS 待开启=1：单抽/全开亮可用、十连禁用变暗(α=0.74)；直接触发十连不开；单抽开 1 张（卡片=1 批次模式=1 诊断=True）
+PASS 待开启=9：全开一次开完 9 张（卡片=9 模式=9 诊断=True 再拆隐藏=True 收钱加宽=True）、十连保持禁用变暗
+PASS 待开启=10：十连恢复亮可点+十连/全开双红主；暂停/大门序列全禁用变暗→恢复可用；十连开 10 张（卡片=10 模式=10 诊断=True 再拆隐藏=True pause暗=True gate暗=True）
+PASS 待开启=12：十连开 10 → 再拆「2 件」可用、收钱在右；全开开完余下 2 张（卡片=2 模式=2 再拆隐藏=True 收钱加宽=True）
+PASS 待开启=140：全开一次开完 140 张（卡片=140 模式=140 诊断=True 再拆隐藏=True）、滚到底末张完整可见=True（>100 滚动正常）
+PASS 局内设置：暂停→设置（语言/全屏/音效/操作说明，保持 paused/timeScale=0）→ ESC 逐层关闭→暂停→继续（gear=True open=True help=True audio=True backPause=True resume=True）
+PASS 普通入仓（1 只 tier0）：文案「入仓 +1 只」（无后缀）、accent=#9BE8D6=Mint、仓库=1、徽标=1、提示卡 accent=Mint 且深边奶油底保持=True、Notices=1
+PASS 普通入仓动效：1 枚 44px 奶油金币（圆 34/光晕 Butter76/内圆 CreamWhite25/★ StrawberryDeep16/无星光）、入口光晕 Peach+光环 StrawberryLight(α0.82)+无外圈、放大 1.12、脉冲 0.55s=1.00、token 目标=BoxEntry（ token=1/44px 光晕=#FFE89A/76 金币=圆/34 内圆=圆/25 星字=#AC264B/16「★」 无星光=True 入口光晕=#FFBE9A(α0.82) 光环=#FF93A6(α0.82) 外圈α=0.00 放大=1.12 脉冲=1.00/0.55s 飞行目标=(842.00, -422.00)=BoxEntry (842.00, -422.00)）
+PASS 优质入仓（1 只 tier1）：文案「入仓 +1 只（含优质娃娃）」（含优质娃娃）、accent=#A9E0FA=Sky、仓库=2、徽标=2、提示卡 accent=Sky、Notices=1
+PASS 优质入仓动效：2 枚（略多）48px 暖金圆币（38/光晕 Sky86/内圆 27/★ Sky17/无星光）、入口光晕 Sky+光环 Sky(α0.82)+无外圈、放大 1.16、脉冲 0.72s=1.00（ token=2 枚/48px 光晕Sky/86(α0.74) 金币=圆/38 内圆=圆/27 星字=Sky/17 无星光=True 入口光晕=#A9E0FA(α0.90) 光环=#A9E0FA(α0.82) 外圈α=0.00 放大=1.16 脉冲=1.00/0.72s）
+PASS 稀有入仓（1 只 tier2）：文案「入仓 +1 只（含稀有娃娃）」（含稀有娃娃）、accent=#DA3658=Strawberry、仓库=3、徽标=3、提示卡色条=Butter（稀有金）、Notices=1
+PASS 稀有入仓动效：5 枚（更多）52px 金色星形（星 46/草莓内星 32/光晕 StrawberryLight100/★ CreamWhite20/两枚星光）、入口光晕 Strawberry+光环 Butter(α0.92)+外圈 StrawberryLight(α0.55) 扩散、放大 1.20、脉冲 0.90s=1.00（ token=5 枚/52px 光晕StrawberryLight/100(α0.78) 金币=星/46 内星=星/32 星字=CreamWhite/20 星光=星/22+星/14 入口光晕=#DA3658(α0.98) 光环=#FFE89A(α0.92) 外圈=#FF93A6(α0.55) 放大=1.20 脉冲=1.00/0.90s）
+PASS 入仓品质分档：脉冲时长 0.55/0.72/0.90s（更久）、放大 1.12/1.16/1.20（更强）、token 1/2/5 枚（更多）、金币 34/38/46px（更大）、根 44/48/52px（实测 1.12/1.16/1.20 枚=1/2/5 币=34/38/46）
+PASS 脉冲结束回常驻：稀有脉冲结束后光晕回 Peach(α0.34 待机呼吸)、光环回 StrawberryLight(α0.00)、外圈 α=0.00、入口缩放=1.00（LastCollectTier 保留=2）
+PASS 混合入仓（普通+优质+稀有）：文案「入仓 +3 只（含优质、稀有娃娃）」、最高品质=稀有（token 6 枚星形+星光/52px、外圈α=0.55、放大=1.20、脉冲=0.90s）、accent=Strawberry、仓库=6、徽标=6、最新提示一致、Notices=1
+PASS 稀有+普通（无优质）：文案「入仓 +2 只（含稀有娃娃）」（含稀有、不列优质）、N=2、token=5 枚（clamp(2+3,5,6)）/52px 星形+星光、外圈 α=0.55、accent=Strawberry、仓库=8、徽标=8
+PASS 入仓 token 飞行/计数：在飞=5（飞入数=5）、父节点=FlyTokens=True、目标=BoxEntry=True（(842.00, -422.00)）、起点错开=True、提示≤2 且最新=「入仓 +2 只（含稀有娃娃）」
+PASS 商店首次构建：Tab 打开、行=8/8（缓存=8）；每行 Purchase/Label/Price/Effect/Title 齐备（升级含 Tag、道具无 Tag）
+PASS 商店原地刷新（钱=5000）：行/按钮/价格/Label/子物体数/层级实例全不变；可买5项亮、critSell(6000)/fever(8000)/gold_bless(无点金目标) 禁用；余额「¥5,000」
+PASS 商店升级原地更新（clawSize 4000）：所有行/按钮/价格/Label/Tag 实例与子物体数/层级不变（无重建=不闪）；clawSize→等级01/12、效果 lv1→lv2、价格「¥7,200」、余额「¥1,000」、同实例变禁用；其他行文本/价格不变、原禁用同实例禁用
+PASS 提示卡结构/几何：Notice(高58)→NoticeShadow(柔投影,外扩8/下移5,最底)→NoticeFrame(深可可Pill)→NoticeBody(奶油Pill, inset≈2.5)→Accent+Message；全不接射线、圆角适配（高=58.0 投影外扩(左/右/下/上)=8.0/8.0/13.0/3.0 下移=-5.0 边框=深 1.00 底亮=True 投影α=0.28 Body inset=2.5 色条=True 层序=True 全不接射线=True）
+PASS 提示卡文字/可见：Message「已强化 · 巨型钛金爪」Noto 粗体 19 可可字、在 Body 内不溢出无缺字、对比明显；提示卡在商店面板之上可见（字「已强化 · 巨型钛金爪」 Noto粗体 字号=19.0 在Body内=True 溢出=False 缺字=False 对比=12.8 在商店之上可见=True）
+PASS 商店原地刷新（钱=10,000,000）：实例不变；7 个升级/fever 全可买、gold_bless（无点金目标，房间为空）同实例仍禁用；余额「¥10,000,000」
+PASS 连续升级多项（clawSize→02、valueMult→01、luck→01）：实例/子物体/层级不变；等级/效果/价格/余额累计「¥9,984,300」正确；其他行（clawGrip 00/12）不变
+PASS 升满 clawSpeed（8 次点击）：每次点击实例/子物体不变；按钮同实例→「已满级」禁用、Price 隐藏、等级 08/08、Effect 无「→」、扣款=511675、余额「¥9,472,625」；其他行实例/文本不变；再点已满级不扣款/不弹提示=True
+PASS 买道具 fever_charm：实例/子物体/层级不变；余额「¥9,464,625」=前-8000、幸运加成=15（标识「幸运加成剩余 15 抽」）、fever 仍可买、gold_bless 同实例仍禁用；其他行不变；最新提示「幸运加成已激活！」
+PASS 滚动保持/切Tab不重建：滚动到中段后升级 clawGrip 与 开盒→商店 切换，滚动值保持不跳顶、全部行/按钮实例与子物体数不变（可滚=True 升级前=0.50 升级后=0.50 切Tab回商店后=0.50 升级clawGrip→01 实例不变=True 商店Tab恢复=True）
+PASS 提示最多 2 条：连续 ShowToast 后 Notices 子物体=2（推入前=2）、最旧被替换、最新「测试提示 B」可见、每条 Notice 高 56–60；2.6s 自动销毁（协程）
+PASS 钱不足（100）：全部按钮同实例禁用（含已满级 clawSpeed）、点道具/升级按钮不生效（余额/幸运次数/提示不变）、实例与子物体数不变、余额「¥100」
+PASS 自由区HUD：SafeArea/TopHUD/EntryDock/FlyTokens/RoamRoot准星显示；MovementDock/DropDock隐藏、提示初始隐藏；非暂停（claw=False）
+PASS 自由区提示 SetRoamPrompt：默认/「F  用钥匙打开大门」/null回默认/隐藏（默认=True gate=True 回默认=True 隐藏=True）
+PASS 自由区点开盒：BoxEntry 打开面板开盒 Tab、关闭后回自由区且顶栏/入口仍在、摇杆/下爪仍隐藏（打开=True 关闭回自由=True）
+PASS 自由区 Tab 开关：关→打开「打开娃娃」Tab；再按→关闭回自由区；礼盒→打开娃娃、切「能力强化」→Tab 关闭；ESC 仍关回自由区（开娃娃=True 再按关=True 礼盒=True 能力强化关=True ESC关=True）
+PASS 自由区开盒按钮：待开启=2 → 十连禁用变暗(α=0.74)、单抽/全开可用（抓取区/自由区一致）
+PASS 自由区开盒抽卡：开盒Tab「全开」一次开完仓库全部（卡片=2/2）并关闭回自由区、顶栏/入口/准星仍在；gacha 打开时 Tab 被忽略=True
+PASS 自由区单入口/标签：无 ShopEntry/购物车入口；礼盒标签「按Tab打开商店」深底浅字 172×32 不溢出、在画布内且不挡图标/摇杆/下爪/KeyBadge（残留=0 画布内=True 不挡摇杆/下爪/KeyBadge/图标=True）
+PASS 钥匙槽结构：KeyBadge/KeyIcon(钥匙图标)/「大门钥匙」/KeyFlightLayer 存在；顶栏无按钮（Escape已删）；未达标默认隐藏
+PASS 1亿钥匙飞入：money=goal 后 Update 启动 KeyFlightToken(含 KeyFlightKey=KeyIcon)、飞行中 KeyBadge 隐藏 → SkipKeyFlightImmediate 显示 KeyBadge；未达标隐藏（前=True 飞入=True 显示=True）
+PASS KeyBadge 位置：在画布内、不挡摇杆/下爪/入口（kb=(-678.40, -523.60, 0.00)..(-496.40, -341.60, 0.00) inside=True clear=True）
+PASS 钱<1亿隐藏并可重新达标：KeyBadge 隐藏=True 再次达标飞入=True Skip后可见=True
+PASS 自由区暂停/恢复：ESC 暂停隐藏 SafeArea/RoamRoot（钥匙不可见）；暂停/操作说明/图鉴/重开确认框打开时 Tab 被忽略（暂停=True 帮助=True 图鉴=True 确认=True）；取消重开后恢复 SafeArea/RoamRoot/顶栏/入口/KeyBadge 可见、摇杆/下爪仍隐藏、非暂停 timeScale=1
+PASS 切换抓取区/自由区：EnterClawMode 显示摇杆/下爪并隐藏 RoamRoot；EnterFreeRoam 反向且顶栏/入口/KeyBadge 保持；抓取区 Tab 开（「打开娃娃」）/再按关（claw=True roam=True clawTab=True/True）
+PASS 开始页隐藏：ShowStartScreen 隐藏 SafeArea/入口/KeyBadge/RoamRoot、Tab 被忽略；BeginGame 恢复抓取区与钥匙（timeScale=1 tabStartIgnored=True）
+PASS BeginGateOpenSequence：隐藏 RoamPrompt/EntryDock/KeyBadge、阻塞、忽略 ESC/Tab、不暂停不改 timeScale；拒绝 PauseGame/SetRoamPrompt/开盒/抽卡（blocking=True hidden=True esc=True tab=True pause=True prompt=True shop=True gacha=True）
+PASS ShowEscapeVictory：escaped、结算「成功逃离娃娃屋！」+「继续收集」、非暂停/timeScale不变、KeyBadge 隐藏、入口恢复；结算打开时 Tab 被忽略；ESC 可关、继续收集按钮可关（open=True esc=True continue=True tabIgnored=True）
+PASS 通关后自由区：escaped 后 KeyBadge 隐藏、顶栏/入口/准星仍在、摇杆/下爪仍隐藏、提示可再显示；Tab 仍可开关（打开娃娃→再按关闭）（roam=True prompt=True tab=True/True）
+PASS 美术资产：糖果高光/糖果底影/糖霜斜光/星芒射线/流光/金币(128)+四档盲盒礼盒(640，贴图互异)=True
+PASS 游园会首页，分层背景、独立字标、吊爪动效、按钮错峰、几何不重叠（look=True art=True fade=True btn=True geom=True safe=True overflow=False 文本=4）
+PASS 开盒按钮/票面（库存 8）：三键等大32；十连禁用置暗 α=0.74 无边框/深可可字；全开可用即红主；三键 hover 气泡（0.3s 延迟）；票面=娃娃图标+×8+「稀有娃娃×2(紫) 珍品娃娃×0(深金)」计数行与各自 hover 说明（0.3s 延迟+随鼠标+画布内：inside=True state=True ticket=True tipHover=True equal=True hover=True hidden=True α=0.74）
+PASS 商店行：8 行图标徽章+5 格等级点/按钮高光底影/字号(24/22/24/26/24)/禁用与满级深可可字/无底栏白罩与箭头（底部行文字完整）（rows=8 badge=8 pips=6 buy=8 font=8 color=8 fade=True pip0=True pip1=True same=True after=True）
+PASS 质感层/主焦点：顶栏+进度+入口+暂停(继续置顶主按钮34)+帮助/图鉴(完成度条)/确认/胜利/详情(内描边+药丸高光)高光底影+淡入+TabMark随选中（top=True sheet=True modal=True detail=True tab=True pause=True resume=True）
+PASS 揭晓前同一张卡背且隐藏星数、正面、彩虹和全息层 100/100
+PASS 拆封页盲盒化：统一拆封礼盒/待机星芒+底座+环形星光/主 CTA「点击拆开」可点触发拆封/提示「点击礼盒…」（gift=True cta=True hint=True art=True fired=True）
+PASS 卡面/卡背/全息：100 张全部带柔光+卡背扫光+统一蓝色票面+兔子徽章+图窗描边+角标星+扫光;光环统一 4★紫/5★金/6★彩虹 ArtHalo/ArtHaloGlow 常亮、星屑仅 5★/6★、3★ 无光;5★金箔/6★虹彩仅高星启用(满强度>0.5)（cards=100 halo=100 foil=100 active=17 5★=10 6★=7）
+PASS 5★/6★ 专属展示：RareFocus 压暗挡误点+专属色框/双圈星环/大卡/星级药丸/名/价/标题「神话出货！」+6★ 金粉雨（停留 1.36s；focus=True hold=True art=True txt=True dim=True noForm=True）
+PASS 特效池化/上限/拆封分档：池复用(首次203→池17→17)、活动≤320且层子物体≤上限(320/320)、金币飞顶栏(4)、光柱(3★20 < 4★36 < 5★67 < 6★102，N无光线/星徽、R有光线无星徽、SSR有星徽)、拆封时长递增/单抽更短(True)、Clear 归零/震幅复位（clear=True tier=True names=True）
+PASS 收尾：关闭后 RareFocus/CTA 隐藏、HUD.Diagnostic 无 FAIL（closed=True）

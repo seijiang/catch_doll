@@ -1,0 +1,8 @@
+运行环境 0.2.8 NVIDIA GeForce RTX 5070 Ti 6.926298 娃娃=1800
+配置加载 loaded=True err= 强化=巨型钛金爪/lv12/cost4000/x1.8/step0.05 本地化覆盖=4 开始=开始游戏
+start 1600x900 文字溢出 
+热重载前 物品=49 i613=折扇 glyph=fan iconLen=58458 rarity=6 price=19371213 sprite=CustomIcon_i613 384x384 缓存=49
+ReloadFromResources err='' 物品=49 i613=折扇 glyph=fan iconLen=58458 sprite=CustomIcon_i613 384x384 缓存=1
+GameConfig loaded=True err='' 本地化覆盖=4 hudRefresh=True hudErr=''
+PASS 运行时配置热重载 API：49 件 / i613 折扇 glyph=fan / CustomIcon_i613 384 PNG / 强化/本地化重载 / HUD 刷新无异常
+reload-after 1600x900 文字溢出 

@@ -1,0 +1,28 @@
+{
+  "url": "http://127.0.0.1:61918/",
+  "when": "after b6cdd62 pushed / server 0.2.8 pid 42924",
+  "validation": "通过",
+  "load": "已加载：物品 49 · 强化 6 · 道具 2 · 星级 4 · 本地化 307（表内 162 / 通用 145）",
+  "gitHead": "@b6cdd62",
+  "gitChange": "0",
+  "sideEmpty": "与 HEAD 一致",
+  "pushBtn": "推送到远端（已同步）(disabled)",
+  "unityNote": "工程 JSON 写入后 Unity Editor 会自动导入；Play 中会热重载配表 / 图标 / 文案（无需重启 Play；首次安装热重载脚本需 Unity 编译一次；独立 exe 仍需重新打包）。",
+  "addRow1": {
+    "id": "i313",
+    "glyph": "custom_icon_1",
+    "preview": "glyph-preview is-unknown / title=非图集键 · 占位/待生成图标；glyph 不是文件名"
+  },
+  "addRow2": {
+    "id": "i314",
+    "glyph": "custom_icon_2"
+  },
+  "commitModal": {
+    "title": "提交到 Git 并推送",
+    "btn": "提交所选表并推送",
+    "groups": [
+      "物品表 32 项变更"
+    ]
+  },
+  "pageErrors": []
+}

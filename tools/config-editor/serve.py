@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""亿万娃娃屋 · 配表工坊 本地服务器（v0.2.7；仅 Python 标准库，离线可用；AI 只用 deepseek-flash）。
+"""亿万娃娃屋 · 配表工坊 本地服务器（v0.2.8；仅 Python 标准库，离线可用；AI 只用 deepseek-flash）。
 
 提供：
   * http://127.0.0.1:8766/ 的静态页面（index.html / editor.css / editor.js / config-core.js）；
   * GET  /api/data              读取三份数据 + 绑定 key + 派生英文 + glyphMap + translationMemory + git 信息/HEAD 基线；
   * POST /api/save              一次性提交三张表；全部校验通过才原子写入三份文件，成功后回读并返回摘要；
   * GET  /api/git/status        当前分支 / HEAD / 三份数据文件的 HEAD 基线；
-  * POST /api/commit            {message, tables?, workspace?}：校验+保存整个工作区 → 只提交所选逻辑表的实际差异（不 push）；
+  * POST /api/commit            {message, tables?, workspace?}：校验+保存整个工作区 → 只提交所选逻辑表的实际差异 → 自动 git push（不 force）；
+  * POST /api/push              不 commit，只把当前分支 push 到 upstream（失败 409/502，成功 {ok:true,pushed:true,head,...}）；
   * POST /api/ai/translate      {text}：deepseek-flash 英文翻译（内存缓存；不写 translation-memory.json）；
   * POST /api/ai/icon           {name,category,desc,rarity,glyph,accent,sub}：deepseek-flash 写 SVG → 本地无头 Chrome → 384 PNG dataUrl；
   * GET  /api/atlas.png         物品 glyph 图集（直接读 Assets/Resources/FairgroundIcons/Treasures.png，不复制）；
@@ -18,7 +19,7 @@ localization.json(v0.2.5) = {"entries":[{"key","zh","en"}]}；表行通过 nameK
 game-config.json(v0.2.6) = {"rarities":[4 行],"upgrades":[6 行],"consumables":[2 行]}；物品的 accent/sub 由星级表派生、不存物品表。
 测试/验证务必用 --root 指向临时工程副本，避免改动真实数据与真实 Git：
   python tools/config-editor/serve.py --root D:/tmp/project-copy --port 0
-默认只监听 127.0.0.1；绝不自动 push。
+默认只监听 127.0.0.1；v0.2.8 起 commit 成功后自动普通 git push 到 upstream（不 force；失败保留本地 commit）。
 """
 from __future__ import annotations
 
@@ -914,6 +915,9 @@ def get_git_status(project_root: Path) -> dict:
         "baseline": None,
         "repoRoot": None,
         "files": list(DATA_RELS.values()),
+        "upstream": None,
+        "hasUpstream": False,
+        "ahead": None,
     }
     try:
         r = run_git(project_root, ["rev-parse", "--is-inside-work-tree"])
@@ -950,6 +954,16 @@ def get_git_status(project_root: Path) -> dict:
             info["reason"] = "HEAD 中缺少可用的配表数据文件：" + "、".join(missing)
             return info
         info["baseline"] = baseline
+        # 上游 / 待推送数量（ahead>0 时前端显示「推送到远端」可点）
+        r = run_git(project_root, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
+        upstream, _ = _git_text(r)
+        if r.returncode == 0 and upstream:
+            info["upstream"] = upstream
+            info["hasUpstream"] = True
+            r = run_git(project_root, ["rev-list", "--count", upstream + "..HEAD"])
+            count_text, _ = _git_text(r)
+            if r.returncode == 0 and count_text.isdigit():
+                info["ahead"] = int(count_text)
         info["available"] = True
         return info
     except GitError as exc:
@@ -958,6 +972,24 @@ def get_git_status(project_root: Path) -> dict:
     except Exception as exc:
         info["reason"] = "读取 Git 状态失败：" + str(exc)
         return info
+
+
+def git_push_current(project_root: Path, timeout: int = 60) -> tuple[bool, str | None]:
+    """把当前分支 push 到已配置的 upstream（普通 git push，不 force、不 pull/rebase）。"""
+    st = get_git_status(project_root)
+    if not st.get("available"):
+        return False, "无法推送：" + (st.get("reason") or "Git 不可用")
+    if not st.get("hasUpstream") or not st.get("upstream"):
+        return False, "当前分支未配置 upstream（上游分支），无法 push；请先设置 upstream（如 git push -u origin main）"
+    try:
+        proc = run_git(project_root, ["push"], timeout=timeout)
+    except GitError as exc:
+        return False, str(exc) or "git push 失败"
+    out, err = _git_text(proc)
+    if proc.returncode != 0:
+        detail = (err or out or f"exit code {proc.returncode}").strip()
+        return False, "git push 失败：" + detail
+    return True, None
 
 
 def changed_data_files(project_root: Path, paths: dict) -> list[str]:
@@ -1469,6 +1501,8 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
             self._handle_save()
         elif parsed.path == "/api/commit":
             self._handle_commit()
+        elif parsed.path == "/api/push":
+            self._handle_push()
         elif parsed.path == "/api/ai/translate":
             self._handle_ai_translate()
         elif parsed.path == "/api/ai/icon":
@@ -1616,6 +1650,49 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
         self._send_json(200, {"ok": True, "dataUrl": data_url, "model": AI_MODEL, "kind": "svg",
                                "width": 384, "height": 384, "bytes": len(png)})
 
+    def _handle_push(self):
+        """POST /api/push：不 commit，只推送当前分支到 upstream。失败返回 409（无 Git/无 upstream）或 502（push 被拒/网络）。"""
+        body = self._read_json_body()
+        if body is None:
+            return
+        root = self.server.project_root
+        paths = self.server.paths
+        for key, rel in DATA_RELS.items():
+            try:
+                same = Path(paths[key]).resolve() == (root / rel).resolve()
+            except OSError:
+                same = False
+            if not same:
+                self._send_json(409, {"ok": False, "pushed": False, "error": "推送仅支持工程根目录下的标准配表路径；请用 --root 指向仓库根目录"})
+                return
+        with self.server.save_lock:
+            before = get_git_status(root)
+            if not before.get("available"):
+                self._send_json(409, {"ok": False, "pushed": False, "error": "无法推送：" + (before.get("reason") or "Git 不可用"), "git": before})
+                return
+            if not before.get("hasUpstream") or not before.get("upstream"):
+                self._send_json(409, {"ok": False, "pushed": False, "error": "当前分支未配置 upstream（上游分支），无法 push", "git": before})
+                return
+            push_ok, push_error = git_push_current(root, timeout=60)
+            git_after = get_git_status(root)
+            head_hash = (git_after.get("head") or {}).get("hash") or ""
+            if not push_ok:
+                self._send_json(502, {
+                    "ok": False, "pushed": False,
+                    "error": push_error or "git push 失败",
+                    "head": head_hash, "short": head_hash[:7],
+                    "branch": git_after.get("branch"), "git": git_after,
+                })
+                return
+            self._send_json(200, {
+                "ok": True, "pushed": True,
+                "head": head_hash, "short": head_hash[:7],
+                "branch": git_after.get("branch"),
+                "upstream": git_after.get("upstream"),
+                "ahead": git_after.get("ahead"),
+                "git": git_after,
+            })
+
     def _handle_commit(self):
         body = self._read_json_body()
         if body is None:
@@ -1755,6 +1832,8 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
                 self._send_json(500, {"ok": False, "error": "提交过程失败：" + str(exc), "saved": saved})
                 return
 
+            # 本地 commit 已成功：自动 push（失败不影响本地 commit，返回 pushed:false + pushError 供 UI 提示/补救）
+            push_ok, push_error = git_push_current(root, timeout=60)
             try:
                 ws = self._workspace()
             except ValueError as exc:
@@ -1769,8 +1848,10 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
                 "tables": commit_tables,
                 "files": changed,
                 "branch": git_after.get("branch"),
-                "pushed": False,
+                "pushed": bool(push_ok),
             }
+            if not push_ok:
+                commit["pushError"] = push_error or "git push 失败"
             elapsed = int(round((time.perf_counter() - started) * 1000))
             resp = self._data_response(ws)
             resp["commit"] = commit
@@ -1804,7 +1885,7 @@ def run_check(paths: dict, builtin_keys: list[str], translation_memory: list[dic
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器 v0.2.7（仅标准库；AI 只用 deepseek-flash）")
+    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器 v0.2.8（仅标准库；AI 只用 deepseek-flash）")
     parser.add_argument("--host", default="127.0.0.1", help="监听地址，默认 127.0.0.1（仅本机）")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"监听端口，默认 {DEFAULT_PORT}；0 表示自动选空闲端口")
     parser.add_argument("--open", action="store_true", help="启动成功后打开系统默认浏览器")
@@ -1860,7 +1941,7 @@ def main(argv=None) -> int:
         return 1
 
     actual_port = server.server_address[1]
-    print("亿万娃娃屋 · 配表工坊（本地服务器 v0.2.7 · 稳定 key + 星级表/概率 + 按表提交 + deepseek-flash 翻译/图标）")
+    print("亿万娃娃屋 · 配表工坊（本地服务器 v0.2.8 · 按表提交并自动 push + 唯一占位 glyph + deepseek-flash 翻译/图标）")
     print(f"页面地址：http://{args.host}:{actual_port}/")
     print(f"物品表：{paths['catalog']}")
     print(f"强化/道具表：{paths['config']}")

@@ -54,6 +54,12 @@ namespace CatchDoll.UI
             }
             catch (Exception e) { UnityEngine.Debug.LogWarning("localization.json 解析失败，使用内置词典：" + e.Message); }
         }
+        /// <summary>配表热重载：重新读取 localization.json 覆盖并通知所有本地化文本刷新。</summary>
+        public static void ReloadConfigOverrides()
+        {
+            LoadConfigOverrides();
+            LanguageChanged?.Invoke();
+        }
         public static int ConfigOverrideCount { get; private set; }
         /// <summary>稳定本地化键的当前中文显示文本；未配置时返回 key 本身。</summary>
         public static string ChineseDisplay(string key)

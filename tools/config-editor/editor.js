@@ -1,7 +1,8 @@
-// 亿万娃娃屋 · 配表工坊 · 页面交互（v0.2.7）
+// 亿万娃娃屋 · 配表工坊 · 页面交互（v0.2.8）
 // 数据模型：localization = [{key, zh, en}]；表格只存 *Key 绑定，文本来自 localization 对应条目（单一数据源）。
 // v0.2.7：左侧栏按逻辑表汇总 / 提交到 Git 弹窗（按表部分提交）/ 任意物品可删 + # 行号右键菜单 /
 //         英文同步未命中走 deepseek-flash 翻译 / glyph 列 deepseek-flash 生成 icon（唯一模型）。
+// v0.2.8：提交成功后自动 git push（失败保留本地 commit + 侧栏「推送到远端」重试）；新行自动唯一占位 glyph（custom_icon_N）。
 (function () {
   'use strict';
 
@@ -16,8 +17,8 @@
   var TAB_META = {
     items: {
       title: '物品表',
-      hint: '初始 48 件藏品，可用「＋ 新增物品」加行；任意物品（含原 48 件）都可删除，也可右键 # 行号：删除该行 / 插入下一行 / 插入到最后一行。中文 / English 名称、类别、描述就是本地化唯一入口（本地化页不再显示表内词条）；共享 key（如 潮流手办）改一处会同步所有引用行。accent / sub 由星级表派生；glyph 列可用「DS 生成图标」让 deepseek-flash 生成 384 PNG 自定义图标（可「恢复图集」）。「基础概率」只读、随 basePrice / rarity / 星级表权重与指数实时刷新。',
-      footnote: '规则：1–200 条；id 唯一非空；rarity 3–6；basePrice 正整数；每个星级至少 1 件；相邻星级价格带 max[r] < min[r+1]；glyph 非空；中英文文本非空（来自绑定本地化条目）。accent / sub 取星级表对应值（保存自动大写，忽略物品输入）。任意物品都可删除：删除时只清理它独占的绑定本地化词条（共享 key 保留）；删到某星级为 0 件会报「X★ 没有任何物品」错误、不可保存，直到加回或改星。可选 icon 为 data:image/png;base64,...（384×384 PNG，≤512KB），由「DS 生成图标」设置。基础概率 = P(星级) × P(物品|星级)，为幸运=0、普通形态、未触发保底时的值，实际还受幸运、形态下限、5★/6★ 保底影响。'
+      hint: '物品表（1–200 条，可用「＋ 新增物品」加行；任意物品都可删除，也可右键 # 行号：删除该行 / 插入下一行 / 插入到最后一行）· 新增行自动生成唯一占位 glyph（custom_icon_N，避开所有现有 glyph 与图集键）；glyph 是图集键 / 唯一占位名（不是文件名），icon 是内嵌在 catalog.json 的 PNG data URL（无单独文件）。glyph 列可用「DS 生成图标」让 deepseek-flash 生成 384 PNG 自定义图标（可「恢复图集」）。中文 / English 名称、类别、描述就是本地化唯一入口（本地化页不再显示表内词条）；共享 key（如 潮流手办）改一处会同步所有引用行。accent / sub 由星级表派生；「基础概率」只读、随 basePrice / rarity / 星级表权重与指数实时刷新。',
+      footnote: '规则：1–200 条；id 唯一非空；rarity 3–6；basePrice 正整数；每个星级至少 1 件；相邻星级价格带 max[r] < min[r+1]；glyph 非空（任意非空文本，不限于 48 个图集键）；中英文文本非空（来自绑定本地化条目）。accent / sub 取星级表对应值（保存自动大写，忽略物品输入）。新增行 glyph 自动取唯一占位名 custom_icon_N（避开现有 glyph 与图集键；非图集键预览显示「待生成图标」占位，glyph 不是文件名）。任意物品都可删除：删除时只清理它独占的绑定本地化词条（共享 key 保留）；删到某星级为 0 件会报「X★ 没有任何物品」错误、不可保存，直到加回或改星。可选 icon 为 data:image/png;base64,...（384×384 PNG，≤512KB，内嵌 catalog.json，无单独文件），由「DS 生成图标」设置。基础概率 = P(星级) × P(物品|星级)，为幸运=0、普通形态、未触发保底时的值，实际还受幸运、形态下限、5★/6★ 保底影响。'
     },
     upgrades: {
       title: '强化表',
@@ -84,12 +85,13 @@
   var loading = false;
   var saving = false;
   var committing = false;
+  var pushing = false;
   var offline = false;
   var currentTab = 'items';
   var validation = { ok: false, errors: [], bad: {} };
   var serverErrors = [];
   var saveSummary = null;
-  var gitInfo = { available: false, reason: '尚未加载', baseline: null, branch: null, head: null };
+  var gitInfo = { available: false, reason: '尚未加载', baseline: null, branch: null, head: null, upstream: null, hasUpstream: false, ahead: null };
   var diff = { available: false, count: 0, items: [], marks: { items: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} }, addedRowKeys: [], deletedKeys: [] };
   var locFilter = '';
   var locShownCount = 0;
@@ -170,36 +172,60 @@
     );
   }
 
+  function updatePushControls() {
+    if (!els.btnPush) return;
+    var g = gitInfo || {};
+    var show = !!(loaded && !offline && g.available && g.hasUpstream);
+    if (els.gitPushRow) els.gitPushRow.hidden = !show;
+    if (!show) { els.btnPush.disabled = true; return; }
+    var ahead = (typeof g.ahead === 'number') ? g.ahead : 0;
+    var busy = !!(loading || saving || committing || pushing);
+    if (pushing) els.btnPush.textContent = '推送中…';
+    else if (ahead > 0) els.btnPush.textContent = '推送到远端（待推送 ' + ahead + '）';
+    else els.btnPush.textContent = '推送到远端（已同步）';
+    els.btnPush.disabled = busy || pushing || ahead <= 0;
+    els.btnPush.title = ahead > 0
+      ? ('把当前分支 push 到 ' + (g.upstream || 'upstream') + '（不 force、不 pull/rebase）')
+      : ('已与 ' + (g.upstream || 'origin') + ' 同步');
+    if (els.gitPushState) {
+      els.gitPushState.textContent = pushing
+        ? '正在推送到远端…'
+        : (ahead > 0 ? '本地领先 ' + (g.upstream || 'origin') + ' ' + ahead + ' 个提交，可点按钮重试推送' : '已与 ' + (g.upstream || 'origin') + ' 同步');
+    }
+  }
+
   function updateCommitControls() {
     if (!els.btnCommit) return;
     var gitAvailable = !!(gitInfo && gitInfo.available);
     var hasChanges = !!(gitAvailable && diff && diff.available && diff.count > 0);
-    var busy = !loaded || offline || loading || saving || committing;
+    var busy = !loaded || offline || loading || saving || committing || pushing;
     if (els.btnOpenCommit) {
       els.btnOpenCommit.disabled = busy || !gitAvailable || !validation.ok || !hasChanges;
-      var openTitle = '打开提交弹窗：选择要提交的逻辑表并查看具体更改（不自动 push）';
+      var openTitle = '打开提交弹窗：选择要提交的逻辑表并查看具体更改（提交成功后自动 push 到 origin）';
       if (!gitAvailable) openTitle = '未连接 Git：' + ((gitInfo && gitInfo.reason) || 'Git 不可用');
       else if (!validation.ok) openTitle = '校验未通过，无法提交';
       else if (!hasChanges) openTitle = '与 HEAD 一致，没有可提交的变更';
       else if (committing) openTitle = '正在校验、保存并提交…';
+      else if (pushing) openTitle = '正在推送到远端…';
       els.btnOpenCommit.title = openTitle;
     }
     var selected = getSelectedCommitTables();
     var disabled = busy || !gitAvailable || !validation.ok || selected.length === 0;
     els.btnCommit.disabled = disabled;
-    els.btnCommit.textContent = committing ? '提交中…' : '提交所选表到 Git';
+    els.btnCommit.textContent = committing ? '提交中…' : '提交所选表并推送';
     els.btnCommit.classList.toggle('is-busy', committing);
-    var title = '提交所选表到本地 Git（不自动 push）';
+    var title = '提交所选表并推送到 origin（自动 push，不 force、不 pull/rebase）';
     if (!gitAvailable) title = '未连接 Git：' + ((gitInfo && gitInfo.reason) || 'Git 不可用');
     else if (!validation.ok) title = '校验未通过，无法提交';
     else if (selected.length === 0) title = '请至少勾选一张要提交的逻辑表';
     else if (committing) title = '正在校验、保存并提交…';
     els.btnCommit.title = title;
-    if (els.commitMessage) els.commitMessage.disabled = !gitAvailable || committing;
+    if (els.commitMessage) els.commitMessage.disabled = !gitAvailable || committing || pushing;
     if (els.commitTableList) {
       var boxes = els.commitTableList.querySelectorAll('input[data-commit-table]');
-      for (var i = 0; i < boxes.length; i++) boxes[i].disabled = committing;
+      for (var i = 0; i < boxes.length; i++) boxes[i].disabled = committing || pushing;
     }
+    updatePushControls();
   }
 
   function updateStatuses() {
@@ -238,7 +264,10 @@
       return;
     }
 
-    if (committing) {
+    if (pushing) {
+      badge.textContent = '正在推送到远端…';
+      badge.className = 'badge badge-loading';
+    } else if (committing) {
       badge.textContent = '正在提交到 Git…';
       badge.className = 'badge badge-loading';
     } else if (saving) {
@@ -257,8 +286,8 @@
       ' · 道具 ' + state.consumables.length + ' · 星级 ' + state.rarities.length + ' · 本地化 ' + ls.total + '（表内 ' + ls.bound + ' / 通用 ' + ls.generic + '）';
 
     var dirty = isDirty();
-    if (saving || committing) {
-      els.dirtyState.textContent = committing ? '提交中…' : '保存中…';
+    if (pushing || saving || committing) {
+      els.dirtyState.textContent = pushing ? '推送中…' : (committing ? '提交中…' : '保存中…');
       els.dirtyState.className = 'status-item status-neutral';
     } else if (dirty) {
       els.dirtyState.textContent = '● 有未保存修改';
@@ -270,8 +299,8 @@
 
     els.saveSummary.textContent = saveSummary ? formatSummary(saveSummary) : '';
 
-    btnSave.disabled = !!(loading || saving || committing || !validation.ok || (validation.errors && validation.errors.length));
-    btnReload.disabled = !!(loading || saving || committing);
+    btnSave.disabled = !!(loading || saving || committing || pushing || !validation.ok || (validation.errors && validation.errors.length));
+    btnReload.disabled = !!(loading || saving || committing || pushing);
     btnSave.classList.toggle('is-busy', saving);
     btnSave.textContent = saving ? '保存中…' : '保存回工程';
 
@@ -623,7 +652,7 @@
   }
 
   function openCommitModal() {
-    if (!state || !loaded || committing || saving || loading) return;
+    if (!state || !loaded || committing || saving || loading || pushing) return;
     if (!gitInfo || !gitInfo.available) { showToast('未连接 Git，无法提交', 'error'); return; }
     if (!validation.ok) {
       showErrorBanner('校验未通过：' + validation.errors.length + ' 项问题，无法提交（未写入、未提交）。');
@@ -784,7 +813,7 @@
     var map = state.glyphMap || Core.DEFAULT_GLYPH_MAP;
     var info = Core.glyphInfo(state, glyph);
     if (!info.known) {
-      return { cls: ' is-unknown', style: '', title: 'glyph: ' + (glyph || '（空）') + '（未知，无图）' };
+      return { cls: ' is-unknown', style: '', title: 'glyph: ' + (glyph || '（空）') + '（非图集键 · 占位/待生成图标；glyph 不是文件名）' };
     }
     var x = (info.index % map.columns) * PREVIEW_PX;
     var y = Math.floor(info.index / map.columns) * PREVIEW_PX;
@@ -839,7 +868,7 @@
       { label: '基础概率', w: 92, title: ITEM_PROB_TITLE },
       { label: '中文描述', w: 334, title: '绑定 key 的 localization.zh' },
       { label: 'English description', w: 352, title: '绑定 key 的 localization.en；可 ↻ 按中文同步' },
-      { label: 'glyph（含预览）', w: 236, title: 'glyph 名（非空）；无自定义 icon 时 40px 预览来自 8×6 图集 Treasures.png，随 glyph 文本实时变化；有 icon 时显示 deepseek-flash 生成的 384 PNG；未知 glyph 显示占位' },
+      { label: 'glyph（含预览）', w: 236, title: 'glyph = 图集键 / 唯一占位名（不是文件名，非空任意文本均可）；新增行自动生成 custom_icon_N 唯一占位。无自定义 icon 时 40px 预览来自 8×6 图集 Treasures.png；非图集键显示「待生成图标」占位；有 icon（catalog.json 内嵌 data URL，无单独文件）时显示 deepseek-flash 生成的 384 PNG' },
       { label: '操作', w: 74, title: '删除任意物品（原 48 件与新增物品一致）；删除时只清理它独占的绑定本地化词条（共享 key 保留）' }
     ];
     var layout = colHeader(cols);
@@ -1085,8 +1114,8 @@
       var atMax = state.items.length >= Core.ITEM_MAX;
       els.tableTools.innerHTML = '<button type="button" class="btn btn-small" id="btn-add-item"' +
         (atMax ? ' disabled' : '') +
-        ' title="在物品表末尾新增一件自定义物品（3★、i3xx 唯一 id、basePrice=当前 3★ 最高 +1、glyph=cassette），同时自动创建 3 条绑定的自定义本地化词条（名称 / 类别 / 描述；zh 全局唯一、en 非空）">＋ 新增物品</button>' +
-        '<span class="tools-note">新增：3★ · 唯一 id（i313、i314…）· basePrice = 当前 3★ 最高 +1 · glyph=cassette · 同时新增 3 条自定义本地化词条。任意物品都可删；右键 # 行号：删除该行 / 插入下一行 / 插入到最后一行。</span>';
+      ' title="在物品表末尾新增一件自定义物品（3★、i3xx 唯一 id、basePrice=当前 3★ 最高 +1、glyph=唯一占位名 custom_icon_N），同时自动创建 3 条绑定的自定义本地化词条（名称 / 类别 / 描述；zh 全局唯一、en 非空）">＋ 新增物品</button>' +
+      '<span class="tools-note">新增：3★ · 唯一 id（i313、i314…）· basePrice = 当前 3★ 最高 +1 · glyph = 唯一占位名 custom_icon_N（不是文件名；已有行不改）· 同时新增 3 条自定义本地化词条。任意物品都可删；右键 # 行号：删除该行 / 插入下一行 / 插入到最后一行。</span>';
     } else {
       els.tableTools.hidden = true;
       els.tableTools.innerHTML = '';
@@ -1333,7 +1362,7 @@
     addItemAt(state.items.length);
   }
 
-  // 右键「插入下一行」：在该行正下方插入（新 id、3★、basePrice=当前 3★ 最高+1、glyph=cassette、3 条 custom 本地化）。
+  // 右键「插入下一行」：在该行正下方插入（新 id、3★、basePrice=当前 3★ 最高+1、glyph=唯一占位 custom_icon_N、3 条 custom 本地化）。
   function handleInsertAfter(index) {
     if (!state || !state.items[index]) return;
     addItemAt(index + 1);
@@ -1573,7 +1602,7 @@
   // ===================== 保存 / 提交 / 重载 =====================
 
   function save() {
-    if (!state || !loaded || saving || loading || committing) return;
+    if (!state || !loaded || saving || loading || committing || pushing) return;
     if (!validation.ok) {
       showErrorBanner('校验未通过：' + validation.errors.length + ' 项问题，未提交、未写入任何文件。');
       showToast('校验未通过，未保存', 'error');
@@ -1633,7 +1662,7 @@
   }
 
   function commit() {
-    if (!state || !loaded || committing || saving || loading) return;
+    if (!state || !loaded || committing || saving || loading || pushing) return;
     if (!gitInfo || !gitInfo.available) {
       showToast('未连接 Git，无法提交', 'error');
       return;
@@ -1708,7 +1737,13 @@
         ensureCommitMessage(true);
         hideErrorBanner();
         closeCommitModal();
-        showToast('已提交到 Git：' + (c.short || '') + ' · ' + (c.message || message) + '（仅本地 commit，未 push）', 'ok');
+        if (c.pushed === true) {
+          showToast('已提交并推送：' + (c.short || '') + ' · ' + (c.message || message) + '（已推送到 ' + ((gitInfo && gitInfo.upstream) || 'origin') + '）', 'ok');
+        } else {
+          var pushErr = c.pushError || '未知错误';
+          showErrorBanner('已本地提交 ' + (c.short || '') + '，但 push 失败：' + pushErr + '。本地提交已保留，可稍后点侧栏「推送到远端」重试。');
+          showToast('已本地提交 ' + (c.short || '') + '，但 push 失败：' + pushErr, 'error');
+        }
       } else {
         if (r.body && Array.isArray(r.body.errors) && r.body.errors.length) {
           serverErrors = r.body.errors.map(function (e) { return typeof e === 'string' ? { message: e } : e; });
@@ -1739,9 +1774,53 @@
   }
 
   function reload() {
-    if (!loaded || loading || saving || committing) return;
+    if (!loaded || loading || saving || committing || pushing) return;
     if (isDirty() && !window.confirm('有未保存的修改，确定放弃并重新从磁盘载入三份配置表吗？')) return;
     loadFromServer(true);
+  }
+
+  // 手动补救：不 commit，只把本地领先的提交 push 到 upstream（自动 push 失败 / 之前留下的 unpushed 提交）。
+  function pushToRemote() {
+    if (!state || !loaded || pushing || committing || saving || loading) return;
+    if (!gitInfo || !gitInfo.available || !gitInfo.hasUpstream) {
+      showErrorBanner('无法推送：当前分支没有可用的 upstream。');
+      showToast('无法推送：当前分支没有 upstream', 'error');
+      return;
+    }
+    if ((gitInfo.ahead || 0) <= 0) return;
+    pushing = true;
+    hideErrorBanner();
+    updateStatuses();
+    updateCommitControls();
+    fetch('/api/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({})
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) { return { res: res, body: body }; });
+    }).then(function (r) {
+      pushing = false;
+      if (r.body && r.body.git) gitInfo = r.body.git;
+      if (r.res.ok && r.body && r.body.ok && r.body.pushed === true) {
+        recompute();
+        hideErrorBanner();
+        var h = r.body.short || ((gitInfo.head && gitInfo.head.short) || '');
+        showToast('已推送到远端：' + h + '（' + ((r.body.upstream || gitInfo.upstream) || 'origin') + '）', 'ok');
+      } else {
+        recompute();
+        var why = (r.body && r.body.error) ? r.body.error : ('HTTP ' + r.res.status);
+        showErrorBanner('推送失败：' + why + '。本地提交已保留，可修正后点「推送到远端」重试。');
+        showToast('推送失败：' + why, 'error');
+      }
+      updateStatuses();
+      updateCommitControls();
+    }).catch(function (err) {
+      pushing = false;
+      updateStatuses();
+      updateCommitControls();
+      showErrorBanner('推送失败：无法连接本地服务器（' + (err && err.message ? err.message : err) + '）。本地提交已保留，可稍后重试。');
+      showToast('推送失败：无法连接本地服务器', 'error');
+    });
   }
 
   // ===================== 侧栏折叠 =====================
@@ -1798,6 +1877,9 @@
       gitEmpty: $('git-empty'),
       gitTableList: $('git-table-list'),
       btnOpenCommit: $('btn-open-commit'),
+      gitPushRow: $('git-push-row'),
+      btnPush: $('btn-push'),
+      gitPushState: $('git-push-state'),
       commitModal: $('commit-modal'),
       commitTableList: $('commit-table-list'),
       commitError: $('commit-error'),
@@ -1818,6 +1900,7 @@
     els.btnSave.addEventListener('click', save);
     els.btnReload.addEventListener('click', reload);
     els.btnOpenCommit.addEventListener('click', openCommitModal);
+    els.btnPush.addEventListener('click', pushToRemote);
     els.btnCancelCommit.addEventListener('click', closeCommitModal);
     els.btnCloseCommit.addEventListener('click', closeCommitModal);
     els.commitModal.addEventListener('mousedown', function (e) {

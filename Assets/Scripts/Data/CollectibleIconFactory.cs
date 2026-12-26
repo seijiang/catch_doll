@@ -24,6 +24,12 @@ namespace CatchDoll.Data
         private static Texture2D _atlas;
         private static bool _atlasMissing;
 
+        /// <summary>配表热重载时清空图标缓存；下次 GetIcon 按新目录/新 icon data URL 重新解码。</summary>
+        public static void ClearCache()
+        {
+            Cache.Clear();
+        }
+
         private static Sprite FromAtlas(CollectibleDef def)
         {
             if (_atlasMissing) return null;

@@ -1,0 +1,1 @@
+﻿Release0.2.8 smoke: title=亿万娃娃屋 responding=True rect=0,0,1920,1080 closed=True exit=0 playerErrors=0

@@ -715,6 +715,24 @@ namespace CatchDoll.Data
             }
         }
 
+        /// <summary>
+        /// 重新读取 Resources/Catalog/catalog.json 并替换当前目录（Unity Editor 配表热重载用）。
+        /// 先解析+完整校验，失败时保持旧目录不变并返回错误文本；成功返回空串。
+        /// </summary>
+        public static string ReloadFromResources()
+        {
+            var asset = Resources.Load<TextAsset>(CatalogResourcePath);
+            if (asset == null || string.IsNullOrEmpty(asset.text)) return "catalog.json 未找到或为空";
+            var parsed = ParseCatalogJson(asset.text, out string parseError);
+            if (parsed == null) return parseError ?? "catalog.json 解析失败";
+            string validation = ValidateItems(parsed);
+            if (validation.Length > 0) return validation;
+            AllItems.Clear();
+            AllItems.AddRange(parsed);
+            RebuildIndex();
+            return "";
+        }
+
         /// <summary>把当前目录导出为与 Assets/Resources/Catalog/catalog.json 相同格式的 JSON（2 空格缩进）。</summary>
         public static string ExportCatalogJson()
         {

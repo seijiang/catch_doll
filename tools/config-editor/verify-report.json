@@ -1,20 +1,21 @@
 {
-  "generatedAt": "2026-12-26T11:09:38.620Z",
+  "generatedAt": "2026-12-26T12:28:59.966Z",
   "root": "D:\\Own\\unity_project\\catch_doll",
   "node": "v24.24.0",
   "python": "python",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "args": [],
-  "passed": 789,
+  "passed": 826,
   "failed": 0,
   "skipped": 0,
-  "total": 789,
+  "total": 826,
   "fatal": null,
   "notes": [
-    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-mOIw96\\api-repo（如 --keep-temp 保留）",
+    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-zA77nA\\api-repo（如 --keep-temp 保留）",
     "部分提交验证临时仓库：partial-a / partial-b / partial-c / partial-d / partial-e（如 --keep-temp 保留）",
-    "主流程浏览器截图：tools/config-editor/evidence/browser-localization.png, tools/config-editor/evidence/browser-rarity-table.png, tools/config-editor/evidence/browser-ai-translate.png, tools/config-editor/evidence/browser-ai-icon.png, tools/config-editor/evidence/browser-commit-modal.png, tools/config-editor/evidence/browser-after-save.png, tools/config-editor/evidence/browser-committed.png",
-    "增删流程浏览器截图：browser-row-context-menu.png（共 1 张）"
+    "push 验证临时仓库：push-repo / push-no-remote 及各自 bare remote（*.git，位于临时目录；如 --keep-temp 保留）",
+    "主流程浏览器截图：tools/config-editor/evidence/browser-localization.png, tools/config-editor/evidence/browser-rarity-table.png, tools/config-editor/evidence/browser-ai-translate.png, tools/config-editor/evidence/browser-ai-icon.png, tools/config-editor/evidence/browser-commit-modal.png, tools/config-editor/evidence/browser-after-save.png, tools/config-editor/evidence/browser-push-failed.png, tools/config-editor/evidence/browser-push-synced.png, tools/config-editor/evidence/browser-committed.png",
+    "增删流程浏览器截图：browser-row-context-menu.png（共 2 张）"
   ],
   "browserEvidence": [
     "tools/config-editor/evidence/browser-localization.png",
@@ -23,18 +24,21 @@
     "tools/config-editor/evidence/browser-ai-icon.png",
     "tools/config-editor/evidence/browser-commit-modal.png",
     "tools/config-editor/evidence/browser-after-save.png",
+    "tools/config-editor/evidence/browser-push-failed.png",
+    "tools/config-editor/evidence/browser-push-synced.png",
     "tools/config-editor/evidence/browser-committed.png",
-    "tools/config-editor/evidence/browser-row-context-menu.png"
+    "tools/config-editor/evidence/browser-row-context-menu.png",
+    "tools/config-editor/evidence/browser-glyph-placeholder.png"
   ],
   "realFileHashes": {
-    "catalog": "6014ace83d13ed64d8909a7f8a3b392c4b72d1961cd838e460623485b3e21929",
+    "catalog": "6a5b7688d3dfae16410f347b1be4d839848b84cfa84c7d64f0980a2575104a9c",
     "config": "3b2354a57b613c7a2b3122839f700db0d2a642593c44affc39b0a12ed551ba97",
-    "localization": "072b77f6bdb470a0b3d2f496c27ca069d2619281c00e0a8ccfbf29cad9a2290e",
+    "localization": "997bcbbbffd72fafa3a0def333ba1e15124eb726ca5b79989dea09c72368be9c",
     "manifest": "56d2d9661c5953b0aa90b762fc45303e5ff5052ac08d5eb8d30f431930492ed2",
     "memory": "1d6911e9a01a009222580c935532309a0a766d5e8fbf32f256ffcbf335e64e87"
   },
-  "realGitHeadBefore": "3622dfed8ef1f5cc063f019808a8b7ee65b0bdd1",
-  "realGitHeadAfter": "3622dfed8ef1f5cc063f019808a8b7ee65b0bdd1",
+  "realGitHeadBefore": "b6cdd62ad8e340b80bd62985479a491b6cbc1b7f",
+  "realGitHeadAfter": "b6cdd62ad8e340b80bd62985479a491b6cbc1b7f",
   "checks": [
     {
       "ok": true,
@@ -298,7 +302,7 @@
     },
     {
       "ok": true,
-      "name": "页面含 Unity 刷新提示文案（停止 Play / Ctrl+R / 旧 Play 不热更新）"
+      "name": "页面 #unity-note 说明 Unity Editor 自动导入 / Play 热重载 / 首次编译热重载脚本一次 / 独立 exe 仍需重新打包（不再是旧「停止 Play / Ctrl+R」文案）"
     },
     {
       "ok": true,
@@ -326,7 +330,7 @@
     },
     {
       "ok": true,
-      "name": "editor.js 已取消内置物品保护；含新增 / 提交所选表 / 行号右键菜单文案；强化道具固定说明保留"
+      "name": "editor.js 已取消内置物品保护；含新增 / 提交所选表并推送 / 行号右键菜单 / 唯一占位 glyph 文案；不再写「不自动 push」；强化道具固定说明保留"
     },
     {
       "ok": true,
@@ -738,7 +742,7 @@
     },
     {
       "ok": true,
-      "name": "新增物品：追加到第 49 行，id=i313、rarity=3、basePrice=同星最高+1=10205、glyph=cassette"
+      "name": "新增物品：追加到第 49 行，id=i313、rarity=3、basePrice=同星最高+1=10205、glyph=唯一占位名 custom_icon_1"
     },
     {
       "ok": true,
@@ -1262,7 +1266,7 @@
     },
     {
       "ok": true,
-      "name": "addItem(state, 1) 插入下一行：新行在 index=1（原 i302 顺延到 index=2），i313 / 3★ / 10205 / cassette / custom_1-3"
+      "name": "addItem(state, 1) 插入下一行：新行在 index=1（原 i302 顺延到 index=2），i313 / 3★ / 10205 / glyph=custom_icon_1 / custom_1-3"
     },
     {
       "ok": true,
@@ -1271,6 +1275,22 @@
     {
       "ok": true,
       "name": "addItem(state, length) 追加到最后一行：i314 / custom_4-6"
+    },
+    {
+      "ok": true,
+      "name": "新增 / 右键插入共用 addItem：glyph 占位依次递增 custom_icon_1 → custom_icon_2（同批新增不重复）"
+    },
+    {
+      "ok": true,
+      "name": "nextPlaceholderGlyph 初始：custom_icon_1（避开现有 cassette / fan 等全部已有 glyph 与 48 图集键）"
+    },
+    {
+      "ok": true,
+      "name": "nextPlaceholderGlyph：避开已有 glyph=fan 与 custom_icon_1 → custom_icon_2；非图集 glyph（fan / custom_icon_N）仍通过 validateWorkspace（只校验非空，不限 48 图集键）"
+    },
+    {
+      "ok": true,
+      "name": "addItem 不改已有行 glyph（fan 保留）；新行取 custom_icon_1；非图集 glyph 校验通过"
     },
     {
       "ok": true,
@@ -1454,7 +1474,7 @@
     },
     {
       "ok": true,
-      "name": "serve.py 启动（端口 59498，仅 127.0.0.1）"
+      "name": "serve.py 启动（端口 52924，仅 127.0.0.1）"
     },
     {
       "ok": true,
@@ -1594,7 +1614,7 @@
     },
     {
       "ok": true,
-      "name": "临时仓库保存后的三文件与真实当前三文件逐字节一致（含 CRLF 换行风格）"
+      "name": "临时仓库保存后的三文件与稳定 fixture（c72aa94 快照）逐字节一致（含 CRLF 换行风格）"
     },
     {
       "ok": true,
@@ -1838,7 +1858,7 @@
     },
     {
       "ok": true,
-      "name": "G4. commit.message 正确、files=三份数据、pushed=false"
+      "name": "G4. commit.message 正确、files=三份数据、pushed=true（自动 push 成功）"
     },
     {
       "ok": true,
@@ -1878,6 +1898,14 @@
     },
     {
       "ok": true,
+      "name": "G4b. 自动 push 成功：临时 bare remote HEAD 与 git ls-remote 均前进到新 HEAD"
+    },
+    {
+      "ok": true,
+      "name": "G4c. 响应 git：ahead=0 / hasUpstream / upstream（origin/master）"
+    },
+    {
+      "ok": true,
       "name": "G4. 响应基线刷新为新 schema HEAD（含 key）"
     },
     {
@@ -1887,6 +1915,10 @@
     {
       "ok": true,
       "name": "G4. 提交后重新 GET：git 基线/HEAD 为新提交内容"
+    },
+    {
+      "ok": true,
+      "name": "G4. 提交后重新 GET：git.ahead=0 / hasUpstream=true（已同步）"
     },
     {
       "ok": true,
@@ -1903,6 +1935,10 @@
     {
       "ok": true,
       "name": "G6. 无 workspace 提交（先保存后 commit）成功，saved=false"
+    },
+    {
+      "ok": true,
+      "name": "G6. 无 workspace 提交后同样自动 push 到临时 bare remote"
     },
     {
       "ok": true,
@@ -2154,7 +2190,7 @@
     },
     {
       "ok": true,
-      "name": "I. catalog.json 落盘 49 条：新增项 i313 / 3★ / basePrice 10205 / glyph cassette"
+      "name": "I. catalog.json 落盘 49 条：新增项 i313 / 3★ / basePrice 10205 / glyph=custom_icon_1（唯一占位名）"
     },
     {
       "ok": true,
@@ -2362,7 +2398,7 @@
     },
     {
       "ok": true,
-      "name": "P-A0. 新 schema 临时仓库 HEAD 可用（当前真实 48/304 数据）"
+      "name": "P-A0. 新 schema 临时仓库 HEAD 可用（稳定 fixture 48/304 数据）+ 临时 bare remote upstream / ahead=0"
     },
     {
       "ok": true,
@@ -2370,11 +2406,15 @@
     },
     {
       "ok": true,
-      "name": "P-A2. 只选 items+rarities 部分提交成功：HEAD 前进、commit.hash/short/message 正确、pushed=false"
+      "name": "P-A2. 只选 items+rarities 部分提交成功：HEAD 前进、commit.hash/short/message 正确、pushed=true（自动推送）"
     },
     {
       "ok": true,
       "name": "P-A3. commit.tables = [items, rarities]；本次实际变化三文件（catalog/config/localization）都在 commit.files"
+    },
+    {
+      "ok": true,
+      "name": "P-A3b. 自动 push 成功：临时 bare remote HEAD = 新 HEAD（提交只含三数据文件，内容与局部 commit 一致）"
     },
     {
       "ok": true,
@@ -2426,6 +2466,10 @@
     },
     {
       "ok": true,
+      "name": "P-B2b. 只选 rarities 的提交也已 push 到临时 bare remote（HEAD 前进到所选表提交）"
+    },
+    {
+      "ok": true,
       "name": "P-B3. 未选 items：HEAD catalog 中物品名字 / 价格仍为基线（未把「未选物品改名」带进 commit）"
     },
     {
@@ -2459,6 +2503,10 @@
     {
       "ok": true,
       "name": "P-C4. 选 items 删除提交成功：commit.files = catalog + localization（config 无变化）"
+    },
+    {
+      "ok": true,
+      "name": "P-C4b. 删除提交已 push 到临时 bare remote"
     },
     {
       "ok": true,
@@ -2526,7 +2574,63 @@
     },
     {
       "ok": true,
-      "name": "P-E5. 重试成功 commit：message 正确 / pushed=false / files 非空（Assets/Resources/Catalog/catalog.json,Assets/Resources/Config/game-config.json,Assets/Resources/Config/localization.json）"
+      "name": "P-E5. 重试成功 commit：message 正确 / pushed=true / files 非空 / 临时 bare remote HEAD 一致（Assets/Resources/Catalog/catalog.json,Assets/Resources/Config/game-config.json,Assets/Resources/Config/localization.json）"
+    },
+    {
+      "ok": true,
+      "name": "PUSH-0. 临时仓库带 origin（临时 bare remote）与 upstream=origin/master，ahead=0（绝无真实 origin）"
+    },
+    {
+      "ok": true,
+      "name": "PUSH-1. 自动 push 成功：commit.pushed=true、无 pushError、ahead=0、临时 bare HEAD 与 git ls-remote 均到新 HEAD"
+    },
+    {
+      "ok": true,
+      "name": "PUSH-2. 远端坏路径：本地 commit 保留（HEAD 前进）/ 响应仍 ok:true + pushed:false + pushError / bare 仍 h1 / ahead=1"
+    },
+    {
+      "ok": true,
+      "name": "PUSH-3. 失败后 /api/data：ahead=1、新内容已本地提交（diff=0）、数据不丢"
+    },
+    {
+      "ok": true,
+      "name": "PUSH-4. 坏远端时 POST /api/push → 502 {ok:false,pushed:false,error}，HEAD/ahead 不变"
+    },
+    {
+      "ok": true,
+      "name": "PUSH-5. 修好远端后 POST /api/push → 200 pushed:true、ahead=0、bare HEAD=h2、不产生新 commit（HEAD 不变）"
+    },
+    {
+      "ok": true,
+      "name": "PUSH-6. push 成功后 GET /api/data：ahead=0、diff=0"
+    },
+    {
+      "ok": true,
+      "name": "PUSH-7. bare remote pre-receive 拒绝：本地 commit 仍成功、pushed:false + pushError、ahead=1、远端仍 h2"
+    },
+    {
+      "ok": true,
+      "name": "PUSH-8. 移除拒绝 hook 后 POST /api/push 成功 → pushed:true、ahead=0、bare HEAD=h3"
+    },
+    {
+      "ok": true,
+      "name": "PUSH-9a. 手工制造 1 个本地未推送提交（不影响配表数据）→ ahead=1"
+    },
+    {
+      "ok": true,
+      "name": "PUSH-9. 自动 push 一并推送此前 unpushed 提交：bare HEAD=h4、local-extra.txt 在远端、ahead=0"
+    },
+    {
+      "ok": true,
+      "name": "PUSH-10. 无 remote 仓库：git.available=true / hasUpstream=false / upstream=null / ahead=null"
+    },
+    {
+      "ok": true,
+      "name": "PUSH-11. 无 remote：本地 commit 成功、pushed:false + pushError（无 upstream），不假装提交失败"
+    },
+    {
+      "ok": true,
+      "name": "PUSH-12. 无 upstream 时 POST /api/push → 409 {ok:false,pushed:false,error}，HEAD 不变"
     },
     {
       "ok": true,
@@ -2562,11 +2666,15 @@
     },
     {
       "ok": true,
-      "name": "浏览器：左侧栏保留 Unity 刷新提示短句"
+      "name": "浏览器：#unity-note 已改为 Unity 自动导入 / Play 热重载（无需重启 Play；首次编译热重载脚本一次；独立 exe 仍需重新打包）"
     },
     {
       "ok": true,
-      "name": "浏览器：侧栏底部为「提交到 Git…」按钮 + 仅本地 commit / 不自动 push 提示（旧提交说明输入框已移入弹窗）"
+      "name": "浏览器：侧栏说明改为提交后自动 push（不 force；失败可点「推送到远端」重试），不再写「不自动 push」"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：有 upstream 且 ahead=0 → 侧栏显示「推送到远端（已同步）」且禁用"
     },
     {
       "ok": true,
@@ -2782,6 +2890,10 @@
     },
     {
       "ok": true,
+      "name": "浏览器：弹窗按钮文本为「提交所选表并推送」，弹窗说明自动 push / 不 force / 不 pull-rebase（不再写仅本地 commit 不自动 push）"
+    },
+    {
+      "ok": true,
       "name": "浏览器：提交弹窗列出有变更的逻辑表（物品表 / 强化表 / 星级表 / 本地化文本；道具表无变更不列）"
     },
     {
@@ -2826,11 +2938,19 @@
     },
     {
       "ok": true,
-      "name": "浏览器：只提交所选表成功 → 弹窗关闭、toast 含新 HEAD 短 hash、仅本地 commit 未 push：已提交到 Git：88abe95 · 配表更新 · 浏览器部分提交 物品+星级（仅本地 commit，未 push）"
+      "name": "浏览器：只提交所选表成功 → 弹窗关闭、toast「已提交并推送」含新 HEAD 短 hash：已提交并推送：daaa7a1 · 配表更新 · 浏览器部分提交 物品+星级（已推送到 origin/master）"
     },
     {
       "ok": true,
       "name": "浏览器：commit message 与弹窗输入一致；提交成功关闭弹窗"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：自动 push 成功 → 临时 bare remote HEAD 与 git ls-remote 到新 HEAD（只含所选表提交）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：提交并推送后侧栏「推送到远端（已同步）」禁用、gitInfo.ahead=0"
     },
     {
       "ok": true,
@@ -2910,11 +3030,35 @@
     },
     {
       "ok": true,
+      "name": "浏览器：自动 push 失败 → toast「已本地提交 <short>，但 push 失败：…」（本地 commit 已成功，不假装没提交）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：push 失败后显示警告 banner；侧栏「推送到远端（待推送 1）」可见且可点；ahead=1"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：push 失败时临时 bare remote 仍停在 headAfterA（本地 HEAD 已前进到 headAfterB）"
+    },
+    {
+      "ok": true,
       "name": "浏览器：HEAD localization 含 custom_1 与 开始游戏 en；未选强化绑定 zh 仍基线"
     },
     {
       "ok": true,
+      "name": "浏览器：修好远端后点「推送到远端」→ toast「已推送到远端：<short>」、警告清除、按钮回「已同步」禁用、ahead=0"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：手动 push 成功 → 临时 bare remote HEAD 与 ls-remote 到 headAfterB，HEAD 未变（无新 commit）"
+    },
+    {
+      "ok": true,
       "name": "浏览器：最后提交强化表成功（HEAD 含强化新名与 step 0.06），toast 含短 hash"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：最后提交也自动 push 到临时 bare remote（HEAD 一致）→ toast「已提交并推送」、ahead=0、推送到远端（已同步）禁用"
     },
     {
       "ok": true,
@@ -2994,11 +3138,15 @@
     },
     {
       "ok": true,
-      "name": "增删流程：「插入下一行」→ 新行在 index=1（i313 / 3★ / basePrice=当前 3★ 最高+1=10205 / glyph cassette / 3 条 custom 本地化）"
+      "name": "增删流程：「插入下一行」→ 新行在 index=1（i313 / 3★ / basePrice=当前 3★ 最高+1=10205 / glyph=custom_icon_1 唯一占位 / 3 条 custom 本地化）"
     },
     {
       "ok": true,
       "name": "增删流程：原 i302 顺延到 index=2；操作后右键菜单关闭"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：插入行 glyph 唯一占位 custom_icon_1；已有 48 行 glyph 不变；下一个占位递增 custom_icon_2；预览显示「待生成图标」占位（非图集图、非坏图）"
     },
     {
       "ok": true,
@@ -3054,7 +3202,7 @@
     },
     {
       "ok": true,
-      "name": "增删流程：保存落盘 catalog 49 条（新行在第 2 位 i313 / 3★ / 默认 accent-sub） / localization 307 条"
+      "name": "增删流程：保存落盘 catalog 49 条（新行在第 2 位 i313 / 3★ / glyph=custom_icon_1 唯一占位 / 默认 accent-sub） / localization 307 条"
     },
     {
       "ok": true,
@@ -3118,11 +3266,15 @@
     },
     {
       "ok": true,
-      "name": "增删流程：右键「插入到最后一行」→ 新行追加到末尾 index=48（i313 / 3★ / 10205 / custom_1-3）"
+      "name": "增删流程：右键「插入到最后一行」→ 新行追加到末尾 index=48（i313 / 3★ / 10205 / glyph=custom_icon_1 / custom_1-3）"
     },
     {
       "ok": true,
-      "name": "增删流程：放弃插入到末尾的修改并重新载入 → 回 48 件 / diff 0"
+      "name": "增删流程：再次「插入到最后一行」→ 新行 i314 / 3★ / 10206 / glyph=custom_icon_2 递增唯一 / custom_4-6（两行 diff 32）"
+    },
+    {
+      "ok": true,
+      "name": "增删流程：放弃两次插入到末尾的修改并重新载入 → 回 48 件 / diff 0"
     },
     {
       "ok": true,

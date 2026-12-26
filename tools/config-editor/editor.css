@@ -610,8 +610,8 @@ code {
 }
 .glyph-preview.is-unknown { background-image: none !important; background-position: 0 0 !important; border-style: dashed; }
 .glyph-preview.is-unknown::after {
-  content: "无图"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  color: #9c9584; font-size: 11px;
+  content: "待生成图标"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: #9c9584; font-size: 9px; line-height: 1.25; text-align: center; padding: 2px;
 }
 .glyph-cell .cell-input { flex: 1 1 auto; min-width: 0; }
 
@@ -758,3 +758,13 @@ code {
 /* ---------- English 同步按钮等待状态 ---------- */
 .sync-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .sync-btn.is-busy { width: auto; padding: 0 7px; font-size: 11px; white-space: nowrap; color: #6b4c18; background: #f3e6c9; border-color: #c9a25a; }
+
+/* ---------- v0.2.8：自动 push 后的手动推送补救 ---------- */
+.git-push-row { display: flex; flex-direction: column; gap: 4px; }
+.git-push-row[hidden] { display: none; }
+.git-push-row #btn-push {
+  background: rgba(255, 253, 248, 0.08); border-color: rgba(244, 236, 218, 0.32); color: #f3ead7;
+}
+.git-push-row #btn-push:hover:not(:disabled) { background: rgba(217, 180, 107, 0.16); border-color: #d9b46b; }
+.git-push-row #btn-push:disabled { opacity: 0.58; cursor: not-allowed; }
+.git-push-state { margin: 0; font-size: 11px; line-height: 1.5; color: #b9c4b6; }
