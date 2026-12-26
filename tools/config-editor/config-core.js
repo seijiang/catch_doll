@@ -1,4 +1,4 @@
-// 亿万娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.8；浏览器与 Node 共用；零第三方依赖，不发网络请求）
+// 亿万娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.9；浏览器与 Node 共用；零第三方依赖，不发网络请求）
 // 数据模型：
 //   localization.json = { entries: [{ key, zh, en }] } —— key 稳定；zh 可编辑；en 可编辑。
 //   物品 / 强化 / 道具表不存文本，只用 *Key 绑定到 localization 条目；catalog.json / game-config.json 写盘时中文取绑定 zh。
@@ -1329,6 +1329,81 @@
     return { available: d.available, count: d.count, groups: groups };
   }
 
+  // DT 风格差异网格数据：每逻辑表 → 每个原生字段变更格按行（稳定 id / 行键）聚合。
+  // 只取 it.table === 分组 id 的原生 diff；绑定本地化仍归 owning 表提交，但不重复进网格，
+  // 仅以 boundCount = group.count - nativeCount 说明「另有 N 个绑定本地化格随表提交」。
+  function diffRows(state, git, diffArg) {
+    var d = diffArg || computeDiff(state, git);
+    var grouped = groupDiff(state, git, d);
+    var localOrder = ['zh', 'en'];
+    var localLabels = { zh: '中文文本 zh', en: 'English en' };
+    function fieldLabelFor(table, field) {
+      if (table === 'localization') return localLabels[field] || field;
+      var defs = DIFF_FIELDS[table] || [];
+      for (var i = 0; i < defs.length; i++) if (defs[i].field === field) return defs[i].label;
+      return field;
+    }
+    var groups = grouped.groups.map(function (g) {
+      var nativeItems = g.items.filter(function (it) { return it.table === g.id; });
+      var order = g.id === 'localization'
+        ? localOrder.slice()
+        : (DIFF_FIELDS[g.id] || []).map(function (df) { return df.field; });
+      var rows = [];
+      var rowByKey = {};
+      nativeItems.forEach(function (it) {
+        var kind = it.kind || 'changed';
+        var key = null;
+        if (g.id === 'localization') {
+          var k = it.key;
+          if ((k === null || k === undefined) && it.index !== null && it.index !== undefined && state.loc[it.index]) k = state.loc[it.index].key;
+          key = 'loc:' + text(k) + ':' + kind;
+        } else if (it.index === null || it.index === undefined) {
+          // 删除行没有当前 index：按 rowLabel 聚合（同一删除行的多个字段合并）。
+          key = 'deleted:' + text(it.rowLabel);
+        } else {
+          key = 'row:' + kind + ':' + String(it.index);
+        }
+        var row = rowByKey[key];
+        if (!row) {
+          row = { key: key, kind: kind, rowLabel: text(it.rowLabel), cells: [] };
+          rowByKey[key] = row;
+          rows.push(row);
+        }
+        row.cells.push({
+          field: it.field, fieldLabel: it.fieldLabel || fieldLabelFor(g.id, it.field), kind: kind,
+          oldValue: (it.oldValue === undefined) ? null : it.oldValue,
+          newValue: (it.newValue === undefined) ? null : it.newValue
+        });
+      });
+      // 列的并集 = 该表所有行改动过的原生字段，顺序按该表原生字段顺序。
+      var usedFields = {};
+      nativeItems.forEach(function (it) { usedFields[it.field] = true; });
+      var columns = [];
+      order.forEach(function (field) {
+        if (usedFields[field]) columns.push({ field: field, label: fieldLabelFor(g.id, field) });
+      });
+      // 兜底：未来/旧数据出现未在固定顺序表里的字段，按首次出现顺序追加，不丢格子。
+      nativeItems.forEach(function (it) {
+        if (!usedFields[it.field]) return;
+        if (columns.some(function (c) { return c.field === it.field; })) return;
+        columns.push({ field: it.field, label: it.fieldLabel || it.field });
+      });
+      var colIndex = {};
+      columns.forEach(function (c, i) { colIndex[c.field] = i; });
+      rows.forEach(function (row) {
+        row.cells.sort(function (a, b) { return (colIndex[a.field] || 0) - (colIndex[b.field] || 0); });
+      });
+      var nativeCount = nativeItems.length;
+      return {
+        id: g.id, label: g.label, tab: g.tab, note: g.note,
+        count: g.count, rows: rows, columns: columns,
+        nativeCount: nativeCount, boundCount: g.count - nativeCount,
+        rowCount: rows.length, colCount: columns.length
+      };
+    });
+    return { available: grouped.available, count: grouped.count, groups: groups };
+  }
+
   // 供 computeDiff 使用：当前行各文本字段的 zh/en 与（若绑定缺失）空值。
   function buildRowTexts(state, maps, pairs, row) {
     var byField = {};
@@ -1456,6 +1531,7 @@
     validateWorkspace: validateWorkspace,
     computeDiff: computeDiff,
     groupDiff: groupDiff,
+    diffRows: diffRows,
     serializeCatalog: serializeCatalog,
     serializeConfig: serializeConfig,
     serializeLocalization: serializeLocalization,

@@ -1,8 +1,9 @@
-// 亿万娃娃屋 · 配表工坊 · 页面交互（v0.2.8）
+// 亿万娃娃屋 · 配表工坊 · 页面交互（v0.2.9）
 // 数据模型：localization = [{key, zh, en}]；表格只存 *Key 绑定，文本来自 localization 对应条目（单一数据源）。
 // v0.2.7：左侧栏按逻辑表汇总 / 提交到 Git 弹窗（按表部分提交）/ 任意物品可删 + # 行号右键菜单 /
 //         英文同步未命中走 deepseek-flash 翻译 / glyph 列 deepseek-flash 生成 icon（唯一模型）。
 // v0.2.8：提交成功后自动 git push（失败保留本地 commit + 侧栏「推送到远端」重试）；新行自动唯一占位 glyph（custom_icon_N）。
+// v0.2.9：提交弹窗左栏表清单 + 右栏 DT 风格按行差异网格（每行一条记录，只列原生改动列；绑定本地化仅计数提示）。
 (function () {
   'use strict';
 
@@ -86,6 +87,7 @@
   var saving = false;
   var committing = false;
   var pushing = false;
+  var commitPreviewTable = null;
   var offline = false;
   var currentTab = 'items';
   var validation = { ok: false, errors: [], bad: {} };
@@ -609,40 +611,141 @@
     return s;
   }
 
-  function renderCommitChange(it) {
-    var oldRaw = (it.oldValue === null || it.oldValue === undefined) ? '（不存在）' : formatDiffValue(it, it.oldValue);
-    var newRaw = (it.newValue === null || it.newValue === undefined) ? '（已删除）' : formatDiffValue(it, it.newValue);
-    var fullOld = (it.oldValue === null || it.oldValue === undefined) ? '' : String(it.oldValue);
-    var fullNew = (it.newValue === null || it.newValue === undefined) ? '' : String(it.newValue);
-    var kindLabel = it.kind === 'added' ? '新增' : (it.kind === 'deleted' ? '删除' : '修改');
-    var idxStr = (it.index === null || it.index === undefined) ? '' : String(it.index);
-    return '<li class="commit-change" data-change-table="' + esc(it.table) + '" data-change-index="' + esc(idxStr) +
-      '" data-change-field="' + esc(it.field || '') + '" data-change-kind="' + esc(it.kind || '') + '">' +
-      '<div class="commit-change-where"><span class="commit-change-kind kind-' + esc(it.kind || '') + '">' + kindLabel + '</span>' +
-      '<span class="commit-change-row">' + esc(it.rowLabel) + '</span>' +
-      '<span class="commit-change-field">' + esc(it.fieldLabel) + '</span></div>' +
-      '<div class="commit-change-values"><span class="commit-change-old" title="' + esc(fullOld) + '">' + esc(oldRaw) + '</span>' +
-      '<span class="commit-change-arrow">→</span>' +
-      '<span class="commit-change-new" title="' + esc(fullNew) + '">' + esc(newRaw) + '</span></div></li>';
+  function diffCellTitle(cell, value) {
+    if (value === null || value === undefined) return '';
+    if (cell && cell.field === 'icon') return formatDiffValue(cell, value);
+    return String(value);
   }
 
-  function renderCommitGroup(g) {
-    return '<section class="commit-table" data-commit-group="' + esc(g.id) + '">' +
-      '<div class="commit-table-head">' +
-      '<label class="commit-table-check"><input type="checkbox" data-commit-table="' + esc(g.id) + '" value="' + esc(g.id) + '" checked>' +
-      '<span>' + esc(g.label) + '</span></label>' +
-      '<span class="commit-table-count">' + g.count + ' 项变更</span>' +
-      '<span class="commit-table-note">' + esc(g.note) + '</span></div>' +
-      '<ul class="commit-changes">' + g.items.map(renderCommitChange).join('') + '</ul></section>';
+  function renderCommitDiffCellHtml(cell) {
+    var kind = cell.kind || 'changed';
+    var oldRaw = formatDiffValue(cell, cell.oldValue);
+    var newRaw = formatDiffValue(cell, cell.newValue);
+    var oldTitle = esc(diffCellTitle(cell, cell.oldValue));
+    var newTitle = esc(diffCellTitle(cell, cell.newValue));
+    if (kind === 'added') {
+      return '<div class="commit-diff-new" title="' + newTitle + '">' + esc(newRaw) + '</div>';
+    }
+    if (kind === 'deleted') {
+      return '<div class="commit-diff-old" title="' + oldTitle + '"><span class="commit-diff-old-tag">旧：</span>' + esc(oldRaw) + '</div>' +
+        '<div class="commit-diff-deleted-note">已删除</div>';
+    }
+    return '<div class="commit-diff-new" title="' + newTitle + '">' + esc(newRaw) + '</div>' +
+      '<div class="commit-diff-old" title="' + oldTitle + '"><span class="commit-diff-old-tag">旧：</span>' + esc(oldRaw) + '</div>';
+  }
+
+  // DT 风格差异网格：一行 = 一条原生变更记录（按稳定行键聚合），列 = 该表改动过的原生列并集。
+  function renderCommitDiffGrid(g) {
+    if (!g) return '';
+    if (!g.rows.length) return '<p class="commit-diff-empty">该表只有绑定本地化变更，随表提交；没有原生字段网格。</p>';
+    var html = '<table class="commit-diff-table" data-diff-table="' + esc(g.id) + '"><thead><tr>' +
+      '<th scope="col" class="commit-diff-idcol">变更行</th>' +
+      g.columns.map(function (c) {
+        return '<th scope="col" class="commit-diff-col" data-field="' + esc(c.field) + '" title="' + esc(c.label) + '">' + esc(c.label) + '</th>';
+      }).join('') + '</tr></thead><tbody>';
+    g.rows.forEach(function (row) {
+      var kind = row.kind || 'changed';
+      var kindLabel = kind === 'added' ? '新增' : (kind === 'deleted' ? '删除' : '修改');
+      html += '<tr class="commit-diff-row kind-' + esc(kind) + '" data-diff-table="' + esc(g.id) + '" data-diff-row-key="' + esc(row.key) + '" data-diff-kind="' + esc(kind) + '">' +
+        '<th scope="row" class="commit-diff-idcol"><span class="commit-diff-kind kind-' + esc(kind) + '">' + kindLabel + '</span>' +
+        '<span class="commit-diff-rowlabel" title="' + esc(row.rowLabel) + '">' + esc(row.rowLabel) + '</span></th>';
+      var byField = {};
+      row.cells.forEach(function (cell) { byField[cell.field] = cell; });
+      g.columns.forEach(function (c) {
+        var cell = byField[c.field];
+        if (!cell) {
+          html += '<td class="commit-diff-cell is-empty" data-field="' + esc(c.field) + '"><span class="commit-diff-dash">—</span></td>';
+          return;
+        }
+        html += '<td class="commit-diff-cell kind-' + esc(cell.kind || kind) + '" data-field="' + esc(c.field) + '" data-diff-kind="' + esc(cell.kind || kind) + '">' + renderCommitDiffCellHtml(cell) + '</td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    return html;
+  }
+
+  function commitGroupsWithChanges() {
+    if (!state) return [];
+    var rows = Core.diffRows(state, gitInfo, diff);
+    return (rows && rows.groups ? rows.groups : []).filter(function (g) { return g.count > 0; });
+  }
+
+  function updateCommitPreviewHighlight() {
+    if (!els.commitTableList) return;
+    var items = els.commitTableList.querySelectorAll('.commit-table-item');
+    for (var i = 0; i < items.length; i++) {
+      var active = items[i].getAttribute('data-commit-group') === commitPreviewTable;
+      items[i].classList.toggle('is-preview', active);
+      var btn = items[i].querySelector('[data-commit-preview]');
+      if (btn) { if (active) btn.setAttribute('aria-current', 'true'); else btn.removeAttribute('aria-current'); }
+    }
+  }
+
+  function renderCommitDiffPreview(groupsArg) {
+    var groups = groupsArg || commitGroupsWithChanges();
+    if (!groups.length) {
+      commitPreviewTable = null;
+      if (els.commitDiffTitle) els.commitDiffTitle.textContent = '—';
+      if (els.commitDiffSummary) { els.commitDiffSummary.textContent = ''; els.commitDiffSummary.setAttribute('data-row-count', '0'); els.commitDiffSummary.setAttribute('data-col-count', '0'); }
+      if (els.commitDiffNote) { els.commitDiffNote.textContent = ''; els.commitDiffNote.setAttribute('data-bound-count', '0'); }
+      if (els.commitDiffGrid) els.commitDiffGrid.innerHTML = '';
+      updateCommitPreviewHighlight();
+      return;
+    }
+    var g = null;
+    for (var i = 0; i < groups.length; i++) if (groups[i].id === commitPreviewTable) { g = groups[i]; break; }
+    if (!g) { g = groups[0]; commitPreviewTable = g.id; }
+    if (els.commitDiffTitle) els.commitDiffTitle.textContent = g.label;
+    if (els.commitDiffSummary) {
+      els.commitDiffSummary.textContent = g.rowCount + ' 行 · ' + g.colCount + ' 列';
+      els.commitDiffSummary.setAttribute('data-row-count', String(g.rowCount));
+      els.commitDiffSummary.setAttribute('data-col-count', String(g.colCount));
+    }
+    if (els.commitDiffNote) {
+      els.commitDiffNote.textContent = g.boundCount > 0
+        ? ('另有 ' + g.boundCount + ' 个绑定本地化格随表提交（不在网格重复显示）')
+        : (g.note || '');
+      els.commitDiffNote.setAttribute('data-bound-count', String(g.boundCount));
+    }
+    if (els.commitDiffGrid) els.commitDiffGrid.innerHTML = renderCommitDiffGrid(g);
+    updateCommitPreviewHighlight();
+  }
+
+  function renderCommitTableList(groups) {
+    if (!els.commitTableList) return;
+    els.commitTableList.innerHTML = groups.map(function (g) {
+      return '<div class="commit-table-item" data-commit-group="' + esc(g.id) + '">' +
+        '<input type="checkbox" class="commit-table-checkbox" data-commit-table="' + esc(g.id) + '" value="' + esc(g.id) + '" checked aria-label="提交' + esc(g.label) + '">' +
+        '<button type="button" class="commit-table-btn" data-commit-preview="' + esc(g.id) + '" title="点击切换右侧差异预览：' + esc(g.label) + '">' +
+        '<span class="commit-table-name">' + esc(g.label) + '</span>' +
+        '<span class="commit-table-count">' + g.rowCount + ' 行 · ' + g.colCount + ' 列</span>' +
+        '</button></div>';
+    }).join('');
+    if (els.commitTableCount) els.commitTableCount.textContent = groups.length ? ('共 ' + groups.length + ' 张有变更') : '';
+    updateCommitPreviewHighlight();
   }
 
   function renderCommitModal() {
     if (!els.commitTableList) return;
-    var lg = logicalGroupsNow();
-    var groups = lg.groups.filter(function (g) { return g.count > 0; });
-    els.commitTableList.innerHTML = groups.map(renderCommitGroup).join('');
+    var groups = commitGroupsWithChanges();
+    var exists = false;
+    for (var i = 0; i < groups.length; i++) if (groups[i].id === commitPreviewTable) exists = true;
+    if (!exists) commitPreviewTable = groups.length ? groups[0].id : null;
+    renderCommitTableList(groups);
+    renderCommitDiffPreview(groups);
     setCommitError('');
     updateCommitControls();
+  }
+
+  function setCommitPreview(id) {
+    if (!state) return;
+    var groups = commitGroupsWithChanges();
+    var ok = false;
+    for (var i = 0; i < groups.length; i++) if (groups[i].id === id) { ok = true; break; }
+    if (!ok) return;
+    commitPreviewTable = id;
+    renderCommitDiffPreview(groups);
   }
 
   function setCommitError(message) {
@@ -664,6 +767,7 @@
       return;
     }
     ensureCommitMessage(false);
+    commitPreviewTable = null;
     renderCommitModal();
     els.commitModal.hidden = false;
     hideCtxMenu();
@@ -1882,6 +1986,11 @@
       gitPushState: $('git-push-state'),
       commitModal: $('commit-modal'),
       commitTableList: $('commit-table-list'),
+      commitTableCount: $('commit-table-count'),
+      commitDiffGrid: $('commit-diff-grid'),
+      commitDiffTitle: $('commit-diff-title'),
+      commitDiffSummary: $('commit-diff-summary'),
+      commitDiffNote: $('commit-diff-note'),
       commitError: $('commit-error'),
       btnCancelCommit: $('btn-cancel-commit'),
       btnCloseCommit: $('btn-close-commit'),
@@ -1907,6 +2016,10 @@
       if (e.target === els.commitModal) closeCommitModal();
     });
     els.commitTableList.addEventListener('change', updateCommitControls);
+    els.commitTableList.addEventListener('click', function (e) {
+      var btn = (e.target && e.target.closest) ? e.target.closest('[data-commit-preview]') : null;
+      if (btn) setCommitPreview(btn.getAttribute('data-commit-preview'));
+    });
     els.btnCommit.addEventListener('click', commit);
     els.commitMessage.addEventListener('input', updateCommitControls);
 

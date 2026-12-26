@@ -117,7 +117,23 @@
       </div>
       <div class="modal-body" id="commit-modal-body">
         <p class="modal-hint">勾选要提交的逻辑表（默认全选）：只把所选表写入本次 commit，并自动 push 到 origin（不 force、不 pull/rebase）；未勾选的修改仍保留为本地未提交改动。<strong>提交成功后自动推送</strong>。</p>
-        <div id="commit-table-list" class="commit-table-list"></div>
+        <div class="commit-layout" id="commit-layout">
+          <aside class="commit-left-panel" id="commit-left-panel" aria-label="有变更的逻辑表">
+            <div class="commit-left-head"><span>变更的表</span><span id="commit-table-count" class="commit-left-count"></span></div>
+            <div id="commit-table-list" class="commit-table-list" role="list"></div>
+            <p class="commit-left-note">勾选框决定提交哪些表；点表名切换右侧差异预览。未选表的修改保留为本地未提交。</p>
+          </aside>
+          <section class="commit-right-panel" id="commit-diff-panel" aria-label="当前表差异网格">
+            <div class="commit-diff-head">
+              <span id="commit-diff-title" class="commit-diff-title">—</span>
+              <span id="commit-diff-summary" class="commit-diff-summary"></span>
+              <span id="commit-diff-note" class="commit-diff-note"></span>
+            </div>
+            <div class="commit-diff-scroll" id="commit-diff-scroll" tabindex="0">
+              <div id="commit-diff-grid"></div>
+            </div>
+          </section>
+        </div>
         <div id="commit-error" class="commit-error" role="alert" hidden></div>
         <label for="commit-message" class="commit-label">提交说明（必填，最多 200 字）</label>
         <textarea id="commit-message" class="commit-input" rows="2" maxlength="200" placeholder="配表更新 YYYY-MM-DD HH:mm" spellcheck="false" autocomplete="off"></textarea>

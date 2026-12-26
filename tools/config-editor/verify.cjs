@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 亿万娃娃屋 · 配表工坊 · 验证脚本（v0.2.8）
+// 亿万娃娃屋 · 配表工坊 · 验证脚本（v0.2.9）
 // 用法：
 //   node tools/config-editor/verify.cjs                # 全部验证（含无头浏览器冒烟，若本机可用）
 //   node tools/config-editor/verify.cjs --no-browser   # 跳过无头浏览器
@@ -477,7 +477,7 @@ async function baselineTests(realBefore, realHeadBefore) {
   const html = fs.readFileSync(path.join(HERE, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(HERE, 'editor.css'), 'utf8');
   const edjs = fs.readFileSync(path.join(HERE, 'editor.js'), 'utf8');
-  const reqIds = ['git-sidebar', 'git-table-list', 'git-change-count', 'git-branch', 'git-head', 'btn-open-commit', 'git-push-row', 'btn-push', 'git-push-state', 'commit-modal', 'commit-table-list', 'commit-message', 'btn-commit', 'btn-cancel-commit', 'btn-close-commit', 'btn-sidebar-toggle', 'en-context-menu', 'ctx-sync-en', 'row-context-menu', 'ctx-row-delete', 'ctx-row-insert-next', 'ctx-row-append', 'unity-note', 'tab-items', 'tab-upgrades', 'tab-consumables', 'tab-rarities', 'tab-localization', 'count-rarities', 'btn-save', 'btn-reload', 'validation-list', 'table-host'];
+  const reqIds = ['git-sidebar', 'git-table-list', 'git-change-count', 'git-branch', 'git-head', 'btn-open-commit', 'git-push-row', 'btn-push', 'git-push-state', 'commit-modal', 'commit-layout', 'commit-left-panel', 'commit-table-list', 'commit-table-count', 'commit-diff-panel', 'commit-diff-title', 'commit-diff-summary', 'commit-diff-note', 'commit-diff-scroll', 'commit-diff-grid', 'commit-message', 'btn-commit', 'btn-cancel-commit', 'btn-close-commit', 'btn-sidebar-toggle', 'en-context-menu', 'ctx-sync-en', 'row-context-menu', 'ctx-row-delete', 'ctx-row-insert-next', 'ctx-row-append', 'unity-note', 'tab-items', 'tab-upgrades', 'tab-consumables', 'tab-rarities', 'tab-localization', 'count-rarities', 'btn-save', 'btn-reload', 'validation-list', 'table-host'];
   check(reqIds.every(function (id) { return html.includes('id="' + id + '"'); }), 'index.html 含左侧栏/提交/右键菜单/Unity 提示等必需控件');
   check(!html.includes('id="git-diff-list"'), '侧栏不再有逐格 #git-diff-list（只有逻辑表列表 #git-table-list）');
   check(html.includes('Unity Editor 会自动导入') && html.includes('Play 中会热重载配表 / 图标 / 文案') && html.includes('无需重启 Play') && html.includes('首次安装热重载脚本需 Unity 编译一次') && html.includes('独立 exe 仍需重新打包') && !html.includes('停止 Play'),
@@ -485,7 +485,8 @@ async function baselineTests(realBefore, realHeadBefore) {
   check(edjs.includes('按中文同步英文') && edjs.includes('/api/ai/translate') && edjs.includes('deepseek-flash 翻译完成') && edjs.includes('deepseek-flash 翻译失败') && !edjs.includes('未找到该中文对应的英文，请手动填写'), 'editor.js 含同步按钮、deepseek-flash 翻译（未命中自动调用）与失败提示，旧「请手动填写」不再是唯一结果');
   check(edjs.includes('/api/ai/icon') && edjs.includes('DS 生成图标') && edjs.includes('恢复图集') && edjs.includes('deepseek-flash 正在画') && edjs.includes('deepseek-flash 图标生成完成'), 'editor.js 含 DS 生成图标 / 恢复图集 / 等待提示');
   check(css.includes('.is-uncommitted') && css.includes('.git-sidebar') && css.includes('.glyph-preview') && css.includes('.context-menu'), 'editor.css 含未提交高亮 / 侧栏 / glyph 预览 / 右键菜单样式');
-  check(css.includes('.git-table-list') && css.includes('.modal-backdrop') && css.includes('.commit-change') && css.includes('.glyph-btn'), 'editor.css 含逻辑表侧栏 / 提交弹窗 / 具体变更 / 图标按钮样式');
+  check(css.includes('.git-table-list') && css.includes('.modal-backdrop') && css.includes('width: min(1360px, 96vw)') && css.includes('.commit-layout') && css.includes('.commit-left-panel') && css.includes('.commit-diff-table') && css.includes('.commit-diff-new') && css.includes('.commit-diff-old') && css.includes('.commit-diff-cell.is-empty') && css.includes('.glyph-btn') && !css.includes('.commit-change '),
+    'editor.css 含逻辑表侧栏 / 宽 1360px 两栏提交弹窗 / DT 差异网格（新值/旧值/空列 —）/ 图标按钮样式（旧 .commit-change 已移除）');
   check(css.includes('.prob-value') && css.includes('.tools-note'), 'editor.css 含基础概率只读数值 / 工具区说明样式');
   check(edjs.includes('buildRaritiesTable') && edjs.includes('handleAddItem') && edjs.includes('handleDeleteItem') && edjs.includes('updateProbabilityCells'), 'editor.js 含星级表 / 新增物品 / 删除自定义物品 / 概率实时刷新');
   check(edjs.includes('＋ 新增物品') && !edjs.includes('内置物品不可删除') && edjs.includes('不可新增 / 删除') && edjs.includes('运行时按固定 id') && edjs.includes('提交所选表并推送') && edjs.includes('插入下一行') && edjs.includes('插入到最后一行') && edjs.includes('custom_icon_') && !html.includes('不自动 push') && !edjs.includes('不自动 push'),
@@ -1112,6 +1113,96 @@ async function pureLogicTests(ctx) {
     gddItems.items.some(function (x) { return x.table === 'localization' && x.kind === 'deleted' && x.key === '复古游戏卡带'; }) &&
     gdd.groups.filter(function (g) { return g.id === 'localization'; })[0].count === 0,
     'groupDiff（删除物品）：items 的 deleted 变更 + 其独占 loc 删除都归物品表组，本地化文本组不重复显示');
+
+  // ---- v0.2.9：diffRows —— DT 风格按行聚合（原生字段；绑定本地化不重复进 cells） ----
+  function drGroup(rd, id) { return rd.groups.filter(function (g) { return g.id === id; })[0]; }
+  function drCell(row, field) { return (row.cells || []).filter(function (c) { return c.field === field; })[0] || null; }
+  const drBase = Core.diffRows(base, { available: true, baseline: baseObj });
+  check(drBase.available && drBase.groups.length === 5 && drBase.groups.every(function (g) { return g.rows.length === 0 && g.columns.length === 0 && g.nativeCount === 0 && g.boundCount === 0 && g.rowCount === 0 && g.colCount === 0; }),
+    'diffRows：与基线一致时 5 个逻辑表均 0 行 / 0 列 / 0 原生 / 0 绑定');
+
+  // ① 新增 1 行物品：左栏「1 行 · 10 列」，右栏恰好 1 条数据行 + 10 个原生列（不是 16 条）
+  const stDrNew1 = fresh(); const drNewIdx = Core.addItem(stDrNew1);
+  const drNew1 = Core.diffRows(stDrNew1, { available: true, baseline: baseObj });
+  const drItems1 = drGroup(drNew1, 'items'), drItemsRow1 = drItems1.rows[0] || {};
+  check(drNewIdx === 48 && drNew1.count === 16 && drItems1.count === 16 && drItems1.rows.length === 1 && drItems1.columns.length === 10 &&
+    drItems1.nativeCount === 10 && drItems1.boundCount === 6 && drItems1.rowCount === 1 && drItems1.colCount === 10,
+    'diffRows ① 新增 1 行物品：物品表 1 行 · 10 列（原生 10 列；总 16 格 = 10 原生 + 6 绑定本地化随表；不是 16 行）',
+    JSON.stringify({ rows: drItems1.rows.length, cols: drItems1.columns.length, nativeCount: drItems1.nativeCount, boundCount: drItems1.boundCount }));
+  check(drItemsRow1.kind === 'added' && drItemsRow1.rowLabel === 'i313 · 新物品 1' && drItemsRow1.cells.length === 10 &&
+    drItemsRow1.cells.map(function (c) { return c.field; }).join(',') === 'id,rarity,name,nameEn,category,categoryEn,basePrice,desc,descEn,glyph' &&
+    drItemsRow1.cells.every(function (c) { return c.kind === 'added' && c.oldValue === null && c.newValue !== null; }) &&
+    drCell(drItemsRow1, 'id').newValue === 'i313' && drCell(drItemsRow1, 'name').newValue === '新物品 1' &&
+    drCell(drItemsRow1, 'basePrice').newValue === '10205' && drCell(drItemsRow1, 'glyph').newValue === 'custom_icon_1',
+    'diffRows ①：1 条新增行 = i313 · 新物品 1，10 个新增列（id/rarity/中文名/English name/…/basePrice/desc/descEn/glyph），全为新增且 oldValue=null');
+  check(drItems1.columns.map(function (c) { return c.field; }).join(',') === 'id,rarity,name,nameEn,category,categoryEn,basePrice,desc,descEn,glyph' &&
+    !drItems1.columns.some(function (c) { return c.field === 'zh' || c.field === 'en' || c.field === 'icon'; }) &&
+    !drItems1.rows.some(function (r) { return r.cells.some(function (c) { return c.field === 'zh' || c.field === 'en'; }); }),
+    'diffRows ①：绑定本地化 zh/en 不作为物品表列或重复单元格；icon 无变更为 0 列；列顺序为物品原生的 DIFF_FIELDS 顺序');
+
+  // ② 新增 2 行 → 2 条数据行
+  const stDrNew2 = fresh(); Core.addItem(stDrNew2); Core.addItem(stDrNew2);
+  const drItems2 = drGroup(Core.diffRows(stDrNew2, { available: true, baseline: baseObj }), 'items');
+  check(drItems2.rows.length === 2 && drItems2.columns.length === 10 && drItems2.nativeCount === 20 && drItems2.boundCount === 12 && drItems2.count === 32 &&
+    drItems2.rows.map(function (r) { return r.kind + '|' + r.rowLabel; }).join(' ; ') === 'added|i313 · 新物品 1 ; added|i314 · 新物品 2' &&
+    drItems2.rows.every(function (r) { return r.cells.length === 10; }),
+    'diffRows ② 新增 2 行物品：2 条数据行（i313→i314）、10 列不变（原生 20 格 / 绑定 12 格 / 总 32 格），每行 10 个新增格',
+    JSON.stringify({ rows: drItems2.rows.length, cols: drItems2.columns.length, native: drItems2.nativeCount, bound: drItems2.boundCount }));
+
+  // ③ 强化 name + nameEn + step（含绑定 loc）：1 行 3 列，不出现 key= 重复行
+  const stDrUp = fresh();
+  Core.setTableZh(stDrUp, 'upgrades', 0, 'name', '巨型钛金爪·DT');
+  Core.setTableEn(stDrUp, 'upgrades', 0, 'nameEn', 'Giant Titanium Claw DT');
+  stDrUp.upgrades[0].step = 0.07;
+  const drUp = Core.diffRows(stDrUp, { available: true, baseline: baseObj });
+  const drUpG = drGroup(drUp, 'upgrades'), drUpRow = drUpG.rows[0] || {};
+  check(drUpG.rows.length === 1 && drUpG.columns.map(function (c) { return c.field; }).join(',') === 'name,nameEn,step' &&
+    drUpG.nativeCount === 3 && drUpG.boundCount === 2 && drUpG.count === 5 && drGroup(drUp, 'localization').count === 0,
+    'diffRows ③ 强化表改 name+nameEn+step：1 行 · 3 个原生列（中文名 / English name / 每级数值 step）；另有 2 个绑定本地化格随表；本地化文本组 0 行', JSON.stringify({ rows: drUpG.rows, cols: drUpG.columns }));
+  check(drUpRow.kind === 'changed' && drUpRow.rowLabel === 'clawSize · 巨型钛金爪·DT' && drUpRow.cells.length === 3 &&
+    drCell(drUpRow, 'name').oldValue === '巨型钛金爪' && drCell(drUpRow, 'name').newValue === '巨型钛金爪·DT' &&
+    drCell(drUpRow, 'nameEn').newValue === 'Giant Titanium Claw DT' && drCell(drUpRow, 'step').oldValue === '0.05' && drCell(drUpRow, 'step').newValue === '0.07' &&
+    !drUpG.rows.some(function (r) { return r.rowLabel.indexOf('key=') >= 0; }),
+    'diffRows ③：强化行 rowLabel=clawSize · 巨型钛金爪·DT，3 个 changed 格旧值→新值正确；没有 key= 的绑定本地化重复行');
+
+  // ④ 星级表 accent + baseWeight → 1 行 2 列（同一 3★ 行聚合，不拆成两行）
+  const stDrRar = fresh(); stDrRar.rarities[0].accent = '#112233'; stDrRar.rarities[0].baseWeight = 80;
+  const drRarG = drGroup(Core.diffRows(stDrRar, { available: true, baseline: baseObj }), 'rarities'), drRarRow = drRarG.rows[0] || {};
+  check(drRarG.rows.length === 1 && drRarG.columns.map(function (c) { return c.field; }).join(',') === 'accent,baseWeight' &&
+    drRarG.nativeCount === 2 && drRarG.boundCount === 0 && drRarRow.kind === 'changed' && drRarRow.rowLabel === 'rarity=3 · 3★' && drRarRow.cells.length === 2 &&
+    drCell(drRarRow, 'accent').oldValue === '#6FA8A0' && drCell(drRarRow, 'accent').newValue === '#112233' &&
+    drCell(drRarRow, 'baseWeight').oldValue === '64' && drCell(drRarRow, 'baseWeight').newValue === '80',
+    'diffRows ④ 星级表改 accent + baseWeight：同一 rarity=3 · 3★ 行 2 列（accent #6FA8A0→#112233 / baseWeight 64→80）');
+
+  // ⑤ 通用本地化 zh+en → 1 行 2 列（key=custom_1 / key=开始游戏）
+  const stDrLoc = fresh(); const drLocIdx = Core.findLocIndexByKey(stDrLoc, '开始游戏');
+  Core.setLocZh(stDrLoc, drLocIdx, '开始游戏DT'); Core.setLocEn(stDrLoc, drLocIdx, 'Start Game DT');
+  const drLocG = drGroup(Core.diffRows(stDrLoc, { available: true, baseline: baseObj }), 'localization'), drLocRow = drLocG.rows[0] || {};
+  check(drLocG.rows.length === 1 && drLocG.columns.map(function (c) { return c.field; }).join(',') === 'zh,en' && drLocG.nativeCount === 2 && drLocG.boundCount === 0 &&
+    drLocRow.kind === 'changed' && drLocRow.rowLabel === 'key=开始游戏' && drLocRow.cells.length === 2 &&
+    drCell(drLocRow, 'zh').oldValue === '开始游戏' && drCell(drLocRow, 'zh').newValue === '开始游戏DT' &&
+    drCell(drLocRow, 'en').oldValue === 'Start Game' && drCell(drLocRow, 'en').newValue === 'Start Game DT',
+    'diffRows ⑤ 通用本地化 zh+en：1 行（key=开始游戏）2 列（中文文本 zh / English en）旧值→新值正确');
+
+  // ⑥ 混合：修改行（部分列）+ 新增行 + 删除行 → 3 行；列并集 10；修改行缺的列以 cells 缺省表示（UI 渲染 —）
+  const stDrMix = fresh();
+  stDrMix.items[0].basePrice = 4670; stDrMix.items[0].glyph = 'cat';
+  Core.addItem(stDrMix); Core.deleteItem(stDrMix, 1);
+  const drMixG = drGroup(Core.diffRows(stDrMix, { available: true, baseline: baseObj }), 'items');
+  const dmChanged = drMixG.rows.filter(function (r) { return r.kind === 'changed'; })[0] || {};
+  const dmAdded = drMixG.rows.filter(function (r) { return r.kind === 'added'; })[0] || {};
+  const dmDeleted = drMixG.rows.filter(function (r) { return r.kind === 'deleted'; })[0] || {};
+  check(drMixG.rows.map(function (r) { return r.kind; }).join(',') === 'changed,added,deleted' && drMixG.rows.length === 3 &&
+    drMixG.columns.map(function (c) { return c.field; }).join(',') === 'id,rarity,name,nameEn,category,categoryEn,basePrice,desc,descEn,glyph' &&
+    drMixG.nativeCount === 22 && drMixG.boundCount === 12 && drMixG.count === 34,
+    'diffRows ⑥ 混合修改+新增+删除：恰好 3 条数据行（modified i301 / added i313 / deleted i302）；列并集 10 个原生列；原生 22 格 / 绑定 12 格 / 总 34 格', JSON.stringify(drMixG.rows.map(function (r) { return r.kind + ':' + r.rowLabel; })));
+  check(dmChanged.rowLabel === 'i301 · 复古游戏卡带' && dmChanged.cells.length === 2 && drCell(dmChanged, 'basePrice').oldValue === '4660' && drCell(dmChanged, 'basePrice').newValue === '4670' &&
+    drCell(dmChanged, 'glyph').oldValue === 'cassette' && drCell(dmChanged, 'glyph').newValue === 'cat' && !drCell(dmChanged, 'name') && !drCell(dmChanged, 'rarity'),
+    'diffRows ⑥ 修改行：只带改过的 basePrice / glyph 两格旧→新；其余原生列不在 cells（供 UI 显示 —）');
+  check(dmAdded.cells.length === 10 && dmAdded.cells.every(function (c) { return c.kind === 'added' && c.oldValue === null; }) && drCell(dmAdded, 'id').newValue === 'i313' &&
+    dmDeleted.rowLabel === 'i302 · 蓝釉招财猫' && dmDeleted.cells.length === 10 && dmDeleted.cells.every(function (c) { return c.kind === 'deleted' && c.newValue === null; }) &&
+    drCell(dmDeleted, 'id').oldValue === 'i302' && drCell(dmDeleted, 'name').oldValue === '蓝釉招财猫',
+    'diffRows ⑥ 新增行只有新值（oldValue=null）；删除行按 rowLabel 聚合成 1 行 10 格旧值（newValue=null，含旧 id i302 / 旧名 蓝釉招财猫）');
 
   // ---- v0.2.7：英文同步目标解析（表/本地化共用） ----
   const rt1 = Core.resolveEnTarget(base, 'items', 0, 'nameEn');
@@ -2651,29 +2742,134 @@ async function browserSmoke(tmpBase, ctx) {
     check((await evalText('#btn-commit')) === '提交所选表并推送' && (await evalText('#commit-modal')).includes('自动 push') && (await evalText('#commit-modal')).includes('不 force') && !(await evalText('#commit-modal')).includes('不自动 push'),
       '浏览器：弹窗按钮文本为「提交所选表并推送」，弹窗说明自动 push / 不 force / 不 pull-rebase（不再写仅本地 commit 不自动 push）');
     const modalInfo = await page.evaluate(function () {
-      return Array.from(document.querySelectorAll('[data-commit-group]')).map(function (g) {
+      return Array.from(document.querySelectorAll('#commit-table-list .commit-table-item')).map(function (g) {
         const cb = g.querySelector('input[data-commit-table]');
-        return { id: g.dataset.commitGroup, checked: cb.checked, count: g.querySelectorAll('.commit-change').length, countText: g.querySelector('.commit-table-count').textContent, note: g.querySelector('.commit-table-note').textContent, label: g.querySelector('.commit-table-check').textContent.trim() };
+        const btn = g.querySelector('[data-commit-preview]');
+        return { id: g.dataset.commitGroup, checked: cb.checked, label: g.querySelector('.commit-table-name').textContent.trim(), countText: g.querySelector('.commit-table-count').textContent.trim(), preview: g.classList.contains('is-preview'), buttonType: btn ? btn.tagName : '' };
       });
     });
-    check(modalInfo.map(function (g) { return g.id; }).join(',') === 'items,upgrades,rarities,localization' && modalInfo.map(function (g) { return g.label; }).join(',') === '物品表,强化表,星级表,本地化文本', '浏览器：提交弹窗列出有变更的逻辑表（物品表 / 强化表 / 星级表 / 本地化文本；道具表无变更不列）');
-    check(modalInfo.every(function (g) { return g.checked === true; }) && modalInfo.map(function (g) { return g.count; }).join(',') === '8,5,2,1' && modalInfo.map(function (g) { return g.countText; }).join('|') === '8 项变更|5 项变更|2 项变更|1 项变更', '浏览器：每表一个复选框（默认全选）+ 表名 + 变更数 + 具体更改数（8/5/2/1）', JSON.stringify(modalInfo));
-    check(modalInfo[3].note.includes('未绑定通用词条') && modalInfo[2].note.includes('catalog') && modalInfo[2].note.includes('accent') && modalInfo[2].note.includes('sub'), '浏览器：弹窗注明本地化文本仅未绑定通用词条；星级表注明同步 catalog 同星 accent / sub');
-    check((await count('#commit-table-list .commit-change')) === 16, '浏览器：弹窗内逐格具体更改共 16 项（与 diff 一致）');
-    const descChange = await page.evaluate(function (longDesc) {
-      const li = document.querySelector('#commit-table-list .commit-change[data-change-table="items"][data-change-field="desc"]');
-      if (!li) return null;
-      const o = li.querySelector('.commit-change-old'), n = li.querySelector('.commit-change-new');
-      return { newText: n.textContent, newTitle: n.title, oldTitle: o.title, truncated: n.textContent !== longDesc && n.textContent.length < longDesc.length, titleIsFull: n.title === longDesc, hasEllipsis: n.textContent.indexOf('…') >= 0 };
-    }, longDesc);
-    check(descChange && descChange.truncated && descChange.hasEllipsis && descChange.titleIsFull, '浏览器：弹窗长文本显示截断（带 …）+ title 为全量新值', JSON.stringify(descChange && { len: descChange.newText.length, titleLen: descChange.newTitle.length }));
-    const iconChange = await page.evaluate(function () {
-      const li = document.querySelector('#commit-table-list .commit-change[data-change-table="items"][data-change-field="icon"]');
-      if (!li) return null;
-      const n = li.querySelector('.commit-change-new');
-      return { text: n.textContent, titlePrefix: n.title.slice(0, 30), titleLen: n.title.length };
+    check(modalInfo.map(function (g) { return g.id; }).join(',') === 'items,upgrades,rarities,localization' && modalInfo.map(function (g) { return g.label; }).join(',') === '物品表,强化表,星级表,本地化文本',
+      '浏览器：提交弹窗左栏只列有变更的逻辑表（物品表 / 强化表 / 星级表 / 本地化文本；道具表无变更不列）');
+    check(modalInfo.every(function (g) { return g.checked === true && g.buttonType === 'BUTTON'; }) && modalInfo.map(function (g) { return g.countText; }).join('|') === '1 行 · 5 列|1 行 · 3 列|1 行 · 2 列|1 行 · 1 列',
+      '浏览器：左栏每表 checkbox 默认全选 + 表名 + 行/列计数（物品 1 行 5 列 / 强化 1 行 3 列 / 星级 1 行 2 列 / 本地化 1 行 1 列），不再是 16 项逐格列表', JSON.stringify(modalInfo));
+    check(modalInfo[0].preview === true && modalInfo.slice(1).every(function (g) { return !g.preview; }), '浏览器：默认预览第一张有变更表（物品表）且仅它高亮');
+    const grid0 = await page.evaluate(function () {
+      const table = document.querySelector('#commit-diff-grid table.commit-diff-table');
+      const trs = table ? Array.from(table.querySelectorAll('tbody tr.commit-diff-row')) : [];
+      const r0 = trs[0];
+      const label = r0 ? r0.querySelector('.commit-diff-rowlabel') : null;
+      return {
+        title: document.getElementById('commit-diff-title').textContent, summary: document.getElementById('commit-diff-summary').textContent,
+        note: document.getElementById('commit-diff-note').textContent, bound: document.getElementById('commit-diff-note').dataset.boundCount,
+        table: table ? table.dataset.diffTable : null,
+        headers: table ? Array.from(table.querySelectorAll('thead th.commit-diff-col')).map(function (th) { return th.dataset.field; }) : [],
+        rows: trs.length, kinds: trs.map(function (r) { return r.dataset.diffKind; }).join(','), labels: trs.map(function (r) { const l = r.querySelector('.commit-diff-rowlabel'); return l ? l.textContent : ''; }),
+        rowCells: r0 ? r0.querySelectorAll('td.commit-diff-cell').length : 0, emptyCells: r0 ? r0.querySelectorAll('td.commit-diff-cell.is-empty').length : 0,
+        oldChanges: document.querySelectorAll('#commit-modal .commit-change').length, oldLists: document.querySelectorAll('#commit-modal .commit-changes').length,
+        oldBadges: document.querySelectorAll('#commit-modal .commit-change-kind').length
+      };
     });
-    check(iconChange && iconChange.text.includes('自定义图标 PNG') && iconChange.titlePrefix.indexOf('data:image/png;base64,') === 0 && iconChange.titleLen > 50000, '浏览器：icon 变更显示为 PNG 摘要，title 保留完整 dataUrl', JSON.stringify(iconChange));
+    check(grid0.title === '物品表' && grid0.summary === '1 行 · 5 列' && grid0.table === 'items' && grid0.bound === '3' &&
+      grid0.note.includes('另有 3 个绑定本地化格随表提交（不在网格重复显示）') && grid0.headers.join(',') === 'name,nameEn,desc,glyph,icon' &&
+      grid0.rows === 1 && grid0.kinds === 'changed' && grid0.labels.join('|') === 'i301 · 复古游戏卡带·改' && grid0.rowCells === 5 && grid0.emptyCells === 0,
+      '浏览器：右栏 DT 网格默认显示物品表 1 行 · 5 列（中文名 / English name / 中文描述 / glyph / icon），行首为「修改」徽标 + i301 · 复古游戏卡带·改；header 注明另有 3 个绑定本地化格随表提交',
+      JSON.stringify(grid0));
+    check(grid0.oldChanges === 0 && grid0.oldLists === 0 && grid0.oldBadges === 0 && (await count('#commit-diff-grid .commit-change')) === 0, '浏览器：弹窗不再渲染旧 .commit-change / .commit-changes / .commit-change-kind 逐格列表');
+    const descChange = await page.evaluate(function (longDesc) {
+      const td = document.querySelector('#commit-diff-grid td.commit-diff-cell[data-field="desc"]');
+      if (!td) return null;
+      const o = td.querySelector('.commit-diff-old'), n = td.querySelector('.commit-diff-new');
+      return { newText: n ? n.textContent : '', newTitle: n ? n.title : '', oldText: o ? o.textContent : '', oldTitle: o ? o.title : '', truncated: n ? (n.textContent !== longDesc && n.textContent.length < longDesc.length) : false, hasEllipsis: n ? n.textContent.indexOf('…') >= 0 : false, titleIsFull: n ? n.title === longDesc : false };
+    }, longDesc);
+    check(descChange && descChange.truncated && descChange.hasEllipsis && descChange.titleIsFull && descChange.oldText.indexOf('旧：') === 0 && descChange.oldTitle.length > 0 && descChange.oldTitle !== longDesc,
+      '浏览器：DT 网格长文本新值截断（…）+ title 全量；修改格同时显示旧值（旧：…，title 旧值全量）', JSON.stringify(descChange && { len: descChange.newText.length, titleLen: descChange.newTitle.length, oldTextStart: descChange.oldText.slice(0, 20) }));
+    const iconChange = await page.evaluate(function () {
+      const td = document.querySelector('#commit-diff-grid td.commit-diff-cell[data-field="icon"]');
+      if (!td) return null;
+      const n = td.querySelector('.commit-diff-new'), o = td.querySelector('.commit-diff-old');
+      return { text: n ? n.textContent : '', title: n ? n.title : '', oldText: o ? o.textContent : '', hasDataUrl: document.getElementById('commit-modal').innerHTML.indexOf('data:image/png;base64,') >= 0 };
+    });
+    check(iconChange && iconChange.text.includes('自定义图标 PNG') && iconChange.title.includes('自定义图标 PNG') && iconChange.title.indexOf('data:image/') < 0 && iconChange.oldText.indexOf('旧：') === 0 && iconChange.hasDataUrl === false,
+      '浏览器：icon 变更格只显示「自定义图标 PNG · 约 N 字节」摘要（title 也是摘要，不出现整段 data URL）', JSON.stringify(iconChange));
+    // 1024×768 视口：弹窗完整在屏内、左右两栏都在、右侧可横向滚动、提交/取消/标题/底栏可见
+    await page.setViewport({ width: 1024, height: 768, deviceScaleFactor: 1 });
+    await sleep(300);
+    const fit1024 = await page.evaluate(function () {
+      const dlg = document.querySelector('#commit-modal .modal-dialog').getBoundingClientRect();
+      const l = document.getElementById('commit-left-panel').getBoundingClientRect();
+      const r = document.getElementById('commit-diff-panel').getBoundingClientRect();
+      const sc = document.getElementById('commit-diff-scroll');
+      const btn = document.getElementById('btn-commit').getBoundingClientRect();
+      const cancel = document.getElementById('btn-cancel-commit').getBoundingClientRect();
+      const head = document.querySelector('#commit-modal .modal-head').getBoundingClientRect();
+      const foot = document.querySelector('#commit-modal .modal-foot').getBoundingClientRect();
+      return {
+        vw: window.innerWidth, vh: window.innerHeight, left: dlg.left, right: dlg.right, top: dlg.top, bottom: dlg.bottom,
+        leftW: l.width, rightW: r.width, diffClientW: sc.clientWidth, diffScrollW: sc.scrollWidth,
+        commitVisible: btn.bottom <= window.innerHeight && btn.top >= 0 && btn.right <= window.innerWidth && btn.left >= 0,
+        cancelVisible: cancel.bottom <= window.innerHeight && cancel.top >= 0 && cancel.right <= window.innerWidth,
+        headTop: head.top >= 0, footBottom: foot.bottom <= window.innerHeight, pageOverflowX: document.documentElement.scrollWidth > window.innerWidth + 1
+      };
+    });
+    check(fit1024.vw === 1024 && fit1024.vh === 768 && fit1024.left >= 0 && fit1024.right <= 1024 && fit1024.top >= 0 && fit1024.bottom <= 768 &&
+      fit1024.leftW > 150 && fit1024.rightW > 300 && fit1024.diffClientW > 0 && fit1024.diffScrollW > fit1024.diffClientW &&
+      fit1024.commitVisible === true && fit1024.cancelVisible === true && fit1024.headTop === true && fit1024.footBottom === true && fit1024.pageOverflowX === false,
+      '浏览器：1024×768 视口弹窗完整在屏内且左右栏都在（右侧差异网格横向滚动可接受）；header/footer/提交/取消按钮不被遮挡，页面无横向溢出', JSON.stringify(fit1024));
+    await page.setViewport({ width: 1600, height: 1000, deviceScaleFactor: 1 });
+    await sleep(280);
+    // 左表切换预览 + checkbox 独立 + 提交说明/已选状态保持
+    await setVal('#commit-message', '切换预览保留提交说明', ['input']);
+    await page.evaluate(function () {
+      ['upgrades', 'localization'].forEach(function (t) { const cb = document.querySelector('#commit-table-list input[data-commit-table="' + t + '"]'); cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); });
+    });
+    await sleep(120);
+    const previewInfo = async function () {
+      return page.evaluate(function () {
+        const active = document.querySelector('#commit-table-list .commit-table-item.is-preview');
+        const table = document.querySelector('#commit-diff-grid table.commit-diff-table');
+        const trs = table ? Array.from(table.querySelectorAll('tbody tr.commit-diff-row')) : [];
+        return {
+          active: active ? active.dataset.commitGroup : null,
+          title: document.getElementById('commit-diff-title').textContent, summary: document.getElementById('commit-diff-summary').textContent,
+          note: document.getElementById('commit-diff-note').textContent, bound: document.getElementById('commit-diff-note').dataset.boundCount,
+          table: table ? table.dataset.diffTable : null,
+          headers: table ? Array.from(table.querySelectorAll('thead th.commit-diff-col')).map(function (th) { return th.dataset.field; }).join(',') : '',
+          rows: trs.length, kinds: trs.map(function (r) { return r.dataset.diffKind; }).join(','),
+          labels: trs.map(function (r) { const l = r.querySelector('.commit-diff-rowlabel'); return l ? l.textContent : ''; }).join('|'),
+          checked: Array.from(document.querySelectorAll('#commit-table-list input[data-commit-table]:checked')).map(function (e) { return e.value; }).join(','),
+          message: document.getElementById('commit-message').value
+        };
+      });
+    };
+    const pvAfterUncheck = await previewInfo();
+    check(pvAfterUncheck.active === 'items' && pvAfterUncheck.message === '切换预览保留提交说明' && pvAfterUncheck.checked === 'items,rarities' &&
+      (await page.$$eval('#commit-table-list input[data-commit-table]', function (els) { return els.map(function (e) { return e.value + ':' + e.checked; }).join(','); })) === 'items:true,upgrades:false,rarities:true,localization:false',
+      '浏览器：取消勾选 upgrades / localization → 当前预览仍是物品表，提交说明和已选状态保留（checkbox 与预览独立）');
+    await page.click('#commit-table-list [data-commit-preview="rarities"]');
+    await sleep(140);
+    const pvR = await previewInfo();
+    check(pvR.active === 'rarities' && pvR.title === '星级表' && pvR.summary === '1 行 · 2 列' && pvR.table === 'rarities' && pvR.headers === 'accent,baseWeight' &&
+      pvR.rows === 1 && pvR.kinds === 'changed' && pvR.labels === 'rarity=3 · 3★' && pvR.bound === '0' && pvR.checked === 'items,rarities' && pvR.message === '切换预览保留提交说明',
+      '浏览器：点左栏「星级表」→ 右侧切换为 1 行 · 2 列（accent / baseWeight，同 3★ 行）；勾选 items+rarities 与提交说明保持不变', JSON.stringify(pvR));
+    await page.click('#commit-table-list [data-commit-preview="upgrades"]');
+    await sleep(140);
+    const pvU = await previewInfo();
+    check(pvU.active === 'upgrades' && pvU.title === '强化表' && pvU.summary === '1 行 · 3 列' && pvU.table === 'upgrades' && pvU.headers === 'name,nameEn,step' &&
+      pvU.rows === 1 && pvU.kinds === 'changed' && pvU.labels === 'clawSize · 巨型钛金爪·改' && pvU.bound === '2' && pvU.note.includes('另有 2 个绑定本地化格随表提交') &&
+      pvU.checked === 'items,rarities' && pvU.message === '切换预览保留提交说明',
+      '浏览器：点左栏「强化表」→ 右侧 1 行 · 3 列（中文名 / English name / 每级数值 step）；绑定本地化 2 格仅提示不在网格重复；无 key= 重复行', JSON.stringify(pvU));
+    await page.click('#commit-table-list [data-commit-preview="localization"]');
+    await sleep(140);
+    const pvL = await previewInfo();
+    check(pvL.active === 'localization' && pvL.title === '本地化文本' && pvL.summary === '1 行 · 1 列' && pvL.table === 'localization' && pvL.headers === 'en' &&
+      pvL.rows === 1 && pvL.kinds === 'changed' && pvL.labels === 'key=开始游戏' && pvL.checked === 'items,rarities' && pvL.message === '切换预览保留提交说明',
+      '浏览器：点左栏「本地化文本」→ 右侧 1 行 · 1 列（本次只改了通用词条 en；行首 key=开始游戏）；勾选/说明保持', JSON.stringify(pvL));
+    await page.click('#commit-table-list [data-commit-preview="items"]');
+    await sleep(140);
+    const pvBack = await previewInfo();
+    check(pvBack.active === 'items' && pvBack.title === '物品表' && pvBack.summary === '1 行 · 5 列' && pvBack.checked === 'items,rarities' && pvBack.message === '切换预览保留提交说明' &&
+      (await page.$$eval('#commit-table-list input[data-commit-table]', function (els) { return els.map(function (e) { return e.value + ':' + e.checked; }); })).join(',') === 'items:true,upgrades:false,rarities:true,localization:false',
+      '浏览器：切回物品表 → 仍只勾选 items,rarities，提交说明「切换预览保留提交说明」未丢（切换预览不重建左栏 checkbox）');
     // 复选框联动：全不选 → 禁用；选 1 个 → 可用
     await page.evaluate(function () { document.querySelectorAll('#commit-table-list input[data-commit-table]').forEach(function (cb) { cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); }); });
     await sleep(120);
@@ -2758,7 +2954,10 @@ async function browserSmoke(tmpBase, ctx) {
     await page.click('#btn-open-commit');
     await sleep(220);
     check((await page.$$eval('#commit-table-list input[data-commit-table]', function (els) { return els.map(function (e) { return e.value + ':' + e.checked; }); })).join(',') === 'upgrades:true,localization:true' &&
-      (await count('#commit-table-list .commit-change')) === 6, '浏览器：重开提交弹窗只列剩余两张表（默认全选）6 项具体更改');
+      (await evalText('#commit-diff-title')) === '强化表' && (await evalText('#commit-diff-summary')) === '1 行 · 3 列' &&
+      (await count('#commit-diff-grid tbody tr.commit-diff-row')) === 1 && (await count('#commit-diff-grid thead th.commit-diff-col')) === 3 &&
+      (await evalText('#commit-diff-note')).includes('另有 2 个绑定本地化格随表提交') && (await count('#commit-table-list .commit-change')) === 0,
+      '浏览器：重开提交弹窗只列剩余两张表（默认全选）；默认预览强化表 1 行 · 3 列（另有 2 个绑定本地化格随表），不再逐格 6 项');
     await page.click('#btn-cancel-commit');
     await sleep(180);
     check((await page.$eval('#commit-modal', function (el) { return el.hidden; })) === true, '浏览器：弹窗「取消」按钮关闭');
@@ -2775,11 +2974,27 @@ async function browserSmoke(tmpBase, ctx) {
     check((await page.$eval('tr[data-loc-row="' + N + '"]', function (el) { return el.classList.contains('is-uncommitted-row'); })) === true, '浏览器：新增本地化行整行高亮（is-uncommitted-row）');
     await page.click('#btn-open-commit');
     await sleep(220);
+    await page.click('#commit-table-list [data-commit-preview="localization"]');
+    await sleep(140);
     const addedBadge = await page.evaluate(function () {
-      const l = document.querySelector('#commit-table-list [data-commit-group="localization"]');
-      return { count: l ? l.querySelectorAll('.commit-change').length : 0, added: l ? l.querySelectorAll('.commit-change-kind.kind-added').length : 0, text: l ? l.textContent : '' };
+      const l = document.querySelector('#commit-table-list .commit-table-item[data-commit-group="localization"]');
+      const table = document.querySelector('#commit-diff-grid table.commit-diff-table');
+      const rows = table ? Array.from(table.querySelectorAll('tbody tr.commit-diff-row')) : [];
+      return {
+        leftCount: l ? l.querySelector('.commit-table-count').textContent : '',
+        title: document.getElementById('commit-diff-title').textContent, summary: document.getElementById('commit-diff-summary').textContent,
+        table: table ? table.dataset.diffTable : null,
+        headers: table ? Array.from(table.querySelectorAll('thead th.commit-diff-col')).map(function (th) { return th.dataset.field; }).join(',') : '',
+        rowCount: rows.length,
+        row0: rows[0] ? { kind: rows[0].dataset.diffKind, label: rows[0].querySelector('.commit-diff-rowlabel').textContent, dashZh: !!(rows[0].querySelector('td.commit-diff-cell[data-field="zh"].is-empty') && rows[0].querySelector('td.commit-diff-cell[data-field="zh"]').textContent === '—'), enNew: (rows[0].querySelector('td.commit-diff-cell[data-field="en"] .commit-diff-new') || {}).textContent || '', enOld: (rows[0].querySelector('td.commit-diff-cell[data-field="en"] .commit-diff-old') || {}).textContent || '' } : null,
+        row1: rows[1] ? { kind: rows[1].dataset.diffKind, label: rows[1].querySelector('.commit-diff-rowlabel').textContent, badge: (rows[1].querySelector('.commit-diff-kind') || {}).textContent || '', cells: rows[1].querySelectorAll('td.commit-diff-cell').length, addedCells: rows[1].querySelectorAll('td.commit-diff-cell.kind-added').length, news: Array.from(rows[1].querySelectorAll('.commit-diff-new')).map(function (el) { return el.textContent; }).join('|'), olds: rows[1].querySelectorAll('.commit-diff-old').length } : null,
+        oldChanges: document.querySelectorAll('#commit-table-list .commit-change, #commit-diff-grid .commit-change').length
+      };
     });
-    check(addedBadge.count === 3 && addedBadge.added === 2 && addedBadge.text.includes('custom_1') && addedBadge.text.includes('新增'), '浏览器：弹窗本地化文本组 = 开始游戏 en 修改 + custom_1 新增 zh/en（带「新增」标记）', JSON.stringify(addedBadge));
+    check(addedBadge.title === '本地化文本' && addedBadge.summary === '2 行 · 2 列' && addedBadge.leftCount === '2 行 · 2 列' && addedBadge.table === 'localization' && addedBadge.headers === 'zh,en' && addedBadge.rowCount === 2 &&
+      addedBadge.row0 && addedBadge.row0.kind === 'changed' && addedBadge.row0.label === 'key=开始游戏' && addedBadge.row0.dashZh === true && addedBadge.row0.enNew === 'Start Game Now' && addedBadge.row0.enOld.indexOf('旧：') === 0 &&
+      addedBadge.row1 && addedBadge.row1.kind === 'added' && addedBadge.row1.label === 'key=custom_1' && addedBadge.row1.badge === '新增' && addedBadge.row1.cells === 2 && addedBadge.row1.addedCells === 2 && addedBadge.row1.news === '界面测试词条|UI Test Entry' && addedBadge.row1.olds === 0 && addedBadge.oldChanges === 0,
+      '浏览器：本地化文本预览 = 2 行 · 2 列网格：key=开始游戏 仅 en 改动（zh 显示 —，旧：Start Game → Start Game Now）；key=custom_1 为 1 条「新增」行、2 个新增格（界面测试词条 / UI Test Entry），不拆成 3 条逐格', JSON.stringify(addedBadge));
     // 只选本地化文本提交
     await page.evaluate(function () { const cb = document.querySelector('#commit-table-list input[data-commit-table="upgrades"]'); cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); });
     // 故意把临时 remote 指向坏路径 → 本次自动 push 失败，但本地 commit 必须成功保留
@@ -3016,6 +3231,38 @@ async function browserItemFlow(tmpBase, ctx) {
     check(inf.diff === 16, '增删流程：插入下一行 diff = 新行 10 个基础字段 + 3 条 custom loc × zh/en = 16（按 id 对齐）', '实际 ' + inf.diff);
     check((await page.$eval('td.row-num[data-row-num="1"]', function (el) { return el.textContent.trim(); })) === '2' && (await page.$eval('[data-action="delete-item"][data-index="1"]', function (el) { return el.disabled; })) === false, '增删流程：DOM 行号与新行删除按钮同步（新行行号 2、删除可用）');
 
+    // ===================== v0.2.9：新增 1 行物品 → DT 弹窗左「1 行 · 10 列」+ 右 1 条新增行（不是 16 行逐格） =====================
+    await page.click('#btn-open-commit');
+    await sleep(240);
+    const newRowModal = await page.evaluate(function () {
+      const table = document.querySelector('#commit-diff-grid table.commit-diff-table');
+      const trs = table ? Array.from(table.querySelectorAll('tbody tr.commit-diff-row')) : [];
+      const r = trs[0];
+      const vals = {};
+      if (r) Array.from(r.querySelectorAll('td.commit-diff-cell')).forEach(function (td) { const el = td.querySelector('.commit-diff-new'); vals[td.dataset.field] = el ? el.textContent : '—'; });
+      return {
+        groups: Array.from(document.querySelectorAll('#commit-table-list .commit-table-item')).map(function (g) { return { id: g.dataset.commitGroup, count: g.querySelector('.commit-table-count').textContent.trim(), checked: g.querySelector('input[data-commit-table]').checked, preview: g.classList.contains('is-preview') }; }),
+        title: document.getElementById('commit-diff-title').textContent, summary: document.getElementById('commit-diff-summary').textContent,
+        note: document.getElementById('commit-diff-note').textContent, bound: document.getElementById('commit-diff-note').dataset.boundCount,
+        headers: table ? Array.from(table.querySelectorAll('thead th.commit-diff-col')).map(function (th) { return th.dataset.field; }).join(',') : '',
+        rows: trs.length, kinds: trs.map(function (x) { return x.dataset.diffKind; }).join(','),
+        labels: trs.map(function (x) { return x.querySelector('.commit-diff-rowlabel').textContent; }).join('|'),
+        cells: r ? r.querySelectorAll('td.commit-diff-cell').length : 0, news: r ? r.querySelectorAll('.commit-diff-new').length : 0,
+        olds: r ? r.querySelectorAll('.commit-diff-old').length : 0, empty: r ? r.querySelectorAll('td.commit-diff-cell.is-empty').length : 0,
+        vals: vals, oldChanges: document.querySelectorAll('#commit-table-list .commit-change, #commit-diff-grid .commit-change').length
+      };
+    });
+    check(newRowModal.groups.length === 1 && newRowModal.groups[0].id === 'items' && newRowModal.groups[0].count === '1 行 · 10 列' && newRowModal.groups[0].checked === true && newRowModal.groups[0].preview === true &&
+      newRowModal.title === '物品表' && newRowModal.summary === '1 行 · 10 列' && newRowModal.bound === '6' && newRowModal.note.includes('另有 6 个绑定本地化格随表提交（不在网格重复显示）') &&
+      newRowModal.headers === 'id,rarity,name,nameEn,category,categoryEn,basePrice,desc,descEn,glyph' && newRowModal.rows === 1 && newRowModal.kinds === 'added' && newRowModal.labels === 'i313 · 新物品 1' &&
+      newRowModal.cells === 10 && newRowModal.news === 10 && newRowModal.olds === 0 && newRowModal.empty === 0 && newRowModal.oldChanges === 0 &&
+      newRowModal.vals.id === 'i313' && newRowModal.vals.name === '新物品 1' && newRowModal.vals.basePrice === '10205' && newRowModal.vals.glyph === 'custom_icon_1',
+      '增删流程（DT 弹窗）：新增 1 行物品 → 左栏只有物品表「1 行 · 10 列」；右栏恰好 1 条「新增」数据行 i313 · 新物品 1 / 10 个原生列（含 id/中文名/basePrice/glyph）=10 个新值格，不是 16 个字格或 16 行；绑定 6 格仅 header 提示', JSON.stringify(newRowModal));
+    await snap('browser-commit-modal-rows.png');
+    await page.keyboard.press('Escape');
+    await sleep(160);
+    check((await page.$eval('#commit-modal', function (el) { return el.hidden; })) === true, '增删流程：插行后预览 DT 弹窗 Esc 关闭 → 回到物品表继续编辑');
+
     // ===================== 新行：英文同步未命中 → deepseek-flash 翻译（mock） =====================
     await setVal('[data-table="items"][data-index="1"][data-field="nameEn"]', '', ['input']);
     check((await page.$eval('#btn-save', function (el) { return el.disabled; })) === true && (await info()).valOk === false, '增删流程：清空新行 English name → 校验报错、保存禁用');
@@ -3170,6 +3417,65 @@ async function browserItemFlow(tmpBase, ctx) {
     let dlg = await reloadClean();
     check(dlg === 1 && (await info()).items === 48 && (await info()).diff === 0, '增删流程：放弃两次插入到末尾的修改并重新载入 → 回 48 件 / diff 0');
 
+    // ===================== v0.2.9：混合修改行 + 新增行 + 删除行 → 同一 DT 网格 3 行、10 列并集、缺列 —、旧/新值 =====================
+    await setVal('[data-table="items"][data-index="0"][data-field="basePrice"]', '4670', ['input', 'change']);
+    await setVal('[data-table="items"][data-index="0"][data-field="glyph"]', 'cat', ['input']);
+    check((await info()).diff === 2, '增删流程（DT 混合前置）：i301 改 basePrice 4660→4670 + glyph cassette→cat → diff 2（同一行两格）');
+    await page.click('#btn-add-item');
+    await waitRows(49);
+    check((await info()).diff === 18, '增删流程（DT 混合前置）：再新增 i313 新物品 1（10 原生 + 6 绑定）→ diff 18');
+    await page.click('[data-action="delete-item"][data-index="1"]');
+    await waitRows(48);
+    check((await info()).diff === 34, '增删流程（DT 混合前置）：再删除 i302 蓝釉招财猫（10 原生 + 6 绑定）→ diff 34 = 3 条原生记录（修改 i301 / 新增 i313 / 删除 i302）');
+    await page.click('#btn-open-commit');
+    await sleep(240);
+    const mixModal = await page.evaluate(function () {
+      const table = document.querySelector('#commit-diff-grid table.commit-diff-table');
+      const trs = table ? Array.from(table.querySelectorAll('tbody tr.commit-diff-row')) : [];
+      function readRow(r) {
+        const dash = Array.from(r.querySelectorAll('td.commit-diff-cell.is-empty'));
+        const news = {}, olds = {};
+        r.querySelectorAll('td.commit-diff-cell').forEach(function (td) {
+          const n = td.querySelector('.commit-diff-new'), o = td.querySelector('.commit-diff-old');
+          if (n) news[td.dataset.field] = n.textContent;
+          if (o) olds[td.dataset.field] = o.textContent;
+        });
+        return {
+          kind: r.dataset.diffKind, badge: (r.querySelector('.commit-diff-kind') || {}).textContent || '',
+          label: r.querySelector('.commit-diff-rowlabel').textContent,
+          cells: r.querySelectorAll('td.commit-diff-cell').length, empty: dash.length,
+          dashes: dash.map(function (td) { return td.dataset.field + '=' + td.textContent.trim(); }),
+          news: r.querySelectorAll('.commit-diff-new').length, olds: r.querySelectorAll('.commit-diff-old').length,
+          deletedNotes: r.querySelectorAll('.commit-diff-deleted-note').length, newMap: news, oldMap: olds
+        };
+      }
+      return {
+        leftGroups: Array.from(document.querySelectorAll('#commit-table-list .commit-table-item')).map(function (g) { return g.dataset.commitGroup + ':' + g.querySelector('.commit-table-count').textContent; }).join(','),
+        title: document.getElementById('commit-diff-title').textContent, summary: document.getElementById('commit-diff-summary').textContent,
+        bound: document.getElementById('commit-diff-note').dataset.boundCount, note: document.getElementById('commit-diff-note').textContent,
+        headers: table ? Array.from(table.querySelectorAll('thead th.commit-diff-col')).map(function (th) { return th.dataset.field; }).join(',') : '',
+        rows: trs.map(readRow)
+      };
+    });
+    check(mixModal.leftGroups === 'items:3 行 · 10 列' && mixModal.title === '物品表' && mixModal.summary === '3 行 · 10 列' && mixModal.bound === '12' &&
+      mixModal.note.includes('另有 12 个绑定本地化格随表提交（不在网格重复显示）') &&
+      mixModal.headers === 'id,rarity,name,nameEn,category,categoryEn,basePrice,desc,descEn,glyph' && mixModal.rows.length === 3 &&
+      mixModal.rows.map(function (r) { return r.kind + ':' + r.badge + ':' + r.label; }).join(' | ') === 'changed:修改:i301 · 复古游戏卡带 | added:新增:i313 · 新物品 1 | deleted:删除:i302 · 蓝釉招财猫',
+      '增删流程（DT 混合）：同一物品表网格 3 条数据行 = 修改 i301 / 新增 i313 / 删除 i302；左栏 3 行 · 10 列；列并集 10 个原生列；绑定 12 格仅 header 提示', JSON.stringify(mixModal).slice(0, 900));
+    const mr = mixModal.rows;
+    check(mr[0].cells === 10 && mr[0].empty === 8 && mr[0].news === 2 && mr[0].olds === 2 && mr[0].newMap.basePrice === '4670' && mr[0].oldMap.basePrice.indexOf('旧：4660') === 0 &&
+      mr[0].newMap.glyph === 'cat' && mr[0].oldMap.glyph.indexOf('旧：cassette') === 0 && mr[0].dashes.indexOf('name=—') >= 0 && mr[0].dashes.indexOf('descEn=—') >= 0,
+      '增删流程（DT 混合修改行）：10 列中只 2 个改动格（basePrice 旧 4660→新 4670 / glyph 旧 cassette→新 cat）；其余 8 列显示 —（含 name=— / descEn=—）', JSON.stringify(mr[0]));
+    check(mr[1].cells === 10 && mr[1].news === 10 && mr[1].olds === 0 && mr[1].empty === 0 && mr[1].newMap.name === '新物品 1' && mr[1].newMap.glyph === 'custom_icon_1' && mr[1].newMap.basePrice === '10205',
+      '增删流程（DT 混合新增行）：10 列全部是新增新值（新物品 1 / custom_icon_1 / 10205），没有旧值或 —');
+    check(mr[2].cells === 10 && mr[2].news === 0 && mr[2].olds === 10 && mr[2].deletedNotes === 10 && mr[2].empty === 0 && mr[2].oldMap.name.indexOf('旧：蓝釉招财猫') === 0 && mr[2].oldMap.id.indexOf('旧：i302') === 0,
+      '增删流程（DT 混合删除行）：i302 仅 1 行 10 列，全部显示「旧：…」旧值 + 已删除（不显示新值），不再按字段拆成很多行');
+    await page.keyboard.press('Escape');
+    await sleep(150);
+    check((await page.$eval('#commit-modal', function (el) { return el.hidden; })) === true, '增删流程（DT 混合）：Esc 关闭弹窗');
+    dlg = await reloadClean();
+    check(dlg === 1 && (await info()).items === 48 && (await info()).diff === 0, '增删流程（DT 混合）：放弃混合行修改重新载入 → 回 48 件 / diff 0');
+
     // ===================== 删除原 48 件之一 i301（操作列按钮）→ 保存 / 重载 / 弹窗「删除」标记 =====================
     await page.click('[data-action="delete-item"][data-index="0"]');
     await waitRows(47);
@@ -3179,11 +3485,27 @@ async function browserItemFlow(tmpBase, ctx) {
     await page.click('#btn-open-commit');
     await sleep(220);
     const delModal = await page.evaluate(function () {
-      const g = document.querySelector('#commit-table-list [data-commit-group="items"]');
-      return { groups: Array.from(document.querySelectorAll('[data-commit-group]')).map(function (x) { return x.dataset.commitGroup; }), changes: g ? g.querySelectorAll('.commit-change').length : 0, badges: g ? g.querySelectorAll('.commit-change-kind.kind-deleted').length : 0, text: g ? g.textContent : '' };
+      const item = document.querySelector('#commit-table-list .commit-table-item');
+      const table = document.querySelector('#commit-diff-grid table.commit-diff-table');
+      const tw = Array.from(table ? table.querySelectorAll('tbody tr.commit-diff-row') : []);
+      const r = tw[0];
+      return {
+        groups: Array.from(document.querySelectorAll('#commit-table-list .commit-table-item')).map(function (x) { return x.dataset.commitGroup; }).join(','),
+        left: item ? item.querySelector('.commit-table-count').textContent.trim() : '',
+        title: document.getElementById('commit-diff-title').textContent, summary: document.getElementById('commit-diff-summary').textContent,
+        note: document.getElementById('commit-diff-note').textContent, bound: document.getElementById('commit-diff-note').dataset.boundCount,
+        rows: tw.length, cols: table ? table.querySelectorAll('thead th.commit-diff-col').length : 0,
+        kind: r ? r.dataset.diffKind : '', badge: r ? (r.querySelector('.commit-diff-kind') || {}).textContent : '',
+        label: r ? r.querySelector('.commit-diff-rowlabel').textContent : '', oldCount: r ? r.querySelectorAll('.commit-diff-old').length : 0,
+        newCount: r ? r.querySelectorAll('.commit-diff-new').length : 0, deletedNotes: r ? r.querySelectorAll('.commit-diff-deleted-note').length : 0,
+        text: r ? r.textContent : '', oldChanges: document.querySelectorAll('#commit-modal .commit-change').length
+      };
     });
-    check(delModal.groups.join(',') === 'items' && delModal.changes === 16 && delModal.badges === 16 && delModal.text.includes('删除') && delModal.text.includes('i301') && delModal.text.includes('复古游戏卡带'),
-      '增删流程：删除 i301 后打开提交弹窗：仅物品表组 16 项更改，均带「删除」标记（含独占 loc 删除），不出现在本地化文本组', JSON.stringify({ changes: delModal.changes, badges: delModal.badges }));
+    check(delModal.groups === 'items' && delModal.left === '1 行 · 10 列' && delModal.title === '物品表' && delModal.summary === '1 行 · 10 列' && delModal.bound === '6' &&
+      delModal.note.includes('另有 6 个绑定本地化格随表提交（不在网格重复显示）') && delModal.rows === 1 && delModal.cols === 10 &&
+      delModal.kind === 'deleted' && delModal.badge === '删除' && delModal.label === 'i301 · 复古游戏卡带' && delModal.oldCount === 10 && delModal.newCount === 0 &&
+      delModal.deletedNotes === 10 && delModal.text.includes('i301') && delModal.text.includes('复古游戏卡带') && delModal.oldChanges === 0,
+      '增删流程：删除 i301 后打开提交弹窗：仅物品表组 1 行 · 10 列（原生删除 10 格 + 绑定 6 格随表，不重复成 16 行）；行首「删除」徽标 + 旧值 + 已删除，不出现在本地化文本组', JSON.stringify(delModal));
     await page.click('#btn-cancel-commit');
     await sleep(160);
     await page.click('#btn-save');
@@ -3270,7 +3592,7 @@ function stateInfoVal(inf) { return !!(inf && inf.valOk === true && inf.diff ===
 // ======================= 主流程 =======================
 
 async function main() {
-console.log('亿万娃娃屋 · 配表工坊验证 v0.2.8（' + new Date().toISOString() + '）');
+console.log('亿万娃娃屋 · 配表工坊验证 v0.2.9（' + new Date().toISOString() + '）');
   console.log('工程根目录：' + ROOT);
   console.log('Python：' + PYTHON + '   Node：' + process.version);
   const realBefore = realHashes();
@@ -3317,7 +3639,7 @@ console.log('亿万娃娃屋 · 配表工坊验证 v0.2.8（' + new Date().toISO
     root: ROOT,
     node: process.version,
     python: PYTHON,
-    version: '0.2.8',
+    version: '0.2.9',
     args: ARGS,
     passed: passed,
     failed: failed,
