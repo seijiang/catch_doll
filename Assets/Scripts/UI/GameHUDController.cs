@@ -33,7 +33,7 @@ namespace CatchDoll.UI
         private TMP_Text _audioVolumeLabel;
         private Slider _audioVolumeSlider;
         private GameObject _audioModal;
-        private Button _pauseAudioButton, _settingsHelpButton, _settingsAudioButton;
+        private Button _settingsHelpButton, _settingsAudioButton;
         private Button _settingsLanguageButton, _settingsFullscreenButton, _pauseSettingsButton;
         private TMP_Text _settingsLanguageLabel, _settingsFullscreenLabel;
         private int _settingsSyncFrames;
@@ -62,7 +62,7 @@ namespace CatchDoll.UI
         /// <summary>左下角钥匙槽当前是否可见（验收/测试用）。</summary>
         public bool IsKeyBadgeVisible => _keyBadge != null && _keyBadge.activeInHierarchy;
         private Image _escapeFill;
-        private Button _open1, _open10, _open100, _pauseCollectionButton, _pauseHelpButton;
+        private Button _open1, _open10, _open100, _pauseCollectionButton;
         private CanvasGroup _open1Group, _open10Group, _open100Group;
         private TMP_Text _tenReason;
         private TenHoverTip _tenHoverTip;
@@ -1524,6 +1524,7 @@ namespace CatchDoll.UI
                 label = unlocked
                     ? GalleryUI.Number(body.transform, "Record", $"最高 {CollectibleDatabase.FormatMoney(record.bestPrice, true)} · ×{record.count}", 24, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false)
                     : GalleryUI.Text(body.transform, "Record", "尚未入藏", 24, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false, false);
+                if (unlocked) label.fontSizeMin = Mathf.Max(12.5f, 24f * 0.58f);
                 GalleryUI.Place(label.rectTransform, 0.06f, 0.052f, 0.94f, 0.20f);
                 var button = panel.gameObject.AddComponent<Button>();
                 button.transition = Selectable.Transition.None;
@@ -1695,43 +1696,33 @@ namespace CatchDoll.UI
             GalleryUI.ArtLayer(sheet.transform, "PauseTitleGlow", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.Butter, 0.30f), 0.20f, 0.77f, 0.80f, 0.965f);
             GalleryUI.Star(sheet.transform, "PauseSparkL", 0.065f, 0.79f, 0.115f, 0.885f, GalleryUI.A(GalleryUI.Butter, 0.92f));
             GalleryUI.Star(sheet.transform, "PauseSparkR", 0.885f, 0.79f, 0.935f, 0.885f, GalleryUI.A(GalleryUI.StrawberryLight, 0.88f));
-            // 顺序：标题「暂停」→ 音效设置按钮（PauseAudio，打开嵌套 AudioSettingsModal）→ 继续游戏 → [图鉴][操作说明] → 重新开始 → 退出游戏。
-            // 不再有内联「音效 N」标签/滑条（滑条移入嵌套 AudioSettingsModal，与开始页设置共用同一模态/引擎音量）。
+            // 顺序：标题「暂停」→ 继续游戏 → 设置 → 图鉴 → 重新开始 → 退出游戏。
+            // 音效设置与操作说明统一收进暂停的「设置」面板，不再单独放按钮。
             var title = GalleryUI.Text(sheet.transform, "Title", "暂停", 54, GalleryUI.StrawberryDeep, TextAlignmentOptions.Center, true, false);
             GalleryUI.Place(title.rectTransform, 0.08f, 0.80f, 0.92f, 0.93f);
             GalleryUI.RuleBetween(sheet.transform, "PauseRule", 0.36f, 0.786f, 0.64f, GalleryUI.Line, 2f);
 
-            // 主焦点置顶：继续游戏（唯一主按钮，34px 草莓红）→ 音效设置 → [图鉴][操作说明] → 重新开始 → 退出游戏。
+            // 主焦点置顶：继续游戏（唯一主按钮，34px 草莓红）→ 设置 → 图鉴 → 重新开始 → 退出游戏。
             var resume = GalleryUI.Button(sheet.transform, "Resume", "继续游戏", true, 34, true);
             GalleryUI.Place((RectTransform)resume.transform, 0.13f, 0.635f, 0.87f, 0.755f); resume.onClick.AddListener(ResumeGame);
 
-            // ---------- 音效设置按钮（≥26px；点击在暂停之上打开 AudioSettingsModal；暂停保持 timeScale=0） ----------
-            _pauseAudioButton = GalleryUI.Button(sheet.transform, "PauseAudio", "音效设置", false, 28, true);
-            StyleButton(_pauseAudioButton, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
-            GalleryUI.Frame(_pauseAudioButton.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
-            GalleryUI.Place((RectTransform)_pauseAudioButton.transform, 0.13f, 0.515f, 0.87f, 0.615f);
-            _pauseAudioButton.onClick.AddListener(() => OpenAudioSettings(false));
+            // ---------- 设置按钮（原音效设置位置；在暂停之上打开 SettingsModal；暂停保持 timeScale=0） ----------
+            _pauseSettingsButton = GalleryUI.Button(sheet.transform, "PauseSettings", "设置", false, 28, true);
+            StyleButton(_pauseSettingsButton, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
+            GalleryUI.Frame(_pauseSettingsButton.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
+            GalleryUI.Place((RectTransform)_pauseSettingsButton.transform, 0.13f, 0.515f, 0.87f, 0.615f);
+            _pauseSettingsButton.onClick.AddListener(() => SetSettingsOpen(true, true));
 
-            // 一行两个入口：[图鉴 N/48] [操作说明]（原「音效 开/关」按钮已移除，音效改由上方滑条控制）。
+            // 图鉴（音效与操作说明只从「设置」里进入）。
             _pauseCollectionButton = GalleryUI.Button(sheet.transform, "PauseCollection", "图鉴", false, 24, true);
             StyleButton(_pauseCollectionButton, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
             GalleryUI.Frame(_pauseCollectionButton.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
-            GalleryUI.Place((RectTransform)_pauseCollectionButton.transform, 0.13f, 0.385f, 0.4875f, 0.475f);
+            GalleryUI.Place((RectTransform)_pauseCollectionButton.transform, 0.13f, 0.385f, 0.87f, 0.475f);
             var pauseCollectionLabel = _pauseCollectionButton.GetComponentInChildren<TMP_Text>();
             if (pauseCollectionLabel != null) { pauseCollectionLabel.alignment = TextAlignmentOptions.MidlineRight; GalleryUI.Place(pauseCollectionLabel.rectTransform, 0.08f, 0.10f, 0.50f, 0.90f); }
             _collectionCount = GalleryUI.Number(_pauseCollectionButton.transform, "Count", "", 22, GalleryUI.Cocoa, TextAlignmentOptions.MidlineLeft, false);
             GalleryUI.Place(_collectionCount.rectTransform, 0.52f, 0.10f, 0.94f, 0.90f);
             _pauseCollectionButton.onClick.AddListener(() => SetCollectionOpen(true));
-            _pauseHelpButton = GalleryUI.Button(sheet.transform, "PauseHelp", "操作说明", false, 24, true);
-            StyleButton(_pauseHelpButton, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
-            GalleryUI.Frame(_pauseHelpButton.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
-            GalleryUI.Place((RectTransform)_pauseHelpButton.transform, 0.5125f, 0.385f, 0.87f, 0.475f);
-            _pauseHelpButton.onClick.AddListener(() => SetHelpOpen(true));
-            _pauseSettingsButton = GalleryUI.Button(sheet.transform, "PauseSettings", "设置", false, 22, true);
-            StyleButton(_pauseSettingsButton, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
-            GalleryUI.Frame(_pauseSettingsButton.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
-            GalleryUI.Place((RectTransform)_pauseSettingsButton.transform, 0.735f, 0.842f, 0.945f, 0.923f);
-            _pauseSettingsButton.onClick.AddListener(() => SetSettingsOpen(true, true));
             var restart = GalleryUI.Button(sheet.transform, "Restart", "重新开始", false, 26, true);
             StyleButton(restart, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
             GalleryUI.Frame(restart.transform, "GhostBorder", GalleryUI.A(GalleryUI.Peach, 0.82f), 1.5f);
@@ -2652,13 +2643,14 @@ namespace CatchDoll.UI
             lines.Add(noticeOk ? $"PASS 提示卡结构：Notice→Shadow/Frame→Body→Accent+Message（深可可边框+奶油实底+柔和投影，全部不接射线；{noticeDetail}）" : $"FAIL 提示卡结构异常（{noticeDetail}）");
             int pauseVol = _audioVolumeSlider != null ? Mathf.RoundToInt(_audioVolumeSlider.value) : -1;
             bool noPauseSound = _pauseMenu != null && !HasDescendant(_pauseMenu.transform, "PauseSound") && !HasDescendant(_pauseMenu.transform, "PauseVolume") && !HasDescendant(_pauseMenu.transform, "PauseVolumeLabel");
-            bool pauseUiOk = _pauseCollectionButton != null && _pauseHelpButton != null && _pauseAudioButton != null && _audioModal != null && _audioVolumeSlider != null && _audioVolumeLabel != null && _helpModal != null && _menuRoot != null && _pauseMenu != null
+            bool pauseUiOk = _pauseCollectionButton != null && _pauseSettingsButton != null && _audioModal != null && _audioVolumeSlider != null && _audioVolumeLabel != null && _helpModal != null && _menuRoot != null && _pauseMenu != null
+                && !HasDescendant(_pauseMenu.transform, "PauseAudio") && !HasDescendant(_pauseMenu.transform, "PauseHelp")
                 && _helpModal.transform.parent == _menuRoot && _audioModal.transform.parent == _menuRoot && noPauseSound
                 && Mathf.Approximately(_audioVolumeSlider.minValue, 0f) && Mathf.Approximately(_audioVolumeSlider.maxValue, 100f) && _audioVolumeSlider.wholeNumbers
                 && _helpModal.transform.GetSiblingIndex() > _pauseMenu.transform.GetSiblingIndex() && _audioModal.transform.GetSiblingIndex() > _helpModal.transform.GetSiblingIndex();
             lines.Add(pauseUiOk
-                ? $"PASS 暂停菜单：音效设置按钮 PauseAudio（无内联滑条）+ 嵌套 AudioSettingsModal 0–100（值={pauseVol} 标签={(_audioVolumeLabel != null ? _audioVolumeLabel.text : "?")}）+ 图鉴/操作说明（无 PauseSound）"
-                : "FAIL 暂停菜单缺少音效设置按钮/嵌套面板/图鉴/操作说明或残留内联滑条");
+                ? $"PASS 暂停菜单：继续游戏/设置/图鉴/重新开始/退出；设置内包含 AudioSettingsModal 0–100（值={pauseVol} 标签={(_audioVolumeLabel != null ? _audioVolumeLabel.text : "?")}）与操作说明；无独立音效/操作说明按钮（无 PauseSound）"
+                : "FAIL 暂停菜单缺少设置按钮/嵌套面板/图鉴或残留旧按钮/内联滑条");
             bool helpLayerOk = _helpModal != null && _menuRoot != null && _helpModal.transform.parent == _menuRoot && _pauseMenu != null && _helpModal.transform.GetSiblingIndex() > _pauseMenu.transform.GetSiblingIndex()
                 && _settingsModal != null && _helpModal.transform.GetSiblingIndex() > _settingsModal.transform.GetSiblingIndex() && _audioModal != null && _audioModal.transform.GetSiblingIndex() > _helpModal.transform.GetSiblingIndex();
             lines.Add(helpLayerOk ? "PASS 操作说明/音效设置层级：MenuRoot 下，设置<操作说明<音效设置；按来源返回暂停或设置" : "FAIL 操作说明/音效设置层级异常");

@@ -556,36 +556,42 @@ bool collectOk = stashAfterTokens == stashBeforeTokens + 2 && hud.PendingTokenCo
     && hud.LastCollectTier == 1 && hud.LastCollectTitle == "入仓 +2 只（含优质娃娃）" && hud.LastCollectAccent == CatchDoll.UI.GalleryUI.Sky && hud.LastCollectTokenCount == hud.PendingTokenCount;
 lines.Add((collectOk ? "PASS" : "FAIL") + " 入仓触发：token在飞=" + hud.PendingTokenCount + " 层内=" + flyTokens + " 徽标=" + (badgeText != null ? badgeText.text : "<null>") + " 脉冲=" + pulse.ToString("F2") + " 最近品质=" + hud.LastCollectTier + " 文案=「" + hud.LastCollectTitle + "」 accent=" + (hud.LastCollectAccent == CatchDoll.UI.GalleryUI.Sky ? "Sky" : "?"));
 
-// 8) 暂停菜单：音效设置按钮 PauseAudio（无内联滑条/无 PauseSound）；图鉴+操作说明一行；
-//    嵌套 AudioSettingsModal（标题/音效标签/滑条/返回，盖在暂停上、暂停保持 timeScale=0）；音频 35/0/恢复/重开读值/关闭/ESC；
-//    操作说明打开/关闭/ESC 回暂停 timeScale=0；图鉴保持层级；重开确认最上层；继续恢复。
+// 8) 暂停菜单：设置按钮占原音效设置位置、独立音效设置/操作说明按钮已移除；设置包含音效/操作说明/语言/全屏；
+//    AudioSettingsModal（标题/音效标签/滑条/返回，盖在设置上、暂停保持 timeScale=0）；音频 35/0/恢复/重开读值/返回/ESC；
+//    操作说明打开/关闭/ESC 回设置再回暂停 timeScale=0；图鉴保持层级；重开确认最上层；继续恢复。
 hud.PauseGame();
 bool pausedOk = hud.IsPaused && UnityEngine.Time.timeScale == 0f;
 var pauseMenuTf = go.transform.Find("GalleryHUDCanvas/MenuRoot/PauseMenu");
+var settingsModalTf = go.transform.Find("GalleryHUDCanvas/MenuRoot/SettingsModal");
 var helpModalTf = go.transform.Find("GalleryHUDCanvas/MenuRoot/HelpModal");
 var audioModalTf = go.transform.Find("GalleryHUDCanvas/MenuRoot/AudioSettingsModal");
-UnityEngine.UI.Button pauseCollection = null, pauseHelp = null, pauseResume = null, pauseRestart = null, pauseAudio = null;
+UnityEngine.UI.Button pauseCollection = null, pauseResume = null, pauseRestart = null, pauseSettings = null;
 if (pauseMenuTf != null)
     foreach (var b in pauseMenuTf.GetComponentsInChildren<UnityEngine.UI.Button>(true))
     {
         if (b.name == "PauseCollection") pauseCollection = b;
-        if (b.name == "PauseHelp") pauseHelp = b;
         if (b.name == "Resume") pauseResume = b;
         if (b.name == "Restart") pauseRestart = b;
-        if (b.name == "PauseAudio") pauseAudio = b;
+        if (b.name == "PauseSettings") pauseSettings = b;
     }
 bool noPauseSound = pauseMenuTf != null && findDeep(pauseMenuTf, "PauseSound") == null && findDeep(pauseMenuTf, "PauseVolume") == null && findDeep(pauseMenuTf, "PauseVolumeLabel") == null;
 bool noPauseKicker = pauseMenuTf != null && findDeep(pauseMenuTf, "PauseKicker") == null;
-var pauseAudioLabel = pauseAudio != null ? pauseAudio.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
-bool pauseAudioOk = pauseAudio != null && pauseAudioLabel != null && pauseAudioLabel.text == "音效设置" && pauseAudioLabel.fontSizeMax >= 26f;
-lines.Add((pausedOk && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy && pauseCollection != null && pauseHelp != null && pauseResume != null && pauseRestart != null && pauseAudio != null && pauseAudioOk && noPauseSound && noPauseKicker ? "PASS" : "FAIL") + " 暂停菜单：音效设置 PauseAudio(文字音效设置/≥26)/图鉴/操作说明/继续/重新开始/退出，无内联滑条/PauseSound、无品牌小字（timeScale=" + UnityEngine.Time.timeScale + "）");
+bool noPauseOldButtons = pauseMenuTf != null && findDeep(pauseMenuTf, "PauseAudio") == null && findDeep(pauseMenuTf, "PauseHelp") == null;
+var pauseSettingsLabel = pauseSettings != null ? pauseSettings.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
+bool pauseSettingsOk = pauseSettings != null && pauseSettingsLabel != null && pauseSettingsLabel.text == "设置" && pauseSettingsLabel.fontSizeMax >= 26f;
+lines.Add((pausedOk && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy && pauseCollection != null && pauseResume != null && pauseRestart != null && pauseSettings != null && pauseSettingsOk && noPauseSound && noPauseKicker && noPauseOldButtons ? "PASS" : "FAIL") + " 暂停菜单：继续/设置(文字设置/≥26，位于原音效设置位)/图鉴/重新开始/退出，无独立音效设置或操作说明按钮、无内联滑条/PauseSound、无品牌小字（timeScale=" + UnityEngine.Time.timeScale + "）");
 UnityEngine.Canvas.ForceUpdateCanvases();
 lines.Add(scanRounded(go.transform, "暂停面板"));
-// ---------- 暂停→嵌套音效设置（AudioSettingsModal）：滑条 0–100（默认/当前引擎值、标签同步、0静音） ----------
+// ---------- 暂停→设置→嵌套音效设置（AudioSettingsModal）：滑条 0–100（默认/当前引擎值、标签同步、0静音） ----------
 var engine = CatchDoll.Audio.ProceduralAudioEngine.Instance;
 int origVol = engine != null ? UnityEngine.Mathf.Clamp(engine.MasterVolume, 0, 100) : 80;
 var pauseSheetTf = pauseMenuTf != null ? findDeep(pauseMenuTf, "PauseSheet") : null;
-if (pauseAudio != null) pauseAudio.onClick.Invoke();
+if (pauseSettings != null) pauseSettings.onClick.Invoke();
+UnityEngine.Canvas.ForceUpdateCanvases();
+bool pauseToSettingsOk = settingsModalTf != null && settingsModalTf.gameObject.activeInHierarchy && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
+var settingsAudioTf2 = settingsModalTf != null ? findDeep(settingsModalTf, "SettingsAudio") : null;
+var settingsAudioBtn2 = settingsAudioTf2 != null ? settingsAudioTf2.GetComponent<UnityEngine.UI.Button>() : null;
+if (settingsAudioBtn2 != null) settingsAudioBtn2.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
 var volumeLabelT = audioModalTf != null ? findText(audioModalTf, "AudioVolumeLabel") : null;
 var sliderTf = audioModalTf != null ? findDeep(audioModalTf, "AudioVolume") : null;
@@ -596,11 +602,12 @@ var audioCloseBtn = audioCloseTf != null ? audioCloseTf.GetComponent<UnityEngine
 var audioCloseLabel = audioCloseTf != null ? audioCloseTf.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
 int audioTexts = 0; string audioAll = "";
 if (audioModalTf != null) foreach (var tx in audioModalTf.GetComponentsInChildren<TMPro.TMP_Text>(true)) { if (!tx.gameObject.activeInHierarchy) continue; tx.ForceMeshUpdate(); audioTexts++; audioAll += tx.text + "\n"; }
-bool audioOpenOk = audioModalTf != null && audioModalTf.gameObject.activeInHierarchy && audioTitleT != null && audioTitleT.text == "音效设置" && audioTexts == 3 && audioAll.Contains("音效") && audioAll.Contains("返回")
+bool audioOpenOk = pauseToSettingsOk && audioModalTf != null && audioModalTf.gameObject.activeInHierarchy && audioTitleT != null && audioTitleT.text == "音效设置" && audioTexts == 3 && audioAll.Contains("音效") && audioAll.Contains("返回")
     && audioCloseBtn != null && audioCloseLabel != null && audioCloseLabel.text == "返回" && audioModalTf.GetSiblingIndex() > pauseMenuTf.GetSiblingIndex()
+    && settingsModalTf != null && settingsModalTf.gameObject.activeInHierarchy && audioModalTf.GetSiblingIndex() > settingsModalTf.GetSiblingIndex()
     && pauseMenuTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f && hud.IsBlockingOverlayOpen && audioModalTf.parent == pauseMenuTf.parent
     && !audioAll.Contains("WASD") && !audioAll.Contains("鼠标") && !audioAll.Contains("接管");
-lines.Add((audioOpenOk ? "PASS" : "FAIL") + " 暂停→音效设置：AudioSettingsModal 盖在暂停菜单上（标题「音效设置」+音效标签+滑条+返回，仅 3 文本）、暂停保持 timeScale=0（文本=" + audioTexts + "）");
+lines.Add((audioOpenOk ? "PASS" : "FAIL") + " 暂停→设置→音效设置：AudioSettingsModal 盖在设置之上（标题「音效设置」+音效标签+滑条+返回，仅 3 文本）、暂停保持 timeScale=0（文本=" + audioTexts + "）");
 bool sliderOk = volumeSlider != null && UnityEngine.Mathf.Approximately(volumeSlider.minValue, 0f) && UnityEngine.Mathf.Approximately(volumeSlider.maxValue, 100f) && volumeSlider.wholeNumbers && UnityEngine.Mathf.RoundToInt(volumeSlider.value) == origVol;
 bool labelOk = volumeLabelT != null && volumeLabelT.text == $"音效 {origVol}" && isBoldNum(volumeLabelT);
 bool defaultOk = CatchDoll.Audio.ProceduralAudioEngine.DefaultMasterVolume == 80;
@@ -615,25 +622,25 @@ bool audioStyleOk = audioHitImg != null && audioHitImg.sprite == CatchDoll.UI.Ga
     && audioFillTf != null && audioFillTf.GetComponent<UnityEngine.UI.Image>() != null && audioFillTf.GetComponent<UnityEngine.UI.Image>().type == UnityEngine.UI.Image.Type.Sliced
     && audioHandleTf != null && audioHandleTf.GetComponent<UnityEngine.UI.Image>() != null && audioHandleTf.GetComponent<UnityEngine.UI.Image>().sprite == CatchDoll.UI.GachaVisualStyle.Circle;
 lines.Add((audioStyleOk ? "PASS" : "FAIL") + " 音效面板样式：奶油 Pill 底板+适配、薄荷轨道、草莓填充、爱心圆钮（同旧暂停滑条）=" + audioStyleOk);
-// 面板排布：标题→继续游戏→音效设置→[图鉴][操作说明]→重新开始→退出；全在面板内、相邻不重叠、无文字溢出。
-if (pauseSheetTf != null && pauseAudio != null && pauseCollection != null && pauseHelp != null)
+// 面板排布：标题→继续游戏→设置→图鉴→重新开始→退出；全在面板内、相邻不重叠、无文字溢出。
+if (pauseSheetTf != null && pauseSettings != null && pauseCollection != null)
 {
     System.Func<UnityEngine.Transform, UnityEngine.Bounds> bnd = t => UnityEngine.RectTransformUtility.CalculateRelativeRectTransformBounds(pauseSheetTf, t);
     var titleTf = findDeep(pauseMenuTf, "Title"); var resumeTf = findDeep(pauseMenuTf, "Resume");
     var restartTf = findDeep(pauseMenuTf, "Restart"); var quitTf = findDeep(pauseMenuTf, "Quit");
     var srect = ((UnityEngine.RectTransform)pauseSheetTf).rect;
-    var titleB = bnd(titleTf); var audioB = bnd(pauseAudio.transform); var resumeB = bnd(resumeTf);
-    var pcB = bnd(pauseCollection.transform); var phB = bnd(pauseHelp.transform); var restartB = bnd(restartTf); var quitB = bnd(quitTf);
-    UnityEngine.Bounds[] allB = { titleB, audioB, resumeB, pcB, phB, restartB, quitB };
+    var titleB = bnd(titleTf); var settingsB = bnd(pauseSettings.transform); var resumeB = bnd(resumeTf);
+    var pcB = bnd(pauseCollection.transform); var restartB = bnd(restartTf); var quitB = bnd(quitTf);
+    UnityEngine.Bounds[] allB = { titleB, settingsB, resumeB, pcB, restartB, quitB };
     bool insideAll = true;
     foreach (var b in allB) if (b.min.x < srect.xMin - 1f || b.max.x > srect.xMax + 1f || b.min.y < srect.yMin - 1f || b.max.y > srect.yMax + 1f) insideAll = false;
-    bool overlap = titleB.Intersects(resumeB) || audioB.Intersects(resumeB) || audioB.Intersects(pcB) || audioB.Intersects(phB) || pcB.Intersects(phB)
-        || pcB.Intersects(restartB) || phB.Intersects(restartB) || restartB.Intersects(quitB);
-    bool pauseOrderOk = titleB.min.y >= resumeB.max.y - 0.5f && resumeB.min.y >= audioB.max.y - 0.5f && audioB.min.y >= UnityEngine.Mathf.Max(pcB.max.y, phB.max.y) - 0.5f
-        && UnityEngine.Mathf.Min(pcB.min.y, phB.min.y) >= restartB.max.y - 0.5f && restartB.min.y >= quitB.max.y - 0.5f;
+    bool overlap = titleB.Intersects(resumeB) || settingsB.Intersects(resumeB) || settingsB.Intersects(pcB)
+        || pcB.Intersects(restartB) || restartB.Intersects(quitB);
+    bool pauseOrderOk = titleB.min.y >= resumeB.max.y - 0.5f && resumeB.min.y >= settingsB.max.y - 0.5f && settingsB.min.y >= pcB.max.y - 0.5f
+        && pcB.min.y >= restartB.max.y - 0.5f && restartB.min.y >= quitB.max.y - 0.5f;
     int pauseOverflow = 0;
     foreach (var tx in pauseMenuTf.GetComponentsInChildren<TMPro.TMP_Text>(true)) { if (!tx.gameObject.activeInHierarchy) continue; tx.ForceMeshUpdate(); if (tx.isTextOverflowing) pauseOverflow++; }
-    lines.Add((insideAll && !overlap && pauseOrderOk && pauseOverflow == 0 ? "PASS" : "FAIL") + " 暂停面板排布：标题→继续游戏→音效设置→[图鉴][操作说明]→重新开始→退出，全在面板内/不重叠/无文字溢出（inside=" + insideAll + " overlap=" + overlap + " order=" + pauseOrderOk + " overflow=" + pauseOverflow + "）");
+    lines.Add((insideAll && !overlap && pauseOrderOk && pauseOverflow == 0 ? "PASS" : "FAIL") + " 暂停面板排布：标题→继续游戏→设置→图鉴→重新开始→退出，全在面板内/不重叠/无文字溢出（inside=" + insideAll + " overlap=" + overlap + " order=" + pauseOrderOk + " overflow=" + pauseOverflow + "）");
 }
 // 音量滑条联动引擎：滑到 35 → 35；滑到 0 → 静音；直接 SetMasterVolume(35) 生效；恢复原值。
 bool volInteraction = true; string volDetail = "";
@@ -652,13 +659,13 @@ if (volumeSlider != null)
     volDetail = "35→" + at35 + " 0→" + at0 + " 直接SetMasterVolume(35)=" + directOk + " 恢复=" + restored + "（原值=" + origVol + "）";
 }
 lines.Add((volInteraction ? "PASS" : "FAIL") + " 音量滑条联动：35 更新标签并写引擎、0=静音、SetMasterVolume(35)生效、恢复原值 " + volDetail);
-// 8b) 圆角自适应尺寸变化：细条 Track/Fill（height≈20）与「操作说明」按钮在改 RectTransform 尺寸后 pixelsPerUnitMultiplier 自动更新，恢复后还原。
+// 8b) 圆角自适应尺寸变化：细条 Track/Fill（height≈20）与「设置」按钮在改 RectTransform 尺寸后 pixelsPerUnitMultiplier 自动更新，恢复后还原。
 var volumeTrackTf = sliderTf != null ? findDeep(sliderTf, "Track") as UnityEngine.RectTransform : null;
 var volumeFillTf = sliderTf != null ? findDeep(sliderTf, "Fill") as UnityEngine.RectTransform : null;
 var trackImg = volumeTrackTf != null ? volumeTrackTf.GetComponent<UnityEngine.UI.Image>() : null;
 var fillImg = volumeFillTf != null ? volumeFillTf.GetComponent<UnityEngine.UI.Image>() : null;
 bool thinOk = true; string thinDetail = "";
-if (trackImg != null && fillImg != null && pauseHelp != null)
+if (trackImg != null && fillImg != null && pauseSettings != null)
 {
     float tH = volumeTrackTf.rect.height, tW = volumeTrackTf.rect.width;
     float tEff = maxSpriteBorder(trackImg) / UnityEngine.Mathf.Max(0.0001f, trackImg.pixelsPerUnitMultiplier);
@@ -679,9 +686,9 @@ if (trackImg != null && fillImg != null && pauseHelp != null)
     volumeTrackTf.anchorMin = ta; volumeTrackTf.anchorMax = tb; volumeTrackTf.offsetMin = to; volumeTrackTf.offsetMax = tp;
     UnityEngine.Canvas.ForceUpdateCanvases();
     bool trackRestored = UnityEngine.Mathf.Abs(trackImg.pixelsPerUnitMultiplier - mBefore) < 0.03f;
-    var btnRt = (UnityEngine.RectTransform)pauseHelp.transform;
+    var btnRt = (UnityEngine.RectTransform)pauseSettings.transform;
     var ba = btnRt.anchorMin; var bb = btnRt.anchorMax; var bo = btnRt.offsetMin; var bp = btnRt.offsetMax;
-    var helpBtnImg = pauseHelp.GetComponent<UnityEngine.UI.Image>();
+    var helpBtnImg = pauseSettings.GetComponent<UnityEngine.UI.Image>();
     float bmBefore = helpBtnImg != null ? helpBtnImg.pixelsPerUnitMultiplier : 1f;
     btnRt.anchorMin = new UnityEngine.Vector2(ba.x, 0.5f); btnRt.anchorMax = new UnityEngine.Vector2(bb.x, 0.5f);
     btnRt.offsetMin = new UnityEngine.Vector2(0f, -14f); btnRt.offsetMax = new UnityEngine.Vector2(0f, 14f);
@@ -699,25 +706,31 @@ if (trackImg != null && fillImg != null && pauseHelp != null)
 }
 lines.Add((thinOk ? "PASS" : "FAIL") + " 细条/按钮圆角自适应：Track/Fill(height≈20) 圆角=高度一半；改尺寸后 multiplier 自动更新、恢复后还原（" + thinDetail + "）");
 
-// 暂停→音效设置「返回」/重开读引擎当前值/ESC 回暂停：关闭后仍在暂停（timeScale=0）；改引擎 35 后重开读 35；ESC 再回暂停。
+// 暂停→设置→音效设置「返回」/重开读引擎当前值/ESC 逐层回设置再回暂停：关闭后仍在暂停（timeScale=0）；改引擎 35 后重开读 35。
 if (audioCloseBtn != null) audioCloseBtn.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
-bool volClosedToPause = audioModalTf != null && !audioModalTf.gameObject.activeInHierarchy && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f && !hud.IsBlockingOverlayOpen;
+bool volClosedToSettings = audioModalTf != null && !audioModalTf.gameObject.activeInHierarchy && settingsModalTf != null && settingsModalTf.gameObject.activeInHierarchy && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f && hud.IsBlockingOverlayOpen;
 if (engine != null) engine.SetMasterVolume(35);
-if (pauseAudio != null) pauseAudio.onClick.Invoke();
+if (settingsAudioBtn2 != null) settingsAudioBtn2.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
 int volReopenVal = volumeSlider != null ? UnityEngine.Mathf.RoundToInt(volumeSlider.value) : -1;
 int volExpectReopen = engine != null ? 35 : 80;
 bool volReopenOk = audioModalTf != null && audioModalTf.gameObject.activeInHierarchy && volReopenVal == volExpectReopen && volumeLabelT != null && volumeLabelT.text == "音效 " + volExpectReopen;
 if (volumeSlider != null) volumeSlider.value = origVol;
 hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool volEscToPause = audioModalTf != null && !audioModalTf.gameObject.activeInHierarchy && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
-lines.Add((volClosedToPause && volReopenOk && volEscToPause ? "PASS" : "FAIL") + " 暂停音效设置「返回」/ESC/重开读值：返回后仍在暂停(timeScale=0)、引擎=35 重开读 35（实测 " + volReopenVal + "）、ESC 回暂停（close=" + volClosedToPause + " reopen=" + volReopenOk + " esc=" + volEscToPause + "）");
-// 操作说明：键帽/图标 + 短描述（2列×4行，8 格；含 Tab→打开商店）键位表；打开盖在暂停上、timeScale=0；ESC 先关回暂停；关闭按钮回暂停；层级不变。
-if (pauseHelp != null) pauseHelp.onClick.Invoke();
+bool volEscToSettings = audioModalTf != null && !audioModalTf.gameObject.activeInHierarchy && settingsModalTf != null && settingsModalTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
+hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool volEscToPause = settingsModalTf != null && !settingsModalTf.gameObject.activeInHierarchy && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
+lines.Add((volClosedToSettings && volReopenOk && volEscToSettings && volEscToPause ? "PASS" : "FAIL") + " 暂停音效设置「返回」/ESC/重开读值：返回→设置→仍在暂停(timeScale=0)、引擎=35 重开读 35（实测 " + volReopenVal + "）、ESC 逐层回设置再回暂停（close=" + volClosedToSettings + " reopen=" + volReopenOk + " escSettings=" + volEscToSettings + " escPause=" + volEscToPause + "）");
+// 操作说明：暂停→设置→操作说明；打开盖在设置/暂停上、timeScale=0；ESC 先回设置再回暂停；关闭按钮回设置；层级不变。
+if (pauseSettings != null) pauseSettings.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
-bool helpOpen = helpModalTf != null && helpModalTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy;
-lines.Add((helpOpen ? "PASS" : "FAIL") + " 操作说明打开：盖在暂停菜单上、暂停保持 timeScale=" + UnityEngine.Time.timeScale);
+var settingsHelpTf2 = settingsModalTf != null ? findDeep(settingsModalTf, "SettingsHelp") : null;
+var settingsHelpBtn2 = settingsHelpTf2 != null ? settingsHelpTf2.GetComponent<UnityEngine.UI.Button>() : null;
+if (settingsHelpBtn2 != null) settingsHelpBtn2.onClick.Invoke();
+UnityEngine.Canvas.ForceUpdateCanvases();
+bool helpOpen = helpModalTf != null && helpModalTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy && settingsModalTf != null && settingsModalTf.gameObject.activeInHierarchy;
+lines.Add((helpOpen ? "PASS" : "FAIL") + " 暂停设置→操作说明打开：盖在设置/暂停菜单上、暂停保持 timeScale=" + UnityEngine.Time.timeScale);
 string helpAll = ""; float minHelpFont = 999f, minDescFont = 999f, minLegendFont = 999f; int helpTexts = 0, descCount = 0, legendCount = 0, captionCount = 0, maxDescLen = 0; bool helpOverflow = false;
 UnityEngine.UI.Button helpClose = null;
 if (helpModalTf != null)
@@ -787,19 +800,21 @@ if (helpCellTf != null)
 }
 lines.Add((helpCellResizeOk ? "PASS" : "FAIL") + " 面板圆角自适应：改 HelpCell_0 高度后 multiplier 自动更新、恢复后还原（" + helpCellDetail + "）");
 hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool escHelpClosed = helpModalTf != null && !helpModalTf.gameObject.activeInHierarchy && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
-lines.Add((escHelpClosed ? "PASS" : "FAIL") + " ESC/HandleEscape 先关操作说明回暂停（paused=" + hud.IsPaused + " timeScale=" + UnityEngine.Time.timeScale + "）");
-if (pauseHelp != null) pauseHelp.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool escHelpClosed = helpModalTf != null && !helpModalTf.gameObject.activeInHierarchy && settingsModalTf != null && settingsModalTf.gameObject.activeInHierarchy && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
+lines.Add((escHelpClosed ? "PASS" : "FAIL") + " ESC/HandleEscape 先关操作说明回设置（设置与暂停仍在，paused=" + hud.IsPaused + " timeScale=" + UnityEngine.Time.timeScale + "）");
+if (settingsHelpBtn2 != null) settingsHelpBtn2.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
 bool helpReopened = helpModalTf != null && helpModalTf.gameObject.activeInHierarchy;
 if (helpClose != null) helpClose.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool helpClosedByButton = helpModalTf != null && !helpModalTf.gameObject.activeInHierarchy && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
-lines.Add((helpReopened && helpClose != null && helpClosedByButton ? "PASS" : "FAIL") + " 操作说明「关闭」按钮收起并回到暂停（timeScale 保持 0）");
-bool helpLayerOk = helpModalTf != null && helpModalTf.parent != null && helpModalTf.parent.name == "MenuRoot" && pauseMenuTf != null && helpModalTf.GetSiblingIndex() > pauseMenuTf.GetSiblingIndex();
-lines.Add((helpLayerOk ? "PASS" : "FAIL") + " 操作说明层级：MenuRoot 下、暂停菜单之上（关闭/ESC 回暂停）");
-var prLabel = btnLabel(pauseMenuTf, "Resume"); var pcLabel = btnLabel(pauseMenuTf, "PauseCollection"); var phLabel = btnLabel(pauseMenuTf, "PauseHelp"); var prsLabel = btnLabel(pauseMenuTf, "Restart"); var pqLabel = btnLabel(pauseMenuTf, "Quit");
-bool pauseFontOk = prLabel != null && prLabel.fontSizeMax >= 26f && pcLabel != null && pcLabel.fontSizeMax >= 22f && phLabel != null && phLabel.fontSizeMax >= 22f
+bool helpClosedByButton = helpModalTf != null && !helpModalTf.gameObject.activeInHierarchy && settingsModalTf != null && settingsModalTf.gameObject.activeInHierarchy && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
+lines.Add((helpReopened && helpClose != null && helpClosedByButton ? "PASS" : "FAIL") + " 操作说明「关闭」按钮收起并回到设置（timeScale 保持 0）");
+bool helpLayerOk = helpModalTf != null && helpModalTf.parent != null && helpModalTf.parent.name == "MenuRoot" && settingsModalTf != null && helpModalTf.GetSiblingIndex() > settingsModalTf.GetSiblingIndex() && pauseMenuTf != null && helpModalTf.GetSiblingIndex() > pauseMenuTf.GetSiblingIndex();
+hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool helpBackToPause = settingsModalTf != null && !settingsModalTf.gameObject.activeInHierarchy && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
+lines.Add((helpLayerOk && helpBackToPause ? "PASS" : "FAIL") + " 操作说明层级：MenuRoot 下、设置/暂停之上；ESC 关闭设置回暂停（关闭后再 ESC 才恢复游戏）");
+var prLabel = btnLabel(pauseMenuTf, "Resume"); var pcLabel = btnLabel(pauseMenuTf, "PauseCollection"); var psetLabel = btnLabel(pauseMenuTf, "PauseSettings"); var prsLabel = btnLabel(pauseMenuTf, "Restart"); var pqLabel = btnLabel(pauseMenuTf, "Quit");
+bool pauseFontOk = prLabel != null && prLabel.fontSizeMax >= 26f && pcLabel != null && pcLabel.fontSizeMax >= 22f && psetLabel != null && psetLabel.fontSizeMax >= 26f
     && prsLabel != null && prsLabel.fontSizeMax >= 24f && pqLabel != null && pqLabel.fontSizeMax >= 24f;
-lines.Add((pauseFontOk ? "PASS" : "FAIL") + " 暂停字号 " + (prLabel != null ? prLabel.fontSizeMax.ToString("F0") : "?") + "/" + (pcLabel != null ? pcLabel.fontSizeMax.ToString("F0") : "?") + "/" + (phLabel != null ? phLabel.fontSizeMax.ToString("F0") : "?") + "/" + (prsLabel != null ? prsLabel.fontSizeMax.ToString("F0") : "?") + "/" + (pqLabel != null ? pqLabel.fontSizeMax.ToString("F0") : "?") + "）");
+lines.Add((pauseFontOk ? "PASS" : "FAIL") + " 暂停字号 " + (prLabel != null ? prLabel.fontSizeMax.ToString("F0") : "?") + "/" + (pcLabel != null ? pcLabel.fontSizeMax.ToString("F0") : "?") + "/" + (psetLabel != null ? psetLabel.fontSizeMax.ToString("F0") : "?") + "/" + (prsLabel != null ? prsLabel.fontSizeMax.ToString("F0") : "?") + "/" + (pqLabel != null ? pqLabel.fontSizeMax.ToString("F0") : "?") + "）");
 var pcCountT = pauseCollection != null ? findText(pauseCollection.transform, "Count") : null;
 bool pauseNumOk = isBoldNum(pcCountT) && pcCountT != null && pcCountT.text.Contains("/") && isKuaiLe(pcLabel);
 lines.Add((pauseNumOk ? "PASS" : "FAIL") + " 暂停「图鉴」：中文快乐体 + 数量(" + (pcCountT != null ? pcCountT.text : "?") + ") Noto 粗体");

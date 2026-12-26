@@ -192,7 +192,7 @@ namespace CatchDoll.UI
             { "切换视角", "Switch camera" },
             { "暂停 / 继续", "Pause / resume" },
             { "打开/关闭商店", "Open / close shop" },
-            { "按Tab打开商店", "Press Tab for shop" },
+            { "按Tab打开商店", "Tab: Shop" },
             { "大门钥匙", "Gate Key" },
             { "打开娃娃", "Open Dolls" },
             { "能力强化", "Upgrades" },
@@ -230,10 +230,10 @@ namespace CatchDoll.UI
             { "暂无描述", "No description" },
             { "单抽拆封", "Single Pull" },
             { "点击礼盒或按回车拆开", "Click the gift or press Enter to open" },
-            { "草莓奶油下，藏着一件了不得的宝贝！", "Something truly precious hides under the strawberry cream!" },
-            { "咦，有件藏品在闪闪发光～", "Ooh, something in here is sparkling!" },
-            { "软乎乎的，好像藏着惊喜。", "So soft... it feels like a nice surprise." },
-            { "拆开看看，里面藏着什么？", "Open it and see what is hiding inside." },
+            { "草莓奶油下，藏着一件了不得的宝贝！", "Something precious is hiding below!" },
+            { "咦，有件藏品在闪闪发光～", "Ooh, something is sparkling!" },
+            { "软乎乎的，好像藏着惊喜。", "So soft... a nice surprise!" },
+            { "拆开看看，里面藏着什么？", "Open it and see what's inside." },
             { "幸运加成已激活！", "Lucky boost activated!" },
             { "1亿到手！大门钥匙已到手", "¥100M reached! The gate key is yours." },
             { "出口禁夹", "No drop at exit" },
@@ -242,14 +242,14 @@ namespace CatchDoll.UI
             { "上升中", "Rising" },
             { "送往出口", "Delivering" },
             { "放下中", "Lowering" },
-            { "下爪", "Drop Claw" },
+            { "下爪", "Drop" },
             { "尚未入藏", "Not collected yet" },
             { "累计成交", "Total sales" },
             { "收藏旅程", "Collector journey" },
             { "抓获", "Dolls caught" },
             { "开启", "Opened" },
             { "最高单件", "Best single item" },
-            { "未发现 · ", "Undiscovered · " },
+            { "未发现 · ", "Unknown · " },
             { " · 已入藏", " · Collected" },
             { " · 尚未入藏，抽到后解锁记录", " · Not collected; pull to unlock records" },
             { "成交价 ", "Sale price " },
@@ -270,8 +270,8 @@ namespace CatchDoll.UI
             { "最近获得：还没有入仓记录", "Recent: No items yet" },
             { "最近获得：", "Recent: " },
             { "还没有娃娃，先去抓一只", "No dolls yet. Catch one first!" },
-            { "F  接管操控台", "F  Take over console" },
-            { "F  用钥匙打开大门", "F  Use the key on the gate" },
+            { "F  接管操控台", "F  Use console" },
+            { "F  用钥匙打开大门", "F  Use gate key" },
             { "仓库空了", "Stock empty" },
             { "再拆 ", "Open " },
             { " 件", " more" },
@@ -313,9 +313,9 @@ namespace CatchDoll.UI
             if (m.Success) return $"Recent: Collected +{m.Groups[1].Value} dolls";
             m = Regex.Match(text, @"^已收集 (\d+) / (\d+) 件 · 点击查看详情$");
             if (m.Success) return $"Collected {m.Groups[1].Value} / {m.Groups[2].Value} · Tap for details";
-            m = Regex.Match(text, @"^最高 (¥[\d,.]+) · ×(\d+)$");
+            m = Regex.Match(text, @"^最高 (¥[\d.,]+[KMB]?) · ×(\d+)$");
             if (m.Success) return $"Best {m.Groups[1].Value} · ×{m.Groups[2].Value}";
-            m = Regex.Match(text, @"^最高成交 (¥[\d,.]+) · 已收藏 ×(\d+)$");
+            m = Regex.Match(text, @"^最高成交 (¥[\d.,]+[KMB]?) · 已收藏 ×(\d+)$");
             if (m.Success) return $"Best sale {m.Groups[1].Value} · Owned ×{m.Groups[2].Value}";
             m = Regex.Match(text, @"^幸运加成剩余 (\d+) 抽$");
             if (m.Success) return $"Lucky boost: {m.Groups[1].Value} draws left";
@@ -359,6 +359,7 @@ namespace CatchDoll.UI
             bool hasChinese = false;
             for (int i = 0; i < text.Length; i++) if (text[i] >= '\u4e00' && text[i] <= '\u9fff') { hasChinese = true; break; }
             if (!hasChinese) return text;
+            text = NormalizeCurrencyForEnglish(text);
             if (Exact.TryGetValue(text, out var exact)) return exact;
             string pattern = MatchPattern(text);
             if (pattern != null) return pattern;
@@ -374,11 +375,12 @@ namespace CatchDoll.UI
                 .Replace("入仓 +", "Collected +")
                 .Replace("稀有娃娃 × ", "Rare dolls × ").Replace("珍品娃娃 × ", "Treasure dolls × ")
                 .Replace("在仓品质 · ", "In stock · ").Replace("普通×", "Common×").Replace("优质×", "Quality×").Replace("稀有×", "Rare×")
-                .Replace("未发现 · ", "Undiscovered · ").Replace("已强化 · ", "Upgraded: ")
+                .Replace("未发现 · ", "Unknown · ").Replace("已强化 · ", "Upgraded: ")
                 .Replace("点金已生效 · ", "Golden blessing: ").Replace(" 只娃娃升品质", " dolls upgraded")
                 .Replace("（本次夹取结束后生效）", " (applies after this grab)")
                 .Replace("尚未入藏", "Not collected yet").Replace("暂无描述", "No description").Replace("已收藏 ×", "Owned ×");
             result = result.Replace(" · 整批加价 +", " · Batch bonus +");
+            result = result.Replace("出货！", " pull!");
             foreach (var kv in Exact)
             {
                 if (kv.Key.Length < 2 || !result.Contains(kv.Key)) continue;
@@ -386,6 +388,26 @@ namespace CatchDoll.UI
                 result = result.Replace(kv.Key, kv.Value);
             }
             return result;
+        }
+
+        /// <summary>英文界面把「¥20.61万」这类中文单位改成更短的 K/M 写法，避免数字行变长溢出。</summary>
+        private static string NormalizeCurrencyForEnglish(string text)
+        {
+            if (text.IndexOf('¥') < 0 || (text.IndexOf('万') < 0 && text.IndexOf('亿') < 0)) return text;
+            text = Regex.Replace(text, @"¥(\d+(?:\.\d+)?)亿", m =>
+            {
+                double v; if (!double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) return m.Value;
+                return "¥" + (v * 100d).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "M";
+            });
+            text = Regex.Replace(text, @"¥(\d+(?:\.\d+)?)万", m =>
+            {
+                double v; if (!double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) return m.Value;
+                double yuan = v * 10000d;
+                if (yuan >= 1000000d) return "¥" + (yuan / 1000000d).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "M";
+                if (yuan >= 1000d) return "¥" + (yuan / 1000d).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "K";
+                return "¥" + yuan.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            });
+            return text;
         }
     }
 

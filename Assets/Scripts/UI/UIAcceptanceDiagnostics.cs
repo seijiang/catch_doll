@@ -77,12 +77,12 @@ namespace CatchDoll.UI
                     && !settingsText.Contains("WASD") && !settingsText.Contains("鼠标") && !settingsText.Contains("接管") && !settingsText.Contains("保底");
                 bool audioOk = audioRoot != null && FindDeep(audioRoot, "AudioVolume") != null && FindDeep(audioRoot, "AudioVolumeLabel") != null && FindDeep(audioRoot, "AudioClose") != null
                     && audioText.Contains("音效设置") && audioText.Contains("音效") && audioText.Contains("返回");
-                bool pauseMenuOk = pauseRoot != null && FindDeep(pauseRoot, "PauseAudio") != null && FindDeep(pauseRoot, "PauseVolume") == null && FindDeep(pauseRoot, "PauseVolumeLabel") == null && pauseText.Contains("音效设置");
+                bool pauseMenuOk = pauseRoot != null && FindDeep(pauseRoot, "PauseSettings") != null && FindDeep(pauseRoot, "PauseAudio") == null && FindDeep(pauseRoot, "PauseHelp") == null && FindDeep(pauseRoot, "PauseVolume") == null && FindDeep(pauseRoot, "PauseVolumeLabel") == null && pauseText.Contains("设置") && pauseText.Contains("图鉴");
                 bool menuLayers = menuRoot != null && startRoot != null && settingsRoot != null && helpRoot2 != null && audioRoot != null && pauseRoot != null
                     && settingsRoot.GetSiblingIndex() > startRoot.GetSiblingIndex() && helpRoot2.GetSiblingIndex() > settingsRoot.GetSiblingIndex() && helpRoot2.GetSiblingIndex() > pauseRoot.GetSiblingIndex()
                     && audioRoot.GetSiblingIndex() > helpRoot2.GetSiblingIndex();
                 lines.Add(startClean && startButtons && settingsOk && audioOk && pauseMenuOk && menuLayers
-                    ? "PASS 开始页/菜单层级：无 ControlsBar/WASD 提示；开始三按钮；设置=操作说明/音效设置/关闭(无内联滑条)；AudioSettingsModal=音效设置+音效标签/滑条+返回；暂停=PauseAudio(无内联滑条)；层级 开始/暂停<设置<操作说明<音效设置"
+                    ? "PASS 开始页/菜单层级：无 ControlsBar/WASD 提示；开始三按钮；设置=音效设置/操作说明/语言/全屏/关闭(无内联滑条)；AudioSettingsModal=音效设置+音效标签/滑条+返回；暂停=设置/图鉴(无独立音效或操作说明按钮)；层级 开始/暂停<设置<操作说明<音效设置"
                     : "FAIL 菜单结构：无Controls=" + noControls + " 文案OK=" + startClean + " 三按钮=" + startButtons + " 设置=" + settingsOk + " 音效面板=" + audioOk + " 暂停=" + pauseMenuOk + " 层级=" + menuLayers);
                 // 开盒票面去保底：无 Pity 节点、无「保底」文案（机制保留但不可见）。
                 var openTabRoot = hud.transform.Find("GalleryHUDCanvas/SafeArea/BoxShopModal/Sheet/SheetBody/OpenTabContent");

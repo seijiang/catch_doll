@@ -272,10 +272,11 @@ var pausePosOk = false;
 if (pauseSheet != null)
 {
     System.Func<string, UnityEngine.Bounds> pb = n => UnityEngine.RectTransformUtility.CalculateRelativeRectTransformBounds(pauseSheet, findDeep(pauseSheet, n));
-    var pTitle = pb("Title"); var pResume = pb("Resume"); var pAudio = pb("PauseAudio"); var pColl = pb("PauseCollection"); var pHelp = pb("PauseHelp"); var pRestart = pb("Restart"); var pQuit = pb("Quit");
-    pausePosOk = pTitle.min.y >= pResume.max.y - 0.5f && pResume.min.y >= pAudio.max.y - 0.5f && pAudio.min.y >= UnityEngine.Mathf.Max(pColl.max.y, pHelp.max.y) - 0.5f
-        && UnityEngine.Mathf.Min(pColl.min.y, pHelp.min.y) >= pRestart.max.y - 0.5f && pRestart.min.y >= pQuit.max.y - 0.5f
-        && pResume.size.y > pAudio.size.y && pResume.size.y > pRestart.size.y;
+    var pTitle = pb("Title"); var pResume = pb("Resume"); var pSettings = pb("PauseSettings"); var pColl = pb("PauseCollection"); var pRestart = pb("Restart"); var pQuit = pb("Quit");
+    pausePosOk = pTitle.min.y >= pResume.max.y - 0.5f && pResume.min.y >= pSettings.max.y - 0.5f && pSettings.min.y >= pColl.max.y - 0.5f
+        && pColl.min.y >= pRestart.max.y - 0.5f && pRestart.min.y >= pQuit.max.y - 0.5f
+        && pResume.size.y > pSettings.size.y && pResume.size.y > pRestart.size.y
+        && findDeep(pauseSheet, "PauseAudio") == null && findDeep(pauseSheet, "PauseHelp") == null;
 }
 var pauseResume = btnOf(go.transform, "Resume");
 bool resumePrimary = pauseResume != null && pauseResume.GetComponent<UnityEngine.UI.Image>().color == CatchDoll.UI.GalleryUI.Strawberry && pauseResume.GetComponentInChildren<TMPro.TMP_Text>(true).fontSizeMax >= 34f;

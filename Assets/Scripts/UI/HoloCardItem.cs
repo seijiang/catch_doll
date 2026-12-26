@@ -478,7 +478,7 @@ namespace CatchDoll.UI
             float ss = Mathf.Clamp(_lastWidth / 360f, 0.9f, 1.25f);
             // 药丸字号：十连/百连 星级≈17.6/21.4；单开 星级≈24（形态药丸已移除）。
             SizeLabel(rarityText, (feature ? 22f : 18f) * (feature ? ss : s));
-            SizeLabel(nameText, (feature ? 38f : 27f) * (feature ? ss : s));
+            SizeLabel(nameText, (feature ? 38f : 27f) * (feature ? ss : s), 0.44f);
             SizeLabel(conditionText, 18f * ss);
             SizeLabel(priceText, (feature ? 46f : 36f) * (feature ? ss : s));
             float bs = Mathf.Clamp(_lastWidth / 230f, 0.98f, 1.35f);
@@ -489,13 +489,13 @@ namespace CatchDoll.UI
             if (_backShine != null) _backShine.rectTransform.sizeDelta = new Vector2(_lastWidth * 0.34f, ch * 1.45f);
         }
 
-        private static void SizeLabel(TMP_Text text, float size)
+        private static void SizeLabel(TMP_Text text, float size, float minScale = 0.66f)
         {
             if (text == null) return;
             text.enableAutoSizing = true;
             text.enableWordWrapping = false;
             text.overflowMode = TextOverflowModes.Ellipsis;
-            text.fontSizeMin = Mathf.Max(12.5f, size * 0.66f);
+            text.fontSizeMin = Mathf.Max(12.5f, size * minScale);
             text.fontSizeMax = size; text.fontSize = size;
         }
 

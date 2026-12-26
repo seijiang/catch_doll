@@ -335,7 +335,7 @@ bool chainSettingsClosed = settingsTf != null && !settingsTf.gameObject.activeIn
     && !hud.IsBlockingOverlayOpen && startGameBtn != null && startGameBtn.interactable && startSettingsBtn != null && startSettingsBtn.interactable && startQuitBtn != null && startQuitBtn.interactable;
 lines.Add((chainAudioOpen && chainAudioClosed && chainSettingsClosed ? "PASS" : "FAIL") + " 开始页 ESC 顺序：AudioSettings → 设置 → 开始页（逐层关闭、开始按钮恢复可点、非暂停/timeScale=0；audio=" + chainAudioOpen + " 关audio=" + chainAudioClosed + " 关设置=" + chainSettingsClosed + "）");
 
-// F) 开始游戏 + 与暂停入口共用引擎：开始页音效设置设 35 → 关设置 → StartGame → 暂停→音效设置读 35 → 恢复原值并继续
+// F) 开始游戏 + 与暂停设置入口共用引擎：开始页音效设置设 35 → 关设置 → StartGame → 暂停→设置→音效设置读 35 → 恢复原值并继续
 if (startSettingsBtn != null) startSettingsBtn.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
 if (settingsAudioBtn != null) settingsAudioBtn.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
 if (audioSlider != null) audioSlider.value = 35f; UnityEngine.Canvas.ForceUpdateCanvases();
@@ -348,20 +348,24 @@ bool startedOk = !hud.IsStartScreenVisible && !hud.IsPaused && UnityEngine.Time.
 lines.Add((startedOk ? "PASS" : "FAIL") + " 开始游戏：StartGame 点击进入游戏、菜单收起、非暂停、timeScale 恢复=" + UnityEngine.Time.timeScale);
 hud.PauseGame(); UnityEngine.Canvas.ForceUpdateCanvases();
 var pauseMenuTf = go.transform.Find("GalleryHUDCanvas/MenuRoot/PauseMenu");
-var pauseAudioTf = pauseMenuTf != null ? findDeep(pauseMenuTf, "PauseAudio") : null;
-var pauseAudioBtn = pauseAudioTf != null ? pauseAudioTf.GetComponent<UnityEngine.UI.Button>() : null;
-if (pauseAudioBtn != null) pauseAudioBtn.onClick.Invoke();
+var pauseSettingsF = pauseMenuTf != null ? findDeep(pauseMenuTf, "PauseSettings") : null;
+var pauseSettingsBtnF = pauseSettingsF != null ? pauseSettingsF.GetComponent<UnityEngine.UI.Button>() : null;
+if (pauseSettingsBtnF != null) pauseSettingsBtnF.onClick.Invoke();
+UnityEngine.Canvas.ForceUpdateCanvases();
+bool pauseSettingsOpenedF = settingsTf != null && settingsTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
+if (settingsAudioBtn != null) settingsAudioBtn.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
 int sharedVal = audioSlider != null ? UnityEngine.Mathf.RoundToInt(audioSlider.value) : -1;
 int sharedExpect = engine != null ? 35 : 80;
-bool sharedOk = startSet35 && hud.IsPaused && UnityEngine.Time.timeScale == 0f && audioTf != null && audioTf.gameObject.activeInHierarchy && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy
-    && audioTf.GetSiblingIndex() > pauseMenuTf.GetSiblingIndex() && sharedVal == sharedExpect && audioLabelT != null && audioLabelT.text == "音效 " + sharedExpect;
+bool sharedOk = startSet35 && pauseSettingsOpenedF && hud.IsPaused && UnityEngine.Time.timeScale == 0f && audioTf != null && audioTf.gameObject.activeInHierarchy && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy
+    && audioTf.GetSiblingIndex() > settingsTf.GetSiblingIndex() && settingsTf.GetSiblingIndex() > pauseMenuTf.GetSiblingIndex() && sharedVal == sharedExpect && audioLabelT != null && audioLabelT.text == "音效 " + sharedExpect;
 if (audioSlider != null) audioSlider.value = origVol;
 UnityEngine.Canvas.ForceUpdateCanvases();
 hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
-bool sharedPauseBack = audioTf != null && !audioTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy;
+hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool sharedPauseBack = audioTf != null && !audioTf.gameObject.activeInHierarchy && settingsTf != null && !settingsTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f && pauseMenuTf != null && pauseMenuTf.gameObject.activeInHierarchy;
 hud.ResumeGame(); UnityEngine.Canvas.ForceUpdateCanvases();
-lines.Add((sharedOk && sharedPauseBack && !hud.IsPaused && UnityEngine.Time.timeScale > 0f ? "PASS" : "FAIL") + " 两入口共用引擎：开始页设 35 → 暂停→音效设置读 35（实测 " + sharedVal + "、回暂停 timeScale=0）→ 恢复原值并继续游戏（paused=" + hud.IsPaused + " timeScale=" + UnityEngine.Time.timeScale + "）");
+lines.Add((sharedOk && sharedPauseBack && !hud.IsPaused && UnityEngine.Time.timeScale > 0f ? "PASS" : "FAIL") + " 两入口共用引擎：开始页设 35 → 暂停→设置→音效设置读 35（实测 " + sharedVal + "、ESC 逐层回暂停 timeScale=0）→ 恢复原值并继续游戏（paused=" + hud.IsPaused + " timeScale=" + UnityEngine.Time.timeScale + "）");
 
 // G) 开盒按钮：单抽/十连/全开（节点名 OpenOne/OpenTen/OpenHundred）；十连 pending<10 禁用+变暗(CanvasGroup α≈0.74)；
 //    单抽/全开 pending≥1 可用；空仓全禁用+变暗；暂停/大门序列同样禁用+变暗、恢复后按 pending 恢复；全开一次开完当前仓库全部（含 140>100 滚动/诊断/结束）。
@@ -550,7 +554,11 @@ var pauseSettingsTf = pauseMenuTf2 != null ? findDeep(pauseMenuTf2, "PauseSettin
 var pauseSettingsBtn = pauseSettingsTf != null ? pauseSettingsTf.GetComponent<UnityEngine.UI.Button>() : null;
 var pauseSettingsLabel = pauseSettingsTf != null ? pauseSettingsTf.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
 if (pauseSettingsLabel != null) pauseSettingsLabel.ForceMeshUpdate();
-bool pauseGearOk = pauseSettingsBtn != null && pauseSettingsBtn.interactable && pauseSettingsLabel != null && pauseSettingsLabel.text == "设置" && pauseSettingsLabel.fontSizeMax >= 20f && !pauseSettingsLabel.isTextOverflowing;
+var pauseSettingsRt = pauseSettingsTf as UnityEngine.RectTransform;
+bool pauseSettingsAtAudioSlot = pauseSettingsRt != null && UnityEngine.Mathf.Abs(pauseSettingsRt.anchorMin.x - 0.13f) < 0.01f && UnityEngine.Mathf.Abs(pauseSettingsRt.anchorMin.y - 0.515f) < 0.01f
+    && UnityEngine.Mathf.Abs(pauseSettingsRt.anchorMax.x - 0.87f) < 0.01f && UnityEngine.Mathf.Abs(pauseSettingsRt.anchorMax.y - 0.615f) < 0.01f;
+bool pauseGearOk = pauseSettingsBtn != null && pauseSettingsBtn.interactable && pauseSettingsLabel != null && pauseSettingsLabel.text == "设置" && pauseSettingsLabel.fontSizeMax >= 26f && !pauseSettingsLabel.isTextOverflowing
+    && pauseSettingsAtAudioSlot && findDeep(pauseMenuTf2, "PauseAudio") == null && findDeep(pauseMenuTf2, "PauseHelp") == null;
 if (pauseSettingsBtn != null) pauseSettingsBtn.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
 bool pauseSettingsOpen = settingsTf != null && settingsTf.gameObject.activeInHierarchy && settingsTf.GetSiblingIndex() > pauseMenuTf2.GetSiblingIndex()
