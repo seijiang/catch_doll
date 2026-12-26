@@ -51,4 +51,19 @@
 - 结尾（`ending-1600-log.txt`）：触发/立即写盘/重读/ESC+Tab+暂停锁定全 True；结束 nextGoal=True、goal=「新目标 ¥1,000,000,000 · 10.00%」、mode=FreeRoam、control=True；PASS；9 张 ending 截图无文字溢出。
 - 自由模式（`freemode-1600-log.txt`）：存档 escaped=True money=100000000、按钮=自由模式；进入后 noEnding=True、goalVisible=False、只显示金额；PASS。
 - 正式 Release 构建与启动冒烟见 `release-025.txt` / 交付说明。
+
+## 6. 验证后用户反馈：校验报旧内置 key 错误 +「未连接至 Git」
+
+- 现象截图：校验结果 `1 项错误`，`内置词条不可删除：key="狂热幸运券 (下15抽)"`；左侧 `未连接至 Git`。
+- 排查：配表服务进程 **PID 67400**，启动于 **14:47:20**（0.2.5 更新之前），命令行 `python serve.py --port 0 --open`，监听 `127.0.0.1:61918`。它内存里仍是旧 `builtin-keys`（含旧 key `狂热幸运券 (下15抽)`）与旧 API：
+  - `GET /api/health` 返回 `version: 1`（无 `memoryCount`/`atlasAvailable`）
+  - `GET /api/data` 的字段只有 `ok, catalog, config, localization, meta`，**没有 `git`、`schemaVersion`**
+  - `GET /api/git/status` → 404
+  - 浏览器是磁盘上的新前端 JS（有侧栏/同步按钮），旧后端 + 新前端混用 → 旧 key 校验错误 + Git 未连接提示。配表数据本身没坏（`serve.py --check` 通过，304 条）。
+- 处理：停止旧 PID 67400，在原端口 `61918` 启动当前 `serve.py`（新 PID 46872）。
+  - `/api/health`：`version=2 builtin=304 memory=305 atlas=True`
+  - `/api/data`：`schemaVersion`、`git` 均存在；`git.available=True branch=main head=d0c9ee0 baseline=True`
+  - `/api/git/status`：`ok=True available=True`
+  - 无头 Chrome 实际打开 `http://127.0.0.1:61918/`：`校验结果=通过`、`validationList` 为空、Git 提示 hidden、`main @d0c9ee0`、`本地修改 0`、`与 HEAD 一致`、`与磁盘一致`、144 个同步按钮、48 个 glyph 预览、`pageErrors=[]`；截图 `real-page-after-restart.png`。
+- 以后若再遇到：关闭旧「配表工坊」控制台窗口 → 重新双击 `打开配表工坊.cmd` → 浏览器 Ctrl+F5（或打开新标签页）；排查说明已写进 `tools/config-editor/README.md` 第九节。
 - 最终包：`PlushReserve-v0.2.5-Windows-20261226.zip`，SHA256 `3d4f9c6ca011529cd178461c90ad0e4bdaaa7ff8fe2b510f2f95c5a194e12991`。

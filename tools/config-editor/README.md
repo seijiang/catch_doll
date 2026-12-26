@@ -237,7 +237,7 @@ node tools/config-editor/verify.cjs --keep-temp   # 保留临时目录
 
 ## 八、已知边界 / 注意
 
-- **真实数据现状**：`localization.json` 304 条为 v0.2.5 key 结构（key=迁移时 zh，`狂热幸运券 ` 保留）；`game-config.json` 的 `fever_charm.name = "狂热幸运券 "` 保留；`catalog.json` 字节未变。真实仓库未 commit / push（由主流程统一提交）；`verify.cjs` 前后校验真实 HEAD 未变。
+- **真实数据现状**：`localization.json` 304 条为 v0.2.5 key 结构（key=迁移时 zh，`狂热幸运券 ` 保留）；`game-config.json` 的 `fever_charm.name = "狂热幸运券 "` 保留；`catalog.json` 字节未变。真实仓库已由主流程提交并推送 `d0c9ee0`（v0.2.5）；`verify.cjs` 运行时校验真实 HEAD 未变。
 - 内置 key 列表与本地化：内置 key 不可删除；改内置 `zh` 不会改 key。新增自定义行 `custom_N` 目前只能作为额外本地化词条（页面不提供改表绑定 key 的交互；服务端/核心校验支持表绑定任意存在的 key）。
 - 翻译记忆只做精确 `zh` 查找；要支持新中文，手工在 `translation-memory.json` 增加 `{zh,en}` 并重启 serve.py（或改代码后 `migrate-v2.py --memory-only` 合并）。不调用外部服务。
 - 本地修改栏按「行索引」对齐物品/强化/道具（表行不可增删/排序）；本地化按 key 对齐。HEAD 旧 schema 时旧本地化 key 视为 zh，fever 改名会显示为旧行删除 + 新行新增 + 道具中文/英文变化（初始 6 项）。
@@ -247,3 +247,22 @@ node tools/config-editor/verify.cjs --keep-temp   # 保留临时目录
 - 验证脚本无头浏览器依赖本机 Chrome/Edge + puppeteer（自动查全局 npm 的 mermaid-cli 内 puppeteer；可用 `PUPPETEER_MODULE` / `CHROME_PATH` 指定）；无环境时如实跳过。
 - 未修改 Unity C# / ProjectSettings / catalog-editor / catalog.json；Unity 侧读取三份 JSON 的接入由主流程负责（schema 见上）。
 - 临时目录：系统 `%TEMP%/catch-doll-config-editor-verify-*`，正常验证结束自动清理（`--keep-temp` 保留）；若异常中断可手动删除。
+
+## 九、常见问题：旧 `serve.py` 进程未重启
+
+**现象**：页面已经显示新版界面（左侧「本地修改」栏、glyph 图标等），但顶部校验报错类似
+`内置词条不可删除：key="狂热幸运券 (下15抽)"（内置 key 不能删除；可修改其 zh / en）`，
+同时左侧显示「未连接至 Git」，或提交按钮不可用。
+
+**原因**：`打开配表工坊.cmd` 的 `serve.py` 是常驻进程。若它在本次配表升级之前就已启动（例如 0.2.4 时开的窗口），
+它内存里仍是旧的 `builtin-keys`（旧 key `狂热幸运券 (下15抽)`）和旧 API（`/api/data` 没有 `git`/`schemaVersion` 字段）；
+而浏览器里的 HTML/JS 每次从磁盘读，已经是新版本。旧后端 + 新前端混用就会出现上述提示，**不是配表数据坏了**。
+
+**处理**：
+
+1. 关掉运行旧 `serve.py` 的控制台窗口（或在任务管理器结束旧的 `python serve.py` 进程）；
+2. 重新双击 `tools/config-editor/打开配表工坊.cmd`（若旧页面知道端口，也可在原端口重启 `python serve.py --port <原端口>`）；
+3. 浏览器 **Ctrl+F5 硬刷新**（或打开新开的标签页；旧标签可能还缓存旧 JS）。
+
+**修复后自检**：顶部 `校验结果 = 通过`、左栏显示 `main @d0c9ee0` 与「与 HEAD 一致」；`/api/data` 含 `schemaVersion: 2` 与 `git.available: true`。
+2026-12-26 真实页面复核结果见 `docs/reports/ConfigGitBrand025/README.md` 第 6 节与截图 `real-page-after-restart.png`。
