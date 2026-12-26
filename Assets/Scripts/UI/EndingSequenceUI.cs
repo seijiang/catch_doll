@@ -84,6 +84,14 @@ namespace CatchDoll.UI
             friends.rectTransform.pivot = new Vector2(1f, 0f); friends.preserveAspect = true;
             var marquee = GalleryUI.ArtLayer(_reveal.transform, "RevealMarquee", FairgroundArt.Load("Marquee"), Color.white, .043f, .09f, .557f, .865f);
             marquee.preserveAspect = true;
+            if (GameLocalization.IsBrandCustomized)
+            {
+                marquee.gameObject.SetActive(false);
+                var brandFallback = GalleryUI.Number(_reveal.transform, "RevealBrandFallback", GameLocalization.BrandKey, 86, GalleryUI.StrawberryDeep, TextAlignmentOptions.Center, true);
+                GalleryUI.Place(brandFallback.rectTransform, .065f, .46f, .555f, .77f);
+                brandFallback.fontSizeMin = 38f; brandFallback.fontSizeMax = 86f;
+                brandFallback.outlineWidth = .16f; brandFallback.outlineColor = GalleryUI.CreamWhite;
+            }
             var glow = GalleryUI.ArtLayer(_reveal.transform, "RevealTitleGlow", GachaVisualStyle.Disc, GalleryUI.A(GalleryUI.Butter, 0.62f), 0.12f, 0.73f, 0.88f, 0.98f);
             glow.raycastTarget = false;
             var ribbon = GalleryUI.Panel(_reveal.transform, "RevealRibbon", GalleryUI.A(GalleryUI.CreamWhite, 0.95f), false, true);

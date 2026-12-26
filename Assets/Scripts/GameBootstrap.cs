@@ -88,6 +88,7 @@ namespace CatchDoll
             HUD = hudGo.AddComponent<GameHUDController>();
             HUD.Initialize(Store, dollRoom, craneController, cameraController);
             HUD.ShowStartScreen();
+            BrandRuntime.ApplyAll(HUD); // 配表品牌中文改名时同步场景招牌（后墙主标题/门头品牌字）与窗口标题
             var flowGo = new GameObject("GameFlow");
             Flow = flowGo.AddComponent<GameFlowController>();
             Flow.Initialize(this, HUD, cameraController, craneController);
@@ -130,6 +131,7 @@ namespace CatchDoll
             fill.rectTransform.anchorMax = Vector2.one;
             yield return new WaitForSecondsRealtime(0.25f);
             Destroy(loading);
+            BrandRuntime.ApplyWindowTitle(); // 窗口句柄就绪后重试一次品牌标题
         }
     }
 }

@@ -1,0 +1,7 @@
+﻿@release-025 build: Succeeded errors=0 warnings=0 bytes=183277214 time=9.79s
+app.info: Plush Reserve / 亿万娃娃屋
+Assembly-CSharp: EndingSequenceUI=True GameConfig=True BrandRuntime=True PresentationTour=False FairgroundBuild=False
+Release smoke: title=亿万娃娃屋 responding=True window=0,0,1920,1080 closed=True exit=0; Player.log no Exception/NullReference/Error
+zip entries=161 testzip=None
+
+3d4f9c6ca011529cd178461c90ad0e4bdaaa7ff8fe2b510f2f95c5a194e12991  PlushReserve-v0.2.5-Windows-20261226.zip  size=62777362 bytes

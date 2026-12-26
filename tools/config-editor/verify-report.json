@@ -1,114 +1,213 @@
 {
-  "generatedAt": "2026-12-26T05:53:05.403Z",
+  "generatedAt": "2026-12-26T07:41:02.620Z",
   "root": "D:\\Own\\unity_project\\catch_doll",
   "node": "v24.24.0",
   "python": "python",
+  "version": "0.2.5",
   "args": [],
-  "passed": 317,
+  "passed": 443,
   "failed": 0,
   "skipped": 0,
-  "total": 317,
+  "total": 443,
   "fatal": null,
-  "notes": [],
+  "notes": [
+    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-mjrHjb\\api-repo（如 --keep-temp 保留）",
+    "浏览器截图：tools/config-editor/evidence/browser-context-menu.png, tools/config-editor/evidence/browser-glyph-sidebar.png, tools/config-editor/evidence/browser-items-sidebar.png, tools/config-editor/evidence/browser-localization.png, tools/config-editor/evidence/browser-after-save.png, tools/config-editor/evidence/browser-committed.png, tools/config-editor/evidence/browser-items-final.png"
+  ],
   "browserEvidence": [
-    "tools/config-editor/evidence/browser-items.png",
+    "tools/config-editor/evidence/browser-context-menu.png",
+    "tools/config-editor/evidence/browser-glyph-sidebar.png",
+    "tools/config-editor/evidence/browser-items-sidebar.png",
     "tools/config-editor/evidence/browser-localization.png",
-    "tools/config-editor/evidence/browser-upgrades.png"
+    "tools/config-editor/evidence/browser-after-save.png",
+    "tools/config-editor/evidence/browser-committed.png",
+    "tools/config-editor/evidence/browser-items-final.png"
   ],
   "realFileHashes": {
     "catalog": "6014ace83d13ed64d8909a7f8a3b392c4b72d1961cd838e460623485b3e21929",
-    "config": "0e4035c4f1b5631e1aea93709e7cd8cf2be769fcc186194caecdfad811b6cac9",
-    "localization": "5da20eb2953f8e7490ecdd705f9dc00d0471e8b1471dd7efc66258cebdd9d980",
-    "manifest": "a2061656fce5c437b20f4ec6f0ac3c346e9b5f243ba5ab39a668e5d645a835f4"
+    "config": "121c163e32cc9b212cb3ac205aca42bb63657361fe6854ee44758f6d25160a55",
+    "localization": "072b77f6bdb470a0b3d2f496c27ca069d2619281c00e0a8ccfbf29cad9a2290e",
+    "manifest": "7eeb398f993e7634a2860e141a8fb28191223519f2154feb8c4eb8466f15d2fc",
+    "memory": "1d6911e9a01a009222580c935532309a0a766d5e8fbf32f256ffcbf335e64e87"
   },
+  "realGitHeadBefore": "365cc956d9420ecdc5abd0cb27c230e046eb7ac1",
+  "realGitHeadAfter": "365cc956d9420ecdc5abd0cb27c230e046eb7ac1",
   "checks": [
     {
       "ok": true,
-      "name": "内置键清单 builtin-keys.json 可读（304 条）"
+      "name": "真实数据条目数：物品 48 / 强化 6 / 道具 2"
     },
     {
       "ok": true,
-      "name": "catalog.json 恰好 48 件物品"
+      "name": "localization.json 为 304 条（v0.2.5 迁移后基线）"
     },
     {
       "ok": true,
-      "name": "game-config.json 为 6 强化 + 2 道具"
+      "name": "localization 每条恰好 key/zh/en 三个字符串字段"
     },
     {
       "ok": true,
-      "name": "localization.json 条数等于内置键数（304）"
+      "name": "迁移基线：zh 初值等于 key（含用户改名的「狂热幸运券 」）"
     },
     {
       "ok": true,
-      "name": "localization.json 覆盖全部内置键"
+      "name": "304 个稳定 key 唯一"
     },
     {
       "ok": true,
-      "name": "内置键清单无重复"
+      "name": "304 个 zh 唯一"
     },
     {
       "ok": true,
-      "name": "新加的 6 条结尾 / 自由模式词条已进入 localization.json 与 builtin-keys.json"
+      "name": "builtin-keys.json 为 304 个稳定 key 的列表"
     },
     {
       "ok": true,
-      "name": "强化表 id 顺序与 GameStore.UpgradeDefs 一致"
+      "name": "builtin-keys 顺序/内容与迁移后的 key 列表一致"
     },
     {
       "ok": true,
-      "name": "game-config.json 六项强化与 GameStore.UpgradeDefs 一致（含 step）"
+      "name": "builtin-keys 含「狂热幸运券 」、不含旧「狂热幸运券 (下15抽)」"
     },
     {
       "ok": true,
-      "name": "GameStore.cs 的六项 effectText 步进常量与 step 对应（0.05/0.26/0.08/0.65/0.09/0.035）"
+      "name": "用户改动保留：localization key=「狂热幸运券 」 zh=「狂热幸运券 」 en=「Fever Ticket」"
     },
     {
       "ok": true,
-      "name": "game-config.json 两项道具与 GameStore.ConsumableDefs 一致"
+      "name": "用户改动保留：game-config fever_charm.name = 「狂热幸运券 」"
     },
     {
       "ok": true,
-      "name": "全部物品/强化/道具中文文本在 localization.json 中有非空英文"
+      "name": "fever_charm 的 desc/tag/baseCost 未受改名影响"
     },
     {
       "ok": true,
-      "name": "三份 JSON 均为 UTF-8 无 BOM"
+      "name": "真实 catalog.json 未改动（与 Git HEAD 逐字节一致）"
     },
     {
       "ok": true,
-      "name": "三份 JSON 末尾均有换行"
+      "name": "translation-memory.json 共 305 条（代码旧词条 ∪ 迁移时 localization）"
     },
     {
       "ok": true,
-      "name": "catalog.json 与 Core.serializeCatalog（字段顺序/2 空格缩进）逐字一致"
+      "name": "翻译记忆保留旧代码词条「狂热幸运券 (下15抽)」→「Fever Ticket (15 pulls)」"
     },
     {
       "ok": true,
-      "name": "localization.json 与 Core.serializeLocalization 逐字一致"
+      "name": "翻译记忆含迁移时 localization 词条「狂热幸运券 」→「Fever Ticket」"
     },
     {
       "ok": true,
-      "name": "game-config.json 与 Core.serializeConfig 逐字一致（当前数据）"
+      "name": "翻译记忆每条恰好 zh/en 字段"
     },
     {
       "ok": true,
-      "name": "catalog.json 物品无额外字段（9 字段顺序一致）"
+      "name": "翻译记忆 zh 无重复（localization 优先已解决冲突）"
     },
     {
       "ok": true,
-      "name": "extract-localization.py --check 通过（代码精确词条全覆盖）"
+      "name": "（占位检查）翻译记忆非空且来自真实数据"
     },
     {
       "ok": true,
-      "name": "配表工坊文件齐全（页面/样式/JS/服务/提取/启动脚本/README）"
+      "name": "game-config 六项强化仍与 GameStore.UpgradeDefs 一致（含 step）"
     },
     {
       "ok": true,
-      "name": "index.html 含全部必需控件与状态区"
+      "name": "game-config 两项道具与 GameStore.ConsumableDefs 一致（fever name 保留用户修改）"
     },
     {
       "ok": true,
-      "name": "页面中文文案齐全（四个页签 / 保存 / 重载）"
+      "name": "全部表中文 == 某条 localization.zh（可建立绑定）"
+    },
+    {
+      "ok": true,
+      "name": "全部内置 key 均存在于 localization"
+    },
+    {
+      "ok": true,
+      "name": "真实数据 validateWorkspace 通过（48/6/2/304）"
+    },
+    {
+      "ok": true,
+      "name": "catalog.json 与 Core 规范序列化逐字一致（字段顺序/缩进）"
+    },
+    {
+      "ok": true,
+      "name": "game-config.json 与 Core 规范序列化逐字一致"
+    },
+    {
+      "ok": true,
+      "name": "localization.json 与 Core 规范序列化逐字一致（key/zh/en 顺序）"
+    },
+    {
+      "ok": true,
+      "name": "JSON UTF-8 无 BOM / 末尾换行"
+    },
+    {
+      "ok": true,
+      "name": "HEAD 基线为旧 zh-key schema（无 key）——diff 需兼容"
+    },
+    {
+      "ok": true,
+      "name": "相对 HEAD 的初始变更计数 = 6（fever 改名 2 格 + 本地化新增 2 格 + 删除 2 格）"
+    },
+    {
+      "ok": true,
+      "name": "diff：道具表 name 旧值「狂热幸运券 (下15抽)」→ 新值「狂热幸运券 」"
+    },
+    {
+      "ok": true,
+      "name": "diff：道具表 nameEn 旧值 Fever Ticket (15 pulls) → Fever Ticket"
+    },
+    {
+      "ok": true,
+      "name": "diff：新增本地化行「狂热幸运券 」、删除基线行「狂热幸运券 (下15抽)」"
+    },
+    {
+      "ok": true,
+      "name": "diff marks：道具表 fever_charm 的 name/nameEn 标记未提交"
+    },
+    {
+      "ok": true,
+      "name": "diff marks：新增本地化行整行标记（zh/en）"
+    },
+    {
+      "ok": true,
+      "name": "diff：无 Git 时可用降级（available=false / count=0）"
+    },
+    {
+      "ok": true,
+      "name": "extract-localization.py --check 通过（303 匹配 + 1 翻译记忆旧词条）"
+    },
+    {
+      "ok": true,
+      "name": "extract --check 识别翻译记忆覆盖旧代码词条（用户改名不丢）"
+    },
+    {
+      "ok": true,
+      "name": "serve.py --check 通过（新 schema 绑定/校验）"
+    },
+    {
+      "ok": true,
+      "name": "工具文件齐全（含 migrate-v2.py / translation-memory.json）"
+    },
+    {
+      "ok": true,
+      "name": "index.html 含左侧栏/提交/右键菜单/Unity 提示等必需控件"
+    },
+    {
+      "ok": true,
+      "name": "页面含 Unity 刷新提示文案（停止 Play / Ctrl+R / 旧 Play 不热更新）"
+    },
+    {
+      "ok": true,
+      "name": "editor.js 含同步按钮与未找到提示文案"
+    },
+    {
+      "ok": true,
+      "name": "editor.css 含未提交高亮 / 侧栏 / glyph 预览 / 右键菜单样式"
     },
     {
       "ok": true,
@@ -116,11 +215,11 @@
     },
     {
       "ok": true,
-      "name": "editor.js 使用 GET /api/data 与 POST /api/save"
+      "name": "未复制 catalog-atlas.js / 未内嵌图集 base64（图集由 /api/atlas.png 提供）"
     },
     {
       "ok": true,
-      "name": "打开配表工坊.cmd 切到脚本目录并以 --port 0 --open 启动"
+      "name": "打开配表工坊.cmd 仍为 cd 脚本目录 + --port 0 --open"
     },
     {
       "ok": true,
@@ -128,15 +227,39 @@
     },
     {
       "ok": true,
-      "name": "基线阶段真实数据文件哈希未变"
+      "name": "config-core.js 通过 node --check 语法检查"
     },
     {
       "ok": true,
-      "name": "基线状态 validateWorkspace 通过（48 / 6 / 2 / 304）"
+      "name": "verify.cjs 通过 node --check 语法检查"
     },
     {
       "ok": true,
-      "name": "hydrateWorkspace 条目数正确"
+      "name": "基线阶段真实仓库 HEAD 未变化"
+    },
+    {
+      "ok": true,
+      "name": "基线状态 validateWorkspace 通过（新 key schema）"
+    },
+    {
+      "ok": true,
+      "name": "加载：物品 i301 的 name/category/desc 按 zh 匹配到稳定 key"
+    },
+    {
+      "ok": true,
+      "name": "加载：强化/道具按 zh 绑定 key（fever = 狂热幸运券 ）"
+    },
+    {
+      "ok": true,
+      "name": "状态条目数正确（304 / 内置 key 304）"
+    },
+    {
+      "ok": true,
+      "name": "状态含 glyphMap（48 glyph / 8×6 / /api/atlas.png）"
+    },
+    {
+      "ok": true,
+      "name": "状态含 translationMemory（305 条）"
     },
     {
       "ok": true,
@@ -164,23 +287,11 @@
     },
     {
       "ok": true,
-      "name": "物品：basePrice 非整数（1.5）"
+      "name": "物品：basePrice 非整数"
     },
     {
       "ok": true,
-      "name": "物品：basePrice 非数字（abc）"
-    },
-    {
-      "ok": true,
-      "name": "物品：中文名为空"
-    },
-    {
-      "ok": true,
-      "name": "物品：类别中文为空"
-    },
-    {
-      "ok": true,
-      "name": "物品：中文描述为空"
+      "name": "物品：basePrice 非数字"
     },
     {
       "ok": true,
@@ -196,6 +307,26 @@
     },
     {
       "ok": true,
+      "name": "物品：中文名为空（改绑定 key 的 zh）"
+    },
+    {
+      "ok": true,
+      "name": "物品：类别中文为空"
+    },
+    {
+      "ok": true,
+      "name": "物品：中文描述为空"
+    },
+    {
+      "ok": true,
+      "name": "物品：English name 为空"
+    },
+    {
+      "ok": true,
+      "name": "物品：English category 为空"
+    },
+    {
+      "ok": true,
       "name": "物品：某星级没有物品（3★ 全清空）"
     },
     {
@@ -204,11 +335,11 @@
     },
     {
       "ok": true,
-      "name": "物品：中文名不在本地化表 → 缺少 English name"
+      "name": "物品：未绑定本地化词条（key 不存在）"
     },
     {
       "ok": true,
-      "name": "物品：本地化英文为空 → English name 不能为空"
+      "name": "物品：改 zh 与其它条目冲突 → 中文文本重复"
     },
     {
       "ok": true,
@@ -216,11 +347,11 @@
     },
     {
       "ok": true,
-      "name": "物品：accent/sub 小写十六进制合法（保存时归一化为大写）"
+      "name": "物品：accent/sub 小写合法（payload 归一化大写）"
     },
     {
       "ok": true,
-      "name": "payload 规范化：accent 小写 → 大写 #6FA8A0"
+      "name": "payload 规范化：accent 小写 → 大写"
     },
     {
       "ok": true,
@@ -249,6 +380,10 @@
     {
       "ok": true,
       "name": "强化：中文描述为空"
+    },
+    {
+      "ok": true,
+      "name": "强化：English name 为空"
     },
     {
       "ok": true,
@@ -289,10 +424,6 @@
     {
       "ok": true,
       "name": "强化：step 大于 1"
-    },
-    {
-      "ok": true,
-      "name": "强化：中文名不在本地化表 → 缺少 English name"
     },
     {
       "ok": true,
@@ -340,15 +471,19 @@
     },
     {
       "ok": true,
-      "name": "道具：中文描述为空"
+      "name": "道具：English description 为空"
     },
     {
       "ok": true,
-      "name": "道具：英文描述为空"
+      "name": "本地化：key 为空"
     },
     {
       "ok": true,
-      "name": "本地化：中文原文为空"
+      "name": "本地化：key 重复"
+    },
+    {
+      "ok": true,
+      "name": "本地化：中文文本为空"
     },
     {
       "ok": true,
@@ -356,187 +491,131 @@
     },
     {
       "ok": true,
-      "name": "本地化：新增条目的 zh 与现有键重复"
+      "name": "本地化：中文文本重复"
     },
     {
       "ok": true,
-      "name": "本地化：内置词条不可删除（纯 UI 键）"
+      "name": "本地化：内置 key 不可删除（纯 UI 键）"
     },
     {
       "ok": true,
-      "name": "本地化：被表引用的内置词条不可删除"
+      "name": "本地化：内置 key 不可删除（被表引用）"
     },
     {
       "ok": true,
-      "name": "addLocEntry 追加一行"
+      "name": "本地化：删除被表引用的 key 会报未绑定"
     },
     {
       "ok": true,
-      "name": "未被表引用的新增词条可删除"
+      "name": "新增自定义行：自动生成专用 key custom_1，zh/en 初始为空"
     },
     {
       "ok": true,
-      "name": "新增自定义词条后校验通过"
+      "name": "再次新增：key 递增 custom_2"
     },
     {
       "ok": true,
-      "name": "deleteLocEntry 删除新增词条"
+      "name": "未被引用的自定义行可删除"
     },
     {
       "ok": true,
-      "name": "删除新增词条后校验通过"
+      "name": "内置 key 删除被拒绝"
     },
     {
       "ok": true,
-      "name": "deleteLocEntry 拒绝删除内置键"
+      "name": "删除未引用的自定义行成功"
     },
     {
       "ok": true,
-      "name": "被表引用的新增词条不可删除（UI 禁用删除）"
+      "name": "新增有效自定义行后校验通过"
     },
     {
       "ok": true,
-      "name": "表引用新词条后校验通过"
+      "name": "删除剩余自定义行恢复到 304"
     },
     {
       "ok": true,
-      "name": "setTableCellZh 写入新中文名"
+      "name": "被表引用的自定义 key 不可删除"
     },
     {
       "ok": true,
-      "name": "中文改名：旧键已从本地化表移除"
+      "name": "表绑定到自定义 key 后校验通过（通用绑定）"
     },
     {
       "ok": true,
-      "name": "中文改名：新键继承原英文"
+      "name": "改表格中文：绑定 key 保持不变（仍为 复古游戏卡带）"
     },
     {
       "ok": true,
-      "name": "中文改名后校验通过"
+      "name": "改表格中文：更新 localization 该 key 的 zh"
     },
     {
       "ok": true,
-      "name": "中文改名：旧内置键记入 renamedBuiltin（允许被替换）"
+      "name": "改表格中文：该 key 的英文保留"
     },
     {
       "ok": true,
-      "name": "中文改名后 payload 的 name/nameEn 正确"
+      "name": "改表格中文后校验通过"
     },
     {
       "ok": true,
-      "name": "stateSnapshot 反映修改（未保存修改检测）"
+      "name": "payload：name 取绑定 zh，nameKey 稳定，nameEn 取绑定 en"
     },
     {
       "ok": true,
-      "name": "setTableEn 把表内 English 写回本地化条目"
+      "name": "改表格英文：更新同 key 的 localization.en"
     },
     {
       "ok": true,
-      "name": "改 English 后校验通过"
+      "name": "stateSnapshot 反映修改（未保存检测）"
     },
     {
       "ok": true,
-      "name": "payload 携带更新后的 nameEn"
+      "name": "本地化表改 zh/en：物品表对应单元格同步（key 仍为 蓝釉招财猫）"
     },
     {
       "ok": true,
-      "name": "共享类别部分改名：旧键仍被另一行引用，保留"
+      "name": "本地化表改 zh/en 后校验通过"
     },
     {
       "ok": true,
-      "name": "共享类别部分改名：新键继承英文"
+      "name": "共享类别 key：改一处（i303）两行（i303/i402）同步新中文"
     },
     {
       "ok": true,
-      "name": "共享类别部分改名：本地化新增一条（305）"
+      "name": "共享类别 key 保持稳定（潮流手办）"
     },
     {
       "ok": true,
-      "name": "共享类别部分改名后校验通过"
+      "name": "共享类别改中文后校验通过（zh 仍唯一）"
     },
     {
       "ok": true,
-      "name": "共享类别全部改名：旧键最终移除"
+      "name": "内置 key 的中文可编辑（开始游戏 → 开始游戏！）"
     },
     {
       "ok": true,
-      "name": "共享类别全部改名：本地化条数恢复"
+      "name": "内置 key 不随中文改变"
     },
     {
       "ok": true,
-      "name": "共享类别全部改名：旧内置键记入 renamedBuiltin"
+      "name": "payload 物品行 = 9 基础 + 3 key + 3 English"
     },
     {
       "ok": true,
-      "name": "共享类别全部改名后校验通过"
+      "name": "payload 强化行 = 8 基础 + 2 key + 2 English"
     },
     {
       "ok": true,
-      "name": "改名为已存在键：旧键移除"
+      "name": "payload 道具行 = 5 基础 + 2 key + 2 English"
     },
     {
       "ok": true,
-      "name": "改名为已存在键：沿用已存在键的英文"
+      "name": "payload localization 为 key/zh/en 并保留全部条目"
     },
     {
       "ok": true,
-      "name": "改名为已存在键：本地化条目合并（少一条）"
-    },
-    {
-      "ok": true,
-      "name": "改名为已存在键后校验通过"
-    },
-    {
-      "ok": true,
-      "name": "物品名改为自定义词条后校验通过"
-    },
-    {
-      "ok": true,
-      "name": "物品名改为自定义词条：旧内置键被替换并移除"
-    },
-    {
-      "ok": true,
-      "name": "自定义词条在本地化表改名 → 物品表引用联动"
-    },
-    {
-      "ok": true,
-      "name": "自定义词条改名后英文保留"
-    },
-    {
-      "ok": true,
-      "name": "自定义词条改名联动后校验通过"
-    },
-    {
-      "ok": true,
-      "name": "本地化表拒绝修改内置键中文原文"
-    },
-    {
-      "ok": true,
-      "name": "setLocEn 修改本地化英文并通过校验"
-    },
-    {
-      "ok": true,
-      "name": "payload 物品行 = 9 基础字段 + 3 个 *En 字段"
-    },
-    {
-      "ok": true,
-      "name": "payload 强化行 = 8 基础字段 + nameEn/descEn"
-    },
-    {
-      "ok": true,
-      "name": "payload 道具行 = 5 基础字段 + nameEn/descEn"
-    },
-    {
-      "ok": true,
-      "name": "payload 结构与条目数正确"
-    },
-    {
-      "ok": true,
-      "name": "payload *En 字段由本地化表派生"
-    },
-    {
-      "ok": true,
-      "name": "payload i301 英文与真实本地化一致"
+      "name": "payload English 由绑定 key 派生"
     },
     {
       "ok": true,
@@ -552,107 +631,207 @@
     },
     {
       "ok": true,
-      "name": "每级效果提示随 step 变化"
+      "name": "同步：本地化表「开始游戏」按中文 → Start Game"
     },
     {
       "ok": true,
-      "name": "夹具提取运行成功"
+      "name": "同步：错误英文被翻译记忆覆盖回正确值"
     },
     {
       "ok": true,
-      "name": "夹具：main 8 条 + content 4 条"
+      "name": "同步：强化表 English 列按绑定 key 中文 → Giant Titanium Claw"
     },
     {
       "ok": true,
-      "name": "夹具：重叠 2 条、冲突 1 条（冲突由 Content 优先覆盖）"
+      "name": "同步：物品表 English description 按中文 → 正确英文"
     },
     {
       "ok": true,
-      "name": "夹具：合并去重后 10 条精确词条"
+      "name": "同步：未找到记忆时不清空/不改英文（返回 not-found）"
     },
     {
       "ok": true,
-      "name": "夹具：普通字符串"
+      "name": "同步：中文为空时提示无法同步（empty-zh）"
     },
     {
       "ok": true,
-      "name": "夹具：\\\" 转义"
+      "name": "同步：把中文改回旧词「狂热幸运券 (下15抽)」→ 翻译记忆仍给出旧英文 Fever Ticket (15 pulls)"
     },
     {
       "ok": true,
-      "name": "夹具：\\\\ 转义"
+      "name": "同步旧词条后校验通过（zh 唯一）"
     },
     {
       "ok": true,
-      "name": "夹具：\\n 转义（键与值）"
+      "name": "同 key 共享 English：改 i303 类别英文同时反映到 i402"
     },
     {
       "ok": true,
-      "name": "夹具：\\t 转义"
+      "name": "glyphInfo：cassette → index 0 / (0,0) / tile 384"
     },
     {
       "ok": true,
-      "name": "夹具：\\uXXXX 转义"
+      "name": "glyphInfo：escape_key → index 47 / (2688,1920)"
     },
     {
       "ok": true,
-      "name": "夹具：逐字字符串 @\"...\" 与 \"\" 转义"
+      "name": "glyphInfo：未知 glyph → known=false（显示占位）"
     },
     {
       "ok": true,
-      "name": "夹具：同 zh 冲突 → Content.cs 优先"
+      "name": "48 个真实物品 glyph 全部能在 8×6 图集映射中找到"
     },
     {
       "ok": true,
-      "name": "夹具：UTF-16 代理对转义"
+      "name": "glyphInfo：cat → index 1（列 1）"
     },
     {
       "ok": true,
-      "name": "夹具：同步输出内置键清单 10 条"
+      "name": "diff：编辑后逐格变更 = 物品 name/nameEn/basePrice/glyph + 强化 name + 本地化 3 格（8 项）"
     },
     {
       "ok": true,
-      "name": "--missing-only 保留手工编辑与自定义词条"
+      "name": "diff：物品改 English 同时列出本地化条目 en 变更（单一数据源）"
     },
     {
       "ok": true,
-      "name": "--missing-only 报告：新增 0、保留差异 1、共 11 条"
+      "name": "diff：物品改中文同时列出本地化条目 zh 变更"
     },
     {
       "ok": true,
-      "name": "--missing-only 补回缺失的代码词条「物品一」"
+      "name": "diff：物品 nameEn old→new 正确"
     },
     {
       "ok": true,
-      "name": "--missing-only 补回时不覆盖原有手工编辑"
+      "name": "diff：物品 name 中文 old→new 正确"
     },
     {
       "ok": true,
-      "name": "--resync 用代码英文重写内置词条（含 Content 优先）"
+      "name": "diff：物品 basePrice 数值 old→new 正确"
     },
     {
       "ok": true,
-      "name": "--resync 保留自定义词条（共 11 条）"
+      "name": "diff marks：仅变更字段标记未提交，未改行不标记"
     },
     {
       "ok": true,
-      "name": "--resync 报告：更新 1 条、保留自定义 1 条"
+      "name": "diff marks：强化 name 标记未提交"
     },
     {
       "ok": true,
-      "name": "--check 在一致时通过"
+      "name": "diff：新增自定义行 → added 条目（old=null）与整行 marks"
     },
     {
       "ok": true,
-      "name": "--check 在英文不一致时失败并报告差异"
+      "name": "diff：基线有而当前没有的词条 → deleted 条目（new=null）"
     },
     {
       "ok": true,
-      "name": "夹具：--resync 恢复一致"
+      "name": "diff：与基线一致时为 0（无修改显示与 HEAD 一致）"
     },
     {
       "ok": true,
-      "name": "夹具：恢复后 --check 再次通过"
+      "name": "migrate-v2：旧 zh-key 结构迁移成功"
+    },
+    {
+      "ok": true,
+      "name": "迁移后：11 条 {key,zh,en}，key = 旧 zh、zh 初值 = key"
+    },
+    {
+      "ok": true,
+      "name": "迁移后：用户改名条目保留（key=用户改名 ，不是旧代码词条名）"
+    },
+    {
+      "ok": true,
+      "name": "迁移后：builtin-keys = 迁移时 11 个稳定 key（含 用户改名 ，不含旧代码词条 用户旧名）"
+    },
+    {
+      "ok": true,
+      "name": "翻译记忆 = 代码 11 条 ∪ localization 11 条 → 12 条（多出旧代码词条 用户旧名）"
+    },
+    {
+      "ok": true,
+      "name": "翻译记忆冲突：localization 优先于代码 exact（甲 / 冲突 用现有英文）"
+    },
+    {
+      "ok": true,
+      "name": "翻译记忆同时保留旧代码词条「用户旧名」与用户改名后的「用户改名 」"
+    },
+    {
+      "ok": true,
+      "name": "迁移/记忆：C# 转义（\\\" \\\\ \\n \\t \\uXXXX 逐字字符串 代理对）全部正确解码"
+    },
+    {
+      "ok": true,
+      "name": "migrate 报告冲突：甲 / 冲突（已用 localization 解决）"
+    },
+    {
+      "ok": true,
+      "name": "migrate-v2 幂等：已是 key 结构时不改 localization（字节不变）"
+    },
+    {
+      "ok": true,
+      "name": "extract --check：报告 2 处英文不一致（甲/冲突）、0 缺失、1 条由翻译记忆覆盖（用户旧名）"
+    },
+    {
+      "ok": true,
+      "name": "--missing-only：保留手工编辑的英文（甲 / 冲突 不被覆盖）"
+    },
+    {
+      "ok": true,
+      "name": "--missing-only：不把翻译记忆中的旧代码词条「用户旧名」补回 localization"
+    },
+    {
+      "ok": true,
+      "name": "--missing-only 报告：新增 0、保留差异 2"
+    },
+    {
+      "ok": true,
+      "name": "--resync：按代码英文重写（Content 优先：冲突 → Content Conflict）"
+    },
+    {
+      "ok": true,
+      "name": "--resync：保留用户改名条目，不新增旧代码词条 用户旧名"
+    },
+    {
+      "ok": true,
+      "name": "--resync 报告：更新 2 条、新增 0"
+    },
+    {
+      "ok": true,
+      "name": "--resync 后 --check 通过"
+    },
+    {
+      "ok": true,
+      "name": "新代码词条：--check 报告缺失 1 条（新增代码词条）"
+    },
+    {
+      "ok": true,
+      "name": "--missing-only：新代码词条新增为 key=新增代码词条 的条目"
+    },
+    {
+      "ok": true,
+      "name": "新代码词条：builtin-keys 追加其 key（11 → 12）"
+    },
+    {
+      "ok": true,
+      "name": "补充新代码词条后 --check 通过"
+    },
+    {
+      "ok": true,
+      "name": "--missing-only：保留自定义词条与手工英文"
+    },
+    {
+      "ok": true,
+      "name": "--resync：保留自定义词条、重写代码词条英文"
+    },
+    {
+      "ok": true,
+      "name": "--resync 不把自定义 key 加入 builtin-keys"
+    },
+    {
+      "ok": true,
+      "name": "提取器遇到损坏源码明确失败（非 0 退出）"
     },
     {
       "ok": true,
@@ -660,63 +839,75 @@
     },
     {
       "ok": true,
-      "name": "提取器遇到损坏源码时明确失败（非 0 退出）"
+      "name": "serve.py 启动（端口 56288，仅 127.0.0.1）"
     },
     {
       "ok": true,
-      "name": "serve.py 启动并仅监听 127.0.0.1（端口 62394）"
+      "name": "临时副本/仓库位于系统临时目录"
     },
     {
       "ok": true,
-      "name": "serve.py 启动日志含工坊标题"
+      "name": "GET /api/data 返回 200 / ok / schemaVersion 2"
     },
     {
       "ok": true,
-      "name": "临时副本路径位于系统临时目录"
+      "name": "GET 条目数：48 / 6 / 2 / 304"
     },
     {
       "ok": true,
-      "name": "GET /api/data 返回 200 与 ok:true"
+      "name": "GET localization 为 key/zh/en 结构"
     },
     {
       "ok": true,
-      "name": "GET 数据条目数：48 / 6 / 2 / 304"
+      "name": "GET 物品按 zh 匹配回稳定 key（nameKey/categoryKey/descKey）"
     },
     {
       "ok": true,
-      "name": "GET 已为物品补齐 English 列（i301）"
+      "name": "GET 物品 English 列由绑定 key 派生"
     },
     {
       "ok": true,
-      "name": "GET 物品类别/描述英文正确（i301）"
+      "name": "GET 强化 nameKey/nameEn 正确（clawSize）"
     },
     {
       "ok": true,
-      "name": "GET 强化英文正确（clawSize）"
+      "name": "GET 道具 fever：key=「狂热幸运券 」/ zh=「狂热幸运券 」/ en=Fever Ticket（用户数据保留）"
     },
     {
       "ok": true,
-      "name": "GET 道具英文含换行正确（fever_charm）"
+      "name": "GET glyphMap：48 glyph / 8×6 / tile 384 / atlasUrl"
     },
     {
       "ok": true,
-      "name": "GET meta.builtinKeys 条数正确（304）"
+      "name": "GET translationMemory 305 条"
     },
     {
       "ok": true,
-      "name": "GET meta.requiredBuiltinKeys 初始包含全部内置键（304）"
+      "name": "GET meta.builtinKeys = 304 稳定 key（含 狂热幸运券 ）"
     },
     {
       "ok": true,
-      "name": "GET meta.paths 指向临时副本"
+      "name": "GET meta.paths 指向临时仓库"
     },
     {
       "ok": true,
-      "name": "API 响应带 Cache-Control: no-store"
+      "name": "GET git.available = true（临时 Git 仓库）"
     },
     {
       "ok": true,
-      "name": "API 响应为 application/json; charset=utf-8"
+      "name": "GET git.branch / HEAD hash 与临时仓库一致"
+    },
+    {
+      "ok": true,
+      "name": "GET git.head：short hash 与 message 正确"
+    },
+    {
+      "ok": true,
+      "name": "GET git.baseline 含三份 HEAD 文件"
+    },
+    {
+      "ok": true,
+      "name": "GET git.baseline 为 HEAD 旧 schema/旧用户值（无 key；fever 旧名）"
     },
     {
       "ok": true,
@@ -724,15 +915,39 @@
     },
     {
       "ok": true,
-      "name": "GET / 返回配表工坊页面"
+      "name": "/api/git/status 返回分支/HEAD/基线"
     },
     {
       "ok": true,
-      "name": "GET /editor.js 静态资源可访问"
+      "name": "/api/translation-memory 返回 305 条"
     },
     {
       "ok": true,
-      "name": "GET /api/health 正常"
+      "name": "/api/glyph-map 返回 48 glyph 映射"
+    },
+    {
+      "ok": true,
+      "name": "/api/health：version 2 / atlasAvailable / memoryCount"
+    },
+    {
+      "ok": true,
+      "name": "/api/atlas.png 返回 200 image/png"
+    },
+    {
+      "ok": true,
+      "name": "/api/atlas.png 字节数与真实 Treasures.png 相同、PNG 签名正确（未复制进工具目录）"
+    },
+    {
+      "ok": true,
+      "name": "/api/atlas.png 尺寸 3072×2304（8×6 × 384）"
+    },
+    {
+      "ok": true,
+      "name": "GET / 返回含左侧栏/右键菜单的新页面"
+    },
+    {
+      "ok": true,
+      "name": "GET /editor.js 可访问新交互"
     },
     {
       "ok": true,
@@ -740,7 +955,7 @@
     },
     {
       "ok": true,
-      "name": "首次 POST /api/save（GET 数据回存）返回 200"
+      "name": "基线 POST /api/save 成功"
     },
     {
       "ok": true,
@@ -748,43 +963,39 @@
     },
     {
       "ok": true,
-      "name": "临时副本保存后的三文件与真实源文件逐字节一致"
+      "name": "临时仓库保存后的三文件与真实当前三文件逐字节一致"
     },
     {
       "ok": true,
-      "name": "保存摘要：条目数 48 / 6 / 2 / 304"
+      "name": "保存摘要：48 / 6 / 2 / 304"
     },
     {
       "ok": true,
-      "name": "保存摘要：三文件字节数与 totalBytes"
+      "name": "保存摘要：bytes / totalBytes 正确"
     },
     {
       "ok": true,
-      "name": "保存摘要：savedAt 为合法时间（2026-12-26T13:52:53+08:00）"
+      "name": "保存摘要：savedAt 合法时间 + elapsedMs"
     },
     {
       "ok": true,
-      "name": "保存摘要：elapsedMs 计时"
+      "name": "保存响应回读数据 + git 信息（HEAD 未动）"
     },
     {
       "ok": true,
-      "name": "保存响应回读数据完整（含 English 列）"
+      "name": "单纯保存不产生 Git 提交"
     },
     {
       "ok": true,
-      "name": "首次保存无旧键被替换"
+      "name": "A. 改物品后校验通过"
     },
     {
       "ok": true,
-      "name": "A. 修改物品后前端校验通过"
+      "name": "A. 改物品 POST 保存成功"
     },
     {
       "ok": true,
-      "name": "A. 修改物品 POST 保存成功"
-    },
-    {
-      "ok": true,
-      "name": "A. 改物品不改动 game-config.json（字节不变）"
+      "name": "A. 改物品不改 game-config.json（字节不变）"
     },
     {
       "ok": true,
@@ -792,175 +1003,283 @@
     },
     {
       "ok": true,
-      "name": "A. catalog.json 未混入 nameEn 等额外字段"
+      "name": "A. catalog.json 只有 9 个字段（无 key / English 字段）"
     },
     {
       "ok": true,
-      "name": "A. localization.json：旧中文键移除、新键英文正确"
+      "name": "A. localization：key「复古游戏卡带」固定不变，zh/en 更新为新值"
     },
     {
       "ok": true,
-      "name": "A. 改名后本地化条数不变（304）"
+      "name": "A. 改中文不再重命名 key（不产生新 key，条数不变）"
     },
     {
       "ok": true,
-      "name": "A. 摘要 renamedOldKeys 含被替换的旧键"
+      "name": "A. 重新 GET：中文 nameKey 仍为 复古游戏卡带，nameEn 为 Deluxe"
     },
     {
       "ok": true,
-      "name": "A. 重新 GET 可见新物品名与英文"
+      "name": "A. 保存不提交：HEAD 未动，工作区有未提交修改"
     },
     {
       "ok": true,
-      "name": "A. 重新 GET：旧内置键不再要求保留"
+      "name": "A2. 本地化表改 zh/en 后校验通过"
     },
     {
       "ok": true,
-      "name": "B. 修改强化后前端校验通过"
+      "name": "A2. 本地化表改表引用 key 的 zh/en 保存成功"
     },
     {
       "ok": true,
-      "name": "B. 修改强化 POST 保存成功"
+      "name": "A2. 仅改本地化/物品：game-config.json 字节不变"
     },
     {
       "ok": true,
-      "name": "B. 改强化不改动 catalog.json（字节不变）"
+      "name": "A2. catalog 物品中文同步为新 zh（key 仍 蓝釉招财猫），localization 同步"
     },
     {
       "ok": true,
-      "name": "B. game-config.json 落盘：step/baseCost/maxLevel/costScale 正确"
+      "name": "A2. 重新 GET：i302 绑定原 key，English 新值可见"
     },
     {
       "ok": true,
-      "name": "B. 强化改名联动 localization.json（旧键替换）"
+      "name": "B. 改强化后校验通过"
     },
     {
       "ok": true,
-      "name": "B. game-config.json 强化仅 8 个基础字段，无 *En 字段"
+      "name": "B. 改强化 POST 保存成功"
     },
     {
       "ok": true,
-      "name": "B. 重新 GET 可见新强化数值与英文"
+      "name": "B. 改强化不改 catalog.json（字节不变）"
     },
     {
       "ok": true,
-      "name": "C. 修改道具后前端校验通过"
+      "name": "B. game-config 落盘：step/baseCost/maxLevel/costScale 正确"
     },
     {
       "ok": true,
-      "name": "C. 修改道具 POST 保存成功"
+      "name": "B. 强化中文改名：key「巨型钛金爪」不变，loc zh/en 更新，game-config name 同步"
     },
     {
       "ok": true,
-      "name": "C. 改道具不改动 catalog.json（字节不变）"
+      "name": "B. game-config 强化只有 8 字段（无 key / English）"
     },
     {
       "ok": true,
-      "name": "C. game-config.json 落盘：道具 baseCost 28800"
+      "name": "B. 重新 GET 可见新强化数值与 key/英文"
     },
     {
       "ok": true,
-      "name": "C. 道具中文描述改名：旧键替换、保留换行的英文正确"
+      "name": "C. 操作前：fever_charm 仍绑定 狂热幸运券  / Fever Ticket"
     },
     {
       "ok": true,
-      "name": "C. game-config.json 道具仅 5 个基础字段"
+      "name": "C. 改道具后校验通过"
     },
     {
       "ok": true,
-      "name": "C. 重新 GET 可见新道具数值与英文"
+      "name": "C. 改道具 POST 保存成功"
     },
     {
       "ok": true,
-      "name": "D1. 改纯 UI 词条英文后校验通过"
+      "name": "C. 改道具不改 catalog.json（字节不变）"
     },
     {
       "ok": true,
-      "name": "D1. 改纯 UI 词条英文：catalog/config 字节不变"
+      "name": "C. game-config：gold_bless baseCost=28800；fever_charm 仍 狂热幸运券 / 8000"
     },
     {
       "ok": true,
-      "name": "D1. localization.json 落盘「开始游戏 → Start Game Now」"
+      "name": "C. 道具描述改名：key 仍为旧描述（固定），zh/en 更新，换行保留"
     },
     {
       "ok": true,
-      "name": "D1. 重新 GET 可见新英文"
+      "name": "C. localization 中 狂热幸运券  / Fever Ticket 未被破坏"
     },
     {
       "ok": true,
-      "name": "D2. 本地化表改物品英文后校验通过"
+      "name": "C. 重新 GET 可见新道具数值/描述与固定 key"
     },
     {
       "ok": true,
-      "name": "D2. 本地化表改表键英文保存成功"
+      "name": "D1. 改本地化表纯 UI 词条 zh/en 保存成功"
     },
     {
       "ok": true,
-      "name": "D2. 只改本地化英文：catalog/config 字节不变"
+      "name": "D1. 只改本地化表：catalog/game-config 字节不变"
     },
     {
       "ok": true,
-      "name": "D2. 重新 GET：物品 English 列随本地化表更新"
+      "name": "D1. localization 落盘：开始游戏！→ Start Game Now；复古游戏卡带 en → UI"
     },
     {
       "ok": true,
-      "name": "D3. 新增自定义词条后校验通过"
+      "name": "D1. 重新 GET 可见新中文/英文"
     },
     {
       "ok": true,
-      "name": "D3. 新增自定义词条：catalog/config 字节不变，保存成功"
+      "name": "D2. 新增自定义行：自动生成唯一 key custom_1"
     },
     {
       "ok": true,
-      "name": "D3. 新增自定义词条已落盘并可 GET 回读（305 条）"
+      "name": "D2. 新增自定义词条后校验通过"
     },
     {
       "ok": true,
-      "name": "D3. 内置键保护集合随改名缩减（301 条）"
+      "name": "D2. 新增自定义词条：catalog/config 字节不变，保存成功"
     },
     {
       "ok": true,
-      "name": "D4. 未被引用的新增行可删除"
+      "name": "D2. 新增自定义词条落盘并可 GET 回读（custom_1，305 条）"
     },
     {
       "ok": true,
-      "name": "D4. 删除新增行后校验通过"
+      "name": "D2. 自定义 key 不进入 builtinKeys"
     },
     {
       "ok": true,
-      "name": "D4. 删除新增行落盘并可 GET 回读（回到 304 条）"
+      "name": "D3. 未被引用的自定义行可删除"
     },
     {
       "ok": true,
-      "name": "E. 直接 API 改中文键：服务端自动迁移旧键并保存成功"
+      "name": "D3. 删除自定义行后校验通过"
     },
     {
       "ok": true,
-      "name": "E. 旧键被替换为新键（英文保留），无重复键"
+      "name": "D3. 删除自定义行落盘并可 GET 回读（回到 304 条）"
     },
     {
       "ok": true,
-      "name": "E. 摘要 renamedOldKeys 记录自动替换的旧键"
+      "name": "E. 原始文件形状 payload 不含 *Key / *En"
     },
     {
       "ok": true,
-      "name": "E. 重新 GET 可见 API 改名结果"
+      "name": "E. 省略 *Key / *En 的 payload 按 zh 匹配绑定并通过校验"
     },
     {
       "ok": true,
-      "name": "F. 原始文件形状 payload 不含 *En 字段"
+      "name": "E. 原始形状 payload 回存后内容不变（规范格式，字节一致）"
     },
     {
       "ok": true,
-      "name": "F. 省略 *En 字段的 payload 可从 localization 回退英文并通过校验"
+      "name": "E. 服务端按 zh 匹配回稳定 key"
     },
     {
       "ok": true,
-      "name": "F. 原始形状 payload 回存为规范格式且内容不变（字节一致）"
+      "name": "F. GET → POST 幂等（字节不变）"
     },
     {
       "ok": true,
-      "name": "G. GET → POST 幂等（字节不变）"
+      "name": "G0. 提交前：无关文件 unrelated-staged.txt 已暂存、untracked.txt 未跟踪"
+    },
+    {
+      "ok": true,
+      "name": "G0. 提交前：三份数据文件相对 HEAD 均有变更"
+    },
+    {
+      "ok": true,
+      "name": "G1. 空消息提交 → 400 明确报错"
+    },
+    {
+      "ok": true,
+      "name": "G2. 超长（201 字）提交说明 → 400"
+    },
+    {
+      "ok": true,
+      "name": "G3. 校验失败的 workspace 提交 → 400 错误列表"
+    },
+    {
+      "ok": true,
+      "name": "G3. 校验失败不写盘、不提交（HEAD 与三文件哈希不变）"
+    },
+    {
+      "ok": true,
+      "name": "G3. 校验失败后 git 工作区/暂存状态不变"
+    },
+    {
+      "ok": true,
+      "name": "G4. POST /api/commit 成功（带 workspace）"
+    },
+    {
+      "ok": true,
+      "name": "G4. HEAD 前进，commit.hash/short 与新 HEAD 一致"
+    },
+    {
+      "ok": true,
+      "name": "G4. commit.message 正确、files=三份数据、pushed=false"
+    },
+    {
+      "ok": true,
+      "name": "G4. git log HEAD 提交说明正确（配表更新 2026-12-26 15:30 · verify HTTP commit）"
+    },
+    {
+      "ok": true,
+      "name": "G4. 提交只包含三份配表数据文件（git show --name-only）"
+    },
+    {
+      "ok": true,
+      "name": "G4. 无关已暂存文件仍处于暂存状态（A  unrelated-staged.txt）"
+    },
+    {
+      "ok": true,
+      "name": "G4. 无关未跟踪文件仍未跟踪（?? untracked.txt）"
+    },
+    {
+      "ok": true,
+      "name": "G4. 暂存区仅剩 unrelated-staged.txt（三数据文件已提交）"
+    },
+    {
+      "ok": true,
+      "name": "G4. unrelated-staged.txt 未被带进提交（HEAD 中不存在）"
+    },
+    {
+      "ok": true,
+      "name": "G4. 三份数据文件提交后工作区干净"
+    },
+    {
+      "ok": true,
+      "name": "G4. HEAD 中 catalog/localization 与磁盘当前内容一致"
+    },
+    {
+      "ok": true,
+      "name": "G4. 响应 git 信息已刷新到新 HEAD"
+    },
+    {
+      "ok": true,
+      "name": "G4. 响应基线刷新为新 schema HEAD（含 key）"
+    },
+    {
+      "ok": true,
+      "name": "G4. 响应 summary 含条目数/字节/时间"
+    },
+    {
+      "ok": true,
+      "name": "G4. 提交后重新 GET：git 基线/HEAD 为新提交内容"
+    },
+    {
+      "ok": true,
+      "name": "G4. 提交后相对 HEAD 的逐格 diff = 0（高亮/侧栏清空依据）"
+    },
+    {
+      "ok": true,
+      "name": "G5. 无数据变更提交 → 409，HEAD 不变"
+    },
+    {
+      "ok": true,
+      "name": "G6. 仅本地化改动经 /api/save 保存成功"
+    },
+    {
+      "ok": true,
+      "name": "G6. 无 workspace 提交（先保存后 commit）成功，saved=false"
+    },
+    {
+      "ok": true,
+      "name": "G6. 只改了 localization → 提交只包含该文件（仍只允许三数据路径）"
+    },
+    {
+      "ok": true,
+      "name": "G6. 第二次提交后 unrelated-staged.txt 仍在暂存区"
     },
     {
       "ok": true,
@@ -968,71 +1287,91 @@
     },
     {
       "ok": true,
-      "name": "H2. 物品星级 9 → 400 不写盘"
+      "name": "H2. 物品星级 9 → 400"
     },
     {
       "ok": true,
-      "name": "H3. 物品价格带重叠 → 400 不写盘"
+      "name": "H3. 物品价格带重叠 → 400"
     },
     {
       "ok": true,
-      "name": "H4. 物品 accent 非法 → 400 不写盘"
+      "name": "H4. 物品 accent 非法 → 400"
     },
     {
       "ok": true,
-      "name": "H5. 物品中文名改为空 → 400 不写盘"
+      "name": "H5. 物品 glyph 为空 → 400"
     },
     {
       "ok": true,
-      "name": "H6. 强化 step=0 → 400 不写盘"
+      "name": "H6. 物品中文名（loc zh）为空 → 400"
     },
     {
       "ok": true,
-      "name": "H7. 强化新增 id → 400 不写盘"
+      "name": "H7. 物品 English name 为空 → 400"
     },
     {
       "ok": true,
-      "name": "H8. 强化 id 缺失 → 400 不写盘"
+      "name": "H8. 物品绑定 key 不存在 → 400"
     },
     {
       "ok": true,
-      "name": "H9. 道具 baseCost=0 → 400 不写盘"
+      "name": "H9. 物品中文与绑定 loc 不一致 → 中文冲突"
     },
     {
       "ok": true,
-      "name": "H10. 道具少一条 → 400 不写盘"
+      "name": "H10. 物品 English 与绑定 loc 不一致 → 英文冲突"
     },
     {
       "ok": true,
-      "name": "H11. 本地化 en 为空 → 400 不写盘"
+      "name": "H11. 无 key 且中文不匹配 → 未绑定"
     },
     {
       "ok": true,
-      "name": "H12. 本地化新增重复 zh → 400 不写盘"
+      "name": "H12. 强化 step=0 → 400"
     },
     {
       "ok": true,
-      "name": "H13. 删除纯 UI 内置词条 → 400 不写盘"
+      "name": "H13. 强化新增 id → 400"
     },
     {
       "ok": true,
-      "name": "H14. 删除被表引用的内置词条 → 400 不写盘"
+      "name": "H14. 强化缺 id → 400"
     },
     {
       "ok": true,
-      "name": "H15. 物品表 English 与本地化表冲突 → 400 不写盘"
+      "name": "H15. 道具 baseCost=0 → 400"
     },
     {
       "ok": true,
-      "name": "H16. 同一 zh 在不同表英文冲突 → 400 不写盘"
+      "name": "H16. 道具少一条 → 400"
     },
     {
       "ok": true,
-      "name": "H17. 物品英文名显式置空 → 400 不写盘"
+      "name": "H17. 本地化 key 重复 → 400"
     },
     {
       "ok": true,
-      "name": "H18. 强化中文名不在本地化表且无英文 → 400 不写盘"
+      "name": "H18. 本地化 key 为空 → 400"
+    },
+    {
+      "ok": true,
+      "name": "H19. 本地化 zh 重复 → 400"
+    },
+    {
+      "ok": true,
+      "name": "H20. 本地化 en 为空 → 400"
+    },
+    {
+      "ok": true,
+      "name": "H21. 删除纯 UI 内置 key → 400"
+    },
+    {
+      "ok": true,
+      "name": "H22. 删除被表引用的内置 key → 400"
+    },
+    {
+      "ok": true,
+      "name": "H23. 同一中文两条 zh（不同 en）→ 400"
     },
     {
       "ok": true,
@@ -1052,7 +1391,11 @@
     },
     {
       "ok": true,
-      "name": "畸形/非法请求均未写盘（三文件哈希不变）"
+      "name": "commit 畸形 JSON 返回 400"
+    },
+    {
+      "ok": true,
+      "name": "畸形/非法请求均未写盘、未提交"
     },
     {
       "ok": true,
@@ -1060,107 +1403,215 @@
     },
     {
       "ok": true,
-      "name": "错误请求后正常保存仍可用"
+      "name": "错误请求后正常保存仍可用（GET→POST 幂等）"
     },
     {
       "ok": true,
-      "name": "经过全部保存后，六条新词条仍保留在临时 localization.json"
+      "name": "无 Git 目录：GET /api/data 仍正常"
     },
     {
       "ok": true,
-      "name": "浏览器：模式徽标显示「本地服务器 · 可写回工程」"
+      "name": "无 Git 目录：git.available=false / baseline=null / reason 非空"
     },
     {
       "ok": true,
-      "name": "浏览器：加载状态与「与磁盘一致」提示"
+      "name": "无 Git 目录：/api/git/status 返回 200 + available=false（不崩溃）"
     },
     {
       "ok": true,
-      "name": "浏览器：初始校验通过"
+      "name": "无 Git 目录：提交 → 409 明确报错"
     },
     {
       "ok": true,
-      "name": "浏览器：物品表渲染 48 行"
+      "name": "无 Git 目录：保存仍可用（提交禁用但不影响保存）"
     },
     {
       "ok": true,
-      "name": "浏览器：物品表列含 English name / English category / English description"
+      "name": "HEAD 缺少数据文件：降级为 available=false + 明确 reason（不崩溃）"
     },
     {
       "ok": true,
-      "name": "浏览器：物品表首行中文名来自真实数据"
+      "name": "HEAD 缺少数据文件：提交 → 409 禁用"
     },
     {
       "ok": true,
-      "name": "浏览器：物品表首行 English name 来自本地化表"
+      "name": "浏览器：加载状态/模式/校验通过"
     },
     {
       "ok": true,
-      "name": "浏览器：四个页签计数 48 / 6 / 2 / 304"
+      "name": "浏览器：初始与磁盘一致（未保存状态）"
     },
     {
       "ok": true,
-      "name": "浏览器：初始「保存回工程」可用"
+      "name": "浏览器：初始相对 HEAD 变更计数 = 6（含用户 fever 改动）"
     },
     {
       "ok": true,
-      "name": "浏览器：编辑后出现「有未保存修改」提示"
+      "name": "浏览器：左侧栏列出 6 条逐格变更，计数徽标同步"
     },
     {
       "ok": true,
-      "name": "浏览器：物品表改 English 同步写回内存中的本地化条目"
+      "name": "浏览器：左侧栏显示 fever 改名（狂热幸运券）"
     },
     {
       "ok": true,
-      "name": "浏览器：强化表 id 只读"
+      "name": "浏览器：有变更时不显示「与 HEAD 一致」"
     },
     {
       "ok": true,
-      "name": "浏览器：强化表 clawSize step = 0.05"
+      "name": "浏览器：显示当前分支与 HEAD 短 hash（master / @0366b10）"
     },
     {
       "ok": true,
-      "name": "浏览器：强化表「每级效果」显示爪径 +0.05/级"
+      "name": "浏览器：Git 可用时无未连接提示"
     },
     {
       "ok": true,
-      "name": "浏览器：强化表列含最大等级/初始成本/成本倍率/每级数值/每级效果"
+      "name": "浏览器：提交说明默认自动填「配表更新 YYYY-MM-DD HH:mm」"
     },
     {
       "ok": true,
-      "name": "浏览器：修改 step 后每级效果实时更新为 +0.06/级"
+      "name": "浏览器：有变更时「提交到 Git」可用"
     },
     {
       "ok": true,
-      "name": "浏览器：切表不丢未保存修改"
+      "name": "浏览器：左侧栏含 Unity 刷新提示（停止 Play / Ctrl+R / 旧 Play 不热更新）"
     },
     {
       "ok": true,
-      "name": "浏览器：道具表 id 只读"
+      "name": "浏览器：未提交标记：fever_charm 中文名/English name 相对 HEAD 变更（diff marks）"
     },
     {
       "ok": true,
-      "name": "浏览器：道具表 fever_charm baseCost = 8000"
+      "name": "浏览器：未修改的 items 名称不带 is-uncommitted"
     },
     {
       "ok": true,
-      "name": "浏览器：道具描述保留换行"
+      "name": "浏览器：物品表 48 行 / 144 个英文同步按钮（3/行）/ 48 个 glyph 预览"
     },
     {
       "ok": true,
-      "name": "浏览器：修改道具 baseCost 写入状态"
+      "name": "浏览器：glyph 预览方块 40×40（36–48px 范围）"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表内置词条中文原文只读"
+      "name": "浏览器：glyph 图标背景来自 /api/atlas.png 且图片已解码（3072×2304）"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表内置词条删除按钮禁用"
+      "name": "浏览器：cassette 裁切位置正确（0,0 / 8×6×40px）"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表包含「开始游戏」"
+      "name": "浏览器：改 glyph 文本 → 图标实时切换（cat → -40px 0px）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：未知 glyph 显示占位（is-unknown，无背景图）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：glyph 恢复 cassette → 图标恢复"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：glyph 文本输入保留可编辑（值 cassette）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：所有英文单元格都有 title=「按中文同步英文」的小同步按钮"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：改表格中文 → 更新绑定的 localization.zh（key 不变）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：编辑后出现「有未保存修改」"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：同步按钮找不到中文 → toast「未找到该中文对应的英文，请手动填写」"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：未找到时不清空英文（仍为 Retro Game Cartridge）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：按中文同步（旧记忆）→ 中文「狂热幸运券 (下15抽)」写入 Fever Ticket (15 pulls)"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：同步写入同 key 的 localization.en"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：同步旧词条后校验仍通过"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化表为 4 列（key 只读 / 中文文本 / English / 操作）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化表恰好 4 列"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化表 key 输入只读"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化表含 key 开始游戏"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化表中文文本可编辑（内置 key 也可编辑）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：内置 key 的删除按钮禁用"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：English 单元格右键出现菜单「按中文同步英文」"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：右键「按中文同步英文」→ 开始游戏 → Start Game"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：点击菜单项后右键菜单关闭"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：有未保存修改时「重新载入」弹出确认框"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：放弃修改并重新载入后恢复与磁盘一致"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：改物品 English → 未保存修改提示"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表 glyph / English 编辑写入状态（同一 key）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：未提交高亮出现在新编辑的 nameEn / glyph 单元格"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：强化 step 0.06 → 每级效果实时更新"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：fever_charm 中文名仍为「狂热幸运券 」"
     },
     {
       "ok": true,
@@ -1168,39 +1619,51 @@
     },
     {
       "ok": true,
-      "name": "浏览器：清空筛选恢复全部 304 行"
+      "name": "浏览器：清空筛选恢复 304 行"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表直接改英文生效"
+      "name": "浏览器：本地化表改 zh → 条目中文更新、key 仍固定（蓝釉招财猫）"
     },
     {
       "ok": true,
-      "name": "浏览器：点击「新增词条」追加一行"
+      "name": "浏览器：新增自定义行 → custom_1（305 条）"
     },
     {
       "ok": true,
-      "name": "浏览器：新增自定义词条可填写中文与英文"
+      "name": "浏览器：新增自定义词条可编辑 zh/en（custom_1）"
     },
     {
       "ok": true,
-      "name": "浏览器：新增自定义词条后校验仍通过"
+      "name": "浏览器：新增本地化行整行高亮（is-uncommitted-row）"
     },
     {
       "ok": true,
-      "name": "浏览器：未被表引用的新增行删除按钮可用"
+      "name": "浏览器：未被表引用的自定义行删除按钮可用"
     },
     {
       "ok": true,
-      "name": "浏览器：删除新增行生效"
+      "name": "浏览器：删除新增行生效（回到 305 条）"
     },
     {
       "ok": true,
-      "name": "浏览器：删除新增行后校验通过"
+      "name": "浏览器：本地化表改 zh 后，物品表对应单元格同步显示「蓝釉招财猫·改」"
     },
     {
       "ok": true,
-      "name": "浏览器：保存成功后展示摘要（条目数 + 字节数 + 时间）"
+      "name": "浏览器：同步后的物品表中文单元格带未提交高亮"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：保存前 diff 计数随编辑增长（15 项）且校验通过"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：左侧栏计数与 diff 实时一致"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：保存成功显示摘要（条目/字节/时间）：已保存 15:40:51 · 物品 48 · 强化 6 · 道具 2 · 本地化 305 条 · 73,346 字节"
     },
     {
       "ok": true,
@@ -1208,67 +1671,115 @@
     },
     {
       "ok": true,
-      "name": "浏览器：仅改英文/数值，catalog.json 字节不变"
+      "name": "浏览器：保存改变了 catalog.json（i302 中文同步）"
     },
     {
       "ok": true,
-      "name": "浏览器：升级 step 与道具 baseCost 已落盘 game-config.json"
+      "name": "浏览器写入：catalog item0 glyph=cat、item1 name=蓝釉招财猫·改"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表英文修改已落盘"
+      "name": "浏览器写入：catalog 仍只有 9 字段（无 key / English）"
     },
     {
       "ok": true,
-      "name": "浏览器：物品表 English 修改已落盘 localization.json"
+      "name": "浏览器写入：game-config step=0.06 / gold_bless baseCost=28800 / fever 保留 狂热幸运券 "
     },
     {
       "ok": true,
-      "name": "浏览器：新增自定义词条已落盘（305 条）"
+      "name": "浏览器写入：localization 含 custom_1，共 305 条"
     },
     {
       "ok": true,
-      "name": "浏览器：临时删除词条未落盘"
+      "name": "浏览器写入：key「复古游戏卡带」en → Retro Game Cartridge UI"
     },
     {
       "ok": true,
-      "name": "浏览器：重新载入后本地化表显示 305 行"
+      "name": "浏览器写入：蓝釉招财猫 zh 更新；fever 用户数据仍在（狂热幸运券  / Fever Ticket）"
     },
     {
       "ok": true,
-      "name": "浏览器：重新载入后升级 step 持久化 = 0.06"
+      "name": "浏览器写入：临时删除词条与 custom_2 未落盘"
     },
     {
       "ok": true,
-      "name": "浏览器：重新载入后物品 English 持久化"
+      "name": "浏览器：保存但不提交 → 相对 HEAD 的 diff 计数保留（15 项）"
     },
     {
       "ok": true,
-      "name": "浏览器：非法价格出现校验错误计数"
+      "name": "浏览器：保存后未提交高亮仍在（含新增行整行高亮）"
     },
     {
       "ok": true,
-      "name": "浏览器：校验错误列表显示价格带重叠详情"
+      "name": "浏览器：保存不产生 HEAD 变更（未提交）"
     },
     {
       "ok": true,
-      "name": "浏览器：非法字段标红（is-invalid / aria-invalid）"
+      "name": "浏览器：提交后左侧栏显示「与 HEAD 一致」"
     },
     {
       "ok": true,
-      "name": "浏览器：校验未通过时保存按钮禁用"
+      "name": "浏览器：提交后 diff 计数=0，未提交高亮/整行高亮全部清除"
     },
     {
       "ok": true,
-      "name": "浏览器：非法编辑仍提示未保存修改"
+      "name": "浏览器：提交后 HEAD 前进"
     },
     {
       "ok": true,
-      "name": "浏览器：有未保存修改时重新载入弹出确认框"
+      "name": "浏览器：git commit message 与输入一致（配表更新 2026-12-26 15:30 · 浏览器冒烟提交）"
     },
     {
       "ok": true,
-      "name": "浏览器：放弃修改重新载入后恢复校验通过"
+      "name": "浏览器：左侧栏 HEAD 短 hash 刷新为新 HEAD"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：提交只包含三份配表数据文件"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：无关已暂存/未跟踪文件仍保持原状态（未被提交）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：unrelated-staged.txt 仍在暂存区"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：unrelated-staged.txt 未进入提交"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：提交内容含 custom_1 / step 0.06 / fever 用户改动"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：提交成功后提交说明重置为新的默认「配表更新 …」"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：无变更时「提交到 Git」禁用"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：非法价格 → 校验错误列表显示价格带重叠"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：非法字段标红（is-invalid / aria-invalid）且可叠加未提交高亮"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：校验未通过时保存/提交按钮都禁用"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：非法编辑后重新载入弹出确认框"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：放弃修改重新载入 → 校验恢复通过、与磁盘一致"
     },
     {
       "ok": true,
@@ -1276,7 +1787,7 @@
     },
     {
       "ok": true,
-      "name": "浏览器：已保存截图证据（3 张）"
+      "name": "浏览器：重新载入后相对已提交 HEAD 仍为 0 变更"
     },
     {
       "ok": true,
@@ -1288,7 +1799,11 @@
     },
     {
       "ok": true,
-      "name": "真实 tools/config-editor/builtin-keys.json 哈希与验证前一致"
+      "name": "真实 tools/config-editor/builtin-keys.json 与 translation-memory.json 哈希与验证前一致"
+    },
+    {
+      "ok": true,
+      "name": "真实仓库 HEAD 未被验证改动（未代用户提交；真实未提交修改保持原状）"
     }
   ]
 }

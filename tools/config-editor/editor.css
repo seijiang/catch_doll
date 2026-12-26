@@ -436,3 +436,201 @@ code {
   .table-scroll { max-height: 62vh; }
   .filter-input { width: 170px; }
 }
+
+/* ==========================================================================
+   v0.2.5：左侧「本地修改」/ Git 提交 / 未提交高亮 / 英文同步按钮 / Glyph 预览
+   ========================================================================== */
+
+.app-shell { display: grid; grid-template-columns: 312px minmax(0, 1fr); align-items: start; }
+.app-shell.sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
+.app-shell.sidebar-collapsed .git-sidebar { display: none; }
+.app-shell .page { max-width: none; width: 100%; min-width: 0; margin: 0; padding: 14px 20px 28px; }
+
+.top-change-count {
+  display: inline-block; min-width: 16px; padding: 0 5px; margin-left: 3px;
+  border-radius: 999px; background: rgba(217, 180, 107, 0.25); color: #f1dcae;
+  font-size: 11px; text-align: center; font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 左侧栏：本地修改 ---------- */
+
+.git-sidebar {
+  position: sticky; top: 0; align-self: start;
+  height: 100vh; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 9px;
+  padding: 14px 13px 16px;
+  color: #eee5d2;
+  background:
+    radial-gradient(420px 220px at 0% 0%, rgba(180, 134, 60, 0.16), transparent 70%),
+    linear-gradient(180deg, #10231d 0%, #0c1c17 100%);
+  border-right: 2px solid #b4863c;
+  box-shadow: 4px 0 18px rgba(15, 33, 28, 0.12);
+}
+.git-side-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.git-side-title { min-width: 0; }
+.git-side-head h2 { margin: 0; font-size: 16px; color: #f7efdd; display: flex; align-items: center; gap: 8px; letter-spacing: 0.01em; }
+.change-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 22px; padding: 0 7px; height: 21px; border-radius: 999px;
+  background: #d9b46b; color: #1d261f; font-size: 12px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.git-side-sub { display: block; margin-top: 3px; font-size: 11.5px; color: #a9b5a8; }
+.icon-btn {
+  border: 1px solid rgba(244, 236, 218, 0.28); background: transparent; color: #e7ddc6;
+  width: 26px; height: 26px; border-radius: 6px; cursor: pointer; line-height: 1;
+  font-size: 16px; flex: none;
+}
+.icon-btn:hover { background: rgba(244, 236, 218, 0.12); }
+.icon-btn:focus-visible { outline: 2px solid #d9b46b; outline-offset: 1px; }
+
+.git-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; color: #b9c4b6; align-items: center; }
+.git-pill {
+  display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px;
+  background: rgba(217, 180, 107, 0.16); border: 1px solid rgba(217, 180, 107, 0.42);
+  color: #ead9b2; font-family: var(--mono); font-size: 11px;
+}
+.git-hash { font-family: var(--mono); padding: 1px 3px; color: #a9b5a8; font-size: 11px; }
+
+.git-notice {
+  padding: 8px 10px; border-radius: 7px;
+  background: rgba(178, 58, 72, 0.25); border: 1px solid rgba(230, 150, 160, 0.4);
+  color: #ffd9dd; font-size: 12px; line-height: 1.55; word-break: break-word;
+}
+
+.git-diff-wrap { flex: 1 1 auto; min-height: 70px; }
+.git-empty { margin: 26px 4px; text-align: center; font-size: 12.5px; color: #9fb0a2; line-height: 1.7; }
+.git-diff-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.diff-entry {
+  border: 1px solid rgba(244, 236, 218, 0.16); border-left: 3px solid #8b9f90;
+  border-radius: 6px; background: rgba(255, 255, 255, 0.045);
+}
+.diff-entry.diff-added { border-left-color: #65b899; }
+.diff-entry.diff-deleted { border-left-color: #e08a95; }
+.diff-entry.diff-changed { border-left-color: #d9b46b; }
+.diff-item {
+  display: block; width: 100%; text-align: left; border: 0; background: transparent;
+  color: inherit; padding: 6px 8px; cursor: pointer; border-radius: 5px; font: inherit;
+}
+.diff-item:hover { background: rgba(217, 180, 107, 0.12); }
+.diff-item:focus-visible { outline: 2px solid #d9b46b; outline-offset: 1px; }
+.diff-where { display: block; font-size: 11px; color: #a9b5a8; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.diff-table { display: inline-block; padding: 0 5px; margin-right: 5px; border-radius: 4px; background: rgba(217, 180, 107, 0.16); color: #e5d2a8; font-size: 10.5px; }
+.diff-row-name { color: #cbd3c6; }
+.diff-field-line { display: flex; align-items: baseline; gap: 4px; margin-top: 2px; font-size: 12px; line-height: 1.55; }
+.diff-field { flex: none; color: #e8dfca; font-weight: 600; margin-right: 2px; white-space: nowrap; }
+.diff-value { min-width: 0; flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 3px; border-radius: 3px; font-size: 11.5px; }
+.diff-old { color: #e6a9b0; background: rgba(178, 58, 72, 0.16); text-decoration: line-through; text-decoration-color: rgba(230, 169, 176, 0.45); }
+.diff-new { color: #a8e2c8; background: rgba(62, 150, 112, 0.16); }
+.diff-arrow { flex: none; color: #9aa99c; font-size: 11px; }
+
+.git-commit-box { border-top: 1px solid rgba(244, 236, 218, 0.16); padding-top: 10px; margin-top: 2px; display: flex; flex-direction: column; gap: 6px; }
+.commit-label { font-size: 11.5px; color: #b9c4b6; }
+.commit-input {
+  width: 100%; resize: vertical; min-height: 48px; border-radius: 7px;
+  border: 1px solid rgba(244, 236, 218, 0.25); background: rgba(255, 253, 248, 0.08);
+  color: #f7efdd; padding: 6px 8px; font-size: 12.5px; line-height: 1.5;
+}
+.commit-input:focus { outline: none; border-color: #d9b46b; background: rgba(255, 253, 248, 0.12); box-shadow: 0 0 0 2px rgba(217, 180, 107, 0.25); }
+.commit-input:disabled { opacity: 0.5; cursor: not-allowed; }
+.commit-input::placeholder { color: #8fa295; }
+.btn-block { width: 100%; }
+.git-commit-box .btn-primary { background: #d9b46b; border-color: #b68e46; color: #1d261f; font-weight: 700; }
+.git-commit-box .btn-primary:hover:not(:disabled) { background: #e6c47f; border-color: #d9b46b; }
+.git-commit-hint { margin: 0; font-size: 11px; line-height: 1.6; color: #93a597; }
+.git-commit-hint strong { color: #e6c47f; }
+.git-unity-note {
+  margin: 2px 0 0; padding: 6px 8px; border-radius: 6px;
+  background: rgba(217, 180, 107, 0.1); border: 1px dashed rgba(217, 180, 107, 0.36);
+  color: #d9c9a6; font-size: 10.5px; line-height: 1.65;
+}
+
+/* ---------- 未提交高亮 / 跳转闪烁 ---------- */
+
+.cell-input.is-uncommitted, .cell-textarea.is-uncommitted {
+  background: #fff8e1 !important;
+  box-shadow: inset 0 0 0 1px #e2bd76;
+}
+.cell-input.is-uncommitted:focus, .cell-textarea.is-uncommitted:focus {
+  background: #fffdf4 !important;
+  box-shadow: 0 0 0 2px rgba(180, 134, 60, 0.3), inset 0 0 0 1px #d3a64c;
+}
+.cell-input.is-invalid.is-uncommitted, .cell-textarea.is-invalid.is-uncommitted { background: #fff4f5 !important; }
+.grid tbody tr.is-uncommitted-row td { background: #fff7dc !important; }
+.grid tbody tr.is-uncommitted-row td:first-child { box-shadow: inset 3px 0 0 #d9a441; }
+
+.flash-target { animation: flashTarget 1.8s ease; }
+@keyframes flashTarget {
+  0% { box-shadow: 0 0 0 0 rgba(214, 166, 86, 0); }
+  12% { box-shadow: 0 0 0 3px rgba(214, 166, 86, 0.9); background-color: #fff3c4 !important; }
+  70% { box-shadow: 0 0 0 3px rgba(214, 166, 86, 0.55); background-color: #fff6d8 !important; }
+  100% { box-shadow: 0 0 0 0 rgba(214, 166, 86, 0); }
+}
+
+/* ---------- English 单元格同步按钮 / 右键菜单 ---------- */
+
+.en-cell { display: flex; align-items: flex-start; gap: 3px; }
+.en-cell > .cell-input, .en-cell > .cell-textarea { flex: 1 1 auto; min-width: 0; }
+.sync-btn {
+  flex: none; width: 26px; height: 26px; margin-top: 2px; padding: 0;
+  border: 1px solid #d9cfbc; background: #fbf7ee; color: #7a6338;
+  border-radius: 6px; font-size: 14px; line-height: 1; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: background 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+}
+.sync-btn:hover { background: #f3e6c9; border-color: #c9a25a; color: #5b4315; }
+.sync-btn:active { transform: translateY(1px); }
+.sync-btn:focus-visible { outline: 2px solid #b4863c; outline-offset: 1px; }
+
+.context-menu {
+  position: fixed; z-index: 300; min-width: 200px;
+  background: #fffdf8; border: 1px solid #cbbf9f; border-radius: 8px;
+  box-shadow: 0 8px 26px rgba(20, 20, 10, 0.24); padding: 4px;
+}
+.context-menu-item {
+  display: block; width: 100%; text-align: left; border: 0; background: transparent;
+  padding: 7px 11px; border-radius: 5px; font-size: 13px; color: var(--ink); cursor: pointer;
+}
+.context-menu-item:hover { background: #f4ecda; }
+.context-menu-item:focus-visible { outline: 2px solid #b4863c; outline-offset: -1px; }
+
+/* ---------- Glyph 图标预览 ---------- */
+
+.glyph-cell { display: flex; align-items: center; gap: 6px; }
+.glyph-preview {
+  flex: none; width: 40px; height: 40px; border-radius: 8px;
+  border: 1px solid #d7cdb9; background-color: #f3eee2;
+  background-repeat: no-repeat; overflow: hidden; position: relative;
+}
+.glyph-preview.is-unknown { background-image: none !important; background-position: 0 0 !important; border-style: dashed; }
+.glyph-preview.is-unknown::after {
+  content: "无图"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: #9c9584; font-size: 11px;
+}
+.glyph-cell .cell-input { flex: 1 1 auto; min-width: 0; }
+
+/* ---------- 本地化表：key 只读输入 ---------- */
+
+.loc-key-input {
+  background: #f3eee3 !important; color: #575e56; cursor: default;
+  border-color: transparent !important; font-size: 12px;
+}
+.loc-key-input:focus { box-shadow: none !important; border-color: #cfc4ad !important; background: #f3eee3 !important; }
+.loc-key-cell { vertical-align: top; }
+
+/* ---------- 窄屏 ---------- */
+
+@media (max-width: 1180px) {
+  .app-shell .page { padding: 12px 12px 24px; }
+  .topbar { gap: 8px 12px; }
+  .brand-sub { white-space: normal; }
+}
+
+@media (max-width: 900px) {
+  .app-shell { grid-template-columns: minmax(0, 1fr); }
+  .git-sidebar { position: fixed; left: 0; top: 0; z-index: 90; width: 312px; height: 100vh; }
+  .app-shell.sidebar-collapsed .git-sidebar { display: none; }
+  .app-shell:not(.sidebar-collapsed)::after {
+    content: ""; position: fixed; inset: 0; z-index: 80; background: rgba(10, 18, 15, 0.42);
+  }
+}

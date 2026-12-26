@@ -64,7 +64,7 @@
   "consumables": [
     {
       "id": "fever_charm",
-      "name": "狂热幸运券 (下15抽)",
+      "name": "狂热幸运券 ",
       "tag": "FEVER",
       "desc": "接下来15抽幸运提升\n仅影响藏品",
       "baseCost": 8000

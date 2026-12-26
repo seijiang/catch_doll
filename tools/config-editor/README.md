@@ -1,92 +1,83 @@
-# 亿万娃娃屋 · 配表工坊（tools/config-editor）
+# 亿万娃娃屋 · 配表工坊（tools/config-editor）v0.2.5
 
-把**物品表、强化表、道具表、本地化文本**做成一个表格式本地网页：在浏览器里直接改中英文文本与数值，实时校验，点「保存回工程」后**一次性原子写入**三份运行时 JSON。页面不依赖任何 CDN / 第三方库，`serve.py` 仅用 Python 3 标准库。
+把**物品表、强化表、道具表、本地化文本**做成表格式本地网页：浏览器里直接改中英文与数值，实时校验，**保存回工程**（原子写入三份运行时 JSON），并用左侧「本地修改」栏对比 Git HEAD、**仅本地 commit** 三份数据文件。页面零 CDN / 零第三方库；`serve.py` 仅用 Python 3 标准库。
 
-> 与 `tools/catalog-editor` 独立：本工具不读取它的核心脚本，不修改它的文件；`catalog.json` 的写回格式与它 / `CollectibleDatabase.ExportCatalogJson()` 逐字一致（2 空格缩进、末尾换行、字段顺序 `id,rarity,name,category,basePrice,desc,glyph,accent,sub`）。
+> 与 `tools/catalog-editor` 独立，不修改它。`catalog.json` 写回格式与它 / `CollectibleDatabase.ExportCatalogJson()` 逐字一致（2 空格缩进、末尾换行、字段顺序 `id,rarity,name,category,basePrice,desc,glyph,accent,sub`）。
 
 ## 快速开始
 
-**Windows：** 双击本目录的 `打开配表工坊.cmd`（等价于 `cd /d "%~dp0"` 后 `python serve.py --port 0 --open`，自动选空闲端口并打开浏览器）。
-
-或手动：
+**Windows：** 双击本目录 `打开配表工坊.cmd`（`cd /d "%~dp0"` 后 `python serve.py --port 0 --open`，自动选空闲端口并打开浏览器）。
 
 ```powershell
-# 在工程根目录执行
 python tools/config-editor/serve.py            # 默认 http://127.0.0.1:8766/
 python tools/config-editor/serve.py --port 0   # 8766 被占用时自动选空闲端口
 python tools/config-editor/serve.py --open     # 启动后打开默认浏览器
 ```
 
-- 默认只监听 `127.0.0.1`，只用于本机配表；保存后刷新 Unity 的 Play / 重新打包含有改动。
-- 页面**必须通过本地服务器打开**（`http://127.0.0.1:8766/`）。直接双击 `index.html`（`file://`）会显示明确的启动提示，不提供离线编辑/导出模式；浏览器不允许 `file://` 页面写回工程文件。
-- 没有镜像文件：服务器每次 GET 都直接读工程三份 JSON，保存也直接写这三份；不存在需要同步的 `tools/config-editor/*.json` 副本。
-- 保存后页面用服务端回读结果刷新状态与摘要；「重新载入」重新 GET 磁盘数据（有未保存修改会先确认）。
+- 默认只监听 `127.0.0.1`，只用于本机配表；**必须通过本地服务器打开**（`file://` 会显示明确启动提示，不支持离线编辑/保存）。
+- 没有镜像文件：GET 直接读工程三份 JSON，保存直接写这三份。
+- **写入的是工程 JSON；回到 Unity 请先停止 Play，等自动刷新 / 按 Ctrl+R 重新导入，再进入 Play 或重新打包；运行中的旧 Play 不会热更新配置**（左侧栏底部与成功提示均会提醒）。
+- 模型/引擎运行时读取三份 JSON 的 schema 见下；本工具不改 C# / ProjectSettings。
 
-### 命令行参数（serve.py）
+### serve.py 参数
 
 | 参数 | 说明 |
 |---|---|
-| `--host` | 监听地址，默认 `127.0.0.1` |
-| `--port` | 端口，默认 `8766`；`0` = 自动选空闲端口（启动日志会打印实际地址） |
-| `--open` | 启动成功后打开默认浏览器 |
-| `--root <dir>` | **替代工程根目录**：三份数据相对它定位（验证 / 测试必须用临时副本） |
-| `--catalog` / `--config` / `--localization` | 分别覆盖三份 JSON 路径（优先于 `--root`） |
-| `--builtin-keys` | 内置键清单路径，默认 `tools/config-editor/builtin-keys.json` |
-| `--check` | 用与保存完全相同的规则校验三份当前文件，打印结果后退出；不启动服务、不写盘 |
+| `--host` / `--port` | 默认 `127.0.0.1` / `8766`；`--port 0` 自动选空闲端口 |
+| `--open` | 启动后打开默认浏览器 |
+| `--root <dir>` | 替代工程根目录：三份数据相对它定位，**也作为 Git 仓库根**（验证用临时副本/临时仓库时使用） |
+| `--catalog` / `--config` / `--localization` | 分别覆盖三份 JSON 路径（**提交只支持 `--root` 下的标准三路径**；单独覆盖路径时 commit 会被拒绝，避免提交错文件） |
+| `--builtin-keys` | 内置 key 清单路径，默认 `tools/config-editor/builtin-keys.json` |
+| `--memory` | 翻译记忆路径，默认 `tools/config-editor/translation-memory.json` |
+| `--atlas` | glyph 图集 PNG 路径；默认先找 `<root>/Assets/Resources/FairgroundIcons/Treasures.png`，否则用真实工程图集（不复制进工具目录） |
+| `--check` | 只读校验当前三份文件（与保存同规则），不写盘、不提交、不启动服务 |
 
-> 测试/验证时**务必**使用 `--root` 指向临时工程副本，绝不要对真实三份数据直接测试写盘。`serve.py --check` 为只读。
+> 测试/验证务必用 `--root` 指向临时副本；`verify.cjs` 从不向真实路径 POST，也从不提交真实仓库（前后比较真实文件哈希与真实 HEAD）。
 
-## 页面
+## 一、数据模型（v0.2.5：稳定 key + 中文可编辑）
 
-顶部固定 4 个页签，切页签不重新请求数据、不丢未保存修改：
+### 1. `Assets/Resources/Config/localization.json`
 
-1. **物品表**（48 行）：`id, 星级, 中文名, English name, 类别中文, English category, 固定价值 basePrice, 中文描述, English description, glyph, accent, sub` 全部行内直接编辑；颜色为 `#RRGGBB` 文本输入。
-2. **强化表**（6 行）：`id`（只读）, 中文名, English name, tag, 中文描述, English description, 最大等级 maxLevel, 初始成本 baseCost, 成本倍率 costScale, 每级数值 step；另有只读「每级效果」列，按当前 step 实时生成（如 `爪径 +0.05/级 · 倍率 = 1 + 等级 × step`、`售价 +26%/级`、`整批加价概率 +3.5%/级`）。
-3. **道具表**（2 行）：`id`（只读）, 中文名, English name, tag, 中文描述, English description, 基础成本 baseCost。
-4. **本地化文本表**：`中文原文 zh / English en` 两列，可直接改英文、新增行、删除新增行。内置词条（代码 `GameLocalization*.cs` 精确词条）的中文原文只读、不可删除；被物品/强化/道具表引用的新增行也不能直接删除（先在对应表改名/替换）；未被引用的新增行可删除。支持按中文/英文关键字筛选（只影响显示，不改数据）。
+```json
+{ "entries": [ { "key": "亿万娃娃屋", "zh": "亿万娃娃屋", "en": "Billion-Dollar Dollhouse" } ] }
+```
 
-页面固定显示：
+- 每条**恰好** `key` / `zh` / `en` 三个字符串字段；`key` 稳定、**永不因改中文而变**；`zh` 与 `en` 都可编辑。
+- `key` 唯一非空；`zh` 非空且**全局唯一**（精确字符串，不 trim）；`en` 非空。
+- 迁移基线：当前 304 条，迁移时 `key = 旧 zh`、`zh = 旧 zh`、`en` 保持当前值。包含用户对 `狂热幸运券 ` / `Fever Ticket` 的改名（key 即 `狂热幸运券 `，含末尾空格，必须原样保留——**精确匹配，不 trim**）。
+- 内置 key 不可删除（见 `builtin-keys.json`）；新增自定义行自动生成唯一 `custom_1`、`custom_2`… key，未被任何表引用且非内置时可删除。
+- **key 不会因为改中文而变**：改中文只改 `zh`；旧版“改中文就重命名 key”的逻辑已移除。
+- Unity 建议：`JsonUtility` 反序列化 `{entries:[{key,zh,en}]}` → `Dictionary<string,string>`（key→en；中文原文用 `zh`）。加载 JSON 词条覆盖 / 优先于代码内置 `Exact`。`zh`/`key` 精确匹配、大小写/空白/换行敏感（含首尾空格键与 `\n` 换行键），`en` 可含 `\n`。
 
-- **加载状态**：徽标（本地服务器 · 可写回工程 / 加载中 / 未连接）、已加载条目数、加载失败的面板（含启动方式）；离线 `file://` 会显示明确提示。
-- **未保存修改提示**：`● 有未保存修改` / `与磁盘一致`；切页签不丢改动；关闭/刷新前触发浏览器确认；「重新载入」前也会确认。
-- **校验错误列表**：实时校验，问题字段标红（`is-invalid` / `aria-invalid`），错误可点击跳转到对应页签与单元格；全部通过显示「全部规则通过」。
-- **保存回工程**、**重新载入** 按钮；`Ctrl+S` 等同保存。校验不通过时保存按钮禁用；若绕过页面直接 POST 非法数据，服务端同样返回 400 且不写盘。保存失败时错误列表展示服务端返回的问题。
-- 保存成功后顶部显示摘要：`已保存 HH:mm:ss · 物品 48 · 强化 6 · 道具 2 · 本地化 N 条 · x 字节 [· 替换旧中文键 n 个] [· 表文本补入本地化 n 条]`。
+### 2. `tools/config-editor/builtin-keys.json`（编辑器元数据，非运行时）
 
-### 文本联动规则（重要）
+```json
+{ "keys": ["亿万娃娃屋", "…"] }
+```
 
-- 表格的 English 列与本地化表**共用同一条目**（键 = 中文原文）。改物品/强化/道具表的 English，会更新本地化表里对应 `zh` 的 `en`；反过来改本地化表的 English，表格同中文的行立即显示新英文。**同一 zh 永远只有一个 en**。
-- 在物品/强化/道具表里改**中文**（名称 / 类别 / 描述，`change` 时提交，即失焦或回车）：
-  - 旧中文键不再被任何表引用 → 本地化条目**原地改名**为新键（英文保留）；若新键已存在，则合并到已存在的键（英文取已存在键的值）；
-  - 旧中文键仍被其他表/行引用（如共享类别）→ 旧键保留，为新键补一条同英文的条目；等最后一处旧引用也改完后再移除旧键；
-  - 被替换掉的旧键若是内置键，视为合法改名（保存时允许它从 `localization.json` 中消失）；否则内置键不可删除；
-  - 服务端也会依据「旧磁盘表文本 vs 新表文本」做同样的改名迁移：直接 POST 改表中文而不动 `localization.entries`，旧键会被自动替换为新键（英文取自表内 English 或旧条目）；改名后的新键自动补入本地化表。
-- 在本地化表里改**自定义行**的中文原文：若有表引用该中文，表内引用一并联动改名；内置行的中文原文只读。
-- 校验会拦截同一 `zh` 的英文冲突：表内 English 与本地化表不一致、或同一 `zh` 在不同表对应不同英文 → 400「英文冲突」。
+- **稳定 key 列表**（不是中文文案）；当前 304 个 = 迁移时 304 条 localization 的 key（含 `狂热幸运券 `，不含旧代码词条 `狂热幸运券 (下15抽)`）。
+- 保存时内置 key 一个都不能少（可改 zh / en）；`--missing-only` / `--resync` 只追加新代码词条的 key，不把自定义 key 变内置。
 
-### 校验规则（前端 config-core.js 与 serve.py 双份实现、一致口径）
+### 3. `tools/config-editor/translation-memory.json`（编辑器元数据）
 
-- 物品：恰好 48 条；`id` 唯一且非空（按 trim 判空/判重）；`rarity` 为 3–6 整数；`basePrice` 正整数；`name/category/desc/glyph` 非空；English name / category / description 非空；`accent/sub` 为 `#RRGGBB`（小写可接受，保存归一化为大写）；每个星级至少 1 件；相邻星级价格带不重叠：`max[r] < min[r+1]`（3★<4★<5★<6★）。
-- 强化：恰好 6 条且 id 集合必须为 `clawSize, valueMult, clawGrip, luck, clawSpeed, critSell`（不可新增/删除/重复）；`name/desc/tag` 与 English name/description 非空；`maxLevel` 1–99 整数；`baseCost` 正整数；`costScale` 1–3；`step > 0` 且 `≤ 1`（每级步进，允许小数与数字字符串）。
-- 道具：恰好 2 条且 id 集合必须为 `fever_charm, gold_bless`；`baseCost` 正整数；`name/desc/tag` 与 English name/description 非空。
-- 本地化：`zh` 非空且唯一（精确字符串比较，**不 trim**——现有词条包含 `"再拆 "`、`" 件"` 等首尾空格，以及 `\n` 换行键，必须原样保留）；`en` 非空；新增条目的 `zh` 不能与现有键重复；加载时存在且来自代码的内置键不可删除（因表内中文改名被替换的除外）。
-- 所有整数必须为安全整数（`|n| ≤ 9007199254740991`）；数字字段接受 JSON 数字或十进制数字字符串（如 `"0.05"`）；布尔、非数字文本、NaN/Infinity 均判非法。
-- **任一份校验失败 → POST 返回 400，三份文件都不写。**
+```json
+[ { "zh": "狂热幸运券 (下15抽)", "en": "Fever Ticket (15 pulls)" }, { "zh": "狂热幸运券 ", "en": "Fever Ticket" } ]
+```
 
-## 三份运行时数据文件与 schema
+- 由 (1) 迁移前代码 `GameLocalization*.cs` 的 Exact 精确词典（含旧 key `狂热幸运券 (下15抽)` → `Fever Ticket (15 pulls)`）与 (2) 迁移时 localization 的 zh/en 合并；相同 zh 冲突**以现有 localization 为准**；翻译记忆里的旧代码词条不计入内置 key、也不会被 `--missing-only` 补回 localization。
+- 当前 305 条 = 代码 304 条 ∪ 迁移时 localization 304 条（仅多出旧 fever 词条）。
+- 只用于**「按中文同步英文」**按钮/右键菜单：按当前中文**精确匹配**查 `zh→en`；纯离线，不调用外部翻译服务；无模糊匹配/机器翻译。手工维护时直接编辑本文件（`[{zh,en}]`、`{"entries":[...]}`、`{zh:en}` 服务端都可读；当前文件为数组）。改完重启 serve.py 生效。
 
-路径（位于 `Assets/Resources/`，Unity 运行时直接读）：
-
-### `Assets/Resources/Catalog/catalog.json`（原有格式不变）
+### 4. `Assets/Resources/Catalog/catalog.json`（原有格式不变）
 
 ```json
 { "items": [ { "id": "i301", "rarity": 3, "name": "复古游戏卡带", "category": "怀旧潮玩",
   "basePrice": 4660, "desc": "…", "glyph": "cassette", "accent": "#6FA8A0", "sub": "#3F6F68" } ] }
 ```
 
-恰好 48 条，字段顺序固定 `id, rarity, name, category, basePrice, desc, glyph, accent, sub`；**不含**任何 English 字段。与现有 `catalog-editor` / `CollectibleDatabase.ExportCatalogJson()` 输出逐字一致。
+恰好 48 条，字段顺序固定 9 个；**不含 key / English**。`name/category/desc` 写盘时取绑定 localization 条目的 `zh`。**没有修改真实 catalog.json**（与 Git HEAD 逐字节一致）。
 
-### `Assets/Resources/Config/game-config.json`（新增）
+### 5. `Assets/Resources/Config/game-config.json`（结构不变）
 
 ```json
 {
@@ -95,177 +86,164 @@ python tools/config-editor/serve.py --open     # 启动后打开默认浏览器
       "maxLevel": 12, "baseCost": 4000, "costScale": 1.8, "step": 0.05 }
   ],
   "consumables": [
-    { "id": "fever_charm", "name": "狂热幸运券 (下15抽)", "tag": "FEVER",
+    { "id": "fever_charm", "name": "狂热幸运券 ", "tag": "FEVER",
       "desc": "接下来15抽幸运提升\n仅影响藏品", "baseCost": 8000 }
   ]
 }
 ```
 
-- 根：`{ upgrades: Upgrade[], consumables: Consumable[] }`；固定顺序 6 项强化、2 项道具。
-- `Upgrade`：`id: string`；`name: string`（中文，本地化键）；`tag: string`（英文标签，如 `CLAW`）；`desc: string`（中文，可含 `\n`）；`maxLevel: int`；`baseCost: int`；`costScale: number`；`step: number`。**恰好这 8 个字段，无 `*En` 字段**。
-- `Consumable`：`id: string`；`name: string`；`tag: string`；`desc: string`；`baseCost: int`。**恰好 5 个字段**。
-- Unity 解析建议：`JsonUtility.FromJson<GameConfig>`，定义 `[Serializable] class UpgradeRow { public string id; public string name; public string tag; public string desc; public int maxLevel; public int baseCost; public float costScale; public float step; }` 与 `ConsumableRow`，根 `class GameConfig { public UpgradeRow[] upgrades; public ConsumableRow[] consumables; }`。`step` 用 float/double 均可。
-- `step` 是**每级步进**，按 id 对应 `GameStore.UpgradeDefs.effectText` 的现有语义（由运行时按 id 解释）：`clawSize` 爪径倍率 `1 + 等级×step`（当前 0.05）；`valueMult` 售价 `+等级×step`（当前 0.26 即 +26%/级）；`clawGrip` 夹持力倍率 `1 + 等级×step`（0.08）；`luck` 幸运权重 `+等级×step`（0.65）；`clawSpeed` 速度倍率 `1 + 等级×step`（0.09）；`critSell` 整批加价概率 `等级×step`（0.035 即 3.5%/级）。`maxLevel/baseCost/costScale` 与原来一样用于 `Math.Round(baseCost × costScale^level)` 成本曲线。
-- 初始生成依据：`Assets/Scripts/Data/GameStore.cs` 的 `UpgradeDefs` / `ConsumableDefs` 文本与数值 + `effectText` 步进常量（`verify.cjs` 每次都会对照源码检查一致性）。
+- 根 `{upgrades: Upgrade[], consumables: Consumable[]}`；`Upgrade` 恰好 8 字段（`id,name,tag,desc,maxLevel,baseCost,costScale,step`），`Consumable` 恰好 5 字段（`id,name,tag,desc,baseCost`）。无 key / English 字段。
+- 用户当前改动保留：`fever_charm.name = "狂热幸运券 "`（注意末尾空格）；对应 localization key=`狂热幸运券 `、zh=`狂热幸运券 `、en=`Fever Ticket`。**不要改回旧名**。
+- Unity：`JsonUtility` 定义 `UpgradeRow`（`int maxLevel; int baseCost; float costScale; float step;`）与 `ConsumableRow`、根 `GameConfig`。`step` 为每级步进，按 id 解释（与 `GameStore.UpgradeDefs.effectText` 一致）：`clawSize` 爪径倍率 `1+等级×step`；`valueMult` 售价 `+等级×step`（0.26=+26%/级）；`clawGrip` 夹持力倍率；`luck` 幸运权重；`clawSpeed` 速度倍率；`critSell` 整批加价概率（0.035=+3.5%/级）。
 
-### `Assets/Resources/Config/localization.json`（新增）
+### 6. 绑定关系（不写入 catalog / game-config）
 
-```json
-{ "entries": [ { "zh": "亿万娃娃屋", "en": "Billion-Dollar Dollhouse" }, … ] }
-```
+- 物品/强化/道具表的文本列不存文本，只绑定 `nameKey/categoryKey/descKey`（强化/道具：`nameKey/descKey`）。**绑定关系保存在内存状态 / API 响应中，不写入 `catalog.json`、`game-config.json`**。
+- 加载（`GET /api/data`）：按 `表内中文 == localization.zh` 精确匹配回 key，返回 `*Key`、`*En` 与中文。若某表中文找不到对应 zh（或给了不存在的 key），`GET /api/data` 返回 500 并说明行/字段，避免静默错绑。
+- 保存（`POST /api/save`）：负载行带 `*Key` 时按 key 绑定，并严格校验行内 `zh`/`*En` 与绑定条目一致；不带 key 的原始形状负载按 zh 匹配；所有表文本必须绑定到有效条目。保存后回读 / 重新 GET 仍按 zh 匹配回同一 key（key 稳定）。
+- 编辑语义（单一数据源 = localization 条目）：
+  - 改表格中文 → 更新该行绑定 key 的 `localization.zh`；`catalog/game-config` 中文写盘时同步为新 zh；key 不变。同一 key 被多行引用（如共享类别 `潮流手办` 的 i303/i402）→ 改一处、所有引用行同步显示/写盘同一 zh。
+  - 改表格 English → 更新该 key 的 `localization.en`；同 key 所有引用列同步。
+  - 改本地化表的 `zh` / `en` → 所有引用该 key 的表格单元格同步显示；保存时表内中文/英文随之写盘。
+  - 改本地化表的 `zh` 若与另一条 `zh` 相同 → 校验错误「中文文本重复」；中文唯一、key 唯一始终强制（不再做“改名合并”；key 固定）。
 
-- 根：`{ entries: { zh: string, en: string }[] }`，**每条恰好 zh / en 两个字段**（无 `builtin` 等编辑器元数据——它们放在 `tools/config-editor/builtin-keys.json` 与页面状态里）。
-- 生成：`extract-localization.py` 合并 `Assets/Scripts/UI/GameLocalization.cs` 的 `Exact` 字典（初始化器 `{ "中文", "English" },`）与 `Assets/Scripts/UI/GameLocalization.Content.cs` 的 `Exact["中文"] = "English";` 全部精确词条；动态正则 / 片段替换规则不在网页里、不导出。顺序：主字典顺序在前，Content 新词条按顺序追加；同 zh 冲突时 **Content 优先**（脚本会报告冲突）。
-- 也包含网页新增的自定义词条、以及表内改中文后迁移来的新键；所有物品/强化/道具表中文文本在保存后都能在 entries 里找到对应英文。
-- **包含现有全部精确词条**（数量随代码词条增减；本文件生成时 304 条 = main 143 + content 162 − 重叠 1）。`zh` 精确匹配、大小写/空白/换行敏感（见上）；`en` 可含 `\n` 与首尾空格。
-- Unity 解析建议：`JsonUtility` 可直接反序列化根对象（不要用根数组）：`[Serializable] class LocalizationEntry { public string zh; public string en; }`、`class LocalizationFile { public LocalizationEntry[] entries; }`；再构建 `Dictionary<string,string>(StringComparer.Ordinal)`。找不到英文时沿用现有 `GameLocalization.Translate` 的 fallback 逻辑即可。**加载 JSON 的词条应覆盖/优先于代码内置 Exact**，这样网页里改的英文、新增词条才会生效；中文原文不变时行为与旧内置字典一致。注意保留现有 `Translate` 的 `NormalizeCurrencyForEnglish` 与正则规则。
+## 二、页面功能
 
-### 内置键清单 `tools/config-editor/builtin-keys.json`（编辑器元数据，不是运行时数据）
+### 顶部与四个页签
 
-```json
-{ "keys": ["亿万娃娃屋", "…"] }
-```
+- 状态条：加载状态 / 模式徽标 / 未保存修改提示（`● 有未保存修改` ↔ `与磁盘一致`）/ 最近保存摘要（条目数、字节、时间）；支持 `Ctrl+S` 保存；`beforeunload` 与「重新载入」会确认。
+- **物品表（48 行）**：`id, 星级, 中文名, English name, 类别中文, English category, 固定价值 basePrice, 中文描述, English description, glyph（含预览）, accent, sub`；全部行内编辑。颜色为 `#RRGGBB` 文本（小写可接受，保存归一化大写）。
+  - **glyph 图标预览**：glyph 文本左侧 40×40 方块，来自 `Assets/Resources/FairgroundIcons/Treasures.png`（3072×2304，8 列 × 6 行，每格 384×384；映射与 catalog-editor 的 `ATLAS_GLYPHS` 一致，48 个 glyph）。由 `GET /api/atlas.png` 直接读取原图（**不复制进工具目录**、不生成 catalog-atlas.js），前端 CSS `background-position` 裁切；glyph 文本变化时实时切换；未知 glyph 显示「无图」虚线占位。
+- **强化表（6 行）**：`id`（只读）, 中文名, English name, tag, 中文描述, English description, maxLevel, baseCost, costScale, step；「每级效果」只读列随 step 实时生成（如 `爪径 +0.05/级 · 倍率 = 1 + 等级 × step`、`售价 +26%/级`、`整批加价概率 +3.5%/级`）。
+- **道具表（2 行）**：`id`（只读）, 中文名, English name, tag, 中文描述, English description, baseCost。
+- **本地化文本表（4 列）**：`key（只读 · 稳定）| 中文文本（可编辑）| English（可编辑）| 操作`。内置 key 不可删除（删除按钮禁用，中文/英文都可改）；新增自定义行自动 `custom_N`；未被表引用的自定义行可删除；支持按 key/中文/English 关键字筛选（只影响显示）。**不再有「类型」列**（4 列严格）。
 
-由 `extract-localization.py` 每次写入 localization.json 时同步写出，顺序为合并后的词条顺序。`serve.py` 用它识别「内置键」并阻止删除：保存时以**磁盘旧 localization 中存在的内置键**为保护集合（加载时已不在 JSON 里的旧键不追溯）。`serve.py` 启动时若发现 C# 源码能解析出更新的内置键，会优先按源码识别并提示清单过期；请运行提取脚本同步。
+### 英文单元格「按中文同步英文」
 
-## 保存接口（本地 HTTP）
+- 所有 English 单元格（物品 3 列、强化/道具 2 列、本地化表 English 列）右侧都有 `↻` 小按钮（`title="按中文同步英文"`）；单元格右键菜单也有「按中文同步英文」。
+- 点击后：取该格当前对应中文（本地化表 = 同行 `zh`；表格 = 绑定 key 的 `zh`），在 `translation-memory.json` 中**精确匹配**查英文，找到则写入该 key 的 `localization.en`（同 key 所有位置同步、标未保存修改、侧栏/未提交高亮更新）；找不到只 toast「未找到该中文对应的英文，请手动填写」，**不清空、不改成中文**。中文为空时提示先填中文。离线工作，不调用外部翻译。
+- 例：把中文改成旧词 `狂热幸运券 (下15抽)` 后点同步 → `Fever Ticket (15 pulls)`；当前 `狂热幸运券 ` → `Fever Ticket`。
 
-所有响应 `application/json; charset=utf-8`，`Cache-Control: no-store`。
+### 左侧「本地修改」栏 + 未提交高亮 + 本地 Git 提交
 
-### `GET /api/data`
+- 以 **Git HEAD** 为基线：服务端用 `git show HEAD:<rel>` 读取三份数据（`--root <临时仓库>` 时基于该 root 的 Git）。**旧 zh-key schema 自动兼容**（旧条目 key 当 zh）；**无 git / 非仓库 / HEAD 不存在 / HEAD 缺少数据文件** → 降级：`git.available=false` + 原因，页面显示「未连接 Git：…」，不显示 diff，提交禁用，但编辑/保存仍正常，不崩溃。
+- 左侧栏（≥280px；宽 312px；可折叠，窄屏自动收起；顶部「本地修改 N」按钮再展开）：
+  - 标题「本地修改」+ 待提交变更计数；分支 + HEAD 短 hash（`@xxxxxxx`，title 为完整 hash 与 commit message）。
+  - 逐格 diff：表名、行（id · 当前中文名 / 本地化 `key=…`）、字段、`旧值 → 新值`（文本截断，`title` 全量）。覆盖三表所有字段（含中英文、数值、glyph、accent/sub、tag 等）与本地化 `zh/en`；**新增本地化行**逐字段列出；**基线有而当前已删的自定义行**也列出（`（已删除）`）。包含未保存 + 已保存未提交的修改（按当前内存工作区 vs HEAD 计算）。无修改显示「与 HEAD 一致」。
+  - 点击 diff 条目 → 切到对应页签、滚动并聚焦对应单元格、短暂金色闪烁（`flash-target`）；已删除行无单元格 → 仅切到本地化表。
+  - 提交说明输入框：默认自动填 `配表更新 YYYY-MM-DD HH:mm`（可改；最多 200 字）；底部注明「仅本地 commit，不自动 push」与 Unity 刷新提示。
+- **未提交单元格高亮**：所有「当前工作区值 ≠ HEAD」的表格输入/文本域加 `is-uncommitted` 类（浅琥珀底 + 内描边；可与 `is-invalid` 标红叠加）；**新增本地化行整行**加 `is-uncommitted-row`（行底色 + 左侧金条）。保存但不提交 → 高亮仍在；提交成功 → HEAD 前进、基线刷新、侧栏显示「与 HEAD 一致」、高亮全部清除。重新载入后按磁盘 vs HEAD 重新计算。
+- **提交接口 `POST /api/commit`**：`{ message, workspace? }`
+  1. `message` 必须为非空字符串（trim 后；>200 字报错）；
+  2. 若带 `workspace`：先做与 `/api/save` 相同的完整校验（**任何校验失败 → 400，不写盘、不提交**），通过后原子写三份数据；不带 `workspace` 时校验磁盘当前数据；
+  3. 比较三份磁盘文件 vs HEAD，**无变更 → 409**；
+  4. `git add -- <三个数据路径>` → `git commit --only -m <message> -- <三个数据路径>`（subprocess 参数列表，绝不 `shell=True`）；**只提交三份数据文件**；无关的已暂存文件留在暂存区、无关未暂存/未跟踪文件不受影响；**不 push**；
+  5. 返回 `{ok:true, commit:{hash, short, message, files, branch, pushed:false}, summary, ...回读工作区, git:新HEAD/新基线}`；git 失败返回 500 明确错误（若数据已保存则 `saved:true`，提示数据已保存但未提交；数据文件保持有效已保存状态）。
+- 服务端不自动 push、不执行任何远程操作；验证脚本从不提交真实仓库。
 
-返回工作区（比磁盘三份 JSON 多出从 localization 反查的 English 列与 meta）：
+## 三、校验规则（`config-core.js` 与 `serve.py` 双份实现；服务端是保存时权威）
 
-```json
-{
-  "ok": true,
-  "catalog": { "items": [ { "id": "...", "rarity": 3, "name": "...", "category": "...", "basePrice": 4660,
-                            "desc": "...", "glyph": "...", "accent": "#6FA8A0", "sub": "#3F6F68",
-                            "nameEn": "...", "categoryEn": "...", "descEn": "..." } ] },
-  "config": { "upgrades": [ { "…8 字段…", "nameEn": "...", "descEn": "..." } ],
-              "consumables": [ { "…5 字段…", "nameEn": "...", "descEn": "..." } ] },
-  "localization": { "entries": [ { "zh": "...", "en": "..." } ] },
-  "meta": {
-    "builtinKeys": ["…"],            // 代码精确词条清单
-    "requiredBuiltinKeys": ["…"],    // 当前磁盘 localization 中存在的内置键（不可删除集合）
-    "paths": { "catalog": "…", "config": "…", "localization": "…" },
-    "loadedAt": "2026-12-26T14:05:12+08:00"
-  }
-}
-```
+- 物品：恰好 48 条；`id` 唯一非空（trim 判空/判重）；`rarity` 3–6 整数；`basePrice` 正整数；`glyph` 非空；`accent/sub` `#RRGGBB`；每个星级至少 1 件；相邻星级价格带不重叠 `max[r] < min[r+1]`；绑定 key 存在；中文名/类别/描述与 English name/category/description 非空（来自绑定 localization 条目）。
+- 强化：恰好 6 条，id 集合必须为 `clawSize, valueMult, clawGrip, luck, clawSpeed, critSell`（不可新增/删除/重复）；`name/desc/tag` 与 English name/description 非空；`maxLevel` 1–99 整数；`baseCost` 正整数；`costScale` 1–3；`step > 0` 且 `≤ 1`。
+- 道具：恰好 2 条，id 集合 `fever_charm, gold_bless`；`baseCost` 正整数；`name/desc/tag` 与 English name/description 非空。
+- 本地化：`key` 非空唯一；`zh` 非空且全局唯一（**不 trim**，精确比较）；`en` 非空；**内置 key 必须全部存在**（不可删除；可改 zh/en）；被表引用的 key 不可删除；新增自定义行 key 自动 `custom_N`。
+- 绑定/冲突（服务端）：表行 `*Key` 不存在 → 未绑定错误；行内中文与绑定条目 `zh` 不一致 → 「中文冲突」；行内 English 与绑定条目 `en` 不一致 → 「英文冲突」；不带 key 时按 zh 匹配，找不到 → 未绑定错误。
+- 所有整数必须为安全整数；数字字段接受 JSON 数字或十进制数字字符串（如 `"0.05"`）；布尔/非数字文本/NaN/Infinity 非法。
+- **任一份校验失败 → POST 返回 400，三份文件都不写（`/api/commit` 同样不写、不提交）。**
 
-磁盘三份文件缺失/JSON 解析失败 → 500 `{ok:false,error}`。
+## 四、HTTP API
 
-### `POST /api/save`
+所有 JSON 响应 `application/json; charset=utf-8` + `Cache-Control: no-store`。
 
-请求：`Content-Type: application/json`，body 为工作区负载（**与 GET 同形，表行可带 `*En`，`meta` 不需要**）：
+| 方法/路径 | 说明 |
+|---|---|
+| `GET /api/data` | 工作区：`{ok, schemaVersion:2, catalog:{items:[…9 字段 + nameKey/categoryKey/descKey + nameEn/categoryEn/descEn]}, config:{upgrades,consumables}, localization:{entries:[{key,zh,en}]}, glyphMap:{glyphs,columns,rows,tile,atlasUrl}, translationMemory:[{zh,en}], meta:{builtinKeys,paths,loadedAt}, git:{available,reason,branch,head:{hash,short,message},baseline:{catalog,config,localization},repoRoot,files}}`。`git.baseline` 为 HEAD 原始三份（旧 schema 原样返回）。 |
+| `GET /api/git/status` | `{ok:true, git:{…同上，不含工作区}}`（无仓库时 200 + `available:false` + reason） |
+| `GET /api/atlas.png` | 直接返回 `Treasures.png` 原图（`image/png`，7,367,643 字节）；找不到 404 JSON；不复制文件 |
+| `GET /api/glyph-map` | `{ok, glyphs:[48], columns:8, rows:6, tile:384, atlasUrl}` |
+| `GET /api/translation-memory` | `{ok, entries:[{zh,en}]}` |
+| `GET /api/health` | `{ok, version:2, schemaVersion:2, paths, builtinCount, memoryCount, atlasAvailable, git:{available,branch,head,reason}, now}` |
+| `POST /api/save` | 请求体 = 工作区负载：`{catalog:{items:[…9 基础字段 + *Key + *En]}, config:{upgrades,consumables}, localization:{entries:[{key,zh,en}]}}`。**表行 `*Key` / `*En` 可省略**（原始形状按 zh 匹配）。全部校验通过 → 原子写三份 → 回读 → `{ok:true, summary:{savedAt, elapsedMs, items, upgrades, consumables, localizationEntries, bytes:{catalog,config,localization}, totalBytes, paths}, …GET 同形工作区, git}`；失败见下。 |
+| `POST /api/commit` | 请求体 `{message, workspace?}`；见上。成功：`{ok:true, saved, commit:{hash,short,message,files,branch,pushed:false}, summary, …工作区, git}`。 |
 
-```json
-{
-  "catalog": { "items": [ { "id": "i301", "rarity": 3, "name": "复古游戏卡带", "category": "怀旧潮玩",
-                           "basePrice": 4660, "desc": "…", "glyph": "cassette", "accent": "#6FA8A0", "sub": "#3F6F68",
-                           "nameEn": "Retro Game Cartridge", "categoryEn": "Retro Toys", "descEn": "…" } ] },
-  "config": { "upgrades": [ { "…8 字段…", "nameEn": "…", "descEn": "…" } ],
-              "consumables": [ { "…5 字段…", "nameEn": "…", "descEn": "…" } ] },
-  "localization": { "entries": [ { "zh": "…", "en": "…" } ] }
-}
-```
+失败响应：`400 {ok:false, error, errors?:[{table,index,field,message}]}`（`index` 0 基，可 null；`field` 可 null）；`409 {ok:false, error}`（无变更 / 无 Git / HEAD 缺数据）；`415` 非 JSON Content-Type；`413` >4MB；`500` 写入/回读/Git 失败；未知 `/api/*` → 404。工作区结构最后回读；写盘为「全部临时文件 → 逐个 `os.replace` → 失败回滚」。
 
-- 表行的 `nameEn/categoryEn/descEn` 可省略（如直接拿原始三份 JSON 来 POST）：缺省时从 `localization.entries` 的 `zh→en` 回退取英文；提供了就必须与本地化表一致，否则 400「英文冲突」。
-- 保存语义：
-  1. 先校验全部内容（物品/强化/道具/本地化/英文冲突/内置键保护/中文键改名迁移/表文本补入本地化）；**任何错误 → 400，三份文件都不写**；
-  2. 校验通过后：按旧磁盘表文本识别「旧中文键 → 新中文键」，把不再被任何表引用的旧键从本地化表移除，并把表文本里缺失的 zh 按表内英文补入本地化表；
-  3. 三份内容先写同目录临时文件并 fsync，再逐个 `os.replace`；中途失败回滚原文件；
-  4. **回读磁盘**验证后返回 200：与 GET 相同的数据字段 + `summary`。
+## 五、迁移与提取脚本
 
-成功响应：
-
-```json
-{
-  "ok": true,
-  "summary": {
-    "savedAt": "2026-12-26T14:05:12+08:00",
-    "elapsedMs": 12,
-    "items": 48, "upgrades": 6, "consumables": 2, "localizationEntries": 304,
-    "bytes": { "catalog": 18942, "config": 2258, "localization": 34944 },
-    "totalBytes": 56144,
-    "renamedOldKeys": ["复古游戏卡带"],
-    "addedFromTables": [],
-    "paths": { "catalog": "…", "config": "…", "localization": "…" }
-  },
-  "catalog": { "items": [ "…含 nameEn…" ] },
-  "config": { "upgrades": [ "…" ], "consumables": [ "…" ] },
-  "localization": { "entries": [ "…" ] },
-  "meta": { "…" }
-}
-```
-
-失败响应：`400 { "ok": false, "error": "校验未通过，未写入任何文件", "errors": [ { "table": "items|upgrades|consumables|localization", "index": 0, "field": "basePrice", "message": "…" } ] }`。`index` 为 0 基行号，可能为 `null`（全局错误）；`field` 可为 `null`。`415` 非 JSON Content-Type；`400` 畸形 JSON / 空 body / 非对象；`413` body 超 4MB；`500` 写入或回读失败；未知 `/api/*` → `404`。
-
-## 提取脚本 `extract-localization.py`
-
-从 `GameLocalization.cs`（`Exact` 字典初始化器）与 `GameLocalization.Content.cs`（`Exact[...] = ...;`）提取精确词条。C# 字符串解析支持普通字符串转义（`\" \\ \n \r \t \0 \a \b \f \v \uXXXX \UXXXXXXXX \xXX`、UTF-16 代理对）、逐字字符串 `@"..."`（`""` → `"`）；注释会被跳过；遇到不支持的插值/原始字符串会明确报错（不会静默读错）。
+### `migrate-v2.py`（一次性迁移 + 翻译记忆）
 
 ```powershell
-python tools/config-editor/extract-localization.py            # 默认 --missing-only：只补 JSON 缺少的代码词条
-python tools/config-editor/extract-localization.py --resync   # 用代码英文重写所有内置词条（Content 优先）
-python tools/config-editor/extract-localization.py --check    # 只读：JSON 是否覆盖全部精确词条且英文一致；不通过退出码 1
-python tools/config-editor/extract-localization.py --root D:/tmp/project   # 指定工程根
-# 可选覆盖：--main-cs / --content-cs / --out / --manifest / --report <json>
+python tools/config-editor/migrate-v2.py                 # 真实工程：旧 zh-key → stable key（已执行；重复运行为幂等 no-op）
+python tools/config-editor/migrate-v2.py --root <临时工程>
+python tools/config-editor/migrate-v2.py --memory-only   # 仅重建 translation-memory.json（不碰 localization/builtin-keys）
+# 可选：--localization/--catalog/--config/--manifest/--memory/--main-cs/--content-cs/--report <json>
 ```
 
-行为：
+- 旧结构 `{"entries":[{zh,en}]}` → 新结构 `{key: 旧 zh, zh: 旧 zh, en}`；`builtin-keys.json` = 迁移时全部稳定 key（旧数据 304 条，含 `狂热幸运券 `）；`translation-memory.json` = 已有记忆 ∪ 代码 exact ∪ 当前 localization（localization 优先，冲突记录在 `--report` 的 `memoryConflicts`）。
+- 迁移前校验所有表中文都能在 localization.zh 中找到；已在 key 结构时跳过结构迁移（不覆盖 key/zh/en）。
+- 当前真实工程已迁移；`verify.cjs` 在夹具副本上重复验证迁移/幂等/优先级。
 
-- **默认 `--missing-only`**：读取现有 `localization.json`，保留现有全部条目（**不覆盖手工编辑的英文**、保留自定义词条），只把 JSON 中缺失的代码词条按合并顺序追加；报告「现有英文与代码不同」的条目但不改它们。
-- **`--resync`**：按代码重写全部代码精确词条（同 zh 冲突 Content 优先），保持代码词条顺序；**保留 JSON 里代码之外的自定义词条**（按原顺序追加）。适合代码里新增/修改了文案后同步。注意：如果某中文键已通过网页改名、而 C# 里仍保留旧字符串，`--resync` 会把旧键重新补回；请同时更新 C# 文案，或先用 `--missing-only` 查看差异。
-- **`--check`**：只读校验 JSON 是否覆盖全部代码精确词条且英文一致、无重复/空值；不一致退出码 1 并列出缺失/不一致；不写任何文件。
-- 写入 `localization.json` 时同步写 `tools/config-editor/builtin-keys.json`（`--root` 模式下写到 `<root>/tools/config-editor/builtin-keys.json`）。`--check` 不写盘。输出统一 `{"entries":[{"zh","en"}]}`、2 空格缩进、UTF-8 无 BOM、末尾换行。
-- 新加代码词条后的推荐流程：先运行（默认 `--missing-only`）→ 可再跑 `--check` → 配表工坊里就能看到并编辑这些内置词条。页面服务 `serve.py` 启动时也会检查源码与清单是否一致并提示。
-
-## 验证 `verify.cjs`
+### `extract-localization.py`（代码精确词条维护）
 
 ```powershell
-node tools/config-editor/verify.cjs               # 全量：静态 + 纯逻辑 + 提取夹具 + 临时 HTTP 服务 + 无头浏览器冒烟
-node tools/config-editor/verify.cjs --no-browser  # 跳过浏览器（无 puppeteer/Chrome 时自动跳过并写明）
-node tools/config-editor/verify.cjs --keep-temp   # 保留临时副本目录
+python tools/config-editor/extract-localization.py               # 默认 --missing-only
+python tools/config-editor/extract-localization.py --resync      # 用代码英文重写已匹配词条
+python tools/config-editor/extract-localization.py --check       # 只读检查；不通过退出码 1
+# 可选：--root / --main-cs / --content-cs / --out / --manifest / --memory / --report <json>
 ```
 
-- 所有写盘测试只在系统临时目录的工程副本里进行（从真实三份数据复制；`serve.py --root <副本>`）。**绝不向真实路径 POST**；开头/结尾比对真实 `catalog.json`、`game-config.json`、`localization.json`、`builtin-keys.json` 的 SHA-256，确认测试未改动真实文件。
-- 覆盖内容：
-  1. 真实数据基线与来源一致性：条目数、字段顺序、`GameStore.cs`（6 强化 / 2 道具 / step 常量）、catalog/config 中文是否全部在 localization 有英文、六条新结尾/自由模式词条、规范格式、`extract-localization.py --check`、页面必需控件/零外链/启动脚本/语法；
-  2. 纯逻辑（Node 直接 require `config-core.js`）：物品/强化/道具/本地化每一条校验规则的正反例、边界值、数字字符串、改名联动（唯一键、共享类别、改名为已存在键、自定义词条联动、内置保护）、新增/删除词条、payload 形状与统一格式、每级效果提示；
-  3. 提取脚本夹具：C# 各类转义、逐字字符串、代理对、Content 冲突优先、`--missing-only` 保护手工编辑、`--resync` 重写并保留自定义、`--check` 通过与失败、损坏源码明确失败；
-  4. 临时 HTTP 服务：`GET /api/data`、`/api/health`、静态页面；首次 POST 幂等且三文件与真实源字节一致；**修改物品 / 强化 / 道具 / 本地化分别落盘到对应 JSON 且重新 GET 可见**；改名迁移；省略 `*En` 回退；GET→POST 幂等；18 组错误输入 400 且三文件哈希不变；畸形 JSON / 错 Content-Type / 空 body 400/415 不写盘；摘要条目数/字节数/时间；
-  5. 无头浏览器（若本机有 Chrome/Edge + 可解析的 puppeteer；脚本会自动找全局 npm 下 `@mermaid-js/mermaid-cli` 的 puppeteer，也可用 `PUPPETEER_MODULE` / `CHROME_PATH` 指定）：打开页面 → 四表渲染（48/6/2/N 行）→ 物品/强化/道具/本地化编辑与联动 → 新增/删除自定义词条 → 保存 → 回读磁盘校验 → 刷新/重载 → 校验错误列表、禁用保存、重载确认 → 截图；
-  6. 真实文件哈希复核 + 临时目录清理。
-- 结果写 `tools/config-editor/verify-report.json`（每项通过/失败/跳过 + 详情、真实文件哈希、浏览器截图路径）；截图写 `tools/config-editor/evidence/*.png`。有失败时退出码 1。
-- 若本机无浏览器/puppeteer：浏览器部分记为「跳过」并写明原因，其余（静态 + 纯逻辑 + HTTP）仍完整执行；报告会如实反映。
+- 从 `GameLocalization.cs` 的 `Exact` 字典初始化器与 `GameLocalization.Content.cs` 的 `Exact[...] = ...;` 提取（支持 C# 常规转义 `\" \\ \n \r \t \uXXXX \UXXXXXXXX \xXX`、代理对、逐字字符串 `@"..."`；损坏源码明确失败）。
+- 匹配规则：代码词条按 **key == 代码 zh** 或 **zh == 代码 zh** 匹配现有 localization 条目（匹配后比对英文）；**仅存在于翻译记忆的代码旧词条**（如用户改名后的 `狂热幸运券 (下15抽)`）视为已覆盖：不补回、不报缺失；其余代码词条才算缺失。
+- `--missing-only`：只补缺失的新代码词条（`key = 中文`，若冲突则 `code_N`），加入 `builtin-keys.json`；**不改已有条目英文**（与代码不同只报告 `keptExistingDiff`）。`--resync`：用代码英文重写已匹配代码词条（Content 优先；不覆盖用户改过的 zh/key），补缺失新词条，保留自定义词条；`--check`：结构/覆盖/英文一致/内置键齐全（内置清单里的 key 必须都在 localization 中）。
+- 新代码词条推荐流程：改 C# → 运行默认 `--missing-only`（或 `--resync`）→ `--check` → 配表工坊中可见/编辑。加 `--memory-only` 的 `migrate-v2.py` 可补翻译记忆（不影响 localization）。
 
-## 文件清单
+## 六、验证 `verify.cjs`
+
+```powershell
+node tools/config-editor/verify.cjs               # 全量：基线 + 纯逻辑 + 夹具 + 临时 Git 仓库 HTTP + 无头浏览器
+node tools/config-editor/verify.cjs --no-browser  # 跳过浏览器（无 puppeteer/Chrome 自动跳过并写明）
+node tools/config-editor/verify.cjs --keep-temp   # 保留临时目录
+```
+
+- 所有写盘只在系统临时目录副本：HTTP 用 `--root` 临时 **Git 仓库**（HEAD = 真实仓库 HEAD 旧 schema 三份数据 + `notes.txt`；工作区 = 真实当前新 schema 三份数据；再制造已暂存 `unrelated-staged.txt` 与未跟踪 `untracked.txt`）；浏览器另起临时 Git 仓库。**从不向真实路径 POST、不提交真实仓库**；前后比对真实三份数据 + builtin/memory 哈希与真实 HEAD 未变。
+- 覆盖（详见 `verify-report.json` 的 `checks`）：
+  1. 真实数据：304 条 key/zh/en、304 内置 key、305 翻译记忆、key=zh 初始、fever 用户改动保留、catalog 与 HEAD 一致、GameStore 同步、提取器/`serve --check`、页面静态检查、相对 HEAD 初始 diff=6；
+  2. 纯逻辑：全部校验规则、key 固定编辑联动、共享 key、内置保护、自定义 key、翻译记忆同步/未找到/旧词条、glyph 映射、diff 逐格/新增/删除/标记/无 Git 降级；
+  3. 夹具：旧 schema→key 迁移、翻译记忆优先级、C# 转义、`--missing-only`/`--resync`/`--check`、新代码词条、自定义词条保留、损坏源码；
+  4. HTTP：GET/各接口/图集 PNG 签名与尺寸、基线保存幂等、物品/强化/道具/本地化修改分别落盘、key 固定、本地化→表格同步、原始形状回退、25 组错误输入 400 不写盘、提交成功只含三数据文件且 message 正确/HEAD 前进/基线刷新/无关 staged 保留/untracked 保留、空消息/超长/校验失败/无变更/无 Git/HEAD 缺文件、错误请求后仍可正常保存；
+  5. 无头浏览器（若本机有 Chrome/Edge + puppeteer）：四表、glyph 预览真实解码 + 实时切换 + 未知占位、同步按钮未找到/旧记忆/右键菜单、本地化 4 列/key 只读/中文可编辑、新增/删除自定义行、本地化改 zh→表格同步、左侧栏 diff/计数/分支 HEAD、未提交高亮及整行、保存后摘要/落盘/高亮保留、提交后「与 HEAD 一致」/高亮清除/HEAD 前进/无关 staged 保留、错误列表标红/保存提交禁用/重新载入确认、Unity 提示、7 张截图、无 console/page error。
+- 结果：`tools/config-editor/verify-report.json`；截图：`tools/config-editor/evidence/`（`browser-context-menu.png`、`browser-glyph-sidebar.png`、`browser-items-sidebar.png`、`browser-localization.png`、`browser-after-save.png`、`browser-committed.png`、`browser-items-final.png`）。有失败退出码 1；无浏览器时浏览器项如实记为跳过。
+
+## 七、文件清单
 
 | 文件 | 说明 |
 |---|---|
-| `index.html` | 页面结构（4 页签、状态条、校验面板、保存/重载） |
-| `editor.css` | 表格式样式（横向滚动、粘性表头、错误标红、响应式） |
-| `editor.js` | 页面交互：渲染四表、行内编辑、联动、实时校验、加载/保存/重载、未保存提示 |
-| `config-core.js` | 纯逻辑核心（浏览器 + Node 共用）：规范化、校验、编辑辅助、payload、统一序列化 |
-| `serve.py` | 本地服务器（标准库）：静态页面 + GET `/api/data` + POST `/api/save` + 原子写三文件；`--check` |
-| `extract-localization.py` | 从 C# 精确词条提取 / 合并 / `--missing-only` / `--resync` / `--check` |
-| `builtin-keys.json` | 内置键清单（编辑器元数据；由提取脚本维护） |
-| `打开配表工坊.cmd` | Windows 双击启动（`cd /d "%~dp0"` + `python serve.py --port 0 --open`） |
-| `verify.cjs` | 验证脚本（纯逻辑 + 夹具 + HTTP + 无头浏览器） |
+| `index.html` | 页面：顶栏 / 状态条 / 左侧「本地修改」栏 / 4 页签 / 校验 / 表格 / 右键菜单 / toast |
+| `editor.css` | 样式：表格式、侧栏（深色）、未提交高亮、glyph 预览、同步按钮、右键菜单、响应式折叠 |
+| `editor.js` | 交互：key 绑定渲染、四表编辑、同步按钮/右键菜单、glyph 实时预览、侧栏 diff/高亮、保存/重载、Git 提交、错误/确认 |
+| `config-core.js` | 纯逻辑（浏览器+Node）：新 schema 校验、编辑联动、翻译记忆同步、glyph 映射、payload/序列化、相对 HEAD 逐格 diff |
+| `serve.py` | 服务器：静态 + `/api/data` `/api/save` `/api/git/status` `/api/commit` `/api/atlas.png` `/api/glyph-map` `/api/translation-memory` `/api/health` + `--check` |
+| `extract-localization.py` | 代码 exact 提取 / 新 key 结构维护：`--missing-only` / `--resync` / `--check` |
+| `migrate-v2.py` | 旧 zh-key → 稳定 key 迁移 + builtin keys + translation memory（`--memory-only` 可重建记忆） |
+| `builtin-keys.json` | 304 个稳定内置 key 清单（编辑器元数据；由迁移/提取脚本维护） |
+| `translation-memory.json` | 305 条翻译记忆（迁移前代码 exact ∪ 迁移时 localization；编辑器元数据） |
+| `打开配表工坊.cmd` | 双击启动（`cd /d "%~dp0"` + `python serve.py --port 0 --open`） |
+| `verify.cjs` | 验证脚本（含临时 Git 仓库与无头浏览器） |
 | `verify-report.json` | 最近一次验证结果（生成物） |
 | `evidence/` | 浏览器冒烟截图（生成物） |
 | `README.md` | 本文件 |
 
-运行时数据（工程内）：`Assets/Resources/Catalog/catalog.json`（原有，网页保存时按原格式重写）、`Assets/Resources/Config/game-config.json`（新增）、`Assets/Resources/Config/localization.json`（新增）。
+运行时数据：`Assets/Resources/Catalog/catalog.json`（未改）、`Assets/Resources/Config/game-config.json`（结构不变）、`Assets/Resources/Config/localization.json`（新 key schema）。
 
-## 已知边界与注意事项
+## 八、已知边界 / 注意
 
-- 物品 `id` 可以改（与现有 catalog-editor 一致）；但改 `id` 可能影响旧存档的图鉴/收藏关联，非必要不建议改。强化/道具 `id` 只读。
-- 现有的 47 个类别中「潮流手办」被 i303 与 i402 共用；共享中文的行天然共用同一英文。若要让两行英文不同，必须先把其中一行的中文改成不同的键（单向改名会新增/迁移条目，原共享键在最后一处引用改完后移除）。
-- 新建自定义词条行后：未被任何表引用时删除按钮可用；若在表中使用它，需先把表里对应中文改成别的键后才能删除该行；内置键永远不提供删除（中文只读，只能改英文）。
-- 本地化表不提供整表 JSON 导入/导出、不支持离线 `file://` 编辑（按需求保持简单，只做表格式编辑 + 本地服务器保存）。
-- 内置键清单与 C# 源码不一致时，`serve.py` 启动会在 stderr 提示并优先按源码内置键识别；`verify.cjs` 会跑 `extract-localization.py --check` 暴露缺口。发布/提交前若改过 C# 本地化文案，请跑一次提取脚本并重新运行 `verify.cjs`。
-- 验证脚本临时副本用完即删（`--keep-temp` 可保留）；如异常中断，临时目录位于系统 `%TEMP%/catch-doll-config-editor-verify-*`，可手动清理。
-- 本工具不修改 Unity C# / ProjectSettings；运行时接入由主流程负责（三份 JSON 均为显式字段，可按上面 schema 解析）。
+- **真实数据现状**：`localization.json` 304 条为 v0.2.5 key 结构（key=迁移时 zh，`狂热幸运券 ` 保留）；`game-config.json` 的 `fever_charm.name = "狂热幸运券 "` 保留；`catalog.json` 字节未变。真实仓库未 commit / push（由主流程统一提交）；`verify.cjs` 前后校验真实 HEAD 未变。
+- 内置 key 列表与本地化：内置 key 不可删除；改内置 `zh` 不会改 key。新增自定义行 `custom_N` 目前只能作为额外本地化词条（页面不提供改表绑定 key 的交互；服务端/核心校验支持表绑定任意存在的 key）。
+- 翻译记忆只做精确 `zh` 查找；要支持新中文，手工在 `translation-memory.json` 增加 `{zh,en}` 并重启 serve.py（或改代码后 `migrate-v2.py --memory-only` 合并）。不调用外部服务。
+- 本地修改栏按「行索引」对齐物品/强化/道具（表行不可增删/排序）；本地化按 key 对齐。HEAD 旧 schema 时旧本地化 key 视为 zh，fever 改名会显示为旧行删除 + 新行新增 + 道具中文/英文变化（初始 6 项）。
+- 提交用 `git commit --only -- <三路径>`：**不包含**无关暂存文件，提交后无关暂存仍在索引；不会 push。若仓库配置了会改动文件的 hooks，请自行确认；提交失败不会破坏已保存的数据（返回明确错误 + `saved:true`）。
+- 无 Git / HEAD 缺文件 / 路径被 `--catalog` 等改到仓库外：提交禁用并说明原因，编辑/保存不受影响。
+- 提交只支持仓库根（`--root` 或工程根）下的标准三路径；`--catalog` 等单独覆盖路径仍可保存，但 commit 会返回 400 拒绝，避免提交错文件。
+- 验证脚本无头浏览器依赖本机 Chrome/Edge + puppeteer（自动查全局 npm 的 mermaid-cli 内 puppeteer；可用 `PUPPETEER_MODULE` / `CHROME_PATH` 指定）；无环境时如实跳过。
+- 未修改 Unity C# / ProjectSettings / catalog-editor / catalog.json；Unity 侧读取三份 JSON 的接入由主流程负责（schema 见上）。
+- 临时目录：系统 `%TEMP%/catch-doll-config-editor-verify-*`，正常验证结束自动清理（`--keep-temp` 保留）；若异常中断可手动删除。

@@ -13,13 +13,14 @@
       <span class="brand-mark" aria-hidden="true">配</span>
       <div class="brand-text">
         <h1>亿万娃娃屋 · 配表工坊</h1>
-        <p class="brand-sub">物品表 / 强化表 / 道具表 / 本地化文本 —— 表格式直接改，保存回工程</p>
+        <p class="brand-sub">物品表 / 强化表 / 道具表 / 本地化文本 —— 稳定 key 表格式编辑，保存回工程，本地 Git 提交</p>
       </div>
     </div>
     <div class="top-actions">
+      <button id="btn-sidebar-toggle" type="button" class="btn btn-ghost-light" disabled title="展开 / 收起左侧「本地修改」栏" aria-controls="git-sidebar" aria-expanded="true">本地修改 <span id="top-change-count" class="top-change-count">0</span></button>
       <span id="mode-badge" class="badge badge-loading">连接本地服务器…</span>
       <button id="btn-reload" type="button" class="btn" disabled title="放弃未保存修改，重新从磁盘载入三份配置表">重新载入</button>
-      <button id="btn-save" type="button" class="btn btn-primary" disabled title="校验全部通过后原子写入三份配置表（Ctrl+S）">保存回工程</button>
+      <button id="btn-save" type="button" class="btn btn-primary" disabled title="校验全部通过后原子写入三份配置表（Ctrl+S），不自动 Git 提交">保存回工程</button>
     </div>
   </header>
 
@@ -29,53 +30,85 @@
     <span id="save-summary" class="status-item status-summary"></span>
   </div>
 
-  <main class="page">
-    <div id="error-banner" class="banner banner-error" role="alert" hidden></div>
-
-    <div id="loading-panel" class="panel loading-panel">
-      <span class="spinner" aria-hidden="true"></span>
-      <span id="loading-text">正在从本地服务器读取三份配置表…</span>
-    </div>
-
-    <div id="fatal-panel" class="panel fatal-panel" hidden></div>
-
-    <div id="workspace" hidden>
-      <nav class="tabs" role="tablist" aria-label="配置表切换">
-        <button type="button" class="tab is-active" role="tab" id="tab-items" data-tab="items" aria-controls="table-panel" aria-selected="true">物品表 <span class="tab-count" id="count-items">—</span></button>
-        <button type="button" class="tab" role="tab" id="tab-upgrades" data-tab="upgrades" aria-controls="table-panel" aria-selected="false">强化表 <span class="tab-count" id="count-upgrades">—</span></button>
-        <button type="button" class="tab" role="tab" id="tab-consumables" data-tab="consumables" aria-controls="table-panel" aria-selected="false">道具表 <span class="tab-count" id="count-consumables">—</span></button>
-        <button type="button" class="tab" role="tab" id="tab-localization" data-tab="localization" aria-controls="table-panel" aria-selected="false">本地化文本 <span class="tab-count" id="count-localization">—</span></button>
-      </nav>
-
-      <section class="panel validation-panel" id="validation-panel" aria-live="polite" aria-label="校验结果">
-        <div class="validation-head">
-          <h2>校验结果</h2>
-          <span id="validation-count" class="validation-count">—</span>
+  <div class="app-shell" id="app-shell">
+    <aside class="git-sidebar" id="git-sidebar" aria-label="本地修改（相对 Git HEAD）">
+      <div class="git-side-head">
+        <div class="git-side-title">
+          <h2>本地修改 <span id="git-change-count" class="change-count">0</span></h2>
+          <span class="git-side-sub">相对 Git HEAD 的逐格变更（含未保存）</span>
         </div>
-        <ul id="validation-list" class="validation-list" hidden></ul>
-        <p id="validation-ok" class="validation-ok" hidden>全部规则通过，可以保存回工程。</p>
-      </section>
+        <button id="btn-sidebar-close" type="button" class="icon-btn" title="收起左侧栏" aria-label="收起左侧栏">‹</button>
+      </div>
+      <div class="git-meta" id="git-meta">
+        <span class="git-pill" id="git-branch">—</span>
+        <span class="git-hash" id="git-head">—</span>
+      </div>
+      <div id="git-notice" class="git-notice" hidden></div>
+      <div class="git-diff-wrap" id="git-diff-wrap">
+        <p class="git-empty" id="git-empty" hidden>与 HEAD 一致</p>
+        <ul class="git-diff-list" id="git-diff-list"></ul>
+      </div>
+      <div class="git-commit-box">
+        <label for="commit-message" class="commit-label">提交说明</label>
+        <textarea id="commit-message" class="commit-input" rows="2" maxlength="200" placeholder="配表更新 YYYY-MM-DD HH:mm" spellcheck="false" autocomplete="off"></textarea>
+        <button id="btn-commit" type="button" class="btn btn-primary btn-block" disabled title="提交三份配表数据文件到本地 Git（不自动 push）">提交到 Git</button>
+        <p class="git-commit-hint">仅本地 commit，<strong>不自动 push</strong>。只提交三份配表数据文件（catalog.json / game-config.json / localization.json），不会带上其它已暂存 / 未暂存文件；提交前会先校验并保存当前工作区。</p>
+        <p class="git-unity-note" id="unity-note">写入的是工程 JSON；回到 Unity 请先停止 Play，等自动刷新 / 按 Ctrl+R 重新导入，再进入 Play 或重新打包；运行中的旧 Play 不会热更新配置。</p>
+      </div>
+    </aside>
 
-      <section class="panel table-panel" id="table-panel" role="tabpanel" aria-labelledby="tab-items">
-        <div class="table-head">
-          <div class="table-title-line">
-            <h2 id="table-title">物品表</h2>
-            <p id="table-hint" class="table-hint"></p>
+    <main class="page">
+      <div id="error-banner" class="banner banner-error" role="alert" hidden></div>
+
+      <div id="loading-panel" class="panel loading-panel">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="loading-text">正在从本地服务器读取三份配置表…</span>
+      </div>
+
+      <div id="fatal-panel" class="panel fatal-panel" hidden></div>
+
+      <div id="workspace" hidden>
+        <nav class="tabs" role="tablist" aria-label="配置表切换">
+          <button type="button" class="tab is-active" role="tab" id="tab-items" data-tab="items" aria-controls="table-panel" aria-selected="true">物品表 <span class="tab-count" id="count-items">—</span></button>
+          <button type="button" class="tab" role="tab" id="tab-upgrades" data-tab="upgrades" aria-controls="table-panel" aria-selected="false">强化表 <span class="tab-count" id="count-upgrades">—</span></button>
+          <button type="button" class="tab" role="tab" id="tab-consumables" data-tab="consumables" aria-controls="table-panel" aria-selected="false">道具表 <span class="tab-count" id="count-consumables">—</span></button>
+          <button type="button" class="tab" role="tab" id="tab-localization" data-tab="localization" aria-controls="table-panel" aria-selected="false">本地化文本 <span class="tab-count" id="count-localization">—</span></button>
+        </nav>
+
+        <section class="panel validation-panel" id="validation-panel" aria-live="polite" aria-label="校验结果">
+          <div class="validation-head">
+            <h2>校验结果</h2>
+            <span id="validation-count" class="validation-count">—</span>
           </div>
-          <div class="table-tools" id="table-tools" hidden></div>
-        </div>
-        <div class="table-scroll" id="table-scroll" tabindex="-1">
-          <div id="table-host"></div>
-        </div>
-        <p class="table-footnote" id="table-footnote"></p>
-      </section>
-    </div>
+          <ul id="validation-list" class="validation-list" hidden></ul>
+          <p id="validation-ok" class="validation-ok" hidden>全部规则通过，可以保存回工程。</p>
+        </section>
 
-    <footer class="footer" id="footer">
-      <div class="footer-paths">数据文件：<span id="paths-text">—</span></div>
-      <div class="footer-note">本页面需通过本地服务器打开（仅监听 127.0.0.1）；保存会同时写入 catalog.json、game-config.json、localization.json。测试请用 <code>--root</code> 指向临时副本。</div>
-    </footer>
-  </main>
+        <section class="panel table-panel" id="table-panel" role="tabpanel" aria-labelledby="tab-items">
+          <div class="table-head">
+            <div class="table-title-line">
+              <h2 id="table-title">物品表</h2>
+              <p id="table-hint" class="table-hint"></p>
+            </div>
+            <div class="table-tools" id="table-tools" hidden></div>
+          </div>
+          <div class="table-scroll" id="table-scroll" tabindex="-1">
+            <div id="table-host"></div>
+          </div>
+          <p class="table-footnote" id="table-footnote"></p>
+        </section>
+      </div>
+
+      <footer class="footer" id="footer">
+        <div class="footer-paths">数据文件：<span id="paths-text">—</span></div>
+        <div class="footer-note">本页面需通过本地服务器打开（仅监听 127.0.0.1）；保存会同时写入 catalog.json、game-config.json、localization.json。测试请用 <code>--root</code> 指向临时副本；提交只针对本地 Git，不会 push。</div>
+      </footer>
+    </main>
+  </div>
+
+  <div id="en-context-menu" class="context-menu" role="menu" aria-label="English 单元格菜单" hidden>
+    <button type="button" id="ctx-sync-en" class="context-menu-item" role="menuitem" title="按该格对应的中文在翻译记忆中查找英文并写入">↻ 按中文同步英文</button>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 

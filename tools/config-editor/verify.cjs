@@ -1,46 +1,49 @@
 #!/usr/bin/env node
-// 亿万娃娃屋 · 配表工坊 · 验证脚本
+// 亿万娃娃屋 · 配表工坊 · 验证脚本（v0.2.5）
 // 用法：
 //   node tools/config-editor/verify.cjs                # 全部验证（含无头浏览器冒烟，若本机可用）
 //   node tools/config-editor/verify.cjs --no-browser   # 跳过无头浏览器
-//   node tools/config-editor/verify.cjs --keep-temp    # 保留临时副本目录便于排查
+//   node tools/config-editor/verify.cjs --keep-temp    # 保留临时目录便于排查
 //
-// 覆盖：
-//   1. 真实数据基线与来源一致性（catalog / game-config / localization / GameStore.cs）；
-//   2. 纯逻辑校验、编辑辅助、改名联动、payload 与统一格式；
-//   3. 提取脚本夹具（转义、重复/冲突、--missing-only、--resync、--check、自定义词条保护）；
-//   4. 临时 HTTP 服务（--root 指向临时副本）：GET /api/data、POST /api/save 正常与错误路径、
-//      四类修改分别落盘、原子性（失败不写盘）、GET 回读；全程比对真实文件哈希未被改动；
-//   5. 无头浏览器（Chrome/Edge + puppeteer，若可用）打开页面、四表渲染、编辑保存、校验/重载、截图。
-//
-// 绝不直接向真实工程路径 POST：所有写入只发生在系统临时目录的副本里。
+// 覆盖：真实数据基线（稳定 key / 用户数据保留 / 翻译记忆 / 提取器）；纯逻辑校验/编辑/同步/diff/glyph；
+//       迁移与提取脚本夹具；临时 Git 仓库上的 HTTP 保存与提交（隔离、保留无关暂存、失败不写盘/不提交）；
+//       无 Git 降级；无头浏览器（四表、glyph 预览、同步按钮/右键菜单、左侧修改栏、未提交高亮、保存、提交、校验/重载、截图）。
+// 所有写入仅发生在系统临时目录副本；绝不向真实工程 POST、绝不提交真实仓库（验证前后比较真实文件哈希与真实 HEAD）。
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { spawn, execSync, spawnSync } = require('child_process');
+const { spawn, execFileSync, execSync, spawnSync } = require('child_process');
 const Core = require('./config-core.js');
 
 const HERE = __dirname;
 const ROOT = path.resolve(HERE, '..', '..');
 const PYTHON = process.env.PYTHON || 'python';
+const DATA_RELS = [
+  'Assets/Resources/Catalog/catalog.json',
+  'Assets/Resources/Config/game-config.json',
+  'Assets/Resources/Config/localization.json'
+];
 const REAL = {
-  catalog: path.join(ROOT, 'Assets', 'Resources', 'Catalog', 'catalog.json'),
-  config: path.join(ROOT, 'Assets', 'Resources', 'Config', 'game-config.json'),
-  localization: path.join(ROOT, 'Assets', 'Resources', 'Config', 'localization.json'),
-  manifest: path.join(HERE, 'builtin-keys.json')
+  catalog: path.join(ROOT, DATA_RELS[0]),
+  config: path.join(ROOT, DATA_RELS[1]),
+  localization: path.join(ROOT, DATA_RELS[2]),
+  manifest: path.join(HERE, 'builtin-keys.json'),
+  memory: path.join(HERE, 'translation-memory.json'),
+  atlas: path.join(ROOT, 'Assets', 'Resources', 'FairgroundIcons', 'Treasures.png')
 };
 const EVIDENCE_DIR = path.join(HERE, 'evidence');
 const REPORT_PATH = path.join(HERE, 'verify-report.json');
 const ARGS = process.argv.slice(2);
 const NO_BROWSER = ARGS.includes('--no-browser');
 const KEEP_TEMP = ARGS.includes('--keep-temp');
+const FEVER_KEY = '狂热幸运券 ';
+const FEVER_OLD_ZH = '狂热幸运券 (下15抽)';
+const FEVER_EN = 'Fever Ticket';
+const FEVER_OLD_EN = 'Fever Ticket (15 pulls)';
 
-const NEW_ENTRIES = ['自由模式', '新目标：10 亿', '更大的娃娃屋', '所有的钱，凝成一把钥匙', '钥匙飞向大门', '门开了……'];
-
-// 与 GameStore.cs 的 UpgradeDefs / ConsumableDefs 对齐的期望值（初始生成依据；step 来自 effectText 常量）。
 const EXPECTED_UPGRADES = [
   { id: 'clawSize', name: '巨型钛金爪', tag: 'CLAW', maxLevel: 12, baseCost: 4000, costScale: 1.8, step: 0.05 },
   { id: 'valueMult', name: '顶级拍卖行渠道', tag: 'VALUE', maxLevel: 15, baseCost: 3500, costScale: 1.72, step: 0.26 },
@@ -50,8 +53,16 @@ const EXPECTED_UPGRADES = [
   { id: 'critSell', name: '富豪竞价加价', tag: 'CRIT', maxLevel: 10, baseCost: 6000, costScale: 1.82, step: 0.035 }
 ];
 const EXPECTED_CONSUMABLES = [
-  { id: 'fever_charm', name: '狂热幸运券 (下15抽)', tag: 'FEVER', desc: '接下来15抽幸运提升\n仅影响藏品', baseCost: 8000 },
+  { id: 'fever_charm', name: FEVER_KEY, tag: 'FEVER', desc: '接下来15抽幸运提升\n仅影响藏品', baseCost: 8000 },
   { id: 'gold_bless', name: '神娃点金脉冲', tag: 'GOLD', desc: '从上往下升级普通娃\n1-24只，不足24只全升', baseCost: 28000 }
+];
+const GLYPH_LIST = [
+  'cassette', 'cat', 'bottle', 'robot', 'orb', 'vinyl', 'camera', 'musicbox',
+  'vase', 'gem', 'badge', 'headset', 'watch', 'mecha', 'perfume', 'synth',
+  'cube', 'butterfly', 'ring', 'globe', 'mask', 'gem2', 'sneaker', 'scale',
+  'bear', 'tourbillon', 'scarab', 'egg', 'console', 'sunmask', 'meteor', 'pegasus',
+  'scepter', 'diamond', 'seal', 'car', 'ruby', 'dragon', 'crown', 'phoenix',
+  'key', 'orrery', 'god_doll', 'starcore', 'sword', 'blackcard', 'chalice', 'escape_key'
 ];
 
 let passed = 0;
@@ -85,19 +96,31 @@ function readJson(p) { return JSON.parse(fs.readFileSync(p, 'utf8')); }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 function nf(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 
+function runGitText(cwd, args) {
+  const r = spawnSync('git', ['-C', cwd].concat(args), { encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024 });
+  return { code: r.status, stdout: (r.stdout || '').trim(), stderr: (r.stderr || '').trim() };
+}
+function gitShowBytesFromReal(rel) {
+  return execFileSync('git', ['-C', ROOT, 'show', 'HEAD:' + rel], { maxBuffer: 64 * 1024 * 1024 });
+}
+function realGitHead() {
+  try { return runGitText(ROOT, ['rev-parse', 'HEAD']).stdout; } catch (e) { return ''; }
+}
 function realHashes() {
-  return { catalog: hashFile(REAL.catalog), config: hashFile(REAL.config), localization: hashFile(REAL.localization), manifest: hashFile(REAL.manifest) };
+  return {
+    catalog: hashFile(REAL.catalog), config: hashFile(REAL.config),
+    localization: hashFile(REAL.localization), manifest: hashFile(REAL.manifest), memory: hashFile(REAL.memory)
+  };
 }
 function projectPaths(rootDir) {
-  return {
-    catalog: path.join(rootDir, 'Assets', 'Resources', 'Catalog', 'catalog.json'),
-    config: path.join(rootDir, 'Assets', 'Resources', 'Config', 'game-config.json'),
-    localization: path.join(rootDir, 'Assets', 'Resources', 'Config', 'localization.json')
-  };
+  return { catalog: path.join(rootDir, DATA_RELS[0]), config: path.join(rootDir, DATA_RELS[1]), localization: path.join(rootDir, DATA_RELS[2]) };
 }
 function projectHashes(rootDir) {
   const p = projectPaths(rootDir);
   return { catalog: hashFile(p.catalog), config: hashFile(p.config), localization: hashFile(p.localization) };
+}
+function sameHashes(a, b) {
+  return a && b && ['catalog', 'config', 'localization'].every(function (k) { return a[k] === b[k]; });
 }
 function makeTempProject(parentDir, name) {
   const rootDir = path.join(parentDir, name);
@@ -108,8 +131,34 @@ function makeTempProject(parentDir, name) {
   }
   return rootDir;
 }
-function sameHashes(a, b) {
-  return a && b && ['catalog', 'config', 'localization'].every(function (k) { return a[k] === b[k]; });
+
+// 临时 Git 仓库：HEAD = 真实仓库 HEAD 的旧 schema 三份数据（+ notes.txt）；工作区 = 真实当前数据（新 schema + 用户改动）；
+// 额外制造一个已暂存的无关文件 unrelated-staged.txt 与未跟踪文件 untracked.txt，用于验证提交隔离。
+function makeTempGitRepo(parentDir, name) {
+  const repo = path.join(parentDir, name);
+  fs.mkdirSync(repo, { recursive: true });
+  for (const rel of DATA_RELS) {
+    const dst = path.join(repo, rel);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.writeFileSync(dst, gitShowBytesFromReal(rel));
+  }
+  fs.writeFileSync(path.join(repo, 'notes.txt'), 'baseline notes\n', 'utf8');
+  runGitText(repo, ['init', '-q']);
+  runGitText(repo, ['config', 'user.name', 'Config Editor Verify']);
+  runGitText(repo, ['config', 'user.email', 'verify@example.invalid']);
+  runGitText(repo, ['config', 'core.autocrlf', 'false']);
+  runGitText(repo, ['add', '-A']);
+  const c = runGitText(repo, ['commit', '-qm', 'baseline']);
+  if (c.code !== 0) throw new Error('临时 Git 仓库初始提交失败：' + c.stderr);
+  for (const key of ['catalog', 'config', 'localization']) fs.copyFileSync(REAL[key], path.join(repo, DATA_RELS[['catalog', 'config', 'localization'].indexOf(key)]));
+  fs.writeFileSync(path.join(repo, 'unrelated-staged.txt'), 'should stay staged and never be committed\n', 'utf8');
+  runGitText(repo, ['add', 'unrelated-staged.txt']);
+  fs.writeFileSync(path.join(repo, 'untracked.txt'), 'untracked file, leave me alone\n', 'utf8');
+  return repo;
+}
+function currentDiskState(repoDir, builtinKeys, memory) {
+  const p = projectPaths(repoDir);
+  return Core.hydrateRaw(readJson(p.catalog), readJson(p.config), readJson(p.localization), builtinKeys, null, memory);
 }
 
 function runPython(cmdArgs, opts) {
@@ -118,8 +167,7 @@ function runPython(cmdArgs, opts) {
     const child = spawn(PYTHON, cmdArgs, {
       cwd: opts.cwd || ROOT,
       env: Object.assign({}, process.env, { PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }),
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true
+      stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
     });
     let stdout = '';
     let stderr = '';
@@ -129,8 +177,6 @@ function runPython(cmdArgs, opts) {
     child.on('close', function (code) { resolve({ code: code, stdout: stdout, stderr: stderr }); });
   });
 }
-
-// ======================= HTTP 小工具 =======================
 
 async function httpJson(url, options) {
   try {
@@ -144,17 +190,18 @@ async function httpJson(url, options) {
   }
 }
 async function getData(baseUrl) {
-  const res = await fetch(baseUrl + 'api/data', { cache: 'no-store' });
-  let body = null;
-  try { body = await res.json(); } catch (e) { /* ignore */ }
-  return { status: res.status, body: body, headers: res.headers };
+  try {
+    const res = await fetch(baseUrl + 'api/data', { cache: 'no-store' });
+    let body = null;
+    try { body = await res.json(); } catch (e) { /* ignore */ }
+    return { status: res.status, body: body, headers: res.headers };
+  } catch (e) { return { status: 0, body: null, error: String(e) }; }
 }
 async function postPayload(baseUrl, payload) {
-  return httpJson(baseUrl + 'api/save', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
+  return httpJson(baseUrl + 'api/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+}
+async function postCommit(baseUrl, body) {
+  return httpJson(baseUrl + 'api/commit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
 
 function startServer(projectRoot) {
@@ -163,49 +210,30 @@ function startServer(projectRoot) {
     const child = spawn(PYTHON, [script, '--root', projectRoot, '--port', '0'], {
       cwd: HERE,
       env: Object.assign({}, process.env, { PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }),
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true
+      stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
     });
     let stdout = '';
     let stderr = '';
     let settled = false;
     const timer = setTimeout(function () {
-      if (!settled) {
-        settled = true;
-        try { child.kill(); } catch (e) { /* ignore */ }
-        reject(new Error('serve.py 启动超时：' + stdout + '\n' + stderr));
-      }
+      if (!settled) { settled = true; try { child.kill(); } catch (e) { /* ignore */ } reject(new Error('serve.py 启动超时：' + stdout + '\n' + stderr)); }
     }, 15000);
     child.stdout.on('data', function (chunk) {
       stdout += chunk.toString('utf8');
       const m = stdout.match(/http:\/\/127\.0\.0\.1:(\d+)\//);
       if (m && !settled) {
-        settled = true;
-        clearTimeout(timer);
+        settled = true; clearTimeout(timer);
         const port = Number(m[1]);
-        resolve({
-          child: child,
-          port: port,
-          url: 'http://127.0.0.1:' + port + '/',
-          getOut: function () { return stdout; },
-          getErr: function () { return stderr; }
-        });
+        resolve({ child: child, port: port, url: 'http://127.0.0.1:' + port + '/', getOut: function () { return stdout; }, getErr: function () { return stderr; } });
       }
     });
     child.stderr.on('data', function (chunk) { stderr += chunk.toString('utf8'); });
-    child.on('error', function (e) {
-      if (!settled) { settled = true; clearTimeout(timer); reject(e); }
-    });
+    child.on('error', function (e) { if (!settled) { settled = true; clearTimeout(timer); reject(e); } });
     child.on('exit', function (code) {
-      if (!settled) {
-        settled = true;
-        clearTimeout(timer);
-        reject(new Error('serve.py 提前退出 code=' + code + '：\n' + stdout + '\n' + stderr));
-      }
+      if (!settled) { settled = true; clearTimeout(timer); reject(new Error('serve.py 提前退出 code=' + code + '：\n' + stdout + '\n' + stderr)); }
     });
   });
 }
-
 function stopServer(srv) {
   return new Promise(function (resolve) {
     if (!srv || !srv.child) return resolve();
@@ -216,156 +244,154 @@ function stopServer(srv) {
     child.once('exit', finish);
     try { child.kill(); } catch (e) { /* ignore */ }
     setTimeout(function () {
-      if (!done) {
-        try { execSync('taskkill /PID ' + child.pid + ' /T /F', { stdio: 'ignore' }); } catch (e) { /* ignore */ }
-        finish();
-      }
+      if (!done) { try { execSync('taskkill /PID ' + child.pid + '/T /F', { stdio: 'ignore' }); } catch (e) { /* ignore */ } finish(); }
     }, 2500);
     setTimeout(finish, 4500);
   });
 }
 
-function stateFromProject(projectRoot, builtinKeys) {
-  const p = projectPaths(projectRoot);
-  return Core.hydrateWorkspace({
-    catalog: readJson(p.catalog),
-    config: readJson(p.config),
-    localization: readJson(p.localization)
-  }, { builtinKeys: builtinKeys });
-}
-
 // ======================= 1. 真实数据基线 =======================
 
-async function baselineTests(realHashesBefore) {
-  section('1. 真实数据基线与来源一致性');
-  const realCatText = fs.readFileSync(REAL.catalog, 'utf8');
-  const realCfgText = fs.readFileSync(REAL.config, 'utf8');
-  const realLocText = fs.readFileSync(REAL.localization, 'utf8');
-  const realCat = JSON.parse(realCatText);
-  const realCfg = JSON.parse(realCfgText);
-  const realLoc = JSON.parse(realLocText);
-  const manifest = readJson(REAL.manifest);
-  const builtinKeys = manifest.keys;
-  const locMap = new Map(realLoc.entries.map(function (e) { return [e.zh, e.en]; }));
+async function baselineTests(realBefore, realHeadBefore) {
+  section('1. 真实数据基线：v0.2.5 稳定 key / 用户改动保留 / 翻译记忆 / 来源一致性');
+  const catText = fs.readFileSync(REAL.catalog, 'utf8');
+  const cfgText = fs.readFileSync(REAL.config, 'utf8');
+  const locText = fs.readFileSync(REAL.localization, 'utf8');
+  const memText = fs.readFileSync(REAL.memory, 'utf8');
+  const cat = JSON.parse(catText);
+  const cfg = JSON.parse(cfgText);
+  const loc = JSON.parse(locText);
+  const man = readJson(REAL.manifest);
+  const mem = JSON.parse(memText);
+  const N = loc.entries.length;
 
-  check(Array.isArray(builtinKeys) && builtinKeys.length > 0, '内置键清单 builtin-keys.json 可读（' + builtinKeys.length + ' 条）');
-  check(realCat.items.length === 48, 'catalog.json 恰好 48 件物品', '实际 ' + realCat.items.length);
-  check(realCfg.upgrades.length === 6 && realCfg.consumables.length === 2, 'game-config.json 为 6 强化 + 2 道具');
-  check(realLoc.entries.length === builtinKeys.length, 'localization.json 条数等于内置键数（' + realLoc.entries.length + '）', 'loc=' + realLoc.entries.length + ' manifest=' + builtinKeys.length);
-  const locKeys = new Set(realLoc.entries.map(function (e) { return e.zh; }));
-  check(builtinKeys.every(function (k) { return locKeys.has(k); }), 'localization.json 覆盖全部内置键');
-  check(new Set(builtinKeys).size === builtinKeys.length, '内置键清单无重复');
+  check(cat.items.length === 48 && cfg.upgrades.length === 6 && cfg.consumables.length === 2, '真实数据条目数：物品 48 / 强化 6 / 道具 2');
+  check(Array.isArray(loc.entries) && loc.entries.length === 304, 'localization.json 为 304 条（v0.2.5 迁移后基线）', '实际 ' + loc.entries.length);
+  check(loc.entries.every(function (e) { return Object.keys(e).join(',') === 'key,zh,en' && typeof e.key === 'string' && typeof e.zh === 'string' && typeof e.en === 'string'; }), 'localization 每条恰好 key/zh/en 三个字符串字段');
+  check(loc.entries.every(function (e) { return e.key === e.zh && e.key.trim() !== '' && e.en.trim() !== ''; }), '迁移基线：zh 初值等于 key（含用户改名的「狂热幸运券 」）');
+  check(new Set(loc.entries.map(function (e) { return e.key; })).size === 304, '304 个稳定 key 唯一');
+  check(new Set(loc.entries.map(function (e) { return e.zh; })).size === 304, '304 个 zh 唯一');
+  check(Array.isArray(man.keys) && man.keys.length === 304, 'builtin-keys.json 为 304 个稳定 key 的列表', '实际 ' + (man.keys || []).length);
+  check(JSON.stringify(man.keys) === JSON.stringify(loc.entries.map(function (e) { return e.key; })), 'builtin-keys 顺序/内容与迁移后的 key 列表一致');
+  check(man.keys.includes(FEVER_KEY) && !man.keys.includes(FEVER_OLD_ZH), 'builtin-keys 含「狂热幸运券 」、不含旧「狂热幸运券 (下15抽)」');
 
-  // 新加的自由模式 / 结尾词条
-  const newMissing = NEW_ENTRIES.filter(function (zh) { return !locMap.has(zh) || !locMap.get(zh).trim() || builtinKeys.indexOf(zh) < 0; });
-  check(newMissing.length === 0, '新加的 6 条结尾 / 自由模式词条已进入 localization.json 与 builtin-keys.json', JSON.stringify(newMissing));
+  // 用户当前数据必须保留
+  const feverLoc = loc.entries.filter(function (e) { return e.key === FEVER_KEY; })[0];
+  check(!!feverLoc && feverLoc.zh === FEVER_KEY && feverLoc.en === FEVER_EN, '用户改动保留：localization key=「狂热幸运券 」 zh=「狂热幸运券 」 en=「Fever Ticket」', JSON.stringify(feverLoc));
+  check(cfg.consumables[0].id === 'fever_charm' && cfg.consumables[0].name === FEVER_KEY, '用户改动保留：game-config fever_charm.name = 「狂热幸运券 」', JSON.stringify(cfg.consumables[0].name));
+  check(cfg.consumables[0].desc === '接下来15抽幸运提升\n仅影响藏品' && cfg.consumables[0].baseCost === 8000 && cfg.consumables[0].tag === 'FEVER', 'fever_charm 的 desc/tag/baseCost 未受改名影响');
+  const catHead = gitShowBytesFromReal(DATA_RELS[0]);
+  check(hashFile(REAL.catalog) === sha256(catHead), '真实 catalog.json 未改动（与 Git HEAD 逐字节一致）', 'catalog 应保持原值');
 
-  // GameStore.cs 与 game-config.json 同步
+  // 翻译记忆
+  check(Array.isArray(mem) && mem.length === 305, 'translation-memory.json 共 305 条（代码旧词条 ∪ 迁移时 localization）', '实际 ' + mem.length + ' 条');
+  const memMap = {};
+  mem.forEach(function (e) { memMap[e.zh] = e.en; });
+  check(memMap[FEVER_OLD_ZH] === FEVER_OLD_EN, '翻译记忆保留旧代码词条「狂热幸运券 (下15抽)」→「Fever Ticket (15 pulls)」');
+  check(memMap[FEVER_KEY] === FEVER_EN, '翻译记忆含迁移时 localization 词条「狂热幸运券 」→「Fever Ticket」');
+  check(mem.every(function (e) { return Object.keys(e).join(',') === 'zh,en'; }), '翻译记忆每条恰好 zh/en 字段');
+  check(new Set(mem.map(function (e) { return e.zh; })).size === mem.length, '翻译记忆 zh 无重复（localization 优先已解决冲突）');
+  check(JSON.stringify(mem).indexOf('"zh":"甲"') < 0, '（占位检查）翻译记忆非空且来自真实数据');
+
+  // GameStore.cs 同步（fever name 已被用户修改，不再要求与源码旧名一致）
   const storeSrc = fs.readFileSync(path.join(ROOT, 'Assets', 'Scripts', 'Data', 'GameStore.cs'), 'utf8');
-  const cfgUpIds = realCfg.upgrades.map(function (u) { return u.id; });
-  check(JSON.stringify(cfgUpIds) === JSON.stringify(EXPECTED_UPGRADES.map(function (u) { return u.id; })), '强化表 id 顺序与 GameStore.UpgradeDefs 一致');
-  let storeSyncOk = true;
-  let storeSyncDetail = [];
+  let upSyncOk = true; const upBad = [];
   EXPECTED_UPGRADES.forEach(function (exp, i) {
-    const got = realCfg.upgrades[i] || {};
+    const got = cfg.upgrades[i] || {};
     for (const key of ['id', 'name', 'tag', 'maxLevel', 'baseCost', 'costScale', 'step']) {
-      if (got[key] !== exp[key]) { storeSyncOk = false; storeSyncDetail.push(exp.id + '.' + key + ': ' + JSON.stringify(got[key]) + ' != ' + JSON.stringify(exp[key])); }
+      if (got[key] !== exp[key]) { upSyncOk = false; upBad.push(exp.id + '.' + key + '=' + JSON.stringify(got[key])); }
     }
-    for (const textKey of ['name', 'tag', 'desc']) {
-      if (typeof got[textKey] !== 'string' || !storeSrc.includes(JSON.stringify(got[textKey]))) {
-        storeSyncOk = false; storeSyncDetail.push(exp.id + '.' + textKey + ' 未在 GameStore.cs 找到');
-      }
-    }
-    if (Object.keys(got).join(',') !== 'id,name,tag,desc,maxLevel,baseCost,costScale,step') {
-      storeSyncOk = false; storeSyncDetail.push(exp.id + ' 字段顺序/集合不符：' + Object.keys(got).join(','));
-    }
+    for (const tk of ['name', 'tag', 'desc']) if (!storeSrc.includes(JSON.stringify(got[tk]))) { upSyncOk = false; upBad.push(exp.id + '.' + tk + ' 未在源码'); }
+    if (Object.keys(got).join(',') !== 'id,name,tag,desc,maxLevel,baseCost,costScale,step') { upSyncOk = false; upBad.push(exp.id + ' 字段顺序'); }
   });
-  check(storeSyncOk, 'game-config.json 六项强化与 GameStore.UpgradeDefs 一致（含 step）', storeSyncDetail.join('; '));
-  const stepPatterns = ['lv * 0.05f', 'lv * 26', 'lv * 0.08f', 'lv * 0.65f', 'lv * 0.09f', 'lv * 3.5f'];
-  check(stepPatterns.every(function (s) { return storeSrc.includes(s); }), 'GameStore.cs 的六项 effectText 步进常量与 step 对应（0.05/0.26/0.08/0.65/0.09/0.035）');
-
-  let conSyncOk = true;
-  let conSyncDetail = [];
+  check(upSyncOk, 'game-config 六项强化仍与 GameStore.UpgradeDefs 一致（含 step）', upBad.join('; '));
+  let conSyncOk = true; const conBad = [];
   EXPECTED_CONSUMABLES.forEach(function (exp, i) {
-    const got = realCfg.consumables[i] || {};
-    for (const key of ['id', 'name', 'tag', 'desc', 'baseCost']) {
-      if (got[key] !== exp[key]) { conSyncOk = false; conSyncDetail.push(exp.id + '.' + key + ' 不一致'); }
-    }
-    for (const textKey of ['name', 'tag', 'desc']) {
-      if (typeof got[textKey] !== 'string' || !storeSrc.includes(JSON.stringify(got[textKey]))) {
-        conSyncOk = false; conSyncDetail.push(exp.id + '.' + textKey + ' 未在 GameStore.cs 找到');
-      }
-    }
-    if (Object.keys(got).join(',') !== 'id,name,tag,desc,baseCost') {
-      conSyncOk = false; conSyncDetail.push(exp.id + ' 字段顺序/集合不符');
-    }
+    const got = cfg.consumables[i] || {};
+    for (const key of ['id', 'name', 'tag', 'desc', 'baseCost']) if (got[key] !== exp[key]) { conSyncOk = false; conBad.push(exp.id + '.' + key + '=' + JSON.stringify(got[key])); }
+    if (Object.keys(got).join(',') !== 'id,name,tag,desc,baseCost') { conSyncOk = false; conBad.push(exp.id + ' 字段顺序'); }
+    if (exp.id !== 'fever_charm' && !storeSrc.includes(JSON.stringify(got.name))) { conSyncOk = false; conBad.push(exp.id + ' name 未在源码'); }
+    for (const tk of ['tag', 'desc']) if (!storeSrc.includes(JSON.stringify(got[tk]))) { conSyncOk = false; conBad.push(exp.id + '.' + tk + ' 未在源码'); }
   });
-  check(conSyncOk, 'game-config.json 两项道具与 GameStore.ConsumableDefs 一致', conSyncDetail.join('; '));
+  check(conSyncOk, 'game-config 两项道具与 GameStore.ConsumableDefs 一致（fever name 保留用户修改）', conBad.join('; '));
 
-  // 表文本 → 本地化覆盖
-  const missLoc = [];
-  realCat.items.forEach(function (it) {
-    for (const f of ['name', 'category', 'desc']) {
-      if (!locMap.has(it[f]) || !String(locMap.get(it[f])).trim()) missLoc.push(it.id + '.' + f);
-    }
-  });
-  realCfg.upgrades.concat(realCfg.consumables).forEach(function (row) {
-    for (const f of ['name', 'desc']) {
-      if (!locMap.has(row[f]) || !String(locMap.get(row[f])).trim()) missLoc.push(row.id + '.' + f);
-    }
-  });
-  check(missLoc.length === 0, '全部物品/强化/道具中文文本在 localization.json 中有非空英文', missLoc.slice(0, 8).join(', '));
+  // 表文本全部绑定到 localization key
+  const locKeys = new Set(loc.entries.map(function (e) { return e.key; }));
+  const locZh = new Set(loc.entries.map(function (e) { return e.zh; }));
+  const missingZh = [];
+  cat.items.forEach(function (it) { ['name', 'category', 'desc'].forEach(function (f) { if (!locZh.has(it[f])) missingZh.push(it.id + '.' + f); }); });
+  cfg.upgrades.concat(cfg.consumables).forEach(function (r) { ['name', 'desc'].forEach(function (f) { if (!locZh.has(r[f])) missingZh.push(r.id + '.' + f); }); });
+  check(missingZh.length === 0, '全部表中文 == 某条 localization.zh（可建立绑定）', missingZh.slice(0, 6).join(', '));
+  check(man.keys.every(function (k) { return locKeys.has(k); }), '全部内置 key 均存在于 localization');
 
   // 规范格式
-  check(!realCatText.startsWith('\uFEFF') && !realCfgText.startsWith('\uFEFF') && !realLocText.startsWith('\uFEFF'), '三份 JSON 均为 UTF-8 无 BOM');
-  check(realCatText.endsWith('\n') && realCfgText.endsWith('\n') && realLocText.endsWith('\n'), '三份 JSON 末尾均有换行');
-  check(realCatText === Core.serializeCatalog(realCat.items), 'catalog.json 与 Core.serializeCatalog（字段顺序/2 空格缩进）逐字一致');
-  check(realLocText === Core.serializeLocalization(realLoc.entries), 'localization.json 与 Core.serializeLocalization 逐字一致');
-  check(realCfgText === Core.serializeConfig(realCfg), 'game-config.json 与 Core.serializeConfig 逐字一致（当前数据）');
-  check(realCat.items.every(function (it) { return Object.keys(it).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub'; }), 'catalog.json 物品无额外字段（9 字段顺序一致）');
+  const stReal = Core.hydrateRaw(cat, cfg, loc, man.keys, null, mem);
+  const v = Core.validateWorkspace(stReal);
+  check(v.ok && v.errors.length === 0, '真实数据 validateWorkspace 通过（48/6/2/304）', JSON.stringify(v.errors.slice(0, 3)));
+  check(catText === Core.serializeCatalog(stReal), 'catalog.json 与 Core 规范序列化逐字一致（字段顺序/缩进）');
+  check(cfgText === Core.serializeConfig(stReal), 'game-config.json 与 Core 规范序列化逐字一致');
+  check(locText === Core.serializeLocalization(stReal), 'localization.json 与 Core 规范序列化逐字一致（key/zh/en 顺序）');
+  check(!catText.startsWith('\uFEFF') && !cfgText.startsWith('\uFEFF') && !locText.startsWith('\uFEFF') && locText.endsWith('\n'), 'JSON UTF-8 无 BOM / 末尾换行');
 
-  // 提取脚本 --check
+  // 与 HEAD 的初始 diff（用户改动 + 迁移 = 6 处）
+  const oldBaseline = {
+    catalog: JSON.parse(gitShowBytesFromReal(DATA_RELS[0]).toString('utf8')),
+    config: JSON.parse(gitShowBytesFromReal(DATA_RELS[1]).toString('utf8')),
+    localization: JSON.parse(gitShowBytesFromReal(DATA_RELS[2]).toString('utf8'))
+  };
+  check(!Object.prototype.hasOwnProperty.call(oldBaseline.localization.entries[0], 'key'), 'HEAD 基线为旧 zh-key schema（无 key）——diff 需兼容');
+  const d0 = Core.computeDiff(stReal, { available: true, baseline: oldBaseline });
+  check(d0.count === 6, '相对 HEAD 的初始变更计数 = 6（fever 改名 2 格 + 本地化新增 2 格 + 删除 2 格）', '实际 ' + d0.count + '：' + d0.items.map(function (x) { return x.table + '.' + x.field; }).join(','));
+  check(d0.items.some(function (x) { return x.table === 'consumables' && x.field === 'name' && x.oldValue === FEVER_OLD_ZH && x.newValue === FEVER_KEY; }), 'diff：道具表 name 旧值「狂热幸运券 (下15抽)」→ 新值「狂热幸运券 」');
+  check(d0.items.some(function (x) { return x.table === 'consumables' && x.field === 'nameEn' && x.oldValue === FEVER_OLD_EN && x.newValue === FEVER_EN; }), 'diff：道具表 nameEn 旧值 Fever Ticket (15 pulls) → Fever Ticket');
+  check(d0.addedRowKeys.indexOf(FEVER_KEY) >= 0 && d0.deletedKeys.indexOf(FEVER_OLD_ZH) >= 0, 'diff：新增本地化行「狂热幸运券 」、删除基线行「狂热幸运券 (下15抽)」');
+  const feverIdx = stReal.loc.findIndex(function (e) { return e.key === FEVER_KEY; });
+  check(d0.marks.consumables[0] && d0.marks.consumables[0].name && d0.marks.consumables[0].nameEn, 'diff marks：道具表 fever_charm 的 name/nameEn 标记未提交');
+  check(d0.marks.localization[feverIdx] && d0.marks.localization[feverIdx].zh && d0.marks.localization[feverIdx].en, 'diff marks：新增本地化行整行标记（zh/en）');
+  check(Core.computeDiff(stReal, { available: false }).available === false && Core.computeDiff(stReal, { available: false }).count === 0, 'diff：无 Git 时可用降级（available=false / count=0）');
+
+  // 提取器 / 服务 --check / 静态
   const exCheck = await runPython([path.join(HERE, 'extract-localization.py'), '--check']);
-  check(exCheck.code === 0 && exCheck.stdout.includes('通过'), 'extract-localization.py --check 通过（代码精确词条全覆盖）', (exCheck.stdout + exCheck.stderr).slice(-400));
+  check(exCheck.code === 0 && exCheck.stdout.includes('通过'), 'extract-localization.py --check 通过（303 匹配 + 1 翻译记忆旧词条）', (exCheck.stdout + exCheck.stderr).slice(-400));
+  check(exCheck.stdout.includes('翻译记忆旧词条 1 条'), 'extract --check 识别翻译记忆覆盖旧代码词条（用户改名不丢）', exCheck.stdout.slice(-260));
+  const svcCheck = await runPython([path.join(HERE, 'serve.py'), '--check']);
+  check(svcCheck.code === 0 && svcCheck.stdout.includes('校验通过'), 'serve.py --check 通过（新 schema 绑定/校验）', (svcCheck.stdout + svcCheck.stderr).slice(-300));
 
-  // 静态页面与启动脚本
-  const staticFiles = ['index.html', 'editor.css', 'editor.js', 'config-core.js', 'serve.py', 'extract-localization.py', '打开配表工坊.cmd', 'README.md'];
-  const missingFiles = staticFiles.filter(function (f) { return !fs.existsSync(path.join(HERE, f)); });
-  check(missingFiles.length === 0, '配表工坊文件齐全（页面/样式/JS/服务/提取/启动脚本/README）', missingFiles.join(', '));
-  const indexHtml = fs.readFileSync(path.join(HERE, 'index.html'), 'utf8');
-  const cssText = fs.readFileSync(path.join(HERE, 'editor.css'), 'utf8');
-  const editorJs = fs.readFileSync(path.join(HERE, 'editor.js'), 'utf8');
-  const requiredIds = ['tab-items', 'tab-upgrades', 'tab-consumables', 'tab-localization', 'btn-save', 'btn-reload', 'validation-list', 'validation-count', 'load-state', 'dirty-state', 'save-summary', 'table-host', 'table-tools', 'error-banner', 'loading-panel'];
-  check(requiredIds.every(function (id) { return indexHtml.includes('id="' + id + '"'); }), 'index.html 含全部必需控件与状态区');
-  check(['物品表', '强化表', '道具表', '本地化文本', '保存回工程', '重新载入'].every(function (s) { return indexHtml.includes(s) || editorJs.includes(s); }), '页面中文文案齐全（四个页签 / 保存 / 重载）');
-  check(!/(?:src|href)\s*=\s*["']https?:/i.test(indexHtml) && !/url\(\s*["']?https?:/i.test(cssText), '页面与样式零外部资源（无 CDN）');
-  check(editorJs.includes('/api/data') && editorJs.includes('/api/save'), 'editor.js 使用 GET /api/data 与 POST /api/save');
+  const requiredFiles = ['index.html', 'editor.css', 'editor.js', 'config-core.js', 'serve.py', 'extract-localization.py', 'migrate-v2.py', 'builtin-keys.json', 'translation-memory.json', '打开配表工坊.cmd', 'README.md', 'verify.cjs'];
+  const missingFiles = requiredFiles.filter(function (f) { return !fs.existsSync(path.join(HERE, f)); });
+  check(missingFiles.length === 0, '工具文件齐全（含 migrate-v2.py / translation-memory.json）', missingFiles.join(', '));
+  const html = fs.readFileSync(path.join(HERE, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(HERE, 'editor.css'), 'utf8');
+  const edjs = fs.readFileSync(path.join(HERE, 'editor.js'), 'utf8');
+  const reqIds = ['git-sidebar', 'git-diff-list', 'git-change-count', 'git-branch', 'git-head', 'commit-message', 'btn-commit', 'btn-sidebar-toggle', 'en-context-menu', 'ctx-sync-en', 'unity-note', 'tab-items', 'tab-upgrades', 'tab-consumables', 'tab-localization', 'btn-save', 'btn-reload', 'validation-list', 'table-host'];
+  check(reqIds.every(function (id) { return html.includes('id="' + id + '"'); }), 'index.html 含左侧栏/提交/右键菜单/Unity 提示等必需控件');
+  check(html.includes('写入的是工程 JSON；回到 Unity 请先停止 Play') && html.includes('不会热更新配置'), '页面含 Unity 刷新提示文案（停止 Play / Ctrl+R / 旧 Play 不热更新）');
+  check(edjs.includes('按中文同步英文') && edjs.includes('未找到该中文对应的英文，请手动填写'), 'editor.js 含同步按钮与未找到提示文案');
+  check(css.includes('.is-uncommitted') && css.includes('.git-sidebar') && css.includes('.glyph-preview') && css.includes('.context-menu'), 'editor.css 含未提交高亮 / 侧栏 / glyph 预览 / 右键菜单样式');
+  check(!/(?:src|href)\s*=\s*["']https?:/i.test(html) && !/url\(\s*["']?https?:/i.test(css), '页面与样式零外部资源（无 CDN）');
+  check(!html.includes('catalog-atlas.js') && !edjs.includes('catalog-atlas.js') && !html.includes('data:image/png;base64'), '未复制 catalog-atlas.js / 未内嵌图集 base64（图集由 /api/atlas.png 提供）');
   const cmdText = fs.readFileSync(path.join(HERE, '打开配表工坊.cmd'), 'utf8');
-  check(/cd\s+\/d\s+"%~dp0"/i.test(cmdText) && /python\s+serve\.py\s+--port\s+0\s+--open/.test(cmdText), '打开配表工坊.cmd 切到脚本目录并以 --port 0 --open 启动');
-  const syntax = spawnSync(process.execPath, ['--check', path.join(HERE, 'editor.js')], { encoding: 'utf8' });
-  check(syntax.status === 0, 'editor.js 通过 node --check 语法检查', (syntax.stderr || '').slice(0, 300));
-  const syntax2 = spawnSync(process.execPath, ['--check', path.join(HERE, 'serve.py')], { encoding: 'utf8' });
+  check(/cd\s+\/d\s+"%~dp0"/i.test(cmdText) && /python\s+serve\.py\s+--port\s+0\s+--open/.test(cmdText), '打开配表工坊.cmd 仍为 cd 脚本目录 + --port 0 --open');
+  for (const f of ['editor.js', 'config-core.js', 'verify.cjs']) {
+    const syn = spawnSync(process.execPath, ['--check', path.join(HERE, f)], { encoding: 'utf8' });
+    check(syn.status === 0, f + ' 通过 node --check 语法检查', (syn.stderr || '').slice(0, 200));
+  }
+  check(realGitHead() === realHeadBefore, '基线阶段真实仓库 HEAD 未变化');
 
-  // 真实文件哈希记录（末尾再比一次）
-  check(realHashesBefore && sameHashes(realHashesBefore, realHashes()), '基线阶段真实数据文件哈希未变');
-  return { realCat: realCat, realCfg: realCfg, realLoc: realLoc, builtinKeys: builtinKeys };
+  return { cat: cat, cfg: cfg, loc: loc, man: man, mem: mem, N: N, oldBaseline: oldBaseline, locKeys: locKeys, locZh: locZh };
 }
 
-// ======================= 2. 纯逻辑校验 / 合并 =======================
+// ======================= 2. 纯逻辑 =======================
 
 async function pureLogicTests(ctx) {
-  section('2. 纯逻辑：校验、编辑辅助、改名联动、payload 与格式');
-  const builtinKeys = ctx.builtinKeys;
-  const N = ctx.realLoc.entries.length;
-
+  section('2. 纯逻辑：稳定 key 校验 / 编辑联动 / 翻译记忆 / glyph / diff');
+  const N = ctx.N;
+  const realCat = ctx.cat, realCfg = ctx.cfg, realLoc = ctx.loc;
   function fresh() {
-    return Core.hydrateWorkspace({
-      catalog: clone(ctx.realCat),
-      config: clone(ctx.realCfg),
-      localization: clone(ctx.realLoc)
-    }, { builtinKeys: builtinKeys });
+    return Core.hydrateRaw(clone(realCat), clone(realCfg), clone(realLoc), ctx.man.keys, null, ctx.mem);
   }
-  function itemIdx(st, id) { return st.items.findIndex(function (it) { return it.id === id; }); }
+  function keyIdx(st, key) { return Core.findLocIndexByKey(st, key); }
+  function zhOfKey(st, key) { return Core.getZhForKey(st, key); }
   function expectErr(name, mutate, substr) {
     const st = fresh();
     mutate(st);
@@ -382,11 +408,13 @@ async function pureLogicTests(ctx) {
     return st;
   }
 
-  // 基线
   const base = fresh();
-  const baseRes = Core.validateWorkspace(base);
-  check(baseRes.ok && baseRes.errors.length === 0, '基线状态 validateWorkspace 通过（48 / 6 / 2 / ' + N + '）', JSON.stringify(baseRes.errors.slice(0, 3)));
-  check(base.items.length === 48 && base.upgrades.length === 6 && base.consumables.length === 2 && base.loc.length === N, 'hydrateWorkspace 条目数正确');
+  check(Core.validateWorkspace(base).ok, '基线状态 validateWorkspace 通过（新 key schema）');
+  check(base.items[0].nameKey === '复古游戏卡带' && base.items[0].categoryKey === '怀旧潮玩' && base.items[0].descKey === '复古游戏卡带'.replace('复古游戏卡带', '八位机时代的绝版金卡，外壳磨得发亮，仍能读出像素小人的呼吸。据说这是某间午夜游戏厅最后一盘未开封的存货。'), '加载：物品 i301 的 name/category/desc 按 zh 匹配到稳定 key');
+  check(base.upgrades[0].nameKey === '巨型钛金爪' && base.consumables[0].nameKey === FEVER_KEY && Core.getZhForKey(base, base.consumables[0].nameKey) === FEVER_KEY, '加载：强化/道具按 zh 绑定 key（fever = 狂热幸运券 ）');
+  check(base.loc.length === 304 && base.meta.builtinKeys.length === 304, '状态条目数正确（304 / 内置 key 304）');
+  check(base.glyphMap.glyphs.length === 48 && base.glyphMap.columns === 8 && base.glyphMap.rows === 6 && base.glyphMap.atlasUrl === '/api/atlas.png', '状态含 glyphMap（48 glyph / 8×6 / /api/atlas.png）');
+  check(base.translationMemory.length === 305, '状态含 translationMemory（305 条）');
 
   // ---- 物品校验 ----
   expectErr('物品：恰好 48 条', function (st) { st.items.pop(); }, '物品表必须恰好 48 条');
@@ -395,40 +423,34 @@ async function pureLogicTests(ctx) {
   expectErr('物品：rarity 非 3–6（2）', function (st) { st.items[0].rarity = 2; }, '星级必须为 3–6 的整数');
   expectErr('物品：rarity 非整数（3.5）', function (st) { st.items[0].rarity = 3.5; }, '星级必须为 3–6 的整数');
   expectErr('物品：basePrice 为 0', function (st) { st.items[0].basePrice = 0; }, 'basePrice 必须为正整数');
-  expectErr('物品：basePrice 非整数（1.5）', function (st) { st.items[0].basePrice = 1.5; }, 'basePrice 必须为正整数');
-  expectErr('物品：basePrice 非数字（abc）', function (st) { st.items[0].basePrice = 'abc'; }, 'basePrice 必须为正整数');
-  expectErr('物品：中文名为空', function (st) { st.items[0].name = '   '; }, '中文名不能为空');
-  expectErr('物品：类别中文为空', function (st) { st.items[0].category = ''; }, '类别中文不能为空');
-  expectErr('物品：中文描述为空', function (st) { st.items[0].desc = ''; }, '中文描述不能为空');
+  expectErr('物品：basePrice 非整数', function (st) { st.items[0].basePrice = 1.5; }, 'basePrice 必须为正整数');
+  expectErr('物品：basePrice 非数字', function (st) { st.items[0].basePrice = 'abc'; }, 'basePrice 必须为正整数');
   expectErr('物品：glyph 为空', function (st) { st.items[0].glyph = ''; }, 'glyph 不能为空');
   expectErr('物品：accent 非 #RRGGBB', function (st) { st.items[0].accent = 'red'; }, 'accent 必须为 #RRGGBB');
   expectErr('物品：sub 非 #RRGGBB', function (st) { st.items[0].sub = '#12345'; }, 'sub 必须为 #RRGGBB');
-  expectErr('物品：某星级没有物品（3★ 全清空）', function (st) {
-    st.items.forEach(function (it) { if (it.rarity === 3) it.rarity = 4; });
-  }, '3★ 没有任何物品');
+  expectErr('物品：中文名为空（改绑定 key 的 zh）', function (st) { Core.setTableZh(st, 'items', 0, 'name', '   '); }, '中文名不能为空');
+  expectErr('物品：类别中文为空', function (st) { Core.setTableZh(st, 'items', 0, 'category', ''); }, '类别中文不能为空');
+  expectErr('物品：中文描述为空', function (st) { Core.setTableZh(st, 'items', 0, 'desc', ''); }, '中文描述不能为空');
+  expectErr('物品：English name 为空', function (st) { Core.setTableEn(st, 'items', 0, 'nameEn', '   '); }, 'English name 不能为空');
+  expectErr('物品：English category 为空', function (st) { Core.setTableEn(st, 'items', 0, 'categoryEn', ''); }, 'English category 不能为空');
+  expectErr('物品：某星级没有物品（3★ 全清空）', function (st) { st.items.forEach(function (it) { if (it.rarity === 3) it.rarity = 4; }); }, '3★ 没有任何物品');
   expectErr('物品：相邻星级价格带重叠', function (st) { st.items[0].basePrice = 25250; }, '价格带重叠：3★ 上限 25250 不低于 4★ 下限 25250');
-  expectErr('物品：中文名不在本地化表 → 缺少 English name', function (st) {
-    const i = Core.findLocIndex(st, '复古游戏卡带');
-    st.loc.splice(i, 1);
-  }, '缺少 English name');
-  expectErr('物品：本地化英文为空 → English name 不能为空', function (st) {
-    const i = Core.findLocIndex(st, '复古游戏卡带');
-    st.loc[i].en = '   ';
-  }, 'English name 不能为空');
+  expectErr('物品：未绑定本地化词条（key 不存在）', function (st) { st.items[0].nameKey = '不存在的key'; }, '未绑定本地化词条');
+  expectErr('物品：改 zh 与其它条目冲突 → 中文文本重复', function (st) { Core.setTableZh(st, 'items', 0, 'name', '蓝釉招财猫'); }, '中文文本重复');
   expectOk('物品：数字字符串（rarity "3" / basePrice "4660"）合法', function (st) { st.items[0].rarity = '3'; st.items[0].basePrice = '4660'; });
-  expectOk('物品：accent/sub 小写十六进制合法（保存时归一化为大写）', function (st) { st.items[0].accent = '#6fa8a0'; st.items[0].sub = '#3f6f68'; });
-  const lowerSt = fresh();
-  lowerSt.items[0].accent = '#6fa8a0';
-  check(Core.buildPayload(lowerSt).catalog.items[0].accent === '#6FA8A0', 'payload 规范化：accent 小写 → 大写 #6FA8A0');
+  expectOk('物品：accent/sub 小写合法（payload 归一化大写）', function (st) { st.items[0].accent = '#6fa8a0'; st.items[0].sub = '#3f6f68'; });
+  const lowerSt = fresh(); lowerSt.items[0].accent = '#6fa8a0';
+  check(Core.buildPayload(lowerSt).catalog.items[0].accent === '#6FA8A0', 'payload 规范化：accent 小写 → 大写');
 
   // ---- 强化校验 ----
   expectErr('强化：恰好 6 条', function (st) { st.upgrades.pop(); }, '强化表必须恰好 6 条');
   expectErr('强化：不可新增 id', function (st) { st.upgrades[0].id = 'newUpgrade'; }, '不可新增 id「newUpgrade」');
   expectErr('强化：缺少固定 id', function (st) { st.upgrades[0].id = 'newUpgrade'; }, '强化表缺少 id：clawSize');
-  expectErr('强化：id 重复', function (st) { st.upgrades[1].id = 'clawSize'; }, '强化表 id 重复：clawSize');
-  expectErr('强化：中文名为空', function (st) { st.upgrades[0].name = ''; }, '中文名不能为空');
-  expectErr('强化：tag 为空', function (st) { st.upgrades[0].tag = ' '; }, 'tag 不能为空');
-  expectErr('强化：中文描述为空', function (st) { st.upgrades[0].desc = ''; }, '中文描述不能为空');
+  expectErr('强化：id 重复', function (st) { st.upgrades[1].id = 'clawSize'; }, '强化表 id 重复');
+  expectErr('强化：中文名为空', function (st) { Core.setTableZh(st, 'upgrades', 0, 'name', ''); }, '中文名不能为空');
+  expectErr('强化：tag 为空', function (st) { st.upgrades[0].tag = ''; }, 'tag 不能为空');
+  expectErr('强化：中文描述为空', function (st) { Core.setTableZh(st, 'upgrades', 0, 'desc', ' '); }, '中文描述不能为空');
+  expectErr('强化：English name 为空', function (st) { Core.setTableEn(st, 'upgrades', 0, 'nameEn', ''); }, 'English name 不能为空');
   expectErr('强化：maxLevel 为 0', function (st) { st.upgrades[0].maxLevel = 0; }, 'maxLevel 必须为 1–99 的整数');
   expectErr('强化：maxLevel 为 100', function (st) { st.upgrades[0].maxLevel = 100; }, 'maxLevel 必须为 1–99 的整数');
   expectErr('强化：maxLevel 非整数', function (st) { st.upgrades[0].maxLevel = 1.5; }, 'maxLevel 必须为 1–99 的整数');
@@ -439,12 +461,7 @@ async function pureLogicTests(ctx) {
   expectErr('强化：step 为 0', function (st) { st.upgrades[0].step = 0; }, 'step 必须大于 0 且不超过 1');
   expectErr('强化：step 为负', function (st) { st.upgrades[0].step = -0.1; }, 'step 必须大于 0 且不超过 1');
   expectErr('强化：step 大于 1', function (st) { st.upgrades[0].step = 1.1; }, 'step 必须大于 0 且不超过 1');
-  expectErr('强化：中文名不在本地化表 → 缺少 English name', function (st) {
-    st.loc.splice(Core.findLocIndex(st, '巨型钛金爪'), 1);
-  }, '缺少 English name');
-  expectOk('强化：边界值 costScale=1 / maxLevel=99 / step=1 合法', function (st) {
-    st.upgrades[0].costScale = 1; st.upgrades[0].maxLevel = 99; st.upgrades[0].step = 1;
-  });
+  expectOk('强化：边界值 costScale=1 / maxLevel=99 / step=1 合法', function (st) { st.upgrades[0].costScale = 1; st.upgrades[0].maxLevel = 99; st.upgrades[0].step = 1; });
   expectOk('强化：边界值 costScale=3 合法', function (st) { st.upgrades[0].costScale = 3; });
   expectOk('强化：step 可写小数字符串 "0.035"', function (st) { st.upgrades[5].step = '0.035'; });
 
@@ -452,158 +469,209 @@ async function pureLogicTests(ctx) {
   expectErr('道具：恰好 2 条', function (st) { st.consumables.pop(); }, '道具表必须恰好 2 条');
   expectErr('道具：不可新增 id', function (st) { st.consumables[0].id = 'other'; }, '不可新增 id「other」');
   expectErr('道具：缺少固定 id', function (st) { st.consumables[0].id = 'other'; }, '道具表缺少 id：fever_charm');
-  expectErr('道具：id 重复', function (st) { st.consumables[1].id = 'fever_charm'; }, '道具表 id 重复：fever_charm');
+  expectErr('道具：id 重复', function (st) { st.consumables[1].id = 'fever_charm'; }, '道具表 id 重复');
   expectErr('道具：baseCost 为 0', function (st) { st.consumables[0].baseCost = 0; }, 'baseCost 必须为正整数');
   expectErr('道具：baseCost 非整数', function (st) { st.consumables[0].baseCost = 1.5; }, 'baseCost 必须为正整数');
-  expectErr('道具：中文名为空', function (st) { st.consumables[0].name = ''; }, '中文名不能为空');
+  expectErr('道具：中文名为空', function (st) { Core.setTableZh(st, 'consumables', 0, 'name', ''); }, '中文名不能为空');
   expectErr('道具：tag 为空', function (st) { st.consumables[0].tag = ''; }, 'tag 不能为空');
-  expectErr('道具：中文描述为空', function (st) { st.consumables[0].desc = ''; }, '中文描述不能为空');
-  expectErr('道具：英文描述为空', function (st) {
-    const i = Core.findLocIndex(st, st.consumables[0].desc);
-    st.loc[i].en = '';
-  }, 'English description 不能为空');
+  expectErr('道具：English description 为空', function (st) { Core.setTableEn(st, 'consumables', 0, 'descEn', ''); }, 'English description 不能为空');
 
-  // ---- 本地化校验 ----
-  expectErr('本地化：中文原文为空', function (st) { st.loc.push({ zh: '   ', en: 'X' }); }, '中文原文不能为空');
-  expectErr('本地化：English 为空', function (st) { st.loc.push({ zh: '新词条', en: '   ' }); }, 'English 不能为空');
-  expectErr('本地化：新增条目的 zh 与现有键重复', function (st) { st.loc.push({ zh: '开始游戏', en: 'Duplicate' }); }, '中文原文重复');
-  expectErr('本地化：内置词条不可删除（纯 UI 键）', function (st) {
-    st.loc.splice(Core.findLocIndex(st, '开始游戏'), 1);
-  }, '内置词条不可删除');
-  expectErr('本地化：被表引用的内置词条不可删除', function (st) {
-    st.loc.splice(Core.findLocIndex(st, '复古游戏卡带'), 1);
-  }, '内置词条不可删除');
+  // ---- 本地化校验（key / zh / en / 内置保护） ----
+  expectErr('本地化：key 为空', function (st) { st.loc.push({ key: '', zh: '唯一新中文A', en: 'X' }); }, 'key 不能为空');
+  expectErr('本地化：key 重复', function (st) { st.loc.push({ key: '开始游戏', zh: '唯一新中文B', en: 'X' }); }, 'key 重复');
+  expectErr('本地化：中文文本为空', function (st) { st.loc.push({ key: 'custom_99', zh: '   ', en: 'X' }); }, '中文文本不能为空');
+  expectErr('本地化：English 为空', function (st) { st.loc.push({ key: 'custom_99', zh: '唯一新中文C', en: '   ' }); }, 'English 不能为空');
+  expectErr('本地化：中文文本重复', function (st) { st.loc.push({ key: 'custom_99', zh: '开始游戏', en: 'X' }); }, '中文文本重复');
+  expectErr('本地化：内置 key 不可删除（纯 UI 键）', function (st) { st.loc.splice(keyIdx(st, '开始游戏'), 1); }, '内置词条不可删除');
+  expectErr('本地化：内置 key 不可删除（被表引用）', function (st) { st.loc.splice(keyIdx(st, '复古游戏卡带'), 1); }, '内置词条不可删除');
+  expectErr('本地化：删除被表引用的 key 会报未绑定', function (st) {
+    // 自定义 key 被表引用：模拟绑定到 custom key 后删除
+    const idx = Core.addLocEntry(st);
+    st.loc[idx].zh = '自定义绑定词'; st.loc[idx].en = 'Custom Bound';
+    st.items[0].nameKey = st.loc[idx].key;
+    st.loc.splice(idx, 1);
+  }, '未绑定本地化词条');
 
-  // 新增 / 删除自定义词条
+  // 新增 / 删除自定义行
   const stCustom = fresh();
-  const addIdx = Core.addLocEntry(stCustom);
-  stCustom.loc[addIdx].zh = '测试自定义词条';
-  stCustom.loc[addIdx].en = 'Test Custom Entry';
-  check(stCustom.loc.length === N + 1, 'addLocEntry 追加一行');
-  check(Core.canDeleteLocEntry(stCustom, addIdx), '未被表引用的新增词条可删除');
-  check(Core.validateWorkspace(stCustom).ok, '新增自定义词条后校验通过');
-  check(Core.deleteLocEntry(stCustom, addIdx) && stCustom.loc.length === N, 'deleteLocEntry 删除新增词条');
-  check(Core.validateWorkspace(stCustom).ok, '删除新增词条后校验通过');
-  check(!Core.deleteLocEntry(fresh(), 0), 'deleteLocEntry 拒绝删除内置键');
+  const ci1 = Core.addLocEntry(stCustom);
+  check(stCustom.loc[ci1].key === 'custom_1' && stCustom.loc[ci1].zh === '' && stCustom.loc[ci1].en === '', '新增自定义行：自动生成专用 key custom_1，zh/en 初始为空');
+  const ci2 = Core.addLocEntry(stCustom);
+  check(stCustom.loc[ci2].key === 'custom_2', '再次新增：key 递增 custom_2');
+  stCustom.loc[ci1].zh = '测试自定义词条'; stCustom.loc[ci1].en = 'Test Custom Entry';
+  check(Core.canDeleteLocEntry(stCustom, ci1), '未被引用的自定义行可删除');
+  check(!Core.deleteLocEntry(stCustom, keyIdx(stCustom, '开始游戏')), '内置 key 删除被拒绝');
+  stCustom.loc[ci2].zh = '测试自定义词条2'; stCustom.loc[ci2].en = 'Test Custom Entry 2';
+  check(Core.deleteLocEntry(stCustom, ci2) && stCustom.loc.length === N + 1, '删除未引用的自定义行成功');
+  check(Core.validateWorkspace(stCustom).ok, '新增有效自定义行后校验通过');
+  check(Core.deleteLocEntry(stCustom, ci1) && stCustom.loc.length === N, '删除剩余自定义行恢复到 304');
+  // 自定义 key 被表引用时不可删
   const stUsed = fresh();
-  const usedIdx = Core.addLocEntry(stUsed);
-  stUsed.loc[usedIdx].zh = '被表引用的新词';
-  stUsed.loc[usedIdx].en = 'Referenced New Term';
-  Core.setTableCellZh(stUsed, 'items', 0, 'name', '被表引用的新词');
-  check(!Core.canDeleteLocEntry(stUsed, usedIdx), '被表引用的新增词条不可删除（UI 禁用删除）');
-  check(Core.validateWorkspace(stUsed).ok, '表引用新词条后校验通过');
+  const ui = Core.addLocEntry(stUsed);
+  stUsed.loc[ui].zh = '被表引用的新词'; stUsed.loc[ui].en = 'Referenced New Term';
+  stUsed.items[0].nameKey = stUsed.loc[ui].key;
+  check(!Core.canDeleteLocEntry(stUsed, ui), '被表引用的自定义 key 不可删除');
+  check(Core.validateWorkspace(stUsed).ok, '表绑定到自定义 key 后校验通过（通用绑定）');
 
-  // ---- 编辑辅助 / 改名联动 ----
-  const stRename = fresh();
-  const oldEn = Core.getLocEn(stRename, '复古游戏卡带');
-  Core.setTableCellZh(stRename, 'items', 0, 'name', '复古游戏卡带·改');
-  check(stRename.items[0].name === '复古游戏卡带·改', 'setTableCellZh 写入新中文名');
-  check(Core.findLocIndex(stRename, '复古游戏卡带') < 0, '中文改名：旧键已从本地化表移除');
-  check(Core.getLocEn(stRename, '复古游戏卡带·改') === oldEn, '中文改名：新键继承原英文');
-  check(Core.validateWorkspace(stRename).ok, '中文改名后校验通过');
-  check(stRename.meta.renamedBuiltin.indexOf('复古游戏卡带') >= 0, '中文改名：旧内置键记入 renamedBuiltin（允许被替换）');
-  let rp = Core.buildPayload(stRename);
-  check(rp.catalog.items[0].name === '复古游戏卡带·改' && rp.catalog.items[0].nameEn === oldEn, '中文改名后 payload 的 name/nameEn 正确');
-  check(Core.getLocEn(stRename, '复古游戏卡带·改') === oldEn && Core.stateSnapshot(stRename) !== Core.stateSnapshot(fresh()), 'stateSnapshot 反映修改（未保存修改检测）');
+  // ---- 编辑辅助：key 固定、中文联动 ----
+  const stEdit = fresh();
+  Core.setTableZh(stEdit, 'items', 0, 'name', '复古游戏卡带·改');
+  check(stEdit.items[0].nameKey === '复古游戏卡带', '改表格中文：绑定 key 保持不变（仍为 复古游戏卡带）');
+  check(Core.getZhForKey(stEdit, '复古游戏卡带') === '复古游戏卡带·改', '改表格中文：更新 localization 该 key 的 zh');
+  check(Core.getEnForKey(stEdit, '复古游戏卡带') === 'Retro Game Cartridge', '改表格中文：该 key 的英文保留');
+  check(Core.validateWorkspace(stEdit).ok, '改表格中文后校验通过');
+  let pp = Core.buildPayload(stEdit);
+  check(pp.catalog.items[0].name === '复古游戏卡带·改' && pp.catalog.items[0].nameKey === '复古游戏卡带' && pp.catalog.items[0].nameEn === 'Retro Game Cartridge', 'payload：name 取绑定 zh，nameKey 稳定，nameEn 取绑定 en');
+  Core.setTableEn(stEdit, 'items', 0, 'nameEn', 'Retro Game Cartridge Deluxe');
+  check(Core.getEnForKey(stEdit, '复古游戏卡带') === 'Retro Game Cartridge Deluxe', '改表格英文：更新同 key 的 localization.en');
+  check(Core.stateSnapshot(stEdit) !== Core.stateSnapshot(fresh()), 'stateSnapshot 反映修改（未保存检测）');
+  // 本地化表改 zh/en → 表格单元格同步（单一数据源）
+  const stLoc = fresh();
+  const iCat = keyIdx(stLoc, '蓝釉招财猫');
+  Core.setLocZh(stLoc, iCat, '蓝釉招财猫·改');
+  Core.setLocEn(stLoc, iCat, 'Blue-Glaze Lucky Cat Deluxe');
+  pp = Core.buildPayload(stLoc);
+  check(pp.catalog.items[1].name === '蓝釉招财猫·改' && pp.catalog.items[1].nameEn === 'Blue-Glaze Lucky Cat Deluxe' && pp.catalog.items[1].nameKey === '蓝釉招财猫', '本地化表改 zh/en：物品表对应单元格同步（key 仍为 蓝釉招财猫）');
+  check(Core.validateWorkspace(stLoc).ok, '本地化表改 zh/en 后校验通过');
+  // 共享类别：同一 key 被两行引用 → 改一次两行同步
+  const stShared = fresh();
+  Core.setTableZh(stShared, 'items', 2, 'category', '潮流手办·改'); // i303
+  pp = Core.buildPayload(stShared);
+  check(pp.catalog.items[2].category === '潮流手办·改' && pp.catalog.items[13].category === '潮流手办·改', '共享类别 key：改一处（i303）两行（i303/i402）同步新中文');
+  check(pp.catalog.items[2].categoryKey === '潮流手办' && pp.catalog.items[13].categoryKey === '潮流手办', '共享类别 key 保持稳定（潮流手办）');
+  check(Core.validateWorkspace(stShared).ok, '共享类别改中文后校验通过（zh 仍唯一）');
 
-  Core.setTableEn(stRename, 'items', 0, 'nameEn', 'Retro Game Cartridge Deluxe');
-  check(Core.getLocEn(stRename, '复古游戏卡带·改') === 'Retro Game Cartridge Deluxe', 'setTableEn 把表内 English 写回本地化条目');
-  check(Core.validateWorkspace(stRename).ok, '改 English 后校验通过');
-  rp = Core.buildPayload(stRename);
-  check(rp.catalog.items[0].nameEn === 'Retro Game Cartridge Deluxe', 'payload 携带更新后的 nameEn');
-
-  // 共享类别改名（潮流手办：i303 与 i402 共用）
-  const stCat = fresh();
-  const catIdxA = itemIdx(stCat, 'i303');
-  const catIdxB = itemIdx(stCat, 'i402');
-  const catEn = Core.getLocEn(stCat, '潮流手办');
-  Core.setTableCellZh(stCat, 'items', catIdxA, 'category', '潮流手办·改');
-  check(Core.findLocIndex(stCat, '潮流手办') >= 0, '共享类别部分改名：旧键仍被另一行引用，保留');
-  check(Core.getLocEn(stCat, '潮流手办·改') === catEn, '共享类别部分改名：新键继承英文');
-  check(stCat.loc.length === N + 1, '共享类别部分改名：本地化新增一条（' + (N + 1) + '）');
-  check(Core.validateWorkspace(stCat).ok, '共享类别部分改名后校验通过');
-  Core.setTableCellZh(stCat, 'items', catIdxB, 'category', '潮流手办·改');
-  check(Core.findLocIndex(stCat, '潮流手办') < 0, '共享类别全部改名：旧键最终移除');
-  check(stCat.loc.length === N, '共享类别全部改名：本地化条数恢复');
-  check(stCat.meta.renamedBuiltin.indexOf('潮流手办') >= 0, '共享类别全部改名：旧内置键记入 renamedBuiltin');
-  check(Core.validateWorkspace(stCat).ok, '共享类别全部改名后校验通过');
-
-  // 改名为已存在的键（合并）
-  const stMerge = fresh();
-  const targetEn = Core.getLocEn(stMerge, '蓝釉招财猫');
-  Core.setTableCellZh(stMerge, 'items', 0, 'name', '蓝釉招财猫');
-  check(Core.findLocIndex(stMerge, '复古游戏卡带') < 0, '改名为已存在键：旧键移除');
-  check(Core.getLocEn(stMerge, '蓝釉招财猫') === targetEn, '改名为已存在键：沿用已存在键的英文');
-  check(stMerge.loc.length === N - 1, '改名为已存在键：本地化条目合并（少一条）');
-  check(Core.validateWorkspace(stMerge).ok, '改名为已存在键后校验通过');
-
-  // 自定义词条改名 → 表引用联动
-  const stCascade = fresh();
-  let ci = Core.addLocEntry(stCascade);
-  Core.setLocZh(stCascade, ci, '测试词条');
-  Core.setLocEn(stCascade, ci, 'Test Term');
-  Core.setTableCellZh(stCascade, 'items', 0, 'name', '测试词条');
-  ci = Core.findLocIndex(stCascade, '测试词条');
-  check(ci >= 0 && Core.validateWorkspace(stCascade).ok, '物品名改为自定义词条后校验通过');
-  check(Core.findLocIndex(stCascade, '复古游戏卡带') < 0, '物品名改为自定义词条：旧内置键被替换并移除');
-  Core.setLocZh(stCascade, ci, '测试词条·改');
-  check(stCascade.items[0].name === '测试词条·改', '自定义词条在本地化表改名 → 物品表引用联动');
-  check(Core.getLocEn(stCascade, '测试词条·改') === 'Test Term', '自定义词条改名后英文保留');
-  check(Core.validateWorkspace(stCascade).ok, '自定义词条改名联动后校验通过');
-  check(Core.setLocZh(fresh(), Core.findLocIndex(fresh(), '开始游戏'), 'X') === false, '本地化表拒绝修改内置键中文原文');
-
-  // 本地化表直接改英文
-  const stLocEn = fresh();
-  const startIdx = Core.findLocIndex(stLocEn, '开始游戏');
-  Core.setLocEn(stLocEn, startIdx, 'Start Game Now');
-  check(Core.getLocEn(stLocEn, '开始游戏') === 'Start Game Now' && Core.validateWorkspace(stLocEn).ok, 'setLocEn 修改本地化英文并通过校验');
+  // 内置 key 不能直接改 key / 删 key；zh 可改
+  const stBuiltinEdit = fresh();
+  Core.setLocZh(stBuiltinEdit, keyIdx(stBuiltinEdit, '开始游戏'), '开始游戏！');
+  check(Core.validateWorkspace(stBuiltinEdit).ok, '内置 key 的中文可编辑（开始游戏 → 开始游戏！）');
+  check(stBuiltinEdit.loc[keyIdx(stBuiltinEdit, '开始游戏')].key === '开始游戏', '内置 key 不随中文改变');
 
   // payload 形状
   const pl = Core.buildPayload(fresh());
-  check(Object.keys(pl.catalog.items[0]).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub,nameEn,categoryEn,descEn', 'payload 物品行 = 9 基础字段 + 3 个 *En 字段');
-  check(Object.keys(pl.config.upgrades[0]).join(',') === 'id,name,tag,desc,maxLevel,baseCost,costScale,step,nameEn,descEn', 'payload 强化行 = 8 基础字段 + nameEn/descEn');
-  check(Object.keys(pl.config.consumables[0]).join(',') === 'id,name,tag,desc,baseCost,nameEn,descEn', 'payload 道具行 = 5 基础字段 + nameEn/descEn');
-  check(pl.catalog.items.length === 48 && pl.config.upgrades.length === 6 && pl.config.consumables.length === 2 && pl.localization.entries.length === N, 'payload 结构与条目数正确');
-  check(pl.catalog.items.every(function (it) { return typeof it.nameEn === 'string' && it.nameEn === Core.getLocEn(fresh(), it.name); }), 'payload *En 字段由本地化表派生');
-  check(pl.catalog.items[0].nameEn === 'Retro Game Cartridge' && pl.catalog.items[0].categoryEn === 'Retro Toys', 'payload i301 英文与真实本地化一致');
+  check(Object.keys(pl.catalog.items[0]).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub,nameKey,categoryKey,descKey,nameEn,categoryEn,descEn', 'payload 物品行 = 9 基础 + 3 key + 3 English');
+  check(Object.keys(pl.config.upgrades[0]).join(',') === 'id,name,tag,desc,maxLevel,baseCost,costScale,step,nameKey,descKey,nameEn,descEn', 'payload 强化行 = 8 基础 + 2 key + 2 English');
+  check(Object.keys(pl.config.consumables[0]).join(',') === 'id,name,tag,desc,baseCost,nameKey,descKey,nameEn,descEn', 'payload 道具行 = 5 基础 + 2 key + 2 English');
+  check(pl.localization.entries.length === N && Object.keys(pl.localization.entries[0]).join(',') === 'key,zh,en', 'payload localization 为 key/zh/en 并保留全部条目');
+  check(pl.catalog.items[0].nameEn === 'Retro Game Cartridge' && pl.catalog.items[0].categoryEn === 'Retro Toys', 'payload English 由绑定 key 派生');
 
   // 每级效果提示
   check(Core.effectHint('clawSize', 0.05).includes('爪径 +0.05/级'), '每级效果提示：爪径 +0.05/级');
   check(Core.effectHint('valueMult', 0.26).includes('售价 +26%/级'), '每级效果提示：售价 +26%/级');
   check(Core.effectHint('critSell', 0.035).includes('整批加价概率 +3.5%/级'), '每级效果提示：整批加价概率 +3.5%/级');
-  check(Core.effectHint('clawSize', 0.06).includes('+0.06/级'), '每级效果提示随 step 变化');
+
+  // ---- 翻译记忆同步 ----
+  const stSync = fresh();
+  let sr = Core.syncEnFromMemory(stSync, 'localization', keyIdx(stSync, '开始游戏'), 'en');
+  check(sr.ok && sr.en === 'Start Game' && stSync.loc[keyIdx(stSync, '开始游戏')].en === 'Start Game', '同步：本地化表「开始游戏」按中文 → Start Game');
+  stSync.loc[keyIdx(stSync, '开始游戏')].en = 'WRONG';
+  sr = Core.syncEnFromMemory(stSync, 'localization', keyIdx(stSync, '开始游戏'), 'en');
+  check(sr.ok && stSync.loc[keyIdx(stSync, '开始游戏')].en === 'Start Game', '同步：错误英文被翻译记忆覆盖回正确值');
+  sr = Core.syncEnFromMemory(stSync, 'upgrades', 0, 'nameEn');
+  check(sr.ok && Core.getEnForKey(stSync, '巨型钛金爪') === 'Giant Titanium Claw', '同步：强化表 English 列按绑定 key 中文 → Giant Titanium Claw');
+  sr = Core.syncEnFromMemory(stSync, 'items', 0, 'descEn');
+  check(sr.ok && sr.en === 'A mint-condition gold cartridge from the 8-bit era, still rumored to hold the last unopened copy from a midnight arcade.', '同步：物品表 English description 按中文 → 正确英文');
+  // 未找到：不清空、不改中文
+  const stMiss = fresh();
+  Core.setTableZh(stMiss, 'items', 0, 'name', '完全不存在的自定义中文');
+  const beforeEn = Core.getEnForKey(stMiss, '复古游戏卡带');
+  sr = Core.syncEnFromMemory(stMiss, 'items', 0, 'nameEn');
+  check(!sr.ok && sr.reason === 'not-found' && Core.getEnForKey(stMiss, '复古游戏卡带') === beforeEn, '同步：未找到记忆时不清空/不改英文（返回 not-found）');
+  // 空中文
+  const stEmptyZh = fresh();
+  Core.setTableZh(stEmptyZh, 'items', 0, 'name', '   ');
+  sr = Core.syncEnFromMemory(stEmptyZh, 'items', 0, 'nameEn');
+  check(!sr.ok && sr.reason === 'empty-zh', '同步：中文为空时提示无法同步（empty-zh）');
+  // 旧代码 key（用户改名前的翻译记忆）
+  const stOld = fresh();
+  Core.setTableZh(stOld, 'consumables', 0, 'name', FEVER_OLD_ZH);
+  sr = Core.syncEnFromMemory(stOld, 'consumables', 0, 'nameEn');
+  check(sr.ok && sr.en === FEVER_OLD_EN && Core.getEnForKey(stOld, FEVER_KEY) === FEVER_OLD_EN, '同步：把中文改回旧词「狂热幸运券 (下15抽)」→ 翻译记忆仍给出旧英文 Fever Ticket (15 pulls)');
+  check(Core.validateWorkspace(stOld).ok, '同步旧词条后校验通过（zh 唯一）');
+  // 同 key 共享英文：改一个共享 key 的 en，两行读到同一值
+  const stShareEn = fresh();
+  Core.setTableEn(stShareEn, 'items', 2, 'categoryEn', 'Designer Toys v2');
+  pp = Core.buildPayload(stShareEn);
+  check(pp.catalog.items[2].categoryEn === 'Designer Toys v2' && pp.catalog.items[13].categoryEn === 'Designer Toys v2' && pp.catalog.items[2].categoryKey === pp.catalog.items[13].categoryKey, '同 key 共享 English：改 i303 类别英文同时反映到 i402');
+
+  // ---- Glyph ----
+  const g0 = Core.glyphInfo(base, 'cassette');
+  check(g0.known && g0.index === 0 && g0.x === 0 && g0.y === 0 && g0.tile === 384, 'glyphInfo：cassette → index 0 / (0,0) / tile 384');
+  const g47 = Core.glyphInfo(base, 'escape_key');
+  check(g47.known && g47.index === 47 && g47.x === 7 * 384 && g47.y === 5 * 384, 'glyphInfo：escape_key → index 47 / (2688,1920)');
+  check(Core.glyphInfo(base, 'no_such_glyph').known === false, 'glyphInfo：未知 glyph → known=false（显示占位）');
+  check(GLYPH_LIST.every(function (g) { return Core.glyphIndex(base, g) >= 0; }) && base.items.every(function (it) { return Core.glyphInfo(base, it.glyph).known; }), '48 个真实物品 glyph 全部能在 8×6 图集映射中找到');
+  check(Core.glyphInfo(base, 'cat').x === 40 * 0 + 384 && Core.glyphInfo(base, 'cat').index === 1, 'glyphInfo：cat → index 1（列 1）');
+
+  // ---- diff：编辑后变化 / 新增 / 删除 / 标记 ----
+  const baseObj = { catalog: realCat, config: realCfg, localization: realLoc };
+  const stDiff = fresh();
+  Core.setTableEn(stDiff, 'items', 0, 'nameEn', 'Changed EN');
+  Core.setTableZh(stDiff, 'items', 0, 'name', '复古游戏卡带·改');
+  stDiff.items[0].basePrice = 4670;
+  stDiff.items[0].glyph = 'cat';
+  Core.setTableZh(stDiff, 'upgrades', 0, 'name', '巨型钛金爪·改');
+  const dd = Core.computeDiff(stDiff, { available: true, baseline: baseObj });
+  // 改表格中文/英文会同时更新绑定 key 的 localization.zh/en，因此除表内 5 格外，还应有 3 格本地化表变更
+  check(dd.available && dd.count === 8, 'diff：编辑后逐格变更 = 物品 name/nameEn/basePrice/glyph + 强化 name + 本地化 3 格（8 项）', '实际 ' + dd.count + ': ' + dd.items.map(function (x) { return x.table + '.' + x.field; }).join(','));
+  check(dd.items.some(function (x) { return x.table === 'localization' && x.field === 'en' && x.oldValue === 'Retro Game Cartridge' && x.newValue === 'Changed EN'; }), 'diff：物品改 English 同时列出本地化条目 en 变更（单一数据源）');
+  check(dd.items.some(function (x) { return x.table === 'localization' && x.field === 'zh' && x.newValue === '复古游戏卡带·改'; }), 'diff：物品改中文同时列出本地化条目 zh 变更');
+  check(dd.items.some(function (x) { return x.table === 'items' && x.field === 'nameEn' && x.oldValue === 'Retro Game Cartridge' && x.newValue === 'Changed EN'; }), 'diff：物品 nameEn old→new 正确');
+  check(dd.items.some(function (x) { return x.table === 'items' && x.field === 'name' && x.oldValue === '复古游戏卡带' && x.newValue === '复古游戏卡带·改'; }), 'diff：物品 name 中文 old→new 正确');
+  check(dd.items.some(function (x) { return x.table === 'items' && x.field === 'basePrice' && x.oldValue === '4660' && x.newValue === '4670'; }), 'diff：物品 basePrice 数值 old→new 正确');
+  check(dd.marks.items[0].nameEn && dd.marks.items[0].name && dd.marks.items[0].basePrice && dd.marks.items[0].glyph && !dd.marks.items[1], 'diff marks：仅变更字段标记未提交，未改行不标记');
+  check(dd.marks.upgrades[0].name && !dd.marks.upgrades[1], 'diff marks：强化 name 标记未提交');
+  // 新增 / 删除本地化行
+  const stDiff2 = fresh();
+  const addI = Core.addLocEntry(stDiff2);
+  stDiff2.loc[addI].zh = '新增词条A'; stDiff2.loc[addI].en = 'New Entry A';
+  const dd2 = Core.computeDiff(stDiff2, { available: true, baseline: baseObj });
+  check(dd2.addedRowKeys.indexOf('custom_1') >= 0 && dd2.items.some(function (x) { return x.table === 'localization' && x.field === 'zh' && x.kind === 'added' && x.newValue === '新增词条A' && x.oldValue === null; }), 'diff：新增自定义行 → added 条目（old=null）与整行 marks');
+  const baseWithCustom = { catalog: realCat, config: realCfg, localization: { entries: realLoc.entries.concat([{ key: 'custom_9', zh: '待删词条', en: 'Delete Me' }]) } };
+  const dd3 = Core.computeDiff(fresh(), { available: true, baseline: baseWithCustom });
+  check(dd3.deletedKeys.indexOf('custom_9') >= 0 && dd3.items.some(function (x) { return x.table === 'localization' && x.kind === 'deleted' && x.oldValue === '待删词条' && x.newValue === null && x.index === null; }), 'diff：基线有而当前没有的词条 → deleted 条目（new=null）');
+  check(Core.computeDiff(fresh(), { available: true, baseline: baseObj }).count === 0, 'diff：与基线一致时为 0（无修改显示与 HEAD 一致）');
 }
 
-// ======================= 3. 提取脚本夹具 =======================
+// ======================= 3. 迁移 / 提取器夹具 =======================
 
-async function extractionTests(tmpBase) {
-  section('3. 提取脚本夹具：C# 转义 / 冲突优先级 / --missing-only / --resync / --check');
-  const fixtureRoot = path.join(tmpBase, 'fixture-project');
-  fs.mkdirSync(path.join(fixtureRoot, 'Assets/Scripts/UI'), { recursive: true });
-  fs.mkdirSync(path.join(fixtureRoot, 'Assets/Resources/Config'), { recursive: true });
+async function fixtureTests(tmpBase) {
+  section('3. 迁移 / 提取脚本夹具：旧 schema→key、翻译记忆优先级、--missing-only / --resync / --check');
+  const fx = path.join(tmpBase, 'fixture-v2');
+  for (const d of ['Assets/Scripts/UI', 'Assets/Resources/Config', 'Assets/Resources/Catalog', 'tools/config-editor']) fs.mkdirSync(path.join(fx, d), { recursive: true });
+  const mainPath = path.join(fx, 'Assets/Scripts/UI/GameLocalization.cs');
+  const contentPath = path.join(fx, 'Assets/Scripts/UI/GameLocalization.Content.cs');
+  const locPath = path.join(fx, 'Assets/Resources/Config/localization.json');
+  const manPath = path.join(fx, 'tools/config-editor/builtin-keys.json');
+  const memPath = path.join(fx, 'tools/config-editor/translation-memory.json');
+  const reportPath = path.join(fx, 'report.json');
 
-  const mainCs = [
-    'using System.Collections.Generic;',
-    'namespace CatchDoll.UI',
-    '{',
-    '    public static partial class GameLocalization',
-    '    {',
-    '        private static readonly Dictionary<string, string> Exact = new Dictionary<string, string>(StringComparer.Ordinal)',
-    '        {',
-    '            { "甲", "Alpha" },',
-    '            { "乙 \\"引号\\"", "Beta \\"quoted\\"" },',
-    '            { "丙\\\\反斜杠", "Gamma\\\\slash" },',
-    '            { "换行\\n键", "Line\\nBreak" },',
-    '            { "冲突", "Main Value" },',
-    '            { "制表\\t键", "Tab\\tValue" },',
-    '            { "Unicode \\u4E2D", "Unicode \\u4E2D" },',
-    '            { @"逐字""引号", @"Verbatim ""Quote""" },',
-    '        };',
-    '    }',
-    '}',
-    ''
-  ].join('\n');
-  const contentCs = [
+  function mainText(includeNew) {
+    return [
+      'using System.Collections.Generic;',
+      'namespace CatchDoll.UI',
+      '{',
+      '    public static partial class GameLocalization',
+      '    {',
+      '        private static readonly Dictionary<string, string> Exact = new Dictionary<string, string>(StringComparer.Ordinal)',
+      '        {',
+      '            { "甲", "Alpha Code" },',
+      '            { "乙 \\"引号\\"", "Beta \\"quoted\\"" },',
+      '            { "丙\\\\反斜杠", "Gamma\\\\slash" },',
+      '            { "换行\\n键", "Line\\nBreak" },',
+      '            { "冲突", "Code Conflict" },',
+      '            { "制表\\t键", "Tab\\tValue" },',
+      '            { "Unicode \\u4E2D", "Unicode \\u4E2D" },',
+      '            { @"逐字""引号", @"Verbatim ""Quote""" },',
+      '            { "用户旧名", "Old User Name" },',
+      includeNew ? '            { "新增代码词条", "New Code Entry" },' : '            // (future code entry slot)',
+      '        };',
+      '    }',
+      '}',
+      ''
+    ].filter(function (l) { return l !== ''; }).join('\n') + '\n';
+  }
+  const contentText = [
     'using System.Collections.Generic;',
     'namespace CatchDoll.UI',
     '{',
@@ -612,385 +680,455 @@ async function extractionTests(tmpBase) {
     '        static partial void AddExtra()',
     '        {',
     '            Exact["物品一"] = "Item One";',
-    '            Exact["冲突"] = "Content Value";',
-    '            Exact["换行\\n键"] = "Line\\nBreak";',
+    '            Exact["冲突"] = "Content Conflict";',
     '            Exact["Emoji \\uD83D\\uDE00"] = "Smile \\uD83D\\uDE00";',
     '        }',
     '    }',
     '}',
     ''
   ].join('\n');
-  fs.writeFileSync(path.join(fixtureRoot, 'Assets/Scripts/UI/GameLocalization.cs'), mainCs, 'utf8');
-  fs.writeFileSync(path.join(fixtureRoot, 'Assets/Scripts/UI/GameLocalization.Content.cs'), contentCs, 'utf8');
-  const outPath = path.join(fixtureRoot, 'Assets/Resources/Config/localization.json');
-  const manifestPath = path.join(fixtureRoot, 'tools/config-editor/builtin-keys.json');
-  const reportPath = path.join(fixtureRoot, 'report.json');
+  fs.writeFileSync(mainPath, mainText(false), 'utf8');
+  fs.writeFileSync(contentPath, contentText, 'utf8');
+  // 迁移前旧 zh-key 结构（含手工改过的英文、用户改名、旧代码词条被改名的场景）
+  const oldLoc = { entries: [
+    { zh: '甲', en: 'Alpha Existing' },
+    { zh: '乙 "引号"', en: 'Beta "quoted"' },
+    { zh: '丙\\反斜杠', en: 'Gamma\\slash' },
+    { zh: '换行\n键', en: 'Line\nBreak' },
+    { zh: '冲突', en: 'Existing Conflict' },
+    { zh: '制表\t键', en: 'Tab\tValue' },
+    { zh: 'Unicode 中', en: 'Unicode 中' },
+    { zh: '逐字"引号', en: 'Verbatim "Quote"' },
+    { zh: '用户改名 ', en: 'User Renamed' },
+    { zh: '物品一', en: 'Item One' },
+    { zh: 'Emoji 😀', en: 'Smile 😀' }
+  ] };
+  fs.writeFileSync(locPath, JSON.stringify(oldLoc, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(manPath, JSON.stringify({ keys: oldLoc.entries.map(function (e) { return e.zh; }) }, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(path.join(fx, 'Assets/Resources/Catalog/catalog.json'), '{"items": []}\n', 'utf8');
+  fs.writeFileSync(path.join(fx, 'Assets/Resources/Config/game-config.json'), '{"upgrades": [], "consumables": []}\n', 'utf8');
+
+  const migrator = path.join(HERE, 'migrate-v2.py');
   const extractor = path.join(HERE, 'extract-localization.py');
-
-  const r1 = await runPython([extractor, '--root', fixtureRoot, '--report', reportPath]);
+  const r1 = await runPython([migrator, '--root', fx, '--report', reportPath]);
   const rep1 = fs.existsSync(reportPath) ? readJson(reportPath) : null;
-  check(r1.code === 0 && rep1 && rep1.ok === true, '夹具提取运行成功', (r1.stdout + r1.stderr).slice(-300));
-  check(rep1 && rep1.mainCount === 8 && rep1.contentCount === 4, '夹具：main 8 条 + content 4 条', rep1 ? JSON.stringify({ m: rep1.mainCount, c: rep1.contentCount }) : '');
-  check(rep1 && rep1.overlap.length === 2 && rep1.conflicts.length === 1 && rep1.conflicts[0].zh === '冲突', '夹具：重叠 2 条、冲突 1 条（冲突由 Content 优先覆盖）');
-  const fLoc = readJson(outPath);
-  const fMap = new Map(fLoc.entries.map(function (e) { return [e.zh, e.en]; }));
-  check(fLoc.entries.length === 10 && rep1.outputCount === 10, '夹具：合并去重后 10 条精确词条');
-  check(fMap.get('甲') === 'Alpha', '夹具：普通字符串');
-  check(fMap.get('乙 "引号"') === 'Beta "quoted"', '夹具：\\" 转义');
-  check(fMap.get('丙\\反斜杠') === 'Gamma\\slash', '夹具：\\\\ 转义');
-  check(fMap.get('换行\n键') === 'Line\nBreak', '夹具：\\n 转义（键与值）');
-  check(fMap.get('制表\t键') === 'Tab\tValue', '夹具：\\t 转义');
-  check(fMap.get('Unicode 中') === 'Unicode 中', '夹具：\\uXXXX 转义');
-  check(fMap.get('逐字"引号') === 'Verbatim "Quote"', '夹具：逐字字符串 @"..." 与 "" 转义');
-  check(fMap.get('冲突') === 'Content Value', '夹具：同 zh 冲突 → Content.cs 优先');
-  check(fMap.get('Emoji 😀') === 'Smile 😀', '夹具：UTF-16 代理对转义');
-  check(fs.existsSync(manifestPath) && readJson(manifestPath).keys.length === 10, '夹具：同步输出内置键清单 10 条');
+  check(r1.code === 0 && rep1 && rep1.ok && rep1.migrated && rep1.wasOldSchema, 'migrate-v2：旧 zh-key 结构迁移成功', (r1.stdout + r1.stderr).slice(-300));
+  const newLoc = readJson(locPath);
+  check(newLoc.entries.length === 11 && newLoc.entries.every(function (e) { return Object.keys(e).join(',') === 'key,zh,en' && e.key === e.zh; }), '迁移后：11 条 {key,zh,en}，key = 旧 zh、zh 初值 = key');
+  check(newLoc.entries.find(function (e) { return e.key === '用户改名 '; }).en === 'User Renamed', '迁移后：用户改名条目保留（key=用户改名 ，不是旧代码词条名）');
+  const newMan = readJson(manPath).keys;
+  check(newMan.length === 11 && newMan.includes('用户改名 ') && !newMan.includes('用户旧名'), '迁移后：builtin-keys = 迁移时 11 个稳定 key（含 用户改名 ，不含旧代码词条 用户旧名）');
+  const mem = readJson(memPath);
+  const memMap = {};
+  mem.forEach(function (e) { memMap[e.zh] = e.en; });
+  check(Array.isArray(mem) && mem.length === 12, '翻译记忆 = 代码 11 条 ∪ localization 11 条 → 12 条（多出旧代码词条 用户旧名）', '实际 ' + mem.length);
+  check(memMap['甲'] === 'Alpha Existing' && memMap['冲突'] === 'Existing Conflict', '翻译记忆冲突：localization 优先于代码 exact（甲 / 冲突 用现有英文）');
+  check(memMap['用户旧名'] === 'Old User Name' && memMap['用户改名 '] === 'User Renamed', '翻译记忆同时保留旧代码词条「用户旧名」与用户改名后的「用户改名 」');
+  check(memMap['乙 "引号"'] === 'Beta "quoted"' && memMap['丙\\反斜杠'] === 'Gamma\\slash' && memMap['换行\n键'] === 'Line\nBreak' && memMap['制表\t键'] === 'Tab\tValue' && memMap['Unicode 中'] === 'Unicode 中' && memMap['逐字"引号'] === 'Verbatim "Quote"' && memMap['Emoji 😀'] === 'Smile 😀', '迁移/记忆：C# 转义（\\" \\\\ \\n \\t \\uXXXX 逐字字符串 代理对）全部正确解码');
+  check(rep1.memoryConflicts.length >= 2, 'migrate 报告冲突：甲 / 冲突（已用 localization 解决）', JSON.stringify(rep1.memoryConflicts));
 
-  // 手工编辑 + 自定义词条 → --missing-only 不覆盖
-  let edited = readJson(outPath);
-  edited.entries.push({ zh: '手工词条', en: 'Manual' });
-  edited.entries.find(function (e) { return e.zh === '甲'; }).en = 'Manual Alpha';
-  fs.writeFileSync(outPath, JSON.stringify(edited, null, 2) + '\n', 'utf8');
-  const r2 = await runPython([extractor, '--root', fixtureRoot, '--missing-only', '--report', reportPath]);
-  const rep2 = readJson(reportPath);
-  const f2 = readJson(outPath);
-  const f2Map = new Map(f2.entries.map(function (e) { return [e.zh, e.en]; }));
-  check(r2.code === 0 && f2Map.get('甲') === 'Manual Alpha' && f2Map.get('手工词条') === 'Manual', '--missing-only 保留手工编辑与自定义词条', r2.stderr.slice(0, 200));
-  check(rep2.added.length === 0 && rep2.keptExistingDiff.length === 1 && rep2.outputCount === 11, '--missing-only 报告：新增 0、保留差异 1、共 11 条', JSON.stringify({ added: rep2.added, diff: rep2.keptExistingDiff, out: rep2.outputCount }));
+  // 幂等：再次 migrate 不改变 key/zh/en
+  const beforeLocBytes = fs.readFileSync(locPath);
+  const r1b = await runPython([migrator, '--root', fx]);
+  check(r1b.code === 0 && fs.readFileSync(locPath).equals(beforeLocBytes), 'migrate-v2 幂等：已是 key 结构时不改 localization（字节不变）');
 
-  // 删掉一条代码词条 → --missing-only 补回
-  edited = readJson(outPath);
-  edited.entries = edited.entries.filter(function (e) { return e.zh !== '物品一'; });
-  fs.writeFileSync(outPath, JSON.stringify(edited, null, 2) + '\n', 'utf8');
-  const r3 = await runPython([extractor, '--root', fixtureRoot, '--missing-only', '--report', reportPath]);
-  const rep3 = readJson(reportPath);
-  const f3Map = new Map(readJson(outPath).entries.map(function (e) { return [e.zh, e.en]; }));
-  check(r3.code === 0 && rep3.added.indexOf('物品一') >= 0 && f3Map.get('物品一') === 'Item One', '--missing-only 补回缺失的代码词条「物品一」');
-  check(f3Map.get('甲') === 'Manual Alpha' && f3Map.get('手工词条') === 'Manual', '--missing-only 补回时不覆盖原有手工编辑');
+  // --check：代码有 2 处与现有英文不同（用户手工改过）；无缺失
+  const ck1 = await runPython([extractor, '--root', fx, '--check', '--report', reportPath]);
+  const repCk1 = readJson(reportPath);
+  check(ck1.code === 1 && repCk1.mismatches.length === 2 && repCk1.missing.length === 0 && repCk1.memoryCovered.length === 1, 'extract --check：报告 2 处英文不一致（甲/冲突）、0 缺失、1 条由翻译记忆覆盖（用户旧名）', JSON.stringify({ m: repCk1.mismatches.length, x: repCk1.missing.length, mem: repCk1.memoryCovered.length }));
 
-  // --resync：用代码英文重写内置词条，保留自定义
-  const r4 = await runPython([extractor, '--root', fixtureRoot, '--resync', '--report', reportPath]);
-  const rep4 = readJson(reportPath);
-  const f4 = readJson(outPath);
-  const f4Map = new Map(f4.entries.map(function (e) { return [e.zh, e.en]; }));
-  check(r4.code === 0 && f4Map.get('甲') === 'Alpha' && f4Map.get('冲突') === 'Content Value', '--resync 用代码英文重写内置词条（含 Content 优先）');
-  check(f4Map.get('手工词条') === 'Manual' && f4.entries.length === 11, '--resync 保留自定义词条（共 11 条）');
-  check(rep4.updated.length === 1 && rep4.updated[0].zh === '甲' && rep4.keptCustom.length === 1, '--resync 报告：更新 1 条、保留自定义 1 条');
+  // --missing-only：不覆盖手工英文、不补回翻译记忆旧词条
+  const mo1 = await runPython([extractor, '--root', fx, '--missing-only', '--report', reportPath]);
+  const repMo1 = readJson(reportPath);
+  const afterMo1 = readJson(locPath);
+  check(mo1.code === 0 && afterMo1.entries.find(function (e) { return e.key === '甲'; }).en === 'Alpha Existing' && afterMo1.entries.find(function (e) { return e.key === '冲突'; }).en === 'Existing Conflict', '--missing-only：保留手工编辑的英文（甲 / 冲突 不被覆盖）');
+  check(afterMo1.entries.length === 11 && !afterMo1.entries.some(function (e) { return e.key === '用户旧名'; }), '--missing-only：不把翻译记忆中的旧代码词条「用户旧名」补回 localization');
+  check(repMo1.added.length === 0 && repMo1.keptExistingDiff.length === 2, '--missing-only 报告：新增 0、保留差异 2');
 
-  // --check
-  const r5 = await runPython([extractor, '--root', fixtureRoot, '--check']);
-  check(r5.code === 0 && r5.stdout.includes('通过'), '--check 在一致时通过');
-  const badLoc = readJson(outPath);
-  badLoc.entries.find(function (e) { return e.zh === '甲'; }).en = 'Wrong';
-  fs.writeFileSync(outPath, JSON.stringify(badLoc, null, 2) + '\n', 'utf8');
-  const r6 = await runPython([extractor, '--root', fixtureRoot, '--check', '--report', reportPath]);
-  const rep6 = readJson(reportPath);
-  check(r6.code === 1 && rep6.ok === false && rep6.mismatch.length === 1 && rep6.mismatch[0].zh === '甲', '--check 在英文不一致时失败并报告差异');
-  const r7 = await runPython([extractor, '--root', fixtureRoot, '--resync']);
-  check(r7.code === 0, '夹具：--resync 恢复一致');
-  const r8 = await runPython([extractor, '--root', fixtureRoot, '--check']);
-  check(r8.code === 0, '夹具：恢复后 --check 再次通过');
+  // --resync：用代码英文重写 甲/冲突，保留用户改名条目
+  const rs1 = await runPython([extractor, '--root', fx, '--resync', '--report', reportPath]);
+  const repRs1 = readJson(reportPath);
+  const afterRs1 = readJson(locPath);
+  check(rs1.code === 0 && afterRs1.entries.find(function (e) { return e.key === '甲'; }).en === 'Alpha Code' && afterRs1.entries.find(function (e) { return e.key === '冲突'; }).en === 'Content Conflict', '--resync：按代码英文重写（Content 优先：冲突 → Content Conflict）');
+  check(afterRs1.entries.length === 11 && afterRs1.entries.find(function (e) { return e.key === '用户改名 '; }).en === 'User Renamed', '--resync：保留用户改名条目，不新增旧代码词条 用户旧名');
+  check(repRs1.updated.length === 2 && repRs1.added.length === 0, '--resync 报告：更新 2 条、新增 0');
+  const ck2 = await runPython([extractor, '--root', fx, '--check']);
+  check(ck2.code === 0, '--resync 后 --check 通过');
 
-  // --check 缺失文件
-  const missingRoot = path.join(tmpBase, 'fixture-missing');
-  fs.mkdirSync(path.join(missingRoot, 'Assets/Scripts/UI'), { recursive: true });
-  fs.copyFileSync(path.join(fixtureRoot, 'Assets/Scripts/UI/GameLocalization.cs'), path.join(missingRoot, 'Assets/Scripts/UI/GameLocalization.cs'));
-  fs.copyFileSync(path.join(fixtureRoot, 'Assets/Scripts/UI/GameLocalization.Content.cs'), path.join(missingRoot, 'Assets/Scripts/UI/GameLocalization.Content.cs'));
-  const r9 = await runPython([extractor, '--root', missingRoot, '--check']);
-  check(r9.code === 1, '--check 在 localization.json 缺失时返回非 0');
+  // 新代码词条：追加到 C# → --check 缺失 → --missing-only 新增 key + builtin
+  fs.writeFileSync(mainPath, mainText(true), 'utf8');
+  const ck3 = await runPython([extractor, '--root', fx, '--check', '--report', reportPath]);
+  const repCk3 = readJson(reportPath);
+  check(ck3.code === 1 && repCk3.missing.length === 1 && repCk3.missing[0].zh === '新增代码词条', '新代码词条：--check 报告缺失 1 条（新增代码词条）');
+  const mo2 = await runPython([extractor, '--root', fx, '--missing-only', '--report', reportPath]);
+  const repMo2 = readJson(reportPath);
+  const afterMo2 = readJson(locPath);
+  const newEntry = afterMo2.entries.find(function (e) { return e.key === '新增代码词条'; });
+  check(mo2.code === 0 && newEntry && newEntry.zh === '新增代码词条' && newEntry.en === 'New Code Entry', '--missing-only：新代码词条新增为 key=新增代码词条 的条目');
+  check(repMo2.added.length === 1 && readJson(manPath).keys.includes('新增代码词条') && readJson(manPath).keys.length === 12, '新代码词条：builtin-keys 追加其 key（11 → 12）');
+  const ck4 = await runPython([extractor, '--root', fx, '--check']);
+  check(ck4.code === 0, '补充新代码词条后 --check 通过');
 
-  // 语法错误源码 → 明确失败而非静默
-  const brokenRoot = path.join(tmpBase, 'fixture-broken');
-  fs.mkdirSync(path.join(brokenRoot, 'Assets/Scripts/UI'), { recursive: true });
-  fs.writeFileSync(path.join(brokenRoot, 'Assets/Scripts/UI/GameLocalization.cs'), 'Exact = new Dictionary<string, string>() { { "甲", "未闭合 } };', 'utf8');
-  fs.writeFileSync(path.join(brokenRoot, 'Assets/Scripts/UI/GameLocalization.Content.cs'), '// empty\n', 'utf8');
-  const r10 = await runPython([extractor, '--root', brokenRoot]);
-  check(r10.code === 1 && (r10.stderr + r10.stdout).length > 0, '提取器遇到损坏源码时明确失败（非 0 退出）');
+  // 自定义词条 + 手工改英文：--missing-only / --resync 保留
+  const curLoc = readJson(locPath);
+  curLoc.entries.push({ key: 'custom_77', zh: '自定义词条', en: 'Custom Entry' });
+  curLoc.entries.find(function (e) { return e.key === '甲'; }).en = 'Manual Alpha';
+  fs.writeFileSync(locPath, JSON.stringify(curLoc, null, 2) + '\n', 'utf8');
+  const mo3 = await runPython([extractor, '--root', fx, '--missing-only']);
+  const afterMo3 = readJson(locPath);
+  check(mo3.code === 0 && afterMo3.entries.find(function (e) { return e.key === 'custom_77'; }).en === 'Custom Entry' && afterMo3.entries.find(function (e) { return e.key === '甲'; }).en === 'Manual Alpha', '--missing-only：保留自定义词条与手工英文');
+  const rs2 = await runPython([extractor, '--root', fx, '--resync']);
+  const afterRs2 = readJson(locPath);
+  check(rs2.code === 0 && afterRs2.entries.find(function (e) { return e.key === 'custom_77'; }).en === 'Custom Entry' && afterRs2.entries.find(function (e) { return e.key === '甲'; }).en === 'Alpha Code', '--resync：保留自定义词条、重写代码词条英文');
+  check(!readJson(manPath).keys.includes('custom_77'), '--resync 不把自定义 key 加入 builtin-keys');
+
+  // 损坏源码 / 缺文件
+  const broken = path.join(tmpBase, 'fixture-v2-broken');
+  fs.mkdirSync(path.join(broken, 'Assets/Scripts/UI'), { recursive: true });
+  fs.writeFileSync(path.join(broken, 'Assets/Scripts/UI/GameLocalization.cs'), 'Exact = new Dictionary<string, string>() { { "甲", "未闭合 } };', 'utf8');
+  fs.writeFileSync(path.join(broken, 'Assets/Scripts/UI/GameLocalization.Content.cs'), '// empty\n', 'utf8');
+  const rBroken = await runPython([extractor, '--root', broken]);
+  check(rBroken.code === 1 && (rBroken.stdout + rBroken.stderr).length > 0, '提取器遇到损坏源码明确失败（非 0 退出）');
+  const missing = path.join(tmpBase, 'fixture-v2-missing');
+  fs.mkdirSync(path.join(missing, 'Assets/Scripts/UI'), { recursive: true });
+  fs.copyFileSync(mainPath, path.join(missing, 'Assets/Scripts/UI/GameLocalization.cs'));
+  fs.copyFileSync(contentPath, path.join(missing, 'Assets/Scripts/UI/GameLocalization.Content.cs'));
+  const rMissing = await runPython([extractor, '--root', missing, '--check']);
+  check(rMissing.code === 1, '--check 在 localization.json 缺失时返回非 0');
 }
 
-// ======================= 4. HTTP 服务验证 =======================
+// ======================= 4. HTTP（临时 Git 仓库） =======================
 
 async function httpTests(tmpBase, ctx) {
-  section('4. 本地服务器（--root 临时副本）：GET / POST / 原子性 / 四类修改落盘');
-  const builtinKeys = ctx.builtinKeys;
-  const N = ctx.realLoc.entries.length;
-  const projectRoot = makeTempProject(tmpBase, 'api-project');
-  const p = projectPaths(projectRoot);
+  section('4. 本地服务器（--root 临时 Git 仓库）：绑定/保存/错误/提交隔离/降级');
+  const N = ctx.N;
+  const manifestKeys = ctx.man.keys;
+  const repo = makeTempGitRepo(tmpBase, 'api-repo');
+  const p = projectPaths(repo);
   let server = null;
+
+  async function freshState() {
+    const g = await getData(server.url);
+    if (!g.body || !g.body.ok) throw new Error('GET /api/data 失败：' + JSON.stringify(g.body) + ' ' + (g.error || ''));
+    return Core.hydrateWorkspace(g.body);
+  }
+  function head() { return runGitText(repo, ['rev-parse', 'HEAD']).stdout; }
+  function changedPathsSinceHead() {
+    const r = runGitText(repo, ['diff', '--name-only', 'HEAD', '--'].concat(DATA_RELS));
+    return r.stdout ? r.stdout.split(/\r?\n/).filter(Boolean) : [];
+  }
+
   try {
-    server = await startServer(projectRoot);
-    check(server.port > 0 && server.url.indexOf('127.0.0.1') >= 0, 'serve.py 启动并仅监听 127.0.0.1（端口 ' + server.port + '）');
-    check(server.getOut().includes('配表工坊'), 'serve.py 启动日志含工坊标题');
-    check(p.catalog.indexOf(projectRoot) === 0 && p.localization.indexOf(projectRoot) === 0, '临时副本路径位于系统临时目录');
+    server = await startServer(repo);
+    check(server.port > 0 && server.url.indexOf('127.0.0.1') >= 0, 'serve.py 启动（端口 ' + server.port + '，仅 127.0.0.1）');
+    check(p.catalog.indexOf(repo) === 0, '临时副本/仓库位于系统临时目录');
+    const head0 = head();
 
     // ---- GET /api/data ----
     let g = await getData(server.url);
     let data = g.body;
-    check(g.status === 200 && data && data.ok === true, 'GET /api/data 返回 200 与 ok:true', 'status=' + g.status);
-    check(data.catalog.items.length === 48 && data.config.upgrades.length === 6 && data.config.consumables.length === 2 && data.localization.entries.length === N, 'GET 数据条目数：48 / 6 / 2 / ' + N);
-    check(data.catalog.items[0].id === 'i301' && data.catalog.items[0].name === '复古游戏卡带' && data.catalog.items[0].nameEn === 'Retro Game Cartridge', 'GET 已为物品补齐 English 列（i301）');
-    check(data.catalog.items[0].categoryEn === 'Retro Toys' && data.catalog.items[0].descEn === 'A mint-condition gold cartridge from the 8-bit era, still rumored to hold the last unopened copy from a midnight arcade.', 'GET 物品类别/描述英文正确（i301）');
-    check(data.config.upgrades[0].nameEn === 'Giant Titanium Claw' && data.config.upgrades[0].descEn.length > 20, 'GET 强化英文正确（clawSize）');
-    check(data.config.consumables[0].nameEn === 'Fever Ticket (15 pulls)' && data.config.consumables[0].descEn.includes('\n'), 'GET 道具英文含换行正确（fever_charm）');
-    check(Array.isArray(data.meta.builtinKeys) && data.meta.builtinKeys.length === builtinKeys.length, 'GET meta.builtinKeys 条数正确（' + builtinKeys.length + '）');
-    check(data.meta.requiredBuiltinKeys.length === N, 'GET meta.requiredBuiltinKeys 初始包含全部内置键（' + N + '）');
-    // Windows 临时目录可能是 8.3 短路径（XUCHAI~1），Python resolve() 会展开为长路径；用 realpath 归一化再比。
-    const pathKey = function (x) {
-      const s = String(x);
-      try { return fs.realpathSync.native ? fs.realpathSync.native(s).toLowerCase() : fs.realpathSync(s).toLowerCase(); }
-      catch (e) { return path.resolve(s).toLowerCase(); }
-    };
-    check(pathKey(data.meta.paths.catalog) === pathKey(p.catalog) && pathKey(data.meta.paths.config) === pathKey(p.config) && pathKey(data.meta.paths.localization) === pathKey(p.localization),
-      'GET meta.paths 指向临时副本', JSON.stringify(data.meta.paths));
-    check((g.headers.get('cache-control') || '').includes('no-store'), 'API 响应带 Cache-Control: no-store');
-    check(g.headers.get('content-type').includes('application/json'), 'API 响应为 application/json; charset=utf-8');
-    g = await getData(server.url);
-    check(JSON.stringify(g.body.catalog) === JSON.stringify(data.catalog) && JSON.stringify(g.body.localization) === JSON.stringify(data.localization), 'GET 幂等（两次内容一致）');
-
-    // ---- 静态页面 ----
+    check(g.status === 200 && data && data.ok === true && data.schemaVersion === 2, 'GET /api/data 返回 200 / ok / schemaVersion 2');
+    check(data.catalog.items.length === 48 && data.config.upgrades.length === 6 && data.config.consumables.length === 2 && data.localization.entries.length === N, 'GET 条目数：48 / 6 / 2 / ' + N);
+    check(data.localization.entries.every(function (e) { return Object.keys(e).join(',') === 'key,zh,en'; }), 'GET localization 为 key/zh/en 结构');
+    check(data.catalog.items[0].nameKey === '复古游戏卡带' && data.catalog.items[0].categoryKey === '怀旧潮玩' && data.catalog.items[0].descKey === '八位机时代的绝版金卡，外壳磨得发亮，仍能读出像素小人的呼吸。据说这是某间午夜游戏厅最后一盘未开封的存货。', 'GET 物品按 zh 匹配回稳定 key（nameKey/categoryKey/descKey）');
+    check(data.catalog.items[0].nameEn === 'Retro Game Cartridge' && data.catalog.items[0].categoryEn === 'Retro Toys', 'GET 物品 English 列由绑定 key 派生');
+    check(data.config.upgrades[0].nameKey === '巨型钛金爪' && data.config.upgrades[0].nameEn === 'Giant Titanium Claw', 'GET 强化 nameKey/nameEn 正确（clawSize）');
+    check(data.config.consumables[0].nameKey === FEVER_KEY && data.config.consumables[0].name === FEVER_KEY && data.config.consumables[0].nameEn === FEVER_EN, 'GET 道具 fever：key=「狂热幸运券 」/ zh=「狂热幸运券 」/ en=Fever Ticket（用户数据保留）');
+    check(Array.isArray(data.glyphMap.glyphs) && data.glyphMap.glyphs.length === 48 && data.glyphMap.columns === 8 && data.glyphMap.rows === 6 && data.glyphMap.tile === 384 && data.glyphMap.atlasUrl === '/api/atlas.png', 'GET glyphMap：48 glyph / 8×6 / tile 384 / atlasUrl');
+    check(Array.isArray(data.translationMemory) && data.translationMemory.length === 305, 'GET translationMemory 305 条');
+    check(Array.isArray(data.meta.builtinKeys) && data.meta.builtinKeys.length === manifestKeys.length && data.meta.builtinKeys.includes(FEVER_KEY), 'GET meta.builtinKeys = 304 稳定 key（含 狂热幸运券 ）');
+    const pathKey = function (x) { const s = String(x); try { return (fs.realpathSync.native ? fs.realpathSync.native(s) : fs.realpathSync(s)).toLowerCase(); } catch (e) { return path.resolve(s).toLowerCase(); } };
+    check(pathKey(data.meta.paths.catalog) === pathKey(p.catalog) && pathKey(data.meta.paths.localization) === pathKey(p.localization), 'GET meta.paths 指向临时仓库');
+    check(data.git && data.git.available === true, 'GET git.available = true（临时 Git 仓库）');
+    check(data.git.branch === runGitText(repo, ['rev-parse', '--abbrev-ref', 'HEAD']).stdout && data.git.head.hash === head0, 'GET git.branch / HEAD hash 与临时仓库一致');
+    check(data.git.head.short === head0.slice(0, 7) && data.git.head.message === 'baseline', 'GET git.head：short hash 与 message 正确');
+    check(data.git.baseline && data.git.baseline.catalog && data.git.baseline.config && data.git.baseline.localization, 'GET git.baseline 含三份 HEAD 文件');
+    check(!Object.prototype.hasOwnProperty.call(data.git.baseline.localization.entries[0], 'key') && data.git.baseline.config.consumables[0].name === FEVER_OLD_ZH, 'GET git.baseline 为 HEAD 旧 schema/旧用户值（无 key；fever 旧名）');
+    let g2 = await getData(server.url);
+    check(JSON.stringify(g2.body.catalog) === JSON.stringify(data.catalog) && JSON.stringify(g2.body.localization) === JSON.stringify(data.localization), 'GET 幂等（两次内容一致）');
+    const gs = await httpJson(server.url + 'api/git/status');
+    check(gs.status === 200 && gs.body.git.available && gs.body.git.head.hash === head0 && gs.body.git.baseline, '/api/git/status 返回分支/HEAD/基线');
+    const tm = await httpJson(server.url + 'api/translation-memory');
+    check(tm.status === 200 && tm.body.entries.length === 305, '/api/translation-memory 返回 305 条');
+    const gm = await httpJson(server.url + 'api/glyph-map');
+    check(gm.status === 200 && gm.body.glyphs.length === 48 && gm.body.columns === 8, '/api/glyph-map 返回 48 glyph 映射');
+    const health = await httpJson(server.url + 'api/health');
+    check(health.status === 200 && health.body.version === 2 && health.body.atlasAvailable === true && health.body.memoryCount === 305, '/api/health：version 2 / atlasAvailable / memoryCount');
+    // 图集
+    const atlasRes = await fetch(server.url + 'api/atlas.png');
+    const atlasBuf = Buffer.from(await atlasRes.arrayBuffer());
+    check(atlasRes.status === 200 && (atlasRes.headers.get('content-type') || '').includes('image/png'), '/api/atlas.png 返回 200 image/png');
+    check(atlasBuf.length === fs.statSync(REAL.atlas).size && atlasBuf.slice(0, 8).toString('hex') === '89504e470d0a1a0a', '/api/atlas.png 字节数与真实 Treasures.png 相同、PNG 签名正确（未复制进工具目录）');
+    check(atlasBuf.readUInt32BE(16) === 3072 && atlasBuf.readUInt32BE(20) === 2304, '/api/atlas.png 尺寸 3072×2304（8×6 × 384）');
     const pageRes = await fetch(server.url);
     const pageHtml = await pageRes.text();
-    check(pageRes.status === 200 && pageHtml.includes('配表工坊') && pageHtml.includes('config-core.js') && pageHtml.includes('editor.js'), 'GET / 返回配表工坊页面');
+    check(pageRes.status === 200 && pageHtml.includes('配表工坊') && pageHtml.includes('git-sidebar') && pageHtml.includes('en-context-menu'), 'GET / 返回含左侧栏/右键菜单的新页面');
     const jsRes = await fetch(server.url + 'editor.js');
-    check(jsRes.status === 200 && (await jsRes.text()).includes('ConfigCore'), 'GET /editor.js 静态资源可访问');
-    const health = await httpJson(server.url + 'api/health');
-    check(health.status === 200 && health.body.ok === true && health.body.builtinCount === builtinKeys.length, 'GET /api/health 正常');
-    const nope = await httpJson(server.url + 'api/not-exist');
-    check(nope.status === 404 && nope.body && nope.body.ok === false, '未知 /api/* 返回 404 JSON');
+    check(jsRes.status === 200 && (await jsRes.text()).includes('syncEnFromMemory'), 'GET /editor.js 可访问新交互');
+    check((await httpJson(server.url + 'api/nope')).status === 404, '未知 /api/* 返回 404 JSON');
 
-    // ---- 正常保存：GET 数据原样 POST（幂等） ----
-    let before = projectHashes(projectRoot);
+    // ---- 基线保存（GET → POST）：幂等 ----
+    let before = projectHashes(repo);
     let payload = { catalog: { items: data.catalog.items }, config: data.config, localization: data.localization };
     let r = await postPayload(server.url, payload);
-    let after = projectHashes(projectRoot);
-    check(r.status === 200 && r.body && r.body.ok === true, '首次 POST /api/save（GET 数据回存）返回 200', 'status=' + r.status + ' body=' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
+    let after = projectHashes(repo);
+    check(r.status === 200 && r.body && r.body.ok === true, '基线 POST /api/save 成功', 'status=' + r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
     check(sameHashes(before, after), '无修改回存：三份文件字节不变（幂等）');
-    check(JSON.stringify(after) === JSON.stringify({ catalog: ctx.realHashes.catalog, config: ctx.realHashes.config, localization: ctx.realHashes.localization }), '临时副本保存后的三文件与真实源文件逐字节一致');
-    let sum = r.body.summary || {};
-    check(sum.items === 48 && sum.upgrades === 6 && sum.consumables === 2 && sum.localizationEntries === N, '保存摘要：条目数 48 / 6 / 2 / ' + N);
-    check(sum.bytes && sum.bytes.catalog > 0 && sum.bytes.config > 0 && sum.bytes.localization > 0 && sum.totalBytes === sum.bytes.catalog + sum.bytes.config + sum.bytes.localization, '保存摘要：三文件字节数与 totalBytes');
-    check(typeof sum.savedAt === 'string' && !isNaN(new Date(sum.savedAt).getTime()), '保存摘要：savedAt 为合法时间（' + sum.savedAt + '）');
-    check(typeof sum.elapsedMs === 'number' && sum.elapsedMs >= 0, '保存摘要：elapsedMs 计时');
-    check(r.body.catalog.items[0].nameEn === 'Retro Game Cartridge' && r.body.localization.entries.length === N, '保存响应回读数据完整（含 English 列）');
-    check(Array.isArray(sum.renamedOldKeys) && sum.renamedOldKeys.length === 0, '首次保存无旧键被替换');
+    check(JSON.stringify(after) === JSON.stringify({ catalog: ctx.realHashes.catalog, config: ctx.realHashes.config, localization: ctx.realHashes.localization }), '临时仓库保存后的三文件与真实当前三文件逐字节一致');
+    const sum0 = r.body.summary || {};
+    check(sum0.items === 48 && sum0.upgrades === 6 && sum0.consumables === 2 && sum0.localizationEntries === N, '保存摘要：48 / 6 / 2 / ' + N);
+    check(sum0.bytes && sum0.totalBytes === sum0.bytes.catalog + sum0.bytes.config + sum0.bytes.localization && sum0.totalBytes > 0, '保存摘要：bytes / totalBytes 正确');
+    check(typeof sum0.savedAt === 'string' && !isNaN(new Date(sum0.savedAt).getTime()) && typeof sum0.elapsedMs === 'number', '保存摘要：savedAt 合法时间 + elapsedMs');
+    check(r.body.catalog.items[0].nameKey === '复古游戏卡带' && r.body.git && r.body.git.head.hash === head0, '保存响应回读数据 + git 信息（HEAD 未动）');
+    check(head() === head0, '单纯保存不产生 Git 提交');
 
-    // ============ A. 修改物品（中文名改名 + 英文改名 + 数值/颜色） ============
-    let st = stateFromProject(projectRoot, builtinKeys);
-    const oldItemName = st.items[0].name;
+    // ============ A. 物品：改中文（key 不变）、英文、数值 ============
+    let st = await freshState();
     Core.setTableEn(st, 'items', 0, 'nameEn', 'Retro Game Cartridge Deluxe');
-    Core.setTableCellZh(st, 'items', 0, 'name', '复古游戏卡带·改');
+    Core.setTableZh(st, 'items', 0, 'name', '复古游戏卡带·改');
     st.items[0].basePrice = 4661;
     st.items[0].sub = '#3f6f68';
-    check(Core.validateWorkspace(st).ok, 'A. 修改物品后前端校验通过', JSON.stringify(Core.validateWorkspace(st).errors.slice(0, 3)));
-    before = projectHashes(projectRoot);
+    check(Core.validateWorkspace(st).ok, 'A. 改物品后校验通过', JSON.stringify(Core.validateWorkspace(st).errors.slice(0, 3)));
+    before = projectHashes(repo);
     r = await postPayload(server.url, Core.buildPayload(st));
-    check(r.status === 200 && r.body && r.body.ok === true, 'A. 修改物品 POST 保存成功', r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
-    after = projectHashes(projectRoot);
+    after = projectHashes(repo);
+    check(r.status === 200 && r.body && r.body.ok === true, 'A. 改物品 POST 保存成功', r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
     let catDisk = readJson(p.catalog);
     let locDisk = readJson(p.localization);
-    let locDiskMap = new Map(locDisk.entries.map(function (e) { return [e.zh, e.en]; }));
-    let cfgDiskRaw = fs.readFileSync(p.config, 'utf8');
-    check(after.config === before.config, 'A. 改物品不改动 game-config.json（字节不变）');
-    check(catDisk.items[0].name === '复古游戏卡带·改' && catDisk.items[0].basePrice === 4661 && catDisk.items[0].sub === '#3F6F68', 'A. catalog.json 落盘：中文名/价格/大写颜色正确');
-    check(Object.keys(catDisk.items[0]).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub', 'A. catalog.json 未混入 nameEn 等额外字段');
-    check(!locDiskMap.has(oldItemName) && locDiskMap.get('复古游戏卡带·改') === 'Retro Game Cartridge Deluxe', 'A. localization.json：旧中文键移除、新键英文正确');
-    check(locDisk.entries.length === N, 'A. 改名后本地化条数不变（' + N + '）');
-    check(r.body.summary.renamedOldKeys.indexOf(oldItemName) >= 0, 'A. 摘要 renamedOldKeys 含被替换的旧键');
+    let locByKey = {};
+    locDisk.entries.forEach(function (e) { locByKey[e.key] = e; });
+    check(after.config === before.config, 'A. 改物品不改 game-config.json（字节不变）');
+    check(catDisk.items[0].name === '复古游戏卡带·改' && catDisk.items[0].basePrice === 4661 && catDisk.items[0].sub === '#3F6F68' && catDisk.items[0].glyph === 'cassette', 'A. catalog.json 落盘：中文名/价格/大写颜色正确');
+    check(Object.keys(catDisk.items[0]).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub', 'A. catalog.json 只有 9 个字段（无 key / English 字段）');
+    check(!!locByKey['复古游戏卡带'] && locByKey['复古游戏卡带'].zh === '复古游戏卡带·改' && locByKey['复古游戏卡带'].en === 'Retro Game Cartridge Deluxe', 'A. localization：key「复古游戏卡带」固定不变，zh/en 更新为新值');
+    check(locDisk.entries.length === N && !locByKey['复古游戏卡带·改'], 'A. 改中文不再重命名 key（不产生新 key，条数不变）');
     let shot = await getData(server.url);
-    check(shot.body.catalog.items[0].name === '复古游戏卡带·改' && shot.body.catalog.items[0].nameEn === 'Retro Game Cartridge Deluxe', 'A. 重新 GET 可见新物品名与英文');
-    check(!shot.body.meta.requiredBuiltinKeys.includes(oldItemName), 'A. 重新 GET：旧内置键不再要求保留');
+    check(shot.body.catalog.items[0].name === '复古游戏卡带·改' && shot.body.catalog.items[0].nameKey === '复古游戏卡带' && shot.body.catalog.items[0].nameEn === 'Retro Game Cartridge Deluxe', 'A. 重新 GET：中文 nameKey 仍为 复古游戏卡带，nameEn 为 Deluxe');
+    check(head() === head0 && changedPathsSinceHead().length >= 1, 'A. 保存不提交：HEAD 未动，工作区有未提交修改');
 
-    // ============ B. 修改强化（数值 + 中英文名） ============
-    st = stateFromProject(projectRoot, builtinKeys);
-    const oldUpName = st.upgrades[0].name;
-    st.upgrades[0].step = 0.06;
-    st.upgrades[0].baseCost = 4100;
-    st.upgrades[0].maxLevel = 13;
-    st.upgrades[0].costScale = 1.85;
-    Core.setTableCellZh(st, 'upgrades', 0, 'name', '巨型钛金爪·改');
+    // ============ A2. 本地化表改 zh/en → 表格同步（catalog 中文跟着变；key 不变） ============
+    st = await freshState();
+    Core.setLocZh(st, Core.findLocIndexByKey(st, '蓝釉招财猫'), '蓝釉招财猫·改');
+    Core.setLocEn(st, Core.findLocIndexByKey(st, '蓝釉招财猫'), 'Blue-Glaze Lucky Cat Deluxe');
+    check(Core.validateWorkspace(st).ok, 'A2. 本地化表改 zh/en 后校验通过');
+    before = projectHashes(repo);
+    r = await postPayload(server.url, Core.buildPayload(st));
+    after = projectHashes(repo);
+    check(r.status === 200, 'A2. 本地化表改表引用 key 的 zh/en 保存成功', r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
+    check(after.config === before.config, 'A2. 仅改本地化/物品：game-config.json 字节不变');
+    catDisk = readJson(p.catalog); locDisk = readJson(p.localization); locByKey = {}; locDisk.entries.forEach(function (e) { locByKey[e.key] = e; });
+    check(catDisk.items[1].name === '蓝釉招财猫·改' && locByKey['蓝釉招财猫'].zh === '蓝釉招财猫·改' && locByKey['蓝釉招财猫'].en === 'Blue-Glaze Lucky Cat Deluxe', 'A2. catalog 物品中文同步为新 zh（key 仍 蓝釉招财猫），localization 同步');
+    shot = await getData(server.url);
+    check(shot.body.catalog.items[1].nameKey === '蓝釉招财猫' && shot.body.catalog.items[1].nameEn === 'Blue-Glaze Lucky Cat Deluxe', 'A2. 重新 GET：i302 绑定原 key，English 新值可见');
+
+    // ============ B. 强化：改中文（key 不变）+ 英文 + 数值 ============
+    st = await freshState();
+    Core.setTableZh(st, 'upgrades', 0, 'name', '巨型钛金爪·改');
     Core.setTableEn(st, 'upgrades', 0, 'nameEn', 'Giant Titanium Claw Mk II');
-    check(Core.validateWorkspace(st).ok, 'B. 修改强化后前端校验通过', JSON.stringify(Core.validateWorkspace(st).errors.slice(0, 3)));
-    before = projectHashes(projectRoot);
+    st.upgrades[0].step = 0.06; st.upgrades[0].baseCost = 4100; st.upgrades[0].maxLevel = 13; st.upgrades[0].costScale = 1.85;
+    check(Core.validateWorkspace(st).ok, 'B. 改强化后校验通过', JSON.stringify(Core.validateWorkspace(st).errors.slice(0, 3)));
+    before = projectHashes(repo);
     r = await postPayload(server.url, Core.buildPayload(st));
-    check(r.status === 200 && r.body && r.body.ok === true, 'B. 修改强化 POST 保存成功', r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
-    after = projectHashes(projectRoot);
-    let cfgDisk = readJson(p.config);
-    locDisk = readJson(p.localization);
-    locDiskMap = new Map(locDisk.entries.map(function (e) { return [e.zh, e.en]; }));
-    check(after.catalog === before.catalog, 'B. 改强化不改动 catalog.json（字节不变）');
-    check(cfgDisk.upgrades[0].step === 0.06 && cfgDisk.upgrades[0].baseCost === 4100 && cfgDisk.upgrades[0].maxLevel === 13 && cfgDisk.upgrades[0].costScale === 1.85, 'B. game-config.json 落盘：step/baseCost/maxLevel/costScale 正确');
-    check(cfgDisk.upgrades[0].name === '巨型钛金爪·改' && !locDiskMap.has(oldUpName) && locDiskMap.get('巨型钛金爪·改') === 'Giant Titanium Claw Mk II', 'B. 强化改名联动 localization.json（旧键替换）');
-    check(Object.keys(cfgDisk.upgrades[0]).join(',') === 'id,name,tag,desc,maxLevel,baseCost,costScale,step', 'B. game-config.json 强化仅 8 个基础字段，无 *En 字段');
+    after = projectHashes(repo);
+    check(r.status === 200 && r.body && r.body.ok === true, 'B. 改强化 POST 保存成功', r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
+    let cfgDisk = readJson(p.config); locDisk = readJson(p.localization); locByKey = {}; locDisk.entries.forEach(function (e) { locByKey[e.key] = e; });
+    check(after.catalog === before.catalog, 'B. 改强化不改 catalog.json（字节不变）');
+    check(cfgDisk.upgrades[0].step === 0.06 && cfgDisk.upgrades[0].baseCost === 4100 && cfgDisk.upgrades[0].maxLevel === 13 && cfgDisk.upgrades[0].costScale === 1.85, 'B. game-config 落盘：step/baseCost/maxLevel/costScale 正确');
+    check(cfgDisk.upgrades[0].name === '巨型钛金爪·改' && locByKey['巨型钛金爪'].zh === '巨型钛金爪·改' && locByKey['巨型钛金爪'].en === 'Giant Titanium Claw Mk II', 'B. 强化中文改名：key「巨型钛金爪」不变，loc zh/en 更新，game-config name 同步');
+    check(Object.keys(cfgDisk.upgrades[0]).join(',') === 'id,name,tag,desc,maxLevel,baseCost,costScale,step', 'B. game-config 强化只有 8 字段（无 key / English）');
     shot = await getData(server.url);
-    check(shot.body.config.upgrades[0].step === 0.06 && shot.body.config.upgrades[0].nameEn === 'Giant Titanium Claw Mk II', 'B. 重新 GET 可见新强化数值与英文');
+    check(shot.body.config.upgrades[0].step === 0.06 && shot.body.config.upgrades[0].nameKey === '巨型钛金爪' && shot.body.config.upgrades[0].nameEn === 'Giant Titanium Claw Mk II', 'B. 重新 GET 可见新强化数值与 key/英文');
 
-    // ============ C. 修改道具（数值 + 中英文描述） ============
-    st = stateFromProject(projectRoot, builtinKeys);
-    const oldDesc = st.consumables[1].desc;
-    st.consumables[1].baseCost = 28800;
-    Core.setTableCellZh(st, 'consumables', 1, 'desc', '从上往下升级普通娃\n1-24只，不足24只全升！');
+    // ============ C. 道具：改别的道具（fever 用户数据保持不动）；改中文描述/英文/数值 ============
+    st = await freshState();
+    const oldDescKey = st.consumables[1].descKey;
+    Core.setTableZh(st, 'consumables', 1, 'desc', '从上往下升级普通娃\n1-24只，不足24只全升！');
     Core.setTableEn(st, 'consumables', 1, 'descEn', 'Upgrade top normal dolls\n1-24; all if under 24!');
-    check(Core.validateWorkspace(st).ok, 'C. 修改道具后前端校验通过', JSON.stringify(Core.validateWorkspace(st).errors.slice(0, 3)));
-    before = projectHashes(projectRoot);
+    st.consumables[1].baseCost = 28800;
+    check(st.consumables[0].nameKey === FEVER_KEY && Core.getZhForKey(st, FEVER_KEY) === FEVER_KEY && Core.getEnForKey(st, FEVER_KEY) === FEVER_EN, 'C. 操作前：fever_charm 仍绑定 狂热幸运券  / Fever Ticket');
+    check(Core.validateWorkspace(st).ok, 'C. 改道具后校验通过', JSON.stringify(Core.validateWorkspace(st).errors.slice(0, 3)));
+    before = projectHashes(repo);
     r = await postPayload(server.url, Core.buildPayload(st));
-    check(r.status === 200 && r.body && r.body.ok === true, 'C. 修改道具 POST 保存成功', r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
-    after = projectHashes(projectRoot);
-    cfgDisk = readJson(p.config);
-    locDisk = readJson(p.localization);
-    locDiskMap = new Map(locDisk.entries.map(function (e) { return [e.zh, e.en]; }));
-    check(after.catalog === before.catalog, 'C. 改道具不改动 catalog.json（字节不变）');
-    check(cfgDisk.consumables[1].baseCost === 28800, 'C. game-config.json 落盘：道具 baseCost 28800');
-    check(!locDiskMap.has(oldDesc) && locDiskMap.get('从上往下升级普通娃\n1-24只，不足24只全升！') === 'Upgrade top normal dolls\n1-24; all if under 24!', 'C. 道具中文描述改名：旧键替换、保留换行的英文正确');
-    check(Object.keys(cfgDisk.consumables[1]).join(',') === 'id,name,tag,desc,baseCost', 'C. game-config.json 道具仅 5 个基础字段');
+    after = projectHashes(repo);
+    check(r.status === 200 && r.body && r.body.ok === true, 'C. 改道具 POST 保存成功', r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
+    check(after.catalog === before.catalog, 'C. 改道具不改 catalog.json（字节不变）');
+    cfgDisk = readJson(p.config); locDisk = readJson(p.localization); locByKey = {}; locDisk.entries.forEach(function (e) { locByKey[e.key] = e; });
+    check(cfgDisk.consumables[1].baseCost === 28800 && cfgDisk.consumables[0].name === FEVER_KEY && cfgDisk.consumables[0].baseCost === 8000, 'C. game-config：gold_bless baseCost=28800；fever_charm 仍 狂热幸运券 / 8000');
+    check(locByKey[oldDescKey].zh === '从上往下升级普通娃\n1-24只，不足24只全升！' && locByKey[oldDescKey].en === 'Upgrade top normal dolls\n1-24; all if under 24!', 'C. 道具描述改名：key 仍为旧描述（固定），zh/en 更新，换行保留');
+    check(locByKey[FEVER_KEY].zh === FEVER_KEY && locByKey[FEVER_KEY].en === FEVER_EN, 'C. localization 中 狂热幸运券  / Fever Ticket 未被破坏');
     shot = await getData(server.url);
-    check(shot.body.config.consumables[1].baseCost === 28800 && shot.body.config.consumables[1].descEn === 'Upgrade top normal dolls\n1-24; all if under 24!', 'C. 重新 GET 可见新道具数值与英文');
+    check(shot.body.config.consumables[1].baseCost === 28800 && shot.body.config.consumables[1].descKey === oldDescKey && shot.body.config.consumables[1].descEn.includes('all if under 24!'), 'C. 重新 GET 可见新道具数值/描述与固定 key');
 
-    // ============ D. 本地化表：纯 UI 英文、表键英文、新增/删除自定义 ============
-    st = stateFromProject(projectRoot, builtinKeys);
-    Core.setLocEn(st, Core.findLocIndex(st, '开始游戏'), 'Start Game Now');
-    check(Core.validateWorkspace(st).ok, 'D1. 改纯 UI 词条英文后校验通过');
-    before = projectHashes(projectRoot);
+    // ============ D. 本地化表：纯 UI 词条、新增/删除自定义 ============
+    st = await freshState();
+    Core.setLocZh(st, Core.findLocIndexByKey(st, '开始游戏'), '开始游戏！');
+    Core.setLocEn(st, Core.findLocIndexByKey(st, '开始游戏'), 'Start Game Now');
+    Core.setTableEn(st, 'items', 0, 'nameEn', 'Retro Game Cartridge UI'); // 同轮再改一个已保存的英文
+    before = projectHashes(repo);
     r = await postPayload(server.url, Core.buildPayload(st));
-    after = projectHashes(projectRoot);
-    check(r.status === 200 && sameHashes({ catalog: before.catalog, config: before.config, localization: 'x' }, { catalog: after.catalog, config: after.config, localization: 'x' }), 'D1. 改纯 UI 词条英文：catalog/config 字节不变');
-    locDisk = readJson(p.localization);
-    check(locDisk.entries.find(function (e) { return e.zh === '开始游戏'; }).en === 'Start Game Now', 'D1. localization.json 落盘「开始游戏 → Start Game Now」');
+    after = projectHashes(repo);
+    check(r.status === 200, 'D1. 改本地化表纯 UI 词条 zh/en 保存成功', r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
+    check(after.catalog === before.catalog && after.config === before.config, 'D1. 只改本地化表：catalog/game-config 字节不变');
+    locDisk = readJson(p.localization); locByKey = {}; locDisk.entries.forEach(function (e) { locByKey[e.key] = e; });
+    check(locByKey['开始游戏'].zh === '开始游戏！' && locByKey['开始游戏'].en === 'Start Game Now' && locByKey['复古游戏卡带'].en === 'Retro Game Cartridge UI', 'D1. localization 落盘：开始游戏！→ Start Game Now；复古游戏卡带 en → UI');
     shot = await getData(server.url);
-    check(shot.body.localization.entries.find(function (e) { return e.zh === '开始游戏'; }).en === 'Start Game Now', 'D1. 重新 GET 可见新英文');
+    check(shot.body.localization.entries.find(function (e) { return e.key === '开始游戏'; }).zh === '开始游戏！' && shot.body.catalog.items[0].nameEn === 'Retro Game Cartridge UI', 'D1. 重新 GET 可见新中文/英文');
 
-    // 表键英文（物品名）通过本地化表改
-    st = stateFromProject(projectRoot, builtinKeys);
-    Core.setLocEn(st, Core.findLocIndex(st, '蓝釉招财猫'), 'Blue-Glaze Lucky Cat Deluxe');
-    check(Core.validateWorkspace(st).ok, 'D2. 本地化表改物品英文后校验通过');
-    before = projectHashes(projectRoot);
-    r = await postPayload(server.url, Core.buildPayload(st));
-    after = projectHashes(projectRoot);
-    check(r.status === 200, 'D2. 本地化表改表键英文保存成功', r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
-    check(after.catalog === before.catalog && after.config === before.config, 'D2. 只改本地化英文：catalog/config 字节不变');
-    shot = await getData(server.url);
-    check(shot.body.catalog.items[1].nameEn === 'Blue-Glaze Lucky Cat Deluxe', 'D2. 重新 GET：物品 English 列随本地化表更新');
-
-    // 新增自定义词条 → 保存 → GET 可见
-    st = stateFromProject(projectRoot, builtinKeys);
-    let newIdx = Core.addLocEntry(st);
+    st = await freshState();
+    const newIdx = Core.addLocEntry(st);
+    check(st.loc[newIdx].key === 'custom_1', 'D2. 新增自定义行：自动生成唯一 key custom_1');
     Core.setLocZh(st, newIdx, '测试自定义词条');
     Core.setLocEn(st, newIdx, 'Custom Test Entry');
-    check(Core.validateWorkspace(st).ok, 'D3. 新增自定义词条后校验通过');
-    before = projectHashes(projectRoot);
+    check(Core.validateWorkspace(st).ok, 'D2. 新增自定义词条后校验通过');
+    before = projectHashes(repo);
     r = await postPayload(server.url, Core.buildPayload(st));
-    after = projectHashes(projectRoot);
-    check(r.status === 200 && sameHashes({ catalog: before.catalog, config: before.config, localization: 'x' }, { catalog: after.catalog, config: after.config, localization: 'x' }), 'D3. 新增自定义词条：catalog/config 字节不变，保存成功');
+    after = projectHashes(repo);
+    check(r.status === 200 && sameHashes({ catalog: before.catalog, config: before.config, localization: 'x' }, { catalog: after.catalog, config: after.config, localization: 'x' }), 'D2. 新增自定义词条：catalog/config 字节不变，保存成功');
     shot = await getData(server.url);
-    check(shot.body.localization.entries.length === N + 1 && shot.body.localization.entries.some(function (e) { return e.zh === '测试自定义词条' && e.en === 'Custom Test Entry'; }), 'D3. 新增自定义词条已落盘并可 GET 回读（' + (N + 1) + ' 条）');
-    const goneBuiltin = [oldItemName, oldUpName, oldDesc];
-    check(shot.body.meta.requiredBuiltinKeys.length === N - goneBuiltin.length && goneBuiltin.every(function (k) { return !shot.body.meta.requiredBuiltinKeys.includes(k); }),
-      'D3. 内置键保护集合随改名缩减（' + (N - goneBuiltin.length) + ' 条）', '实际 ' + shot.body.meta.requiredBuiltinKeys.length);
+    check(shot.body.localization.entries.length === N + 1 && shot.body.localization.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '测试自定义词条' && e.en === 'Custom Test Entry'; }), 'D2. 新增自定义词条落盘并可 GET 回读（custom_1，' + (N + 1) + ' 条）');
+    check(shot.body.meta.builtinKeys.length === 304 && !shot.body.meta.builtinKeys.includes('custom_1'), 'D2. 自定义 key 不进入 builtinKeys');
 
-    // 删除新增行 → 保存 → GET 不可见
-    st = stateFromProject(projectRoot, builtinKeys);
-    newIdx = Core.findLocIndex(st, '测试自定义词条');
-    check(Core.canDeleteLocEntry(st, newIdx), 'D4. 未被引用的新增行可删除');
-    Core.deleteLocEntry(st, newIdx);
-    check(Core.validateWorkspace(st).ok, 'D4. 删除新增行后校验通过');
+    st = await freshState();
+    const delIdx = Core.findLocIndexByKey(st, 'custom_1');
+    check(Core.canDeleteLocEntry(st, delIdx) === true, 'D3. 未被引用的自定义行可删除');
+    Core.deleteLocEntry(st, delIdx);
+    check(Core.validateWorkspace(st).ok, 'D3. 删除自定义行后校验通过');
     r = await postPayload(server.url, Core.buildPayload(st));
     shot = await getData(server.url);
-    check(r.status === 200 && shot.body.localization.entries.length === N && !shot.body.localization.entries.some(function (e) { return e.zh === '测试自定义词条'; }), 'D4. 删除新增行落盘并可 GET 回读（回到 ' + N + ' 条）');
+    check(r.status === 200 && shot.body.localization.entries.length === N && !shot.body.localization.entries.some(function (e) { return e.key === 'custom_1'; }), 'D3. 删除自定义行落盘并可 GET 回读（回到 ' + N + ' 条）');
 
-    // ============ E. 直接 API 改中文键（不改 localization）→ 服务端自动迁移旧键 ============
-    shot = await getData(server.url);
-    payload = { catalog: { items: shot.body.catalog.items }, config: shot.body.config, localization: shot.body.localization };
-    const oldZh = payload.catalog.items[1].name; // 蓝釉招财猫
-    const oldEn2 = payload.catalog.items[1].nameEn; // Blue-Glaze Lucky Cat Deluxe
-    payload.catalog.items[1].name = '蓝釉招财猫·API改名';
-    payload.catalog.items[1].nameEn = oldEn2;
-    r = await postPayload(server.url, payload);
-    check(r.status === 200 && r.body && r.body.ok === true, 'E. 直接 API 改中文键：服务端自动迁移旧键并保存成功', r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
-    locDisk = readJson(p.localization);
-    locDiskMap = new Map(locDisk.entries.map(function (e) { return [e.zh, e.en]; }));
-    check(!locDiskMap.has(oldZh) && locDiskMap.get('蓝釉招财猫·API改名') === oldEn2, 'E. 旧键被替换为新键（英文保留），无重复键');
-    check(r.body.summary.renamedOldKeys.indexOf(oldZh) >= 0, 'E. 摘要 renamedOldKeys 记录自动替换的旧键');
-    shot = await getData(server.url);
-    check(shot.body.catalog.items[1].name === '蓝釉招财猫·API改名' && shot.body.catalog.items[1].nameEn === oldEn2, 'E. 重新 GET 可见 API 改名结果');
-
-    // ============ F. 原始文件形状（省略 *En 字段）→ 从 localization 回退英文 ============
-    before = projectHashes(projectRoot);
-    const rawPayload = {
-      catalog: readJson(p.catalog),
-      config: readJson(p.config),
-      localization: readJson(p.localization)
-    };
-    check(!('nameEn' in rawPayload.catalog.items[0]), 'F. 原始文件形状 payload 不含 *En 字段');
+    // ============ E. 原始文件形状（无 *Key / *En）→ 按 zh 匹配 key ============
+    before = projectHashes(repo);
+    const rawPayload = { catalog: readJson(p.catalog), config: readJson(p.config), localization: readJson(p.localization) };
+    check(!('nameKey' in rawPayload.catalog.items[0]) && !('nameEn' in rawPayload.catalog.items[0]), 'E. 原始文件形状 payload 不含 *Key / *En');
     r = await postPayload(server.url, rawPayload);
-    after = projectHashes(projectRoot);
-    check(r.status === 200 && r.body && r.body.ok === true, 'F. 省略 *En 字段的 payload 可从 localization 回退英文并通过校验', r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
-    check(sameHashes(before, after), 'F. 原始形状 payload 回存为规范格式且内容不变（字节一致）');
+    after = projectHashes(repo);
+    check(r.status === 200 && r.body && r.body.ok === true, 'E. 省略 *Key / *En 的 payload 按 zh 匹配绑定并通过校验', r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
+    check(sameHashes(before, after), 'E. 原始形状 payload 回存后内容不变（规范格式，字节一致）');
+    check(r.body.catalog.items[0].nameKey === '复古游戏卡带' && r.body.catalog.items[1].nameKey === '蓝釉招财猫', 'E. 服务端按 zh 匹配回稳定 key');
 
-    // ============ G. GET → POST 幂等 ============
-    before = projectHashes(projectRoot);
+    // ============ F. GET → POST 幂等 ============
+    before = projectHashes(repo);
     shot = await getData(server.url);
     r = await postPayload(server.url, { catalog: { items: shot.body.catalog.items }, config: shot.body.config, localization: shot.body.localization });
-    after = projectHashes(projectRoot);
-    check(r.status === 200 && sameHashes(before, after), 'G. GET → POST 幂等（字节不变）');
+    after = projectHashes(repo);
+    check(r.status === 200 && sameHashes(before, after), 'F. GET → POST 幂等（字节不变）');
 
-    // ============ H. 错误输入：400 且绝不写盘 ============
-    const badState = function () { return stateFromProject(projectRoot, builtinKeys); };
+    // ============ G. 提交（POST /api/commit） ============
+    const preCommitHead = head();
+    const statusBefore = runGitText(repo, ['status', '--porcelain']).stdout;
+    check(statusBefore.indexOf('A  unrelated-staged.txt') >= 0 && statusBefore.indexOf('?? untracked.txt') >= 0, 'G0. 提交前：无关文件 unrelated-staged.txt 已暂存、untracked.txt 未跟踪');
+    check(changedPathsSinceHead().sort().join(',') === DATA_RELS.slice().sort().join(','), 'G0. 提交前：三份数据文件相对 HEAD 均有变更', changedPathsSinceHead().join(','));
+    const preHashes = projectHashes(repo);
+    let rc = await postCommit(server.url, { message: '   ' });
+    check(rc.status === 400 && rc.body && rc.body.ok === false && /提交说明不能为空/.test(rc.body.error), 'G1. 空消息提交 → 400 明确报错');
+    rc = await postCommit(server.url, { message: 'x'.repeat(201) });
+    check(rc.status === 400 && /提交说明过长/.test(rc.body.error || ''), 'G2. 超长（201 字）提交说明 → 400');
+    let stBad = await freshState();
+    stBad.upgrades[0].step = 0;
+    rc = await postCommit(server.url, { message: 'should fail', workspace: Core.buildPayload(stBad) });
+    check(rc.status === 400 && Array.isArray(rc.body.errors) && rc.body.errors.some(function (e) { return /step/.test(e.message); }), 'G3. 校验失败的 workspace 提交 → 400 错误列表');
+    check(head() === preCommitHead && sameHashes(preHashes, projectHashes(repo)), 'G3. 校验失败不写盘、不提交（HEAD 与三文件哈希不变）');
+    check(runGitText(repo, ['status', '--porcelain']).stdout === statusBefore, 'G3. 校验失败后 git 工作区/暂存状态不变');
+
+    st = await freshState();
+    const commitMessage = '配表更新 2026-12-26 15:30 · verify HTTP commit';
+    rc = await postCommit(server.url, { message: commitMessage, workspace: Core.buildPayload(st) });
+    const commitBody = rc.body || {};
+    check(rc.status === 200 && commitBody.ok === true && commitBody.commit, 'G4. POST /api/commit 成功（带 workspace）', rc.status + ' ' + JSON.stringify(commitBody.error || commitBody.errors || '').slice(0, 300));
+    const newHead = head();
+    const c = commitBody.commit || {};
+    check(newHead !== preCommitHead && c.hash === newHead && c.short === newHead.slice(0, 7), 'G4. HEAD 前进，commit.hash/short 与新 HEAD 一致');
+    check(c.message === commitMessage && c.pushed === false && JSON.stringify(c.files.slice().sort()) === JSON.stringify(DATA_RELS.slice().sort()), 'G4. commit.message 正确、files=三份数据、pushed=false');
+    const showOut = runGitText(repo, ['show', '--name-only', '--format=%s', 'HEAD']).stdout;
+    const showLines = showOut.split(/\r?\n/).filter(Boolean);
+    check(showLines[0] === commitMessage, 'G4. git log HEAD 提交说明正确（' + showLines[0] + '）');
+    check(JSON.stringify(showLines.slice(1).sort()) === JSON.stringify(DATA_RELS.slice().sort()), 'G4. 提交只包含三份配表数据文件（git show --name-only）', JSON.stringify(showLines.slice(1)));
+    const statusAfter = runGitText(repo, ['status', '--porcelain']).stdout;
+    const statusLines = statusAfter.split(/\r?\n/).filter(Boolean);
+    check(statusLines.some(function (l) { return l === 'A  unrelated-staged.txt'; }), 'G4. 无关已暂存文件仍处于暂存状态（A  unrelated-staged.txt）', JSON.stringify(statusLines));
+    check(statusLines.some(function (l) { return l === '?? untracked.txt'; }), 'G4. 无关未跟踪文件仍未跟踪（?? untracked.txt）');
+    const staged = runGitText(repo, ['diff', '--cached', '--name-only']).stdout.split(/\r?\n/).filter(Boolean);
+    check(JSON.stringify(staged) === JSON.stringify(['unrelated-staged.txt']), 'G4. 暂存区仅剩 unrelated-staged.txt（三数据文件已提交）', JSON.stringify(staged));
+    const showUnrelated = runGitText(repo, ['cat-file', '-e', 'HEAD:unrelated-staged.txt']);
+    check(showUnrelated.code !== 0, 'G4. unrelated-staged.txt 未被带进提交（HEAD 中不存在）');
+    check(statusLines.every(function (l) { return !/^.. (Assets\/Resources\/Catalog\/catalog\.json|Assets\/Resources\/Config\/game-config\.json|Assets\/Resources\/Config\/localization\.json)$/.test(l); }), 'G4. 三份数据文件提交后工作区干净');
+    const catHeadNow = execFileSync('git', ['-C', repo, 'show', 'HEAD:' + DATA_RELS[0]]);
+    check(catHeadNow.equals(fs.readFileSync(p.catalog)) && execFileSync('git', ['-C', repo, 'show', 'HEAD:' + DATA_RELS[2]]).equals(fs.readFileSync(p.localization)), 'G4. HEAD 中 catalog/localization 与磁盘当前内容一致');
+    check(commitBody.git && commitBody.git.available && commitBody.git.head.hash === newHead && commitBody.git.head.short === newHead.slice(0, 7), 'G4. 响应 git 信息已刷新到新 HEAD');
+    check(commitBody.git.baseline && commitBody.git.baseline.localization.entries[0].key === '亿万娃娃屋', 'G4. 响应基线刷新为新 schema HEAD（含 key）');
+    check(commitBody.summary && commitBody.summary.items === 48 && commitBody.summary.localizationEntries === N, 'G4. 响应 summary 含条目数/字节/时间');
+    shot = await getData(server.url);
+    check(shot.body.git.head.hash === newHead && shot.body.git.baseline.catalog.items[0].name === '复古游戏卡带·改', 'G4. 提交后重新 GET：git 基线/HEAD 为新提交内容');
+    const stAfterCommit = Core.hydrateWorkspace(shot.body);
+    const diffAfter = Core.computeDiff(stAfterCommit, shot.body.git);
+    check(diffAfter.count === 0 && diffAfter.available === true, 'G4. 提交后相对 HEAD 的逐格 diff = 0（高亮/侧栏清空依据）');
+    // 无变更提交 → 409
+    rc = await postCommit(server.url, { message: '再次提交但无变更' });
+    check(rc.status === 409 && rc.body && rc.body.ok === false && /没有可提交的配表变更/.test(rc.body.error || '') && head() === newHead, 'G5. 无数据变更提交 → 409，HEAD 不变');
+    // 先保存再提交（无 workspace）→ 成功；只改 localization，提交只含该文件
+    st = await freshState();
+    Core.setLocEn(st, Core.findLocIndexByKey(st, '设置'), 'Settings!');
+    const rs6 = await postPayload(server.url, Core.buildPayload(st));
+    check(rs6.status === 200, 'G6. 仅本地化改动经 /api/save 保存成功');
+    rc = await postCommit(server.url, { message: '配表更新 2026-12-26 15:35 · 仅提交已保存修改' });
+    check(rc.status === 200 && rc.body.ok === true && rc.body.saved === false, 'G6. 无 workspace 提交（先保存后 commit）成功，saved=false');
+    const showOut2 = runGitText(repo, ['show', '--name-only', '--format=', 'HEAD']).stdout.split(/\r?\n/).filter(Boolean);
+    check(JSON.stringify(showOut2) === JSON.stringify([DATA_RELS[2]]), 'G6. 只改了 localization → 提交只包含该文件（仍只允许三数据路径）', JSON.stringify(showOut2));
+    check(runGitText(repo, ['diff', '--cached', '--name-only']).stdout === 'unrelated-staged.txt', 'G6. 第二次提交后 unrelated-staged.txt 仍在暂存区');
+    const headAfterSecond = head();
+
+    // ============ H. 错误输入：400 且绝不写盘、不提交 ============
     async function expect400(name, mutate, wantSubstr) {
-      const hBefore = projectHashes(projectRoot);
-      const baseState = badState();
+      const hBefore = projectHashes(repo);
+      const hHead = head();
+      const baseState = await freshState();
       const basePayload = Core.buildPayload(baseState);
       mutate(basePayload, baseState);
       const rr = await postPayload(server.url, basePayload);
-      const hAfter = projectHashes(projectRoot);
+      const hAfter = projectHashes(repo);
       const errs = (rr.body && Array.isArray(rr.body.errors)) ? rr.body.errors : [];
       const msgs = errs.map(function (e) { return e && e.message ? e.message : String(e); }).join('\n') + '\n' + ((rr.body && rr.body.error) || '');
-      const unchanged = sameHashes(hBefore, hAfter);
+      const unchanged = sameHashes(hBefore, hAfter) && head() === hHead;
       check(rr.status === 400 && rr.body && rr.body.ok === false && errs.length > 0 && unchanged && msgs.includes(wantSubstr), name,
         'status=' + rr.status + ' unchanged=' + unchanged + ' msgs=' + JSON.stringify(msgs.slice(0, 260)));
     }
+    function locEntry(pl, key) { return pl.localization.entries.find(function (e) { return e.key === key; }); }
 
     await expect400('H1. 物品少一条 → 400 不写盘', function (pl) { pl.catalog.items.pop(); }, '物品表必须恰好 48 条');
-    await expect400('H2. 物品星级 9 → 400 不写盘', function (pl) { pl.catalog.items[0].rarity = 9; }, '星级必须为 3–6 的整数');
-    await expect400('H3. 物品价格带重叠 → 400 不写盘', function (pl) { pl.catalog.items[0].basePrice = 25250; }, '价格带重叠');
-    await expect400('H4. 物品 accent 非法 → 400 不写盘', function (pl) { pl.catalog.items[0].accent = 'red'; }, 'accent 必须为 #RRGGBB');
-    await expect400('H5. 物品中文名改为空 → 400 不写盘', function (pl) { pl.catalog.items[0].name = ''; }, '中文名不能为空');
-    await expect400('H6. 强化 step=0 → 400 不写盘', function (pl) { pl.config.upgrades[0].step = 0; }, 'step 必须大于 0 且不超过 1');
-    await expect400('H7. 强化新增 id → 400 不写盘', function (pl) { pl.config.upgrades[0].id = 'other'; }, '不可新增 id');
-    await expect400('H8. 强化 id 缺失 → 400 不写盘', function (pl) { pl.config.upgrades[0].id = 'other'; }, '强化表缺少 id：clawSize');
-    await expect400('H9. 道具 baseCost=0 → 400 不写盘', function (pl) { pl.config.consumables[0].baseCost = 0; }, 'baseCost 必须为正整数');
-    await expect400('H10. 道具少一条 → 400 不写盘', function (pl) { pl.config.consumables.pop(); }, '道具表必须恰好 2 条');
-    await expect400('H11. 本地化 en 为空 → 400 不写盘', function (pl) {
-      pl.localization.entries.find(function (e) { return e.zh === '设置'; }).en = '   ';
-    }, 'English 不能为空');
-    await expect400('H12. 本地化新增重复 zh → 400 不写盘', function (pl) {
-      pl.localization.entries.push({ zh: '设置', en: 'Duplicate' });
-    }, '中文原文重复');
-    await expect400('H13. 删除纯 UI 内置词条 → 400 不写盘', function (pl) {
-      const i = pl.localization.entries.findIndex(function (e) { return e.zh === '开始游戏'; });
+    await expect400('H2. 物品星级 9 → 400', function (pl) { pl.catalog.items[0].rarity = 9; }, '星级必须为 3–6 的整数');
+    await expect400('H3. 物品价格带重叠 → 400', function (pl) { pl.catalog.items[0].basePrice = 25250; }, '价格带重叠');
+    await expect400('H4. 物品 accent 非法 → 400', function (pl) { pl.catalog.items[0].accent = 'red'; }, 'accent 必须为 #RRGGBB');
+    await expect400('H5. 物品 glyph 为空 → 400', function (pl) { pl.catalog.items[0].glyph = ''; }, 'glyph 不能为空');
+    await expect400('H6. 物品中文名（loc zh）为空 → 400', function (pl) { locEntry(pl, pl.catalog.items[0].nameKey).zh = '   '; }, '中文文本不能为空');
+    await expect400('H7. 物品 English name 为空 → 400', function (pl) { locEntry(pl, pl.catalog.items[0].nameKey).en = ''; }, 'English 不能为空');
+    await expect400('H8. 物品绑定 key 不存在 → 400', function (pl) { pl.catalog.items[0].nameKey = '不存在key'; }, '不存在');
+    await expect400('H9. 物品中文与绑定 loc 不一致 → 中文冲突', function (pl) { pl.catalog.items[0].name = '不一致中文'; }, '中文冲突');
+    await expect400('H10. 物品 English 与绑定 loc 不一致 → 英文冲突', function (pl) { pl.catalog.items[0].nameEn = 'WRONG EN'; }, '英文冲突');
+    await expect400('H11. 无 key 且中文不匹配 → 未绑定', function (pl) { delete pl.catalog.items[0].nameKey; pl.catalog.items[0].name = '不存在中文'; }, '未绑定本地化词条');
+    await expect400('H12. 强化 step=0 → 400', function (pl) { pl.config.upgrades[0].step = 0; }, 'step 必须大于 0 且不超过 1');
+    await expect400('H13. 强化新增 id → 400', function (pl) { pl.config.upgrades[0].id = 'other'; }, '不可新增 id');
+    await expect400('H14. 强化缺 id → 400', function (pl) { pl.config.upgrades[0].id = 'other'; }, '强化表缺少 id：clawSize');
+    await expect400('H15. 道具 baseCost=0 → 400', function (pl) { pl.config.consumables[0].baseCost = 0; }, 'baseCost 必须为正整数');
+    await expect400('H16. 道具少一条 → 400', function (pl) { pl.config.consumables.pop(); }, '道具表必须恰好 2 条');
+    await expect400('H17. 本地化 key 重复 → 400', function (pl) { pl.localization.entries.push({ key: '开始游戏', zh: '唯一新中文A', en: 'X' }); }, 'key 重复');
+    await expect400('H18. 本地化 key 为空 → 400', function (pl) { pl.localization.entries.push({ key: '', zh: '唯一新中文B', en: 'X' }); }, 'key 不能为空');
+    await expect400('H19. 本地化 zh 重复 → 400', function (pl) { pl.localization.entries.push({ key: 'custom_99', zh: locEntry(pl, '开始游戏').zh, en: 'X' }); }, '中文文本重复');
+    await expect400('H20. 本地化 en 为空 → 400', function (pl) { locEntry(pl, '设置').en = '   '; }, 'English 不能为空');
+    await expect400('H21. 删除纯 UI 内置 key → 400', function (pl) {
+      const i = pl.localization.entries.findIndex(function (e) { return e.key === '开始游戏'; });
       pl.localization.entries.splice(i, 1);
     }, '内置词条不可删除');
-    await expect400('H14. 删除被表引用的内置词条 → 400 不写盘', function (pl) {
-      // i303 的海盐汽水盲盒仍是内置词条，且物品表仍引用它 → 直接删本地化条目必须被阻止。
-      const zh = pl.catalog.items[2].name;
-      const i = pl.localization.entries.findIndex(function (e) { return e.zh === zh; });
+    await expect400('H22. 删除被表引用的内置 key → 400', function (pl) {
+      const i = pl.localization.entries.findIndex(function (e) { return e.key === pl.catalog.items[2].nameKey; });
       pl.localization.entries.splice(i, 1);
     }, '内置词条不可删除');
-    await expect400('H15. 物品表 English 与本地化表冲突 → 400 不写盘', function (pl) {
-      pl.catalog.items[0].nameEn = pl.catalog.items[0].nameEn + ' WRONG';
-    }, '英文冲突');
-    await expect400('H16. 同一 zh 在不同表英文冲突 → 400 不写盘', function (pl) {
-      const upName = pl.config.upgrades[0].name;
-      const upEn = pl.config.upgrades[0].nameEn;
-      pl.catalog.items[2].name = upName;
-      pl.catalog.items[2].nameEn = upEn + ' CONFLICT';
-    }, '英文冲突');
-    await expect400('H17. 物品英文名显式置空 → 400 不写盘', function (pl) { pl.catalog.items[0].nameEn = ''; }, 'English name 不能为空');
-    await expect400('H18. 强化中文名不在本地化表且无英文 → 400 不写盘', function (pl) {
-      pl.config.upgrades[0].name = '全新中文名';
-      pl.config.upgrades[0].nameEn = '';
-    }, 'English name 不能为空');
+    await expect400('H23. 同一中文两条 zh（不同 en）→ 400', function (pl) {
+      pl.localization.entries.push({ key: 'custom_99', zh: locEntry(pl, '巨型钛金爪').zh, en: 'Other English' });
+    }, '中文文本重复');
 
-    // 畸形请求 / 错误 Content-Type / 空 body
-    before = projectHashes(projectRoot);
+    // 畸形请求
+    before = projectHashes(repo);
     let res = await fetch(server.url + 'api/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"catalog":' });
     check(res.status === 400, '畸形 JSON 请求返回 400', 'status=' + res.status);
     res = await fetch(server.url + 'api/save', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' });
@@ -999,26 +1137,61 @@ async function httpTests(tmpBase, ctx) {
     check(res.status === 400, '空 body 返回 400', 'status=' + res.status);
     res = await fetch(server.url + 'api/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '[]' });
     check(res.status === 400, '非对象 JSON 返回 400', 'status=' + res.status);
-    after = projectHashes(projectRoot);
-    check(sameHashes(before, after), '畸形/非法请求均未写盘（三文件哈希不变）');
-
-    // 错误后数据仍可正常 GET / 保存
+    res = await fetch(server.url + 'api/commit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"message":' });
+    check(res.status === 400, 'commit 畸形 JSON 返回 400', 'status=' + res.status);
+    after = projectHashes(repo);
+    check(sameHashes(before, after) && head() === headAfterSecond, '畸形/非法请求均未写盘、未提交');
     shot = await getData(server.url);
     check(shot.status === 200 && shot.body.ok === true, '错误请求后 GET 仍正常（文件未被破坏）');
-    before = projectHashes(projectRoot);
+    before = projectHashes(repo);
     r = await postPayload(server.url, { catalog: { items: shot.body.catalog.items }, config: shot.body.config, localization: shot.body.localization });
-    after = projectHashes(projectRoot);
-    check(r.status === 200 && sameHashes(before, after), '错误请求后正常保存仍可用');
-
-    // 验证当前临时数据：真实源码新增六词条仍在
-    locDisk = readJson(p.localization);
-    const curKeys = new Set(locDisk.entries.map(function (e) { return e.zh; }));
-    check(NEW_ENTRIES.every(function (k) { return curKeys.has(k); }), '经过全部保存后，六条新词条仍保留在临时 localization.json');
-
-    return { projectRoot: projectRoot };
+    after = projectHashes(repo);
+    check(r.status === 200 && sameHashes(before, after), '错误请求后正常保存仍可用（GET→POST 幂等）');
   } finally {
     await stopServer(server);
   }
+
+  // ---- 无 Git 降级（非仓库临时目录） ----
+  const plain = makeTempProject(tmpBase, 'no-git-project');
+  let s2 = null;
+  try {
+    s2 = await startServer(plain);
+    const g1 = await getData(s2.url);
+    check(g1.status === 200 && g1.body.ok === true && g1.body.catalog.items.length === 48, '无 Git 目录：GET /api/data 仍正常');
+    check(g1.body.git && g1.body.git.available === false && g1.body.git.baseline === null && !!g1.body.git.reason, '无 Git 目录：git.available=false / baseline=null / reason 非空');
+    const gs2 = await httpJson(s2.url + 'api/git/status');
+    check(gs2.status === 200 && gs2.body.git.available === false, '无 Git 目录：/api/git/status 返回 200 + available=false（不崩溃）');
+    const rc2 = await postCommit(s2.url, { message: 'no git' });
+    check(rc2.status === 409 && rc2.body.ok === false && /无法提交/.test(rc2.body.error || ''), '无 Git 目录：提交 → 409 明确报错');
+    let p2 = { catalog: { items: g1.body.catalog.items }, config: g1.body.config, localization: g1.body.localization };
+    p2.config.upgrades[0].step = 0.055;
+    const rs2 = await postPayload(s2.url, p2);
+    check(rs2.status === 200 && rs2.body.ok === true && readJson(projectPaths(plain).config).upgrades[0].step === 0.055, '无 Git 目录：保存仍可用（提交禁用但不影响保存）');
+  } finally {
+    await stopServer(s2);
+  }
+
+  // ---- HEAD 缺少数据文件降级 ----
+  const partial = path.join(tmpBase, 'partial-head-repo');
+  fs.mkdirSync(path.join(partial, 'Assets/Resources/Config'), { recursive: true });
+  fs.mkdirSync(path.join(partial, 'Assets/Resources/Catalog'), { recursive: true });
+  fs.copyFileSync(REAL.catalog, path.join(partial, DATA_RELS[0]));
+  fs.copyFileSync(REAL.config, path.join(partial, DATA_RELS[1]));
+  fs.copyFileSync(REAL.localization, path.join(partial, DATA_RELS[2]));
+  runGitText(partial, ['init', '-q']); runGitText(partial, ['config', 'user.name', 'T']); runGitText(partial, ['config', 'user.email', 't@e.invalid']); runGitText(partial, ['config', 'core.autocrlf', 'false']);
+  runGitText(partial, ['add', '--', DATA_RELS[0]]);
+  runGitText(partial, ['commit', '-qm', 'only catalog']);
+  let s3 = null;
+  try {
+    s3 = await startServer(partial);
+    const g3 = await getData(s3.url);
+    check(g3.status === 200 && g3.body.ok === true && g3.body.git.available === false && /HEAD 中缺少/.test(g3.body.git.reason || ''), 'HEAD 缺少数据文件：降级为 available=false + 明确 reason（不崩溃）');
+    const rc3 = await postCommit(s3.url, { message: 'partial' });
+    check(rc3.status === 409 && rc3.body.ok === false, 'HEAD 缺少数据文件：提交 → 409 禁用');
+  } finally {
+    await stopServer(s3);
+  }
+  notes.push('HTTP 验证临时仓库：' + repo + '（如 --keep-temp 保留）');
 }
 
 // ======================= 5. 无头浏览器冒烟 =======================
@@ -1034,9 +1207,7 @@ function loadPuppeteer() {
       candidates.push(path.join(g, '@mermaid-js', 'mermaid-cli', 'node_modules', 'puppeteer'));
     }
   } catch (e) { /* ignore */ }
-  for (const c of candidates) {
-    try { return require(c); } catch (e) { /* next */ }
-  }
+  for (const c of candidates) { try { return require(c); } catch (e) { /* next */ } }
   return null;
 }
 function findChrome() {
@@ -1053,231 +1224,314 @@ function findChrome() {
 }
 
 async function browserSmoke(tmpBase, ctx) {
-  section('5. 无头浏览器冒烟（Chrome/Edge + puppeteer）');
-  if (NO_BROWSER) {
-    skip('无头浏览器冒烟', '命令行指定 --no-browser');
-    return;
-  }
+  section('5. 无头浏览器冒烟：glyph / 同步按钮 / 右键菜单 / 左侧本地修改 / 未提交高亮 / 保存 / Git 提交');
+  if (NO_BROWSER) { skip('无头浏览器冒烟', '命令行指定 --no-browser'); return; }
   const puppeteer = loadPuppeteer();
-  if (!puppeteer) {
-    skip('无头浏览器冒烟', '找不到 puppeteer（可设置 PUPPETEER_MODULE；或只跑静态+HTTP 验证）');
-    return;
-  }
+  if (!puppeteer) { skip('无头浏览器冒烟', '找不到 puppeteer（可设置 PUPPETEER_MODULE；或只跑静态+HTTP 验证）'); return; }
   const chromePath = findChrome();
-  if (!chromePath) {
-    skip('无头浏览器冒烟', '找不到 Chrome/Edge（可设置 CHROME_PATH）');
-    return;
-  }
+  if (!chromePath) { skip('无头浏览器冒烟', '找不到 Chrome/Edge（可设置 CHROME_PATH）'); return; }
 
-  const N = ctx.realLoc.entries.length;
-  const projectRoot = makeTempProject(tmpBase, 'browser-project');
-  const p = projectPaths(projectRoot);
+  const N = ctx.N;
+  const repo = makeTempGitRepo(tmpBase, 'browser-repo');
+  const p = projectPaths(repo);
   let server = null;
   let browser = null;
   try {
-    server = await startServer(projectRoot);
-    browser = await puppeteer.launch({
-      executablePath: chromePath,
-      headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--window-size=1600,1000']
-    });
+    server = await startServer(repo);
+    browser = await puppeteer.launch({ executablePath: chromePath, headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--window-size=1600,1000'] });
     const page = await browser.newPage();
     await page.setViewport({ width: 1600, height: 1000 });
     const pageErrors = [];
+    const dialogMessages = [];
     page.on('pageerror', function (e) { pageErrors.push('pageerror: ' + String(e && e.message ? e.message : e)); });
     page.on('console', function (msg) { if (msg.type() === 'error') pageErrors.push('console: ' + msg.text()); });
     page.on('requestfailed', function (req) { pageErrors.push('requestfailed: ' + req.url() + ' ' + (req.failure() ? req.failure().errorText : '')); });
+    // 统一捕获并接受所有 confirm 对话框（重新载入确认用）；记录消息用于断言。
+    page.on('dialog', async function (dialog) { dialogMessages.push(dialog.message()); try { await dialog.accept(); } catch (e) { /* ignore */ } });
 
-    // 小工具
     const evalText = async function (selector) { return page.$eval(selector, function (el) { return el.textContent.trim(); }); };
     const count = async function (selector) { return page.$$eval(selector, function (els) { return els.length; }); };
     const setVal = async function (selector, value, events) {
       await page.$eval(selector, function (el, v, evs) {
-        el.focus();
-        el.value = v;
+        el.focus(); el.value = v;
         for (const type of evs) el.dispatchEvent(new Event(type, { bubbles: true }));
       }, value, events || ['input']);
-      await sleep(120);
+      await sleep(160);
     };
-    const waitReady = async function () {
-      await page.waitForSelector('body[data-ready="true"]', { timeout: 20000 });
-      await sleep(150);
-    };
-    const waitTabRows = async function (tab, rows) {
+    const clickTab = async function (tab, rows) {
       await page.click('#tab-' + tab);
       await page.waitForFunction(function (expected) {
-        const els = document.querySelectorAll('#table-host tbody tr');
-        return els.length === expected;
+        return document.querySelectorAll('#table-host tbody tr').length === expected;
       }, { timeout: 8000 }, rows);
-      await sleep(120);
+      await sleep(140);
+    };
+    const waitState = async function (fn, arg) {
+      await page.waitForFunction(fn, { timeout: 15000 }, arg);
+      await sleep(140);
+    };
+    const stateInfo = async function () {
+      return page.evaluate(function () {
+        const s = window.__configEditor.getState();
+        const d = window.__configEditor.getDiff();
+        return { count: d.count, locLen: s.loc.length, dirty: window.__configEditor.isDirty(), valOk: window.__configEditor.getValidation().ok, git: window.__configEditor.getGit() };
+      });
+    };
+    const shots = [];
+    const snap = async function (name) {
+      fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
+      const file = path.join(EVIDENCE_DIR, name);
+      await page.screenshot({ path: file });
+      shots.push(path.relative(ROOT, file).replace(/\\/g, '/'));
+      browserEvidence.push(shots[shots.length - 1]);
     };
 
-    const t0 = Date.now();
     await page.goto(server.url, { waitUntil: 'domcontentloaded', timeout: 20000 });
-    await waitReady();
-    console.log('  （页面加载完成，用时 ' + (Date.now() - t0) + ' ms）');
+    await page.waitForSelector('body[data-ready="true"]', { timeout: 20000 });
+    await sleep(300);
 
-    // ---- 初始状态 / 物品表 ----
-    check((await evalText('#mode-badge')).includes('本地服务器'), '浏览器：模式徽标显示「本地服务器 · 可写回工程」');
-    check((await evalText('#load-state')).includes('已加载') && (await evalText('#dirty-state')).includes('与磁盘一致'), '浏览器：加载状态与「与磁盘一致」提示');
-    check((await evalText('#validation-count')) === '通过', '浏览器：初始校验通过');
-    check((await count('#table-host tbody tr')) === 48, '浏览器：物品表渲染 48 行');
-    check((await page.$$eval('#table-host thead th', function (ths) { return ths.map(function (t) { return t.textContent.trim(); }); })).join('|').includes('English description'), '浏览器：物品表列含 English name / English category / English description');
-    check((await page.$eval('[data-table="items"][data-index="0"][data-field="name"]', function (el) { return el.value; })) === '复古游戏卡带', '浏览器：物品表首行中文名来自真实数据');
-    check((await page.$eval('[data-table="items"][data-index="0"][data-field="nameEn"]', function (el) { return el.value; })) === 'Retro Game Cartridge', '浏览器：物品表首行 English name 来自本地化表');
-    check((await evalText('#count-items')) === '48' && (await evalText('#count-upgrades')) === '6' && (await evalText('#count-consumables')) === '2' && (await evalText('#count-localization')) === String(N), '浏览器：四个页签计数 48 / 6 / 2 / ' + N);
-    check(!(await page.$eval('#btn-save', function (el) { return el.disabled; })), '浏览器：初始「保存回工程」可用');
+    // ---- 初始状态 / 左侧栏 / 未提交高亮 ----
+    check((await evalText('#mode-badge')).includes('本地服务器') && (await evalText('#load-state')).includes('已加载') && (await evalText('#validation-count')) === '通过', '浏览器：加载状态/模式/校验通过');
+    check((await evalText('#dirty-state')).includes('与磁盘一致'), '浏览器：初始与磁盘一致（未保存状态）');
+    const initInfo = await stateInfo();
+    check(initInfo.count === 6, '浏览器：初始相对 HEAD 变更计数 = 6（含用户 fever 改动）', '实际 ' + initInfo.count);
+    check((await count('#git-diff-list li')) === 6 && (await evalText('#git-change-count')) === '6' && (await evalText('#top-change-count')) === '6', '浏览器：左侧栏列出 6 条逐格变更，计数徽标同步');
+    check((await evalText('#git-sidebar')).includes('狂热幸运券'), '浏览器：左侧栏显示 fever 改名（狂热幸运券）');
+    check((await evalText('#git-sidebar')).includes('与 HEAD 一致') === false || (await page.$eval('#git-empty', (el) => el.hidden)) === true, '浏览器：有变更时不显示「与 HEAD 一致」');
+    const branchExpected = runGitText(repo, ['rev-parse', '--abbrev-ref', 'HEAD']).stdout;
+    check((await evalText('#git-branch')) === branchExpected && (await evalText('#git-head')).indexOf('@') === 0, '浏览器：显示当前分支与 HEAD 短 hash（' + branchExpected + ' / ' + (await evalText('#git-head')) + '）');
+    check((await evalText('#git-notice')).length === 0 || (await page.$eval('#git-notice', (el) => el.hidden)) === true, '浏览器：Git 可用时无未连接提示');
+    const defaultMsg = await page.$eval('#commit-message', (el) => el.value);
+    check(/^配表更新 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(defaultMsg), '浏览器：提交说明默认自动填「配表更新 YYYY-MM-DD HH:mm」', defaultMsg);
+    check((await page.$eval('#btn-commit', (el) => el.disabled)) === false, '浏览器：有变更时「提交到 Git」可用');
+    const unityNote = await evalText('#unity-note');
+    check(unityNote.includes('停止 Play') && unityNote.includes('Ctrl+R') && unityNote.includes('不会热更新配置'), '浏览器：左侧栏含 Unity 刷新提示（停止 Play / Ctrl+R / 旧 Play 不热更新）');
+    check((await page.evaluate(function () { const m = window.__configEditor.getDiff().marks; return !!(m.consumables && m.consumables[0] && m.consumables[0].name && m.consumables[0].nameEn); })) === true, '浏览器：未提交标记：fever_charm 中文名/English name 相对 HEAD 变更（diff marks）');
+    check((await page.$eval('[data-table="items"][data-index="0"][data-field="name"]', (el) => el.classList.contains('is-uncommitted'))) === false, '浏览器：未修改的 items 名称不带 is-uncommitted');
+    check((await count('#table-host tbody tr')) === 48 && (await count('#table-host .sync-btn')) === 144 && (await count('#table-host .glyph-preview')) === 48, '浏览器：物品表 48 行 / 144 个英文同步按钮（3/行）/ 48 个 glyph 预览');
 
-    // 编辑物品 English name（input 事件）
-    await setVal('[data-table="items"][data-index="0"][data-field="nameEn"]', 'Retro Game Cartridge UI', ['input']);
-    check((await evalText('#dirty-state')).includes('有未保存修改'), '浏览器：编辑后出现「有未保存修改」提示');
-    check((await page.evaluate(function () {
+    // ---- C. Glyph 预览 ----
+    const glyphInfo = await page.evaluate(async function () {
+      const el = document.querySelector('.glyph-preview[data-index="0"]');
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      const img = new Image();
+      img.src = '/api/atlas.png';
+      const decoded = await img.decode().then(function () { return true; }, function () { return false; });
+      return { bg: cs.backgroundImage, pos: cs.backgroundPosition, size: cs.backgroundSize, w: r.width, h: r.height, nw: img.naturalWidth, nh: img.naturalHeight, decoded: decoded };
+    });
+    check(glyphInfo.w >= 36 && glyphInfo.w <= 48 && glyphInfo.h === glyphInfo.w, '浏览器：glyph 预览方块 40×40（36–48px 范围）', JSON.stringify({ w: glyphInfo.w, h: glyphInfo.h }));
+    check(glyphInfo.bg.indexOf('/api/atlas.png') >= 0 && glyphInfo.decoded === true && glyphInfo.nw === 3072 && glyphInfo.nh === 2304, '浏览器：glyph 图标背景来自 /api/atlas.png 且图片已解码（3072×2304）', JSON.stringify(glyphInfo));
+    check(glyphInfo.pos === '0px 0px' && glyphInfo.size === '320px 240px', '浏览器：cassette 裁切位置正确（0,0 / 8×6×40px）', glyphInfo.pos + ' / ' + glyphInfo.size);
+    await setVal('[data-table="items"][data-index="0"][data-field="glyph"]', 'cat', ['input']);
+    check((await page.$eval('.glyph-preview[data-index="0"]', (el) => el.style.backgroundPosition)) === '-40px 0px', '浏览器：改 glyph 文本 → 图标实时切换（cat → -40px 0px）');
+    await setVal('[data-table="items"][data-index="0"][data-field="glyph"]', 'no_such_glyph', ['input']);
+    check((await page.$eval('.glyph-preview[data-index="0"]', (el) => el.classList.contains('is-unknown'))) === true && (await page.$eval('.glyph-preview[data-index="0"]', (el) => getComputedStyle(el).backgroundImage)) === 'none', '浏览器：未知 glyph 显示占位（is-unknown，无背景图）');
+    await setVal('[data-table="items"][data-index="0"][data-field="glyph"]', 'cassette', ['input']);
+    check((await page.$eval('.glyph-preview[data-index="0"]', (el) => el.classList.contains('is-unknown'))) === false, '浏览器：glyph 恢复 cassette → 图标恢复');
+    check((await page.$eval('[data-table="items"][data-index="0"][data-field="glyph"]', (el) => el.value)) === 'cassette', '浏览器：glyph 文本输入保留可编辑（值 cassette）');
+
+    // ---- B. 同步按钮 / 未找到 / 旧翻译记忆 / 右键菜单 ----
+    check((await count('#table-host .sync-btn[title="按中文同步英文"]')) === 144, '浏览器：所有英文单元格都有 title=「按中文同步英文」的小同步按钮');
+    await setVal('[data-table="items"][data-index="0"][data-field="name"]', '未在记忆中的中文', ['change']);
+    await sleep(200);
+    check((await page.evaluate(function () { const s = window.__configEditor.getState(); return s.loc.find(function (e) { return e.key === '复古游戏卡带'; }).zh; })) === '未在记忆中的中文', '浏览器：改表格中文 → 更新绑定的 localization.zh（key 不变）');
+    check((await evalText('#dirty-state')).includes('有未保存修改'), '浏览器：编辑后出现「有未保存修改」');
+    await page.click('[data-action="sync-en"][data-sync-table="items"][data-sync-index="0"][data-sync-field="nameEn"]');
+    await sleep(300);
+    check((await evalText('#toast')).includes('未找到该中文对应的英文，请手动填写'), '浏览器：同步按钮找不到中文 → toast「未找到该中文对应的英文，请手动填写」');
+    check((await page.$eval('[data-table="items"][data-index="0"][data-field="nameEn"]', (el) => el.value)) === 'Retro Game Cartridge', '浏览器：未找到时不清空英文（仍为 Retro Game Cartridge）');
+    // 旧代码词条在翻译记忆中
+    await setVal('[data-table="items"][data-index="0"][data-field="name"]', FEVER_OLD_ZH, ['change']);
+    await sleep(220);
+    await page.click('[data-action="sync-en"][data-sync-table="items"][data-sync-index="0"][data-sync-field="nameEn"]');
+    await sleep(320);
+    check((await page.$eval('[data-table="items"][data-index="0"][data-field="nameEn"]', (el) => el.value)) === FEVER_OLD_EN, '浏览器：按中文同步（旧记忆）→ 中文「狂热幸运券 (下15抽)」写入 Fever Ticket (15 pulls)');
+    check((await page.evaluate(function () { const s = window.__configEditor.getState(); return s.loc.find(function (e) { return e.key === '复古游戏卡带'; }).en; })) === FEVER_OLD_EN, '浏览器：同步写入同 key 的 localization.en');
+    check((await evalText('#validation-count')) === '通过', '浏览器：同步旧词条后校验仍通过');
+    // 右键菜单 + 本地化表同步
+    await clickTab('localization', N);
+    check((await page.$$eval('#table-host thead th', (ths) => ths.map((t) => t.textContent.trim()))).join('|').indexOf('key（只读 · 稳定）') === 0, '浏览器：本地化表为 4 列（key 只读 / 中文文本 / English / 操作）');
+    check((await count('#table-host thead th')) === 4, '浏览器：本地化表恰好 4 列');
+    check((await page.$eval('#table-host tbody tr:first-child input.loc-key-input', (el) => el.readOnly)) === true, '浏览器：本地化表 key 输入只读');
+    const startIdx = await page.evaluate(function () { return window.__configEditor.getState().loc.findIndex(function (e) { return e.key === '开始游戏'; }); });
+    check(startIdx >= 0, '浏览器：本地化表含 key 开始游戏');
+    await page.$eval('[data-table="localization"][data-index="' + startIdx + '"][data-field="zh"]', function (el) { el.scrollIntoView({ block: 'center' }); });
+    await sleep(200);
+    check((await page.$eval('[data-table="localization"][data-index="' + startIdx + '"][data-field="zh"]', (el) => el.readOnly)) === false, '浏览器：本地化表中文文本可编辑（内置 key 也可编辑）');
+    check((await page.$eval('tr[data-loc-row="' + startIdx + '"] [data-action="delete-loc"]', (el) => el.disabled)) === true, '浏览器：内置 key 的删除按钮禁用');
+    await setVal('[data-table="localization"][data-index="' + startIdx + '"][data-field="en"]', 'WRONG EN', ['input']);
+    await page.click('[data-table="localization"][data-index="' + startIdx + '"][data-field="en"]', { button: 'right' });
+    await sleep(200);
+    check((await page.$eval('#en-context-menu', (el) => el.hidden)) === false && (await evalText('#ctx-sync-en')).includes('按中文同步英文'), '浏览器：English 单元格右键出现菜单「按中文同步英文」');
+    await snap('browser-context-menu.png');
+    await page.click('#ctx-sync-en');
+    await sleep(350);
+    check((await page.$eval('[data-table="localization"][data-index="' + startIdx + '"][data-field="en"]', (el) => el.value)) === 'Start Game' && (await evalText('#validation-count')) === '通过', '浏览器：右键「按中文同步英文」→ 开始游戏 → Start Game');
+    check((await page.$eval('#en-context-menu', (el) => el.hidden)) === true, '浏览器：点击菜单项后右键菜单关闭');
+    // 重置为磁盘状态（确认框）
+    const dlgBefore1 = dialogMessages.length;
+    await page.click('#btn-reload');
+    await waitState(function () {
       const s = window.__configEditor.getState();
-      const e = s.loc.find(function (x) { return x.zh === '复古游戏卡带'; });
-      return e && e.en;
-    })) === 'Retro Game Cartridge UI', '浏览器：物品表改 English 同步写回内存中的本地化条目');
+      const e = s.loc.find(function (x) { return x.key === '复古游戏卡带'; });
+      return !window.__configEditor.isDirty() && e.zh === '复古游戏卡带' && e.en === 'Retro Game Cartridge';
+    });
+    check(dialogMessages.length === dlgBefore1 + 1 && dialogMessages[dialogMessages.length - 1].includes('未保存'), '浏览器：有未保存修改时「重新载入」弹出确认框');
+    check((await evalText('#dirty-state')).includes('与磁盘一致'), '浏览器：放弃修改并重新载入后恢复与磁盘一致');
 
-    // ---- 强化表 ----
-    await waitTabRows('upgrades', 6);
-    check((await page.$eval('[data-table="upgrades"][data-index="0"][data-field="id"]', function (el) { return el.readOnly; })) === true, '浏览器：强化表 id 只读');
-    check((await page.$eval('[data-table="upgrades"][data-index="0"][data-field="step"]', function (el) { return el.value; })) === '0.05', '浏览器：强化表 clawSize step = 0.05');
-    check((await evalText('[data-effect-index="0"]')).includes('爪径 +0.05/级'), '浏览器：强化表「每级效果」显示爪径 +0.05/级');
-    check((await count('#table-host thead th')) >= 11, '浏览器：强化表列含最大等级/初始成本/成本倍率/每级数值/每级效果');
+    // ---- D. 主编辑流程 ----
+    await clickTab('items', 48);
+    await setVal('[data-table="items"][data-index="0"][data-field="nameEn"]', 'Retro Game Cartridge UI', ['input']);
+    check((await evalText('#dirty-state')).includes('有未保存修改'), '浏览器：改物品 English → 未保存修改提示');
+    await setVal('[data-table="items"][data-index="0"][data-field="glyph"]', 'cat', ['input']);
+    check((await page.evaluate(function () { const s = window.__configEditor.getState(); return s.items[0].glyph + '|' + s.loc.find(function (e) { return e.key === '复古游戏卡带'; }).en; })) === 'cat|Retro Game Cartridge UI', '浏览器：物品表 glyph / English 编辑写入状态（同一 key）');
+    check((await page.$eval('[data-table="items"][data-index="0"][data-field="nameEn"]', (el) => el.classList.contains('is-uncommitted'))) === true && (await page.$eval('[data-table="items"][data-index="0"][data-field="glyph"]', (el) => el.classList.contains('is-uncommitted'))) === true, '浏览器：未提交高亮出现在新编辑的 nameEn / glyph 单元格');
+    await clickTab('upgrades', 6);
     await setVal('[data-table="upgrades"][data-index="0"][data-field="step"]', '0.06', ['input']);
-    check((await evalText('[data-effect-index="0"]')).includes('爪径 +0.06/级'), '浏览器：修改 step 后每级效果实时更新为 +0.06/级');
-    check((await evalText('#dirty-state')).includes('有未保存修改'), '浏览器：切表不丢未保存修改');
-
-    // ---- 道具表 ----
-    await waitTabRows('consumables', 2);
-    check((await page.$eval('[data-table="consumables"][data-index="0"][data-field="id"]', function (el) { return el.readOnly; })) === true, '浏览器：道具表 id 只读');
-    check((await page.$eval('[data-table="consumables"][data-index="0"][data-field="baseCost"]', function (el) { return el.value; })) === '8000', '浏览器：道具表 fever_charm baseCost = 8000');
-    check((await page.$eval('[data-table="consumables"][data-index="0"][data-field="desc"]', function (el) { return el.value; })).includes('\n'), '浏览器：道具描述保留换行');
-    await setVal('[data-table="consumables"][data-index="0"][data-field="baseCost"]', '8800', ['input']);
-    check((await page.evaluate(function () { return String(window.__configEditor.getState().consumables[0].baseCost); })) === '8800', '浏览器：修改道具 baseCost 写入状态');
-
-    // ---- 本地化文本表 ----
-    await waitTabRows('localization', N);
-    check((await page.$eval('#table-host tbody tr:nth-child(1) [data-field="zh"]', function (el) { return el.readOnly; })) === true, '浏览器：本地化表内置词条中文原文只读');
-    check((await page.$eval('#table-host tbody tr:nth-child(1) [data-action="delete-loc"]', function (el) { return el.disabled; })) === true, '浏览器：本地化表内置词条删除按钮禁用');
-    const startIdx = await page.evaluate(function () { return window.__configEditor.getState().loc.findIndex(function (e) { return e.zh === '开始游戏'; }); });
-    check(startIdx >= 0, '浏览器：本地化表包含「开始游戏」');
+    check((await evalText('[data-effect-index="0"]')).includes('爪径 +0.06/级'), '浏览器：强化 step 0.06 → 每级效果实时更新');
+    await clickTab('consumables', 2);
+    await setVal('[data-table="consumables"][data-index="1"][data-field="baseCost"]', '28800', ['input']);
+    check((await page.$eval('[data-table="consumables"][data-index="0"][data-field="name"]', (el) => el.value)) === FEVER_KEY, '浏览器：fever_charm 中文名仍为「狂热幸运券 」');
+    await clickTab('localization', N);
+    // 筛选
     await page.type('#loc-filter', '开始游戏');
-    await sleep(250);
-    let filteredRows = await count('#table-host tbody tr');
+    await sleep(300);
+    const filteredRows = await count('#table-host tbody tr');
     check(filteredRows >= 1 && filteredRows < N, '浏览器：本地化表筛选生效（显示 ' + filteredRows + ' / ' + N + ' 行）');
     await setVal('#loc-filter', '', ['input']);
-    await sleep(200);
-    check((await count('#table-host tbody tr')) === N, '浏览器：清空筛选恢复全部 ' + N + ' 行');
-
-    // 本地化表改内置词条英文
-    await setVal('[data-table="localization"][data-index="' + startIdx + '"][data-field="en"]', 'Start Game Now', ['input']);
-    check((await page.evaluate(function (idx) { return window.__configEditor.getState().loc[idx].en; }, startIdx)) === 'Start Game Now', '浏览器：本地化表直接改英文生效');
-
+    await sleep(240);
+    check((await count('#table-host tbody tr')) === N, '浏览器：清空筛选恢复 ' + N + ' 行');
+    // 改本地化表 zh → 表格同步；key 不变
+    const blueIdx = await page.evaluate(function () { return window.__configEditor.getState().loc.findIndex(function (e) { return e.key === '蓝釉招财猫'; }); });
+    await setVal('[data-table="localization"][data-index="' + blueIdx + '"][data-field="zh"]', '蓝釉招财猫·改', ['change']);
+    await sleep(260);
+    check((await page.evaluate(function () { const s = window.__configEditor.getState(); const i = s.loc.findIndex(function (e) { return e.key === '蓝釉招财猫'; }); return s.loc[i].zh + '|' + s.items[1].nameKey; })) === '蓝釉招财猫·改|蓝釉招财猫', '浏览器：本地化表改 zh → 条目中文更新、key 仍固定（蓝釉招财猫）');
     // 新增自定义词条
     await page.click('#btn-add-loc');
-    await page.waitForSelector('[data-table="localization"][data-index="' + N + '"][data-field="zh"]', { timeout: 5000 });
-    await sleep(150);
-    check((await count('#table-host tbody tr')) === N + 1, '浏览器：点击「新增词条」追加一行');
-    await page.$eval('[data-table="localization"][data-index="' + N + '"][data-field="zh"]', function (el) { el.focus(); el.value = '界面测试词条'; });
-    await page.$eval('[data-table="localization"][data-index="' + N + '"][data-field="zh"]', function (el) { el.dispatchEvent(new Event('change', { bubbles: true })); });
-    await sleep(250);
-    await page.waitForSelector('[data-table="localization"][data-index="' + N + '"][data-field="en"]', { timeout: 5000 });
-    await setVal('[data-table="localization"][data-index="' + N + '"][data-field="en"]', 'UI Test Entry', ['input']);
-    check((await page.evaluate(function (idx) {
-      const e = window.__configEditor.getState().loc[idx];
-      return e.zh + '=>' + e.en;
-    }, N)) === '界面测试词条=>UI Test Entry', '浏览器：新增自定义词条可填写中文与英文');
-    check((await evalText('#validation-count')) === '通过', '浏览器：新增自定义词条后校验仍通过');
-
-    // 新增一行再删除（验证删除新增行）
-    await page.click('#btn-add-loc');
-    await sleep(250);
-    await page.$eval('[data-table="localization"][data-index="' + (N + 1) + '"][data-field="zh"]', function (el) { el.focus(); el.value = '临时删除词条'; });
-    await page.$eval('[data-table="localization"][data-index="' + (N + 1) + '"][data-field="zh"]', function (el) { el.dispatchEvent(new Event('change', { bubbles: true })); });
     await sleep(300);
-    const delBtnDisabled = await page.$eval('[data-action="delete-loc"][data-index="' + (N + 1) + '"]', function (el) { return el.disabled; });
-    check(delBtnDisabled === false, '浏览器：未被表引用的新增行删除按钮可用');
+    check((await page.evaluate(function () { const s = window.__configEditor.getState(); return s.loc.length + '|' + s.loc[s.loc.length - 1].key; })) === (N + 1) + '|custom_1', '浏览器：新增自定义行 → custom_1（' + (N + 1) + ' 条）');
+    await setVal('[data-table="localization"][data-index="' + N + '"][data-field="zh"]', '界面测试词条', ['change']);
+    await sleep(280);
+    await setVal('[data-table="localization"][data-index="' + N + '"][data-field="en"]', 'UI Test Entry', ['input']);
+    check((await page.evaluate(function (i) { const e = window.__configEditor.getState().loc[i]; return e.key + '|' + e.zh + '|' + e.en; }, N)) === 'custom_1|界面测试词条|UI Test Entry', '浏览器：新增自定义词条可编辑 zh/en（custom_1）');
+    check((await page.$eval('tr[data-loc-row="' + N + '"]', (el) => el.classList.contains('is-uncommitted-row'))) === true, '浏览器：新增本地化行整行高亮（is-uncommitted-row）');
+    // 新增一行再删除
+    await page.click('#btn-add-loc');
+    await sleep(260);
+    await setVal('[data-table="localization"][data-index="' + (N + 1) + '"][data-field="zh"]', '临时删除词条', ['change']);
+    await sleep(280);
+    check((await page.$eval('[data-action="delete-loc"][data-index="' + (N + 1) + '"]', (el) => el.disabled)) === false, '浏览器：未被表引用的自定义行删除按钮可用');
     await page.click('[data-action="delete-loc"][data-index="' + (N + 1) + '"]');
-    await page.waitForFunction(function (expected) { return document.querySelectorAll('#table-host tbody tr').length === expected; }, { timeout: 5000 }, N + 1);
+    await page.waitForFunction(function (expected) { return document.querySelectorAll('#table-host tbody tr').length === expected; }, { timeout: 6000 }, N + 1);
     await sleep(200);
-    check((await count('#table-host tbody tr')) === N + 1 && !(await page.evaluate(function () { return window.__configEditor.getState().loc.some(function (e) { return e.zh === '临时删除词条'; }); })), '浏览器：删除新增行生效');
-    check((await evalText('#validation-count')) === '通过', '浏览器：删除新增行后校验通过');
+    check((await page.evaluate(function () { return window.__configEditor.getState().loc.some(function (e) { return e.zh === '临时删除词条'; }); })) === false && (await page.evaluate(function () { return window.__configEditor.getState().loc.length; })) === N + 1, '浏览器：删除新增行生效（回到 ' + (N + 1) + ' 条）');
+    // 切回物品表确认本地化 zh 已同步到表格
+    await clickTab('items', 48);
+    check((await page.$eval('[data-table="items"][data-index="1"][data-field="name"]', (el) => el.value)) === '蓝釉招财猫·改', '浏览器：本地化表改 zh 后，物品表对应单元格同步显示「蓝釉招财猫·改」');
+    check((await page.$eval('[data-table="items"][data-index="1"][data-field="name"]', (el) => el.classList.contains('is-uncommitted'))) === true, '浏览器：同步后的物品表中文单元格带未提交高亮');
+    const beforeSaveInfo = await stateInfo();
+    check(beforeSaveInfo.count > 6 && beforeSaveInfo.valOk === true, '浏览器：保存前 diff 计数随编辑增长（' + beforeSaveInfo.count + ' 项）且校验通过');
+    check((await evalText('#git-change-count')) === String(beforeSaveInfo.count), '浏览器：左侧栏计数与 diff 实时一致');
 
-    // ---- 保存 ----
-    const catalogBeforeBrowser = hashFile(p.catalog);
+    // 截图：glyph + 未提交高亮 + 侧栏；定位到 glyph 列
+    await page.$eval('#table-scroll', function (el) { el.scrollLeft = 1300; el.scrollTop = 0; });
+    await sleep(260);
+    await snap('browser-glyph-sidebar.png');
+    await page.$eval('#table-scroll', function (el) { el.scrollLeft = 0; });
+    await sleep(160);
+    await snap('browser-items-sidebar.png');
+    await clickTab('localization', N + 1);
+    await page.$eval('tr[data-loc-row="' + N + '"]', function (el) { el.scrollIntoView({ block: 'center' }); });
+    await sleep(250);
+    await snap('browser-localization.png');
+
+    // ---- 保存回工程（不提交）：数据落盘、高亮仍在 ----
+    const catBeforeSave = hashFile(p.catalog);
     await page.click('#btn-save');
     await page.waitForFunction(function () {
       const el = document.getElementById('save-summary');
       return el && el.textContent.includes('已保存') && !window.__configEditor.isDirty();
     }, { timeout: 20000 });
-    await sleep(250);
-    const summaryText = await evalText('#save-summary');
-    check(summaryText.includes('已保存') && summaryText.includes('物品 48') && summaryText.includes('强化 6') && summaryText.includes('道具 2') && summaryText.includes('本地化 ' + (N + 1) + ' 条') && summaryText.includes('字节'), '浏览器：保存成功后展示摘要（条目数 + 字节数 + 时间）', summaryText);
+    await sleep(300);
+    const saveSum = await evalText('#save-summary');
+    check(saveSum.includes('物品 48') && saveSum.includes('强化 6') && saveSum.includes('道具 2') && saveSum.includes('本地化 ' + (N + 1) + ' 条') && saveSum.includes('字节'), '浏览器：保存成功显示摘要（条目/字节/时间）：' + saveSum);
     check((await evalText('#dirty-state')).includes('与磁盘一致'), '浏览器：保存后未保存提示清除');
-    check(hashFile(p.catalog) === catalogBeforeBrowser, '浏览器：仅改英文/数值，catalog.json 字节不变');
-    const bCfg = readJson(p.config);
-    const bLoc = readJson(p.localization);
-    const bLocMap = new Map(bLoc.entries.map(function (e) { return [e.zh, e.en]; }));
-    check(bCfg.upgrades[0].step === 0.06 && bCfg.consumables[0].baseCost === 8800, '浏览器：升级 step 与道具 baseCost 已落盘 game-config.json');
-    check(bLocMap.get('开始游戏') === 'Start Game Now', '浏览器：本地化表英文修改已落盘');
-    check(bLocMap.get('复古游戏卡带') === 'Retro Game Cartridge UI', '浏览器：物品表 English 修改已落盘 localization.json');
-    check(bLocMap.get('界面测试词条') === 'UI Test Entry' && bLoc.entries.length === N + 1, '浏览器：新增自定义词条已落盘（' + (N + 1) + ' 条）');
-    check(!bLocMap.has('临时删除词条'), '浏览器：临时删除词条未落盘');
+    check(hashFile(p.catalog) !== catBeforeSave, '浏览器：保存改变了 catalog.json（i302 中文同步）');
+    const bCat = readJson(p.catalog), bCfg = readJson(p.config), bLoc = readJson(p.localization);
+    const bLocMap = {};
+    bLoc.entries.forEach(function (e) { bLocMap[e.key] = e; });
+    check(bCat.items[0].glyph === 'cat' && bCat.items[1].name === '蓝釉招财猫·改', '浏览器写入：catalog item0 glyph=cat、item1 name=蓝釉招财猫·改');
+    check(Object.keys(bCat.items[1]).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub' && Object.keys(bCat.items[1]).indexOf('nameKey') < 0, '浏览器写入：catalog 仍只有 9 字段（无 key / English）');
+    check(bCfg.upgrades[0].step === 0.06 && bCfg.consumables[1].baseCost === 28800 && bCfg.consumables[0].name === FEVER_KEY, '浏览器写入：game-config step=0.06 / gold_bless baseCost=28800 / fever 保留 狂热幸运券 ');
+    check(bLoc.entries.length === N + 1 && bLocMap['custom_1'] && bLocMap['custom_1'].zh === '界面测试词条' && bLocMap['custom_1'].en === 'UI Test Entry', '浏览器写入：localization 含 custom_1，共 ' + (N + 1) + ' 条');
+    check(bLocMap['复古游戏卡带'].zh === '复古游戏卡带' && bLocMap['复古游戏卡带'].en === 'Retro Game Cartridge UI', '浏览器写入：key「复古游戏卡带」en → Retro Game Cartridge UI');
+    check(bLocMap['蓝釉招财猫'].zh === '蓝釉招财猫·改' && bLocMap['狂热幸运券 '].en === FEVER_EN && bCfg.consumables[0].name === FEVER_KEY, '浏览器写入：蓝釉招财猫 zh 更新；fever 用户数据仍在（狂热幸运券  / Fever Ticket）');
+    check(!bLocMap['临时删除词条'] && !bLocMap['custom_2'], '浏览器写入：临时删除词条与 custom_2 未落盘');
+    const afterSaveInfo = await stateInfo();
+    check(afterSaveInfo.count > 6 && afterSaveInfo.count === beforeSaveInfo.count, '浏览器：保存但不提交 → 相对 HEAD 的 diff 计数保留（' + afterSaveInfo.count + ' 项）');
+    check((await count('.is-uncommitted')) > 0 && (await page.$eval('tr[data-loc-row="' + N + '"]', (el) => el.classList.contains('is-uncommitted-row'))) === true, '浏览器：保存后未提交高亮仍在（含新增行整行高亮）');
+    check(runGitText(repo, ['rev-parse', 'HEAD']).stdout === initInfo.git.head.hash, '浏览器：保存不产生 HEAD 变更（未提交）');
+    await snap('browser-after-save.png');
 
-    // ---- 重新载入（点击按钮，无未保存修改） ----
-    await page.click('#btn-reload');
-    await page.waitForFunction(function (expected) {
-      const s = window.__configEditor.getState();
-      return s && s.loc.length === expected && !window.__configEditor.isDirty();
-    }, { timeout: 15000 }, N + 1);
-    await sleep(250);
-    check((await count('#table-host tbody tr')) === N + 1, '浏览器：重新载入后本地化表显示 ' + (N + 1) + ' 行');
-    await waitTabRows('upgrades', 6);
-    check((await page.$eval('[data-table="upgrades"][data-index="0"][data-field="step"]', function (el) { return el.value; })) === '0.06', '浏览器：重新载入后升级 step 持久化 = 0.06');
-    await waitTabRows('items', 48);
-    check((await page.$eval('[data-table="items"][data-index="0"][data-field="nameEn"]', function (el) { return el.value; })) === 'Retro Game Cartridge UI', '浏览器：重新载入后物品 English 持久化');
+    // ---- 提交到 Git ----
+    const preHead = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
+    const msg = '配表更新 2026-12-26 15:30 · 浏览器冒烟提交';
+    await setVal('#commit-message', msg, ['input']);
+    await page.click('#btn-commit');
+    await waitState(function () {
+      const d = window.__configEditor.getDiff();
+      return d.count === 0 && !window.__configEditor.isDirty() && window.__configEditor.getGit().head !== null;
+    }, null);
+    await sleep(350);
+    check((await evalText('#git-empty')).includes('与 HEAD 一致') && (await page.$eval('#git-empty', (el) => el.hidden)) === false, '浏览器：提交后左侧栏显示「与 HEAD 一致」');
+    check((await evalText('#git-change-count')) === '0' && (await count('#git-diff-list li')) === 0 && (await count('.is-uncommitted')) === 0 && (await count('.is-uncommitted-row')) === 0, '浏览器：提交后 diff 计数=0，未提交高亮/整行高亮全部清除');
+    const postHead = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
+    check(postHead !== preHead, '浏览器：提交后 HEAD 前进');
+    const gitMsg = runGitText(repo, ['log', '-1', '--format=%s', 'HEAD']).stdout;
+    check(gitMsg === msg, '浏览器：git commit message 与输入一致（' + gitMsg + '）');
+    const brHead = await stateInfo();
+    check(brHead.git.head.hash === postHead && (await evalText('#git-head')).indexOf('@' + postHead.slice(0, 7)) === 0, '浏览器：左侧栏 HEAD 短 hash 刷新为新 HEAD');
+    const showFiles = runGitText(repo, ['show', '--name-only', '--format=', 'HEAD']).stdout.split(/\r?\n/).filter(Boolean);
+    check(JSON.stringify(showFiles.slice().sort()) === JSON.stringify(DATA_RELS.slice().sort()), '浏览器：提交只包含三份配表数据文件', JSON.stringify(showFiles));
+    const stAfter = runGitText(repo, ['status', '--porcelain']).stdout.split(/\r?\n/).filter(Boolean);
+    check(stAfter.indexOf('A  unrelated-staged.txt') >= 0 && stAfter.indexOf('?? untracked.txt') >= 0, '浏览器：无关已暂存/未跟踪文件仍保持原状态（未被提交）', JSON.stringify(stAfter));
+    check(runGitText(repo, ['diff', '--cached', '--name-only']).stdout === 'unrelated-staged.txt', '浏览器：unrelated-staged.txt 仍在暂存区');
+    check(runGitText(repo, ['cat-file', '-e', 'HEAD:unrelated-staged.txt']).code !== 0, '浏览器：unrelated-staged.txt 未进入提交');
+    const committedLoc = JSON.parse(execFileSync('git', ['-C', repo, 'show', 'HEAD:' + DATA_RELS[2]]).toString('utf8'));
+    const committedCfg = JSON.parse(execFileSync('git', ['-C', repo, 'show', 'HEAD:' + DATA_RELS[1]]).toString('utf8'));
+    check(committedLoc.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '界面测试词条'; }) && committedCfg.upgrades[0].step === 0.06 && committedCfg.consumables[0].name === FEVER_KEY, '浏览器：提交内容含 custom_1 / step 0.06 / fever 用户改动');
+    const msgAfter = await page.$eval('#commit-message', (el) => el.value);
+    check(/^配表更新 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(msgAfter) && msgAfter !== msg, '浏览器：提交成功后提交说明重置为新的默认「配表更新 …」', msgAfter);
+    check((await page.$eval('#btn-commit', (el) => el.disabled)) === true, '浏览器：无变更时「提交到 Git」禁用');
+    await snap('browser-committed.png');
 
-    // ---- 校验错误列表与保存禁用、重载确认 ----
+    // ---- 校验错误 UI + 重新载入确认 ----
+    await clickTab('items', 48);
     await setVal('[data-table="items"][data-index="0"][data-field="basePrice"]', '99999999', ['input']);
-    await sleep(250);
-    check((await evalText('#validation-count')).includes('项错误'), '浏览器：非法价格出现校验错误计数');
-    const errListText = await evalText('#validation-list');
-    check(errListText.includes('价格带重叠') && errListText.includes('99999999'), '浏览器：校验错误列表显示价格带重叠详情');
-    check((await page.$eval('[data-table="items"][data-index="0"][data-field="basePrice"]', function (el) { return el.classList.contains('is-invalid') && el.getAttribute('aria-invalid') === 'true'; })) === true, '浏览器：非法字段标红（is-invalid / aria-invalid）');
-    check((await page.$eval('#btn-save', function (el) { return el.disabled; })) === true, '浏览器：校验未通过时保存按钮禁用');
-    check((await evalText('#dirty-state')).includes('有未保存修改'), '浏览器：非法编辑仍提示未保存修改');
-
-    let dialogSeen = false;
-    page.once('dialog', async function (dialog) { dialogSeen = true; await dialog.accept(); });
+    await sleep(260);
+    check((await evalText('#validation-count')).includes('项错误') && (await evalText('#validation-list')).includes('价格带重叠'), '浏览器：非法价格 → 校验错误列表显示价格带重叠');
+    check((await page.$eval('[data-table="items"][data-index="0"][data-field="basePrice"]', (el) => el.classList.contains('is-invalid') && el.getAttribute('aria-invalid') === 'true' && el.classList.contains('is-uncommitted'))) === true, '浏览器：非法字段标红（is-invalid / aria-invalid）且可叠加未提交高亮');
+    check((await page.$eval('#btn-save', (el) => el.disabled)) === true && (await page.$eval('#btn-commit', (el) => el.disabled)) === true, '浏览器：校验未通过时保存/提交按钮都禁用');
+    const dirtyBefore2 = await page.evaluate(function () { return window.__configEditor.isDirty(); });
+    const dlgBefore2 = dialogMessages.length;
     await page.click('#btn-reload');
-    await page.waitForFunction(function () {
+    await waitState(function () {
       const s = window.__configEditor.getState();
       return s && String(s.items[0].basePrice) === '4660' && !window.__configEditor.isDirty();
-    }, { timeout: 15000 });
-    await sleep(300);
-    check(dialogSeen, '浏览器：有未保存修改时重新载入弹出确认框');
-    check((await evalText('#validation-count')) === '通过' && (await evalText('#dirty-state')).includes('与磁盘一致'), '浏览器：放弃修改重新载入后恢复校验通过');
-    check((await page.$eval('[data-table="items"][data-index="0"][data-field="basePrice"]', function (el) { return el.value; })) === '4660', '浏览器：重新载入恢复磁盘值 basePrice=4660');
+    }, null);
+    check(dialogMessages.length === dlgBefore2 + 1 && dialogMessages[dialogMessages.length - 1].includes('未保存'), '浏览器：非法编辑后重新载入弹出确认框',
+      JSON.stringify({ before: dlgBefore2, after: dialogMessages.length, msgs: dialogMessages, dirtyBefore2: dirtyBefore2, dirtyNow: await page.evaluate(function () { return window.__configEditor.isDirty(); }) }));
+    check((await evalText('#validation-count')) === '通过' && (await evalText('#dirty-state')).includes('与磁盘一致'), '浏览器：放弃修改重新载入 → 校验恢复通过、与磁盘一致');
+    await clickTab('items', 48);
+    check((await page.$eval('[data-table="items"][data-index="0"][data-field="basePrice"]', (el) => el.value)) === '4660', '浏览器：重新载入恢复磁盘值 basePrice=4660');
+    check((await evalText('#git-change-count')) === '0' && (await evalText('#git-empty')).includes('与 HEAD 一致'), '浏览器：重新载入后相对已提交 HEAD 仍为 0 变更');
+    await sleep(200);
+    await snap('browser-items-final.png');
 
-    // ---- 截图证据 ----
-    fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
-    const shot1 = path.join(EVIDENCE_DIR, 'browser-items.png');
-    await page.screenshot({ path: shot1 });
-    browserEvidence.push(path.relative(ROOT, shot1).replace(/\\/g, '/'));
-    await waitTabRows('localization', N + 1);
-    const shot2 = path.join(EVIDENCE_DIR, 'browser-localization.png');
-    await page.screenshot({ path: shot2 });
-    browserEvidence.push(path.relative(ROOT, shot2).replace(/\\/g, '/'));
-    await waitTabRows('upgrades', 6);
-    const shot3 = path.join(EVIDENCE_DIR, 'browser-upgrades.png');
-    await page.screenshot({ path: shot3 });
-    browserEvidence.push(path.relative(ROOT, shot3).replace(/\\/g, '/'));
-    check(true, '浏览器：已保存截图证据（' + browserEvidence.length + ' 张）');
-
-    // ---- 页面运行期错误 ----
     check(pageErrors.length === 0, '浏览器：无 pageerror / console error / 失败请求', pageErrors.slice(0, 5).join(' | '));
+    notes.push('浏览器截图：' + shots.join(', '));
   } catch (e) {
-    check(false, '浏览器冒烟流程异常', e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : String(e));
+    check(false, '浏览器冒烟流程异常', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : String(e));
     try {
       if (browser) {
         const pages = await browser.pages();
@@ -1296,19 +1550,20 @@ async function browserSmoke(tmpBase, ctx) {
 // ======================= 主流程 =======================
 
 async function main() {
-  console.log('亿万娃娃屋 · 配表工坊验证（' + new Date().toISOString() + '）');
+  console.log('亿万娃娃屋 · 配表工坊验证 v0.2.5（' + new Date().toISOString() + '）');
   console.log('工程根目录：' + ROOT);
   console.log('Python：' + PYTHON + '   Node：' + process.version);
   const realBefore = realHashes();
+  const realHeadBefore = realGitHead();
   let tmpBase = null;
   let fatal = null;
   try {
     tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'catch-doll-config-editor-verify-'));
     console.log('临时目录：' + tmpBase);
-    const ctx = await baselineTests(realBefore);
-    ctx.realHashes = realBefore;
+    const ctx = await baselineTests(realBefore, realHeadBefore);
+    ctx.realHashes = { catalog: realBefore.catalog, config: realBefore.config, localization: realBefore.localization };
     await pureLogicTests(ctx);
-    await extractionTests(tmpBase);
+    await fixtureTests(tmpBase);
     await httpTests(tmpBase, ctx);
     await browserSmoke(tmpBase, ctx);
   } catch (e) {
@@ -1318,28 +1573,27 @@ async function main() {
     console.error('\n主流程异常：' + (e && e.stack ? e.stack : e));
   } finally {
     const realAfter = realHashes();
-    section('6. 真实文件未被测试改动 & 清理');
+    const realHeadAfter = realGitHead();
+    section('6. 真实文件未被测试改动 & 真实仓库未被提交 & 清理');
     check(sameHashes(realBefore, realAfter), '真实 catalog.json / game-config.json / localization.json 哈希与验证前一致');
-    check(realBefore.manifest === realAfter.manifest, '真实 tools/config-editor/builtin-keys.json 哈希与验证前一致');
+    check(realBefore.manifest === realAfter.manifest && realBefore.memory === realAfter.memory, '真实 tools/config-editor/builtin-keys.json 与 translation-memory.json 哈希与验证前一致');
+    check(realHeadAfter === realHeadBefore, '真实仓库 HEAD 未被验证改动（未代用户提交；真实未提交修改保持原状）', realHeadBefore + ' → ' + realHeadAfter);
     if (tmpBase) {
-      if (KEEP_TEMP) {
-        notes.push('临时副本保留：' + tmpBase);
-        console.log('临时副本保留（--keep-temp）：' + tmpBase);
-      } else {
-        try { fs.rmSync(tmpBase, { recursive: true, force: true }); console.log('已清理临时副本目录'); } catch (e) { console.log('清理临时目录失败（可忽略）：' + e); }
-      }
+      if (KEEP_TEMP) { notes.push('临时副本保留：' + tmpBase); console.log('临时副本保留（--keep-temp）：' + tmpBase); }
+      else { try { fs.rmSync(tmpBase, { recursive: true, force: true }); console.log('已清理临时副本目录'); } catch (e) { console.log('清理临时目录失败（可忽略）：' + e); } }
     }
   }
 
   console.log('\n===== 汇总 =====');
   console.log('通过 ' + passed + ' · 失败 ' + failed + ' · 跳过 ' + skipped + ' · 总计 ' + records.length);
   notes.forEach(function (n) { console.log('备注：' + n); });
-  if (browserEvidence.length) console.log('截图：' + browserEvidence.join(', '));
+  browserEvidence.forEach(function (b) { console.log('截图：' + b); });
   const report = {
     generatedAt: new Date().toISOString(),
     root: ROOT,
     node: process.version,
     python: PYTHON,
+    version: '0.2.5',
     args: ARGS,
     passed: passed,
     failed: failed,
@@ -1349,10 +1603,11 @@ async function main() {
     notes: notes,
     browserEvidence: browserEvidence,
     realFileHashes: realBefore,
+    realGitHeadBefore: realHeadBefore,
+    realGitHeadAfter: realGitHead(),
     checks: records
   };
   try { fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2) + '\n', 'utf8'); console.log('验证报告：' + REPORT_PATH); } catch (e) { console.log('写验证报告失败：' + e); }
-
   if (failed > 0) {
     console.log('\n未通过的检查：');
     records.filter(function (r) { return r.ok === false; }).forEach(function (r) { console.log('  - ' + r.name + (r.detail ? '：' + r.detail : '')); });

@@ -1,0 +1,8 @@
+运行环境 0.2.5 NVIDIA GeForce RTX 5070 Ti 6.313166 娃娃=1800
+配置加载 loaded=True err= 强化=巨型钛金爪/lv12/cost4000/x1.8/step0.05 本地化覆盖=1 开始=开始游戏
+start 1600x900 文字溢出 
+自由模式启动 存档escaped=True money=100000000 按钮=自由模式 start=True free=True goalPanel=False
+freemode-start 1600x900 文字溢出 
+freemode-roam 1600x900 文字溢出 
+自由模式进入 freeOk=True noEnding=True mode=FreeRoam goalVisible=False money=¥100,000,000 control=True timeScale=1
+PASS 自由模式：开始按钮=自由模式、进入后无目标、仅显示当前金额、不重播结尾

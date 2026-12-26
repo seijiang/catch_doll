@@ -1,31 +1,31 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""亿万娃娃屋 · 配表工坊 本地服务器（仅 Python 标准库，离线可用）。
+"""亿万娃娃屋 · 配表工坊 本地服务器（v0.2.5；仅 Python 标准库，离线可用）。
 
 提供：
   * http://127.0.0.1:8766/ 的静态页面（index.html / editor.css / editor.js / config-core.js）；
-  * GET  /api/data  读取并拼接三份运行时数据：物品表（catalog.json）、强化/道具表（game-config.json）、本地化表（localization.json）；
-  * POST /api/save  一次性提交三张表；全部校验通过才原子写入三份文件，成功后回读磁盘并返回摘要；
-  * GET  /api/health 健康检查。
+  * GET  /api/data              读取三份数据 + 绑定 key + 派生英文 + glyphMap + translationMemory + git 信息/HEAD 基线；
+  * POST /api/save              一次性提交三张表；全部校验通过才原子写入三份文件，成功后回读并返回摘要；
+  * GET  /api/git/status        当前分支 / HEAD / 三份数据文件的 HEAD 基线；
+  * POST /api/commit            {message, workspace?}：校验+保存工作区（若提供）→ 只 git add + commit 三份数据文件 → 不 push；
+  * GET  /api/atlas.png         物品 glyph 图集（直接读 Assets/Resources/FairgroundIcons/Treasures.png，不复制）；
+  * GET  /api/glyph-map         8×6 图集 glyph 索引表；GET /api/translation-memory 翻译记忆；GET /api/health 健康检查。
 
-数据文件（默认指向工程，可用 --root 或 --catalog/--config/--localization 覆盖）：
-  Assets/Resources/Catalog/catalog.json
-  Assets/Resources/Config/game-config.json
-  Assets/Resources/Config/localization.json
-
-测试/验证务必用 --root 指向临时工程副本，避免改动真实数据：
-  python tools/config-editor/serve.py --root D:/tmp/project-copy --port 8767
-
-默认只监听 127.0.0.1。
+localization.json(v0.2.5) = {"entries":[{"key","zh","en"}]}；表行通过 nameKey/categoryKey/descKey 等绑定 key，
+绑定关系不写进 catalog.json / game-config.json；加载时按「表内中文 == localization.zh」匹配回 key。
+测试/验证务必用 --root 指向临时工程副本，避免改动真实数据与真实 Git：
+  python tools/config-editor/serve.py --root D:/tmp/project-copy --port 0
+默认只监听 127.0.0.1；绝不自动 push。
 """
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import math
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -41,9 +41,17 @@ PROJECT_ROOT = HERE.parent.parent
 REL_CATALOG = Path("Assets/Resources/Catalog/catalog.json")
 REL_CONFIG = Path("Assets/Resources/Config/game-config.json")
 REL_LOCALIZATION = Path("Assets/Resources/Config/localization.json")
+DATA_RELS = {
+    "catalog": "Assets/Resources/Catalog/catalog.json",
+    "config": "Assets/Resources/Config/game-config.json",
+    "localization": "Assets/Resources/Config/localization.json",
+}
+DEFAULT_ATLAS_REL = Path("Assets/Resources/FairgroundIcons/Treasures.png")
 DEFAULT_MANIFEST = HERE / "builtin-keys.json"
+DEFAULT_MEMORY = HERE / "translation-memory.json"
 DEFAULT_PORT = 8766
-MAX_BODY = 4 * 1024 * 1024  # 4MB
+MAX_BODY = 4 * 1024 * 1024
+MAX_COMMIT_MESSAGE = 200
 
 ITEM_COUNT = 48
 RARITIES = (3, 4, 5, 6)
@@ -56,6 +64,34 @@ HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 NUM_RE = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$")
 MAX_SAFE_INT = 9007199254740991
 TABLE_LABELS = {"items": "物品表", "upgrades": "强化表", "consumables": "道具表"}
+
+ITEM_PAIRS = [
+    {"keyField": "nameKey", "zhField": "name", "enField": "nameEn", "zhLabel": "中文名", "enLabel": "English name", "zhRequired": "中文名不能为空", "enRequired": "English name 不能为空"},
+    {"keyField": "categoryKey", "zhField": "category", "enField": "categoryEn", "zhLabel": "类别中文", "enLabel": "English category", "zhRequired": "类别中文不能为空", "enRequired": "English category 不能为空"},
+    {"keyField": "descKey", "zhField": "desc", "enField": "descEn", "zhLabel": "中文描述", "enLabel": "English description", "zhRequired": "中文描述不能为空", "enRequired": "English description 不能为空"},
+]
+UPGRADE_PAIRS = [
+    {"keyField": "nameKey", "zhField": "name", "enField": "nameEn", "zhLabel": "中文名", "enLabel": "English name", "zhRequired": "中文名不能为空", "enRequired": "English name 不能为空"},
+    {"keyField": "descKey", "zhField": "desc", "enField": "descEn", "zhLabel": "中文描述", "enLabel": "English description", "zhRequired": "中文描述不能为空", "enRequired": "English description 不能为空"},
+]
+CONSUMABLE_PAIRS = UPGRADE_PAIRS
+PAIRS_BY_TABLE = {"items": ITEM_PAIRS, "upgrades": UPGRADE_PAIRS, "consumables": CONSUMABLE_PAIRS}
+
+# 8 列 × 6 行图集（与 catalog-editor 的 ATLAS_GLYPHS 一致）；图片：Treasures.png（3072×2304，每格 384×384）。
+GLYPH_MAP = {
+    "glyphs": [
+        "cassette", "cat", "bottle", "robot", "orb", "vinyl", "camera", "musicbox",
+        "vase", "gem", "badge", "headset", "watch", "mecha", "perfume", "synth",
+        "cube", "butterfly", "ring", "globe", "mask", "gem2", "sneaker", "scale",
+        "bear", "tourbillon", "scarab", "egg", "console", "sunmask", "meteor", "pegasus",
+        "scepter", "diamond", "seal", "car", "ruby", "dragon", "crown", "phoenix",
+        "key", "orrery", "god_doll", "starcore", "sword", "blackcard", "chalice", "escape_key",
+    ],
+    "columns": 8,
+    "rows": 6,
+    "tile": 384,
+    "atlasUrl": "/api/atlas.png",
+}
 
 
 # ===================== 基础类型 =====================
@@ -75,7 +111,6 @@ def is_blank(value) -> bool:
 
 
 def to_number(value):
-    """与 config-core.js 的 toNumber 对齐：有限 number；否则 None。"""
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
@@ -97,7 +132,6 @@ def to_number(value):
 
 
 def to_int(value):
-    """与 config-core.js 的 toInt 对齐：安全整数；否则 None。"""
     if isinstance(value, bool):
         return None
     if isinstance(value, int):
@@ -116,64 +150,75 @@ def err(table, index, field, message):
     return {"table": table, "index": index, "field": field, "message": message}
 
 
-# ===================== 规范化 =====================
-
-def normalize_item(raw) -> dict:
-    raw = raw if isinstance(raw, dict) else {}
-    return {
-        "id": to_text(raw.get("id")),
-        "rarity": to_int(raw.get("rarity")),
-        "name": to_text(raw.get("name")),
-        "category": to_text(raw.get("category")),
-        "basePrice": to_int(raw.get("basePrice")),
-        "desc": to_text(raw.get("desc")),
-        "glyph": to_text(raw.get("glyph")),
-        "accent": to_text(raw.get("accent")).upper(),
-        "sub": to_text(raw.get("sub")).upper(),
-    }
+def json_key(s: str) -> str:
+    return json.dumps(s, ensure_ascii=False)
 
 
-def normalize_upgrade(raw) -> dict:
-    raw = raw if isinstance(raw, dict) else {}
-    return {
-        "id": to_text(raw.get("id")),
-        "name": to_text(raw.get("name")),
-        "tag": to_text(raw.get("tag")),
-        "desc": to_text(raw.get("desc")),
-        "maxLevel": to_int(raw.get("maxLevel")),
-        "baseCost": to_int(raw.get("baseCost")),
-        "costScale": to_number(raw.get("costScale")),
-        "step": to_number(raw.get("step")),
-    }
+# ===================== 校验 + 合并 + 序列化（v0.2.5 稳定 key） =====================
+
+def _bind_pair(errors, table, i, raw, pair, label, loc_by_key, loc_by_zh):
+    """解析一行的文本字段绑定。
+
+    支持两种负载写法：
+      * 显式绑定：行内带 *Key（+ 中文/英文列与 localization 保持一致）→ 严格校验一致；
+      * 旧式/原始形状：只有中文/English（无 *Key）→ 按 zh 匹配 localization 条目。
+    返回 {"ok", "key", "zh", "en"}；ok=False 时已追加错误，调用方跳过空值检查避免重复噪声。
+    """
+    key_field, zh_field, en_field = pair["keyField"], pair["zhField"], pair["enField"]
+    has_key = key_field in raw and raw.get(key_field) is not None
+    has_zh = zh_field in raw and raw.get(zh_field) is not None
+    has_en = en_field in raw and raw.get(en_field) is not None
+    zh_in = to_text(raw.get(zh_field)) if has_zh else None
+    en_in = to_text(raw.get(en_field)) if has_en else None
+
+    if has_key:
+        key = to_text(raw.get(key_field))
+        entry = loc_by_key.get(key)
+        if entry is None:
+            msg = f"{label}：绑定的本地化 key={json_key(key)} 不存在（未绑定本地化词条）"
+            errors.append(err(table, i, zh_field, msg))
+            errors.append(err(table, i, en_field, msg))
+            return {"ok": False, "key": key, "zh": zh_in if zh_in is not None else "", "en": en_in if en_in is not None else ""}
+        if has_zh and zh_in != entry["zh"]:
+            errors.append(err(
+                table, i, zh_field,
+                f"中文冲突：{label}的 {zh_field} 为「{zh_in}」，但绑定本地化 key={json_key(key)} 的 zh 为「{entry['zh']}」",
+            ))
+            return {"ok": False, "key": key, "zh": entry["zh"], "en": entry["en"]}
+        if has_en and en_in != entry["en"]:
+            errors.append(err(
+                table, i, en_field,
+                f"英文冲突：{label}的 {en_field} 为「{en_in}」，但绑定本地化 key={json_key(key)} 的 en 为「{entry['en']}」",
+            ))
+            return {"ok": False, "key": key, "zh": entry["zh"], "en": entry["en"]}
+        return {"ok": True, "key": key, "zh": entry["zh"], "en": entry["en"]}
+
+    # 无显式 key → 按中文文本匹配 localization.zh
+    if zh_in is None or zh_in.strip() == "":
+        msg = f"{label}：未绑定本地化词条（缺少 {key_field} / {zh_field}）"
+        errors.append(err(table, i, zh_field, msg))
+        errors.append(err(table, i, en_field, msg))
+        return {"ok": False, "key": None, "zh": zh_in if zh_in is not None else "", "en": ""}
+    entry = loc_by_zh.get(zh_in)
+    if entry is None:
+        msg = f"{label}：未绑定本地化词条（localization 中没有 zh=「{zh_in}」的条目）"
+        errors.append(err(table, i, zh_field, msg))
+        errors.append(err(table, i, en_field, msg))
+        return {"ok": False, "key": None, "zh": zh_in, "en": en_in if en_in is not None else ""}
+    key = entry["key"]
+    if has_en and en_in != entry["en"]:
+        errors.append(err(
+            table, i, en_field,
+            f"英文冲突：{label}的 {en_field} 为「{en_in}」，但绑定本地化 key={json_key(key)} 的 en 为「{entry['en']}」",
+        ))
+        return {"ok": False, "key": key, "zh": entry["zh"], "en": entry["en"]}
+    return {"ok": True, "key": key, "zh": entry["zh"], "en": entry["en"]}
 
 
-def normalize_consumable(raw) -> dict:
-    raw = raw if isinstance(raw, dict) else {}
-    return {
-        "id": to_text(raw.get("id")),
-        "name": to_text(raw.get("name")),
-        "tag": to_text(raw.get("tag")),
-        "desc": to_text(raw.get("desc")),
-        "baseCost": to_int(raw.get("baseCost")),
-    }
-
-
-def _json_key(zh: str) -> str:
-    """与 JS JSON.stringify(zh) 的常见表现一致：带双引号、不转义中文。"""
-    return json.dumps(zh, ensure_ascii=False)
-
-
-# ===================== 校验 + 合并 + 序列化 =====================
-
-def prepare_save(payload, old, builtin_keys):
+def prepare_save(payload, builtin_keys):
     """校验整个提交负载；全部通过时构造三份规范 JSON 文本。
 
-    参数：
-      payload: 工作区负载 {catalog:{items}, config:{upgrades,consumables}, localization:{entries}}
-               表行可选带 nameEn/categoryEn/descEn（nameEn/descEn）；缺省时从 localization 对应 zh 取英文。
-      old: {"table_zh": [旧表中文...], "loc_keys": [旧 localization zh...]}（磁盘旧状态，用于内置键保护与改名迁移）
-      builtin_keys: 代码精确词条清单（内置键）。
-    返回：{"errors": [...], "files": {...}, ...}；errors 非空时 files 为空（调用方绝不写盘）。
+    返回 {"errors": [...], "files": {...}, "counts": {...}}；errors 非空时 files 为 None（调用方绝不写盘）。
     """
     errors: list[dict] = []
     if not isinstance(payload, dict):
@@ -185,57 +230,56 @@ def prepare_save(payload, old, builtin_keys):
         errors.append(err("localization", None, None, "localization 必须包含 entries 数组"))
         loc_raw = []
 
-    # ---------- 本地化表（先解析，供表文本回退英文） ----------
+    # ---------- 本地化表（key / zh / en） ----------
     loc_entries: list[dict] = []
-    loc_map: dict[str, str] = {}
-    loc_seen: dict[str, int] = {}
+    loc_by_key: dict[str, dict] = {}
+    loc_by_zh: dict[str, dict] = {}
+    seen_key: dict[str, int] = {}
+    seen_zh: dict[str, int] = {}
     for i, raw in enumerate(loc_raw):
         if not isinstance(raw, dict):
             errors.append(err("localization", i, None, f"本地化表第 {i + 1} 行不是对象"))
             continue
+        has_key = "key" in raw and raw.get("key") is not None
+        key = to_text(raw.get("key")) if has_key else ""
         zh = to_text(raw.get("zh"))
         en = to_text(raw.get("en"))
-        loc_entries.append({"zh": zh, "en": en})
-        label = f"本地化表第 {i + 1} 行"
-        if zh.strip() == "":
-            errors.append(err("localization", i, "zh", label + "：中文原文不能为空"))
-        if en.strip() == "":
+        if not has_key:
+            errors.append(err("localization", i, "key", f"本地化表第 {i + 1} 行缺少 key（需稳定 key 结构）"))
+        loc_entries.append({"key": key, "zh": zh, "en": en})
+        label = f"本地化表第 {i + 1} 行" + (f"（key={key}）" if key.strip() else "")
+        if is_blank(key):
+            errors.append(err("localization", i, "key", f"本地化表第 {i + 1} 行：key 不能为空"))
+        if is_blank(zh):
+            errors.append(err("localization", i, "zh", label + "：中文文本不能为空"))
+        if is_blank(en):
             errors.append(err("localization", i, "en", label + "：English 不能为空"))
-        if zh.strip() != "":
-            if zh in loc_seen:
+        if not is_blank(key):
+            if key in seen_key:
                 errors.append(err(
-                    "localization", i, "zh",
-                    f"中文原文重复：{_json_key(zh)}（本地化表第 {loc_seen[zh] + 1} 行与第 {i + 1} 行）",
+                    "localization", i, "key",
+                    f"key 重复：{json_key(key)}（本地化表第 {seen_key[key] + 1} 行与第 {i + 1} 行）",
                 ))
             else:
-                loc_seen[zh] = i
-                loc_map[zh] = en
+                seen_key[key] = i
+                loc_by_key[key] = loc_entries[-1]
+        if not is_blank(zh):
+            if zh in seen_zh:
+                errors.append(err(
+                    "localization", i, "zh",
+                    f"中文文本重复：{json_key(zh)}（本地化表第 {seen_zh[zh] + 1} 行与第 {i + 1} 行）——中文 zh 必须全局唯一",
+                ))
+            else:
+                seen_zh[zh] = i
+                loc_by_zh[zh] = loc_entries[-1]
 
-    bindings: list[dict] = []
-
-    def bind_en(table, i, raw, key, zh, en_field, en_label, label):
-        """解析行内 English 字段；缺省时回退到 localization 的 zh→en。"""
-        if key in raw and raw[key] is not None:
-            en = to_text(raw[key])
-            if en.strip() == "":
-                errors.append(err(table, i, en_field, f"{label}：English {en_label} 不能为空"))
-        else:
-            en = to_text(loc_map.get(zh, "")) if zh.strip() != "" else ""
-            if zh.strip() != "":
-                if zh not in loc_map:
-                    errors.append(err(
-                        table, i, en_field,
-                        f"{label}：缺少 English {en_label}（本地化表中没有中文「{zh}」的词条）",
-                    ))
-                elif en.strip() == "":
-                    errors.append(err(
-                        table, i, en_field,
-                        f"{label}：English {en_label} 不能为空（本地化表「{zh}」的英文为空）",
-                    ))
-        bindings.append({
-            "table": table, "index": i, "enField": en_field,
-            "zh": zh, "en": en, "label": label,
-        })
+    # 内置 key 不可删除（builtin-keys 清单中的 key 必须都存在）
+    for k in builtin_keys:
+        if k not in seen_key:
+            errors.append(err(
+                "localization", None, "key",
+                f"内置词条不可删除：key={json_key(k)}（内置 key 不能删除；可修改其 zh / en）",
+            ))
 
     # ---------- 物品表 ----------
     catalog = payload.get("catalog")
@@ -248,45 +292,46 @@ def prepare_save(payload, old, builtin_keys):
 
     seen_item_ids: dict[str, int] = {}
     bands = {r: {"min": None, "max": None, "minIndex": -1, "maxIndex": -1, "count": 0} for r in RARITIES}
-    items_norm: list[dict] = []
+    items_out: list[dict] = []
     for i, raw in enumerate(items_raw):
         if not isinstance(raw, dict):
             errors.append(err("items", i, None, f"第 {i + 1} 行不是对象"))
             raw = {}
-        it = normalize_item(raw)
-        items_norm.append(it)
-        id_trim = it["id"].strip()
+        it_id = to_text(raw.get("id"))
+        id_trim = it_id.strip()
         label = f"第 {i + 1} 行" + (f"（{id_trim}）" if id_trim else "")
 
         if not id_trim:
             errors.append(err("items", i, "id", label + "：缺少 id"))
         elif id_trim in seen_item_ids:
-            errors.append(err(
-                "items", i, "id",
-                f"id 重复：{id_trim}（第 {seen_item_ids[id_trim] + 1} 行与第 {i + 1} 行）",
-            ))
+            errors.append(err("items", i, "id", f"id 重复：{id_trim}（第 {seen_item_ids[id_trim] + 1} 行与第 {i + 1} 行）"))
         else:
             seen_item_ids[id_trim] = i
 
-        if is_blank(it["name"]):
-            errors.append(err("items", i, "name", label + "：中文名不能为空"))
-        if is_blank(it["category"]):
-            errors.append(err("items", i, "category", label + "：类别中文不能为空"))
-        if is_blank(it["desc"]):
-            errors.append(err("items", i, "desc", label + "：中文描述不能为空"))
-        if is_blank(it["glyph"]):
-            errors.append(err("items", i, "glyph", label + "：glyph 不能为空"))
+        binds = {}
+        for pair in ITEM_PAIRS:
+            b = _bind_pair(errors, "items", i, raw, pair, label, loc_by_key, loc_by_zh)
+            binds[pair["zhField"]] = b
+            if b["ok"]:
+                if is_blank(b["zh"]):
+                    errors.append(err("items", i, pair["zhField"], f"{label}：{pair['zhRequired']}（本地化 key={b['key']} 的中文为空）"))
+                if is_blank(b["en"]):
+                    errors.append(err("items", i, pair["enField"], f"{label}：{pair['enRequired']}（本地化 key={b['key']} 的英文为空）"))
 
-        rarity = it["rarity"]
-        price = it["basePrice"]
+        rarity = to_int(raw.get("rarity"))
+        price = to_int(raw.get("basePrice"))
         if rarity not in RARITIES:
             errors.append(err("items", i, "rarity", label + "：星级必须为 3–6 的整数"))
         if price is None or price <= 0:
             errors.append(err("items", i, "basePrice", label + "：固定价值 basePrice 必须为正整数"))
-        if not HEX_COLOR_RE.match(it["accent"]):
+        accent = to_text(raw.get("accent")).upper()
+        sub = to_text(raw.get("sub")).upper()
+        if not HEX_COLOR_RE.match(accent):
             errors.append(err("items", i, "accent", label + "：accent 必须为 #RRGGBB 颜色"))
-        if not HEX_COLOR_RE.match(it["sub"]):
+        if not HEX_COLOR_RE.match(sub):
             errors.append(err("items", i, "sub", label + "：sub 必须为 #RRGGBB 颜色"))
+        if is_blank(raw.get("glyph")):
+            errors.append(err("items", i, "glyph", label + "：glyph 不能为空"))
 
         if rarity in RARITIES and price is not None and price > 0:
             b = bands[rarity]
@@ -298,9 +343,11 @@ def prepare_save(payload, old, builtin_keys):
                 b["max"] = price
                 b["maxIndex"] = i
 
-        bind_en("items", i, raw, "nameEn", it["name"], "nameEn", "name", label)
-        bind_en("items", i, raw, "categoryEn", it["category"], "categoryEn", "category", label)
-        bind_en("items", i, raw, "descEn", it["desc"], "descEn", "description", label)
+        items_out.append({
+            "id": it_id, "rarity": rarity,
+            "name": binds["name"]["zh"], "category": binds["category"]["zh"], "basePrice": price,
+            "desc": binds["desc"]["zh"], "glyph": to_text(raw.get("glyph")), "accent": accent, "sub": sub,
+        })
 
     for r in RARITIES:
         if bands[r]["count"] == 0:
@@ -321,14 +368,12 @@ def prepare_save(payload, old, builtin_keys):
         errors.append(err("upgrades", None, None, f"强化表必须恰好 {len(UPGRADE_IDS)} 条，当前 {len(up_raw)} 条"))
 
     seen_up_ids: dict[str, int] = {}
-    ups_norm: list[dict] = []
+    ups_out: list[dict] = []
     for i, raw in enumerate(up_raw):
         if not isinstance(raw, dict):
             errors.append(err("upgrades", i, None, f"第 {i + 1} 行不是对象"))
             raw = {}
-        u = normalize_upgrade(raw)
-        ups_norm.append(u)
-        uid = u["id"]
+        uid = to_text(raw.get("id"))
         label = f"第 {i + 1} 行" + (f"（{uid}）" if uid else "")
 
         if uid == "":
@@ -336,35 +381,39 @@ def prepare_save(payload, old, builtin_keys):
         elif uid not in UPGRADE_IDS:
             errors.append(err("upgrades", i, "id", f"{label}：不可新增 id「{uid}」（只允许六项强化）"))
         elif uid in seen_up_ids:
-            errors.append(err(
-                "upgrades", i, "id",
-                f"强化表 id 重复：{uid}（第 {seen_up_ids[uid] + 1} 行与第 {i + 1} 行）",
-            ))
+            errors.append(err("upgrades", i, "id", f"强化表 id 重复：{uid}（第 {seen_up_ids[uid] + 1} 行与第 {i + 1} 行）"))
         else:
             seen_up_ids[uid] = i
 
-        if is_blank(u["name"]):
-            errors.append(err("upgrades", i, "name", label + "：中文名不能为空"))
-        if is_blank(u["tag"]):
-            errors.append(err("upgrades", i, "tag", label + "：tag 不能为空"))
-        if is_blank(u["desc"]):
-            errors.append(err("upgrades", i, "desc", label + "：中文描述不能为空"))
+        binds = {}
+        for pair in UPGRADE_PAIRS:
+            b = _bind_pair(errors, "upgrades", i, raw, pair, label, loc_by_key, loc_by_zh)
+            binds[pair["zhField"]] = b
+            if b["ok"]:
+                if is_blank(b["zh"]):
+                    errors.append(err("upgrades", i, pair["zhField"], f"{label}：{pair['zhRequired']}（本地化 key={b['key']} 的中文为空）"))
+                if is_blank(b["en"]):
+                    errors.append(err("upgrades", i, pair["enField"], f"{label}：{pair['enRequired']}（本地化 key={b['key']} 的英文为空）"))
 
-        ml = u["maxLevel"]
+        if is_blank(raw.get("tag")):
+            errors.append(err("upgrades", i, "tag", label + "：tag 不能为空"))
+        ml = to_int(raw.get("maxLevel"))
+        bc = to_int(raw.get("baseCost"))
+        cs = to_number(raw.get("costScale"))
+        stp = to_number(raw.get("step"))
         if ml is None or ml < 1 or ml > 99:
             errors.append(err("upgrades", i, "maxLevel", label + "：最大等级 maxLevel 必须为 1–99 的整数"))
-        bc = u["baseCost"]
         if bc is None or bc <= 0:
             errors.append(err("upgrades", i, "baseCost", label + "：初始成本 baseCost 必须为正整数"))
-        cs = u["costScale"]
         if cs is None or cs < 1 or cs > 3:
             errors.append(err("upgrades", i, "costScale", label + "：成本倍率 costScale 必须在 1–3 之间"))
-        st = u["step"]
-        if st is None or st <= 0 or st > 1:
+        if stp is None or stp <= 0 or stp > 1:
             errors.append(err("upgrades", i, "step", label + "：每级数值 step 必须大于 0 且不超过 1"))
 
-        bind_en("upgrades", i, raw, "nameEn", u["name"], "nameEn", "name", label)
-        bind_en("upgrades", i, raw, "descEn", u["desc"], "descEn", "description", label)
+        ups_out.append({
+            "id": uid, "name": binds["name"]["zh"], "tag": to_text(raw.get("tag")), "desc": binds["desc"]["zh"],
+            "maxLevel": ml, "baseCost": bc, "costScale": cs, "step": stp,
+        })
 
     for uid in UPGRADE_IDS:
         if uid not in seen_up_ids:
@@ -379,14 +428,12 @@ def prepare_save(payload, old, builtin_keys):
         errors.append(err("consumables", None, None, f"道具表必须恰好 {len(CONSUMABLE_IDS)} 条，当前 {len(con_raw)} 条"))
 
     seen_con_ids: dict[str, int] = {}
-    cons_norm: list[dict] = []
+    cons_out: list[dict] = []
     for i, raw in enumerate(con_raw):
         if not isinstance(raw, dict):
             errors.append(err("consumables", i, None, f"第 {i + 1} 行不是对象"))
             raw = {}
-        c = normalize_consumable(raw)
-        cons_norm.append(c)
-        cid = c["id"]
+        cid = to_text(raw.get("id"))
         label = f"第 {i + 1} 行" + (f"（{cid}）" if cid else "")
 
         if cid == "":
@@ -394,111 +441,38 @@ def prepare_save(payload, old, builtin_keys):
         elif cid not in CONSUMABLE_IDS:
             errors.append(err("consumables", i, "id", f"{label}：不可新增 id「{cid}」（只允许两项道具）"))
         elif cid in seen_con_ids:
-            errors.append(err(
-                "consumables", i, "id",
-                f"道具表 id 重复：{cid}（第 {seen_con_ids[cid] + 1} 行与第 {i + 1} 行）",
-            ))
+            errors.append(err("consumables", i, "id", f"道具表 id 重复：{cid}（第 {seen_con_ids[cid] + 1} 行与第 {i + 1} 行）"))
         else:
             seen_con_ids[cid] = i
 
-        if is_blank(c["name"]):
-            errors.append(err("consumables", i, "name", label + "：中文名不能为空"))
-        if is_blank(c["tag"]):
+        binds = {}
+        for pair in CONSUMABLE_PAIRS:
+            b = _bind_pair(errors, "consumables", i, raw, pair, label, loc_by_key, loc_by_zh)
+            binds[pair["zhField"]] = b
+            if b["ok"]:
+                if is_blank(b["zh"]):
+                    errors.append(err("consumables", i, pair["zhField"], f"{label}：{pair['zhRequired']}（本地化 key={b['key']} 的中文为空）"))
+                if is_blank(b["en"]):
+                    errors.append(err("consumables", i, pair["enField"], f"{label}：{pair['enRequired']}（本地化 key={b['key']} 的英文为空）"))
+
+        if is_blank(raw.get("tag")):
             errors.append(err("consumables", i, "tag", label + "：tag 不能为空"))
-        if is_blank(c["desc"]):
-            errors.append(err("consumables", i, "desc", label + "：中文描述不能为空"))
-        bc = c["baseCost"]
+        bc = to_int(raw.get("baseCost"))
         if bc is None or bc <= 0:
             errors.append(err("consumables", i, "baseCost", label + "：基础成本 baseCost 必须为正整数"))
 
-        bind_en("consumables", i, raw, "nameEn", c["name"], "nameEn", "name", label)
-        bind_en("consumables", i, raw, "descEn", c["desc"], "descEn", "description", label)
+        cons_out.append({
+            "id": cid, "name": binds["name"]["zh"], "tag": to_text(raw.get("tag")), "desc": binds["desc"]["zh"], "baseCost": bc,
+        })
 
     for cid in CONSUMABLE_IDS:
         if cid not in seen_con_ids:
             errors.append(err("consumables", None, "id", f"道具表缺少 id：{cid}（两项不可新增或删除）"))
 
-    # ---------- 英文一致性：表 ↔ 本地化表、表 ↔ 表 ----------
-    table_seen: dict[str, dict] = {}
-    for b in bindings:
-        zh = b["zh"]
-        en = b["en"]
-        if zh.strip() == "" or en.strip() == "":
-            continue
-        if zh in loc_map and loc_map[zh].strip() != "" and loc_map[zh] != en:
-            errors.append(err(
-                b["table"], b["index"], b["enField"],
-                f"英文冲突：中文「{zh}」在{TABLE_LABELS[b['table']]}中为「{en}」，在本地化表中为「{loc_map[zh]}」",
-            ))
-        if zh in table_seen:
-            prev = table_seen[zh]
-            if prev["en"] != en:
-                errors.append(err(
-                    b["table"], b["index"], b["enField"],
-                    f"英文冲突：同一中文「{zh}」对应了不同英文（{prev['label']}：「{prev['en']}」；{b['label']}：「{en}」）",
-                ))
-        else:
-            table_seen[zh] = {"en": en, "label": b["label"]}
-
-    # ---------- 中文键改名迁移：旧表不再使用的中文键，从本地化表移除（旧键 → 新键） ----------
-    old_table_zh = list(old.get("table_zh", [])) if isinstance(old, dict) else []
-    old_loc_keys = list(old.get("loc_keys", [])) if isinstance(old, dict) else []
-    new_table_zh_list: list[str] = []
-    new_table_seen: set[str] = set()
-    for b in bindings:
-        zh = b["zh"]
-        if zh.strip() != "" and zh not in new_table_seen:
-            new_table_seen.add(zh)
-            new_table_zh_list.append(zh)
-    dropped_old = [zh for zh in old_table_zh if zh not in new_table_seen]
-    dropped_set = set(dropped_old)
-
-    final_entries: list[dict] = [dict(e) for e in loc_entries if e["zh"] not in dropped_set]
-    index: dict[str, int] = {}
-    for i, e in enumerate(final_entries):
-        if e["zh"] not in index:
-            index[e["zh"]] = i
-
-    added_from_tables: list[str] = []
-    for b in bindings:
-        zh, en = b["zh"], b["en"]
-        if zh.strip() == "" or en.strip() == "":
-            continue
-        if zh in index:
-            cur = final_entries[index[zh]]["en"]
-            if cur != en:
-                errors.append(err(
-                    b["table"], b["index"], b["enField"],
-                    f"英文冲突：中文「{zh}」在{TABLE_LABELS[b['table']]}中为「{en}」，在本地化表中为「{cur}」",
-                ))
-        else:
-            index[zh] = len(final_entries)
-            final_entries.append({"zh": zh, "en": en})
-            added_from_tables.append(zh)
-
-    # ---------- 内置词条保护 ----------
-    submitted_keys = set(e["zh"] for e in loc_entries)
-    old_loc_key_set = set(old_loc_keys)
-    required_builtin = [k for k in builtin_keys if k in old_loc_key_set]
-    for k in required_builtin:
-        if k in submitted_keys:
-            continue
-        if k in dropped_set:  # 因表内中文改名而被替换掉：允许
-            continue
-        errors.append(err(
-            "localization", None, "zh",
-            f"内置词条不可删除：{_json_key(k)}（只能修改英文；如需改中文原文，请在物品/强化/道具表内改名）",
-        ))
-
     if errors:
         return {"errors": errors, "files": None}
 
-    # ---------- 统一格式序列化 ----------
-    items_out = [{k: it[k] for k in ITEM_FIELDS} for it in items_norm]
-    ups_out = [{k: u[k] for k in UPGRADE_FIELDS} for u in ups_norm]
-    cons_out = [{k: c[k] for k in CONSUMABLE_FIELDS} for c in cons_norm]
-    loc_out = [{"zh": e["zh"], "en": e["en"]} for e in final_entries]
-
+    loc_out = [{"key": e["key"], "zh": e["zh"], "en": e["en"]} for e in loc_entries]
     return {
         "errors": [],
         "files": {
@@ -506,8 +480,6 @@ def prepare_save(payload, old, builtin_keys):
             "config": json.dumps({"upgrades": ups_out, "consumables": cons_out}, ensure_ascii=False, indent=2) + "\n",
             "localization": json.dumps({"entries": loc_out}, ensure_ascii=False, indent=2) + "\n",
         },
-        "renamedOldKeys": [k for k in dropped_old if k in old_loc_key_set or k in submitted_keys],
-        "addedFromTables": added_from_tables,
         "counts": {
             "items": len(items_out),
             "upgrades": len(ups_out),
@@ -517,7 +489,7 @@ def prepare_save(payload, old, builtin_keys):
     }
 
 
-# ===================== 磁盘读写 =====================
+# ===================== 磁盘读写 / 工作区 =====================
 
 def read_json_or_error(path: Path, label: str):
     try:
@@ -532,8 +504,8 @@ def read_json_or_error(path: Path, label: str):
         raise ValueError(f"{label} JSON 解析失败：{exc}") from exc
 
 
-def make_workspace(paths: dict, builtin_keys: list[str]) -> dict:
-    """读取磁盘三份文件，补出表格 English 列（从 localization 反查）与 meta，不写盘。"""
+def make_workspace(paths: dict, builtin_keys: list[str], translation_memory: list[dict]) -> dict:
+    """读取磁盘三份文件，按「表内中文 == localization.zh」建立稳定 key 绑定，返回带 meta/glyphMap/memory 的工作区（不含 git）。"""
     cat = read_json_or_error(paths["catalog"], "物品表 catalog.json")
     cfg = read_json_or_error(paths["config"], "强化/道具表 game-config.json")
     loc = read_json_or_error(paths["localization"], "本地化表 localization.json")
@@ -542,107 +514,97 @@ def make_workspace(paths: dict, builtin_keys: list[str]) -> dict:
     if not isinstance(cfg, dict) or not isinstance(cfg.get("upgrades"), list) or not isinstance(cfg.get("consumables"), list):
         raise ValueError('game-config.json 结构应为 {"upgrades": [...], "consumables": [...]}')
     if not isinstance(loc, dict) or not isinstance(loc.get("entries"), list):
-        raise ValueError('localization.json 结构应为 {"entries": [{"zh": "...", "en": "..."}]}')
+        raise ValueError('localization.json 结构应为 {"entries": [{"key": "...", "zh": "...", "en": "..."}]}')
 
     loc_entries: list[dict] = []
-    loc_map: dict[str, str] = {}
+    loc_by_key: dict[str, dict] = {}
+    loc_by_zh: dict[str, dict] = {}
     for i, raw in enumerate(loc["entries"]):
         if not isinstance(raw, dict):
             raise ValueError(f"localization.json entries 第 {i + 1} 项不是对象")
-        zh = to_text(raw.get("zh"))
-        en = to_text(raw.get("en"))
-        loc_entries.append({"zh": zh, "en": en})
-        if zh not in loc_map:
-            loc_map[zh] = en
+        key = to_text(raw.get("key")) if ("key" in raw and raw.get("key") is not None) else to_text(raw.get("zh"))
+        entry = {"key": key, "zh": to_text(raw.get("zh")), "en": to_text(raw.get("en"))}
+        loc_entries.append(entry)
+        if key not in loc_by_key:
+            loc_by_key[key] = entry
+        if entry["zh"] not in loc_by_zh:
+            loc_by_zh[entry["zh"]] = entry
 
-    def en_for(zh_value) -> str:
-        return loc_map.get(to_text(zh_value), "")
+    def bind_keys(table, i, raw, pairs):
+        """返回 (keys, texts)：keys 用于 GET 输出；texts 为绑定的 zh/en。匹配失败报错。"""
+        keys = {}
+        texts = {}
+        for pair in pairs:
+            k = raw.get(pair["keyField"])
+            entry = loc_by_key.get(k) if isinstance(k, str) else None
+            if entry is None:
+                zh = to_text(raw.get(pair["zhField"]))
+                entry = loc_by_zh.get(zh)
+            if entry is None:
+                row_id = to_text(raw.get("id"))
+                raise ValueError(
+                    f"无法建立绑定：{TABLE_LABELS[table]}第 {i + 1} 行" + (f"（{row_id}）" if row_id else "") +
+                    f"的 {pair['zhField']} 中文「{to_text(raw.get(pair['zhField']))}」在 localization.json 中找不到对应 zh（或给了不存在的 {pair['keyField']}）"
+                )
+            keys[pair["keyField"]] = entry["key"]
+            texts[pair["zhField"]] = entry["zh"]
+            texts[pair["enField"]] = entry["en"]
+        return keys, texts
 
     items_ws = []
     for i, raw in enumerate(cat["items"]):
         if not isinstance(raw, dict):
             raise ValueError(f"catalog.json items 第 {i + 1} 项不是对象")
-        row = {k: raw.get(k) for k in ITEM_FIELDS}
-        row["nameEn"] = en_for(row.get("name"))
-        row["categoryEn"] = en_for(row.get("category"))
-        row["descEn"] = en_for(row.get("desc"))
+        keys, texts = bind_keys("items", i, raw, ITEM_PAIRS)
+        row = {
+            "id": raw.get("id"), "rarity": raw.get("rarity"),
+            "name": texts["name"], "category": texts["category"], "basePrice": raw.get("basePrice"),
+            "desc": texts["desc"], "glyph": raw.get("glyph"), "accent": raw.get("accent"), "sub": raw.get("sub"),
+            "nameKey": keys["nameKey"], "categoryKey": keys["categoryKey"], "descKey": keys["descKey"],
+            "nameEn": texts["nameEn"], "categoryEn": texts["categoryEn"], "descEn": texts["descEn"],
+        }
         items_ws.append(row)
 
     ups_ws = []
     for i, raw in enumerate(cfg["upgrades"]):
         if not isinstance(raw, dict):
             raise ValueError(f"game-config.json upgrades 第 {i + 1} 项不是对象")
-        row = {k: raw.get(k) for k in UPGRADE_FIELDS}
-        row["nameEn"] = en_for(row.get("name"))
-        row["descEn"] = en_for(row.get("desc"))
+        keys, texts = bind_keys("upgrades", i, raw, UPGRADE_PAIRS)
+        row = {
+            "id": raw.get("id"), "name": texts["name"], "tag": raw.get("tag"), "desc": texts["desc"],
+            "maxLevel": raw.get("maxLevel"), "baseCost": raw.get("baseCost"), "costScale": raw.get("costScale"), "step": raw.get("step"),
+            "nameKey": keys["nameKey"], "descKey": keys["descKey"], "nameEn": texts["nameEn"], "descEn": texts["descEn"],
+        }
         ups_ws.append(row)
 
     cons_ws = []
     for i, raw in enumerate(cfg["consumables"]):
         if not isinstance(raw, dict):
             raise ValueError(f"game-config.json consumables 第 {i + 1} 项不是对象")
-        row = {k: raw.get(k) for k in CONSUMABLE_FIELDS}
-        row["nameEn"] = en_for(row.get("name"))
-        row["descEn"] = en_for(row.get("desc"))
+        keys, texts = bind_keys("consumables", i, raw, CONSUMABLE_PAIRS)
+        row = {
+            "id": raw.get("id"), "name": texts["name"], "tag": raw.get("tag"), "desc": texts["desc"], "baseCost": raw.get("baseCost"),
+            "nameKey": keys["nameKey"], "descKey": keys["descKey"], "nameEn": texts["nameEn"], "descEn": texts["descEn"],
+        }
         cons_ws.append(row)
 
-    loc_key_set = set(e["zh"] for e in loc_entries if e["zh"].strip() != "")
-    required = [k for k in builtin_keys if k in loc_key_set]
     return {
+        "schemaVersion": 2,
         "catalog": {"items": items_ws},
         "config": {"upgrades": ups_ws, "consumables": cons_ws},
         "localization": {"entries": loc_entries},
+        "glyphMap": dict(GLYPH_MAP, glyphs=list(GLYPH_MAP["glyphs"])),
+        "translationMemory": [{"zh": e["zh"], "en": e["en"]} for e in translation_memory],
         "meta": {
             "builtinKeys": list(builtin_keys),
-            "requiredBuiltinKeys": required,
             "paths": {k: str(v) for k, v in paths.items()},
             "loadedAt": now_iso(),
         },
     }
 
 
-def _read_json_lenient(path: Path):
-    try:
-        return json.loads(path.read_text(encoding="utf-8-sig"))
-    except Exception:
-        return None
-
-
-def collect_old_state(paths: dict) -> dict:
-    """读取保存前的磁盘状态（宽松解析；只用于内置键保护与旧中文键识别，失败视为空）。"""
-    table_zh: list[str] = []
-    seen: set[str] = set()
-
-    def add(v):
-        if isinstance(v, str) and v.strip() != "" and v not in seen:
-            seen.add(v)
-            table_zh.append(v)
-
-    cat = _read_json_lenient(paths["catalog"])
-    if isinstance(cat, dict) and isinstance(cat.get("items"), list):
-        for raw in cat["items"]:
-            if isinstance(raw, dict):
-                for f in ("name", "category", "desc"):
-                    add(raw.get(f))
-    cfg = _read_json_lenient(paths["config"])
-    if isinstance(cfg, dict):
-        for sec, fields in (("upgrades", ("name", "desc")), ("consumables", ("name", "desc"))):
-            rows = cfg.get(sec)
-            if isinstance(rows, list):
-                for raw in rows:
-                    if isinstance(raw, dict):
-                        for f in fields:
-                            add(raw.get(f))
-
-    loc_keys: list[str] = []
-    loc = _read_json_lenient(paths["localization"])
-    if isinstance(loc, dict) and isinstance(loc.get("entries"), list):
-        for e in loc["entries"]:
-            if isinstance(e, dict):
-                zh = e.get("zh")
-                if isinstance(zh, str) and zh not in loc_keys:
-                    loc_keys.append(zh)
-    return {"table_zh": table_zh, "loc_keys": loc_keys}
+def workspace_to_payload(ws: dict) -> dict:
+    return {"catalog": ws.get("catalog"), "config": ws.get("config"), "localization": ws.get("localization")}
 
 
 def _write_bytes_atomic(path: Path, data: bytes) -> None:
@@ -685,7 +647,6 @@ def write_three_atomic(entries: list[tuple[Path, str]]) -> None:
             os.replace(tmp, path)
         temps = []
     except Exception:
-        # 回滚：已替换的恢复原内容，新建的删除。
         for path, orig in originals:
             try:
                 if orig is None:
@@ -705,60 +666,162 @@ def write_three_atomic(entries: list[tuple[Path, str]]) -> None:
                 pass
 
 
-# ===================== 内置键清单 =====================
+# ===================== 清单 / 翻译记忆 / 图集 =====================
 
-def _extract_builtin_keys_from_sources(project_root: Path):
-    """从 project_root 下的 C# 源码即时提取内置键；源码不存在或解析失败时返回 None。"""
-    main_cs = project_root / "Assets/Scripts/UI/GameLocalization.cs"
-    content_cs = project_root / "Assets/Scripts/UI/GameLocalization.Content.cs"
-    if not main_cs.exists() or not content_cs.exists():
-        return None
-    extractor = HERE / "extract-localization.py"
-    if not extractor.exists():
-        return None
+def load_builtin_keys(manifest_path: Path) -> tuple[list[str], str | None]:
+    if not manifest_path.exists():
+        return [], f"找不到内置键清单 {manifest_path}；内置 key 保护将不可用（请重新运行 migrate-v2.py / extract-localization.py 生成）"
     try:
-        spec = importlib.util.spec_from_file_location("config_editor_extract_localization", str(extractor))
-        if spec is None or spec.loader is None:
-            return None
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        result = mod.extract_from_files(main_cs, content_cs)
-        return list(result["builtinKeys"])
-    except Exception:
-        return None
+        data = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+        keys = data.get("keys") if isinstance(data, dict) else data
+        if not isinstance(keys, list):
+            return [], f"内置键清单格式无效：{manifest_path}（应为 {{\"keys\": [...]}}）"
+        out: list[str] = []
+        for k in keys:
+            if isinstance(k, str) and k not in out:
+                out.append(k)
+        return out, None
+    except Exception as exc:
+        return [], f"读取内置键清单失败：{exc}"
 
 
-def load_builtin_keys(manifest_path: Path, project_root: Path) -> tuple[list[str], str | None]:
-    """加载内置键清单；优先用最新 C# 源码提取结果，源码不可用时用 builtin-keys.json。"""
-    manifest_keys = None
-    manifest_error = None
-    if manifest_path.exists():
-        try:
-            data = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
-            keys = data.get("keys") if isinstance(data, dict) else data
-            if isinstance(keys, list):
-                manifest_keys = [to_text(k) for k in keys if to_text(k) != ""]
-            else:
-                manifest_error = f"内置键清单格式无效：{manifest_path}"
-        except Exception as exc:
-            manifest_error = f"读取内置键清单失败：{exc}"
+def load_translation_memory(memory_path: Path) -> tuple[list[dict], str | None]:
+    if not memory_path.exists():
+        return [], f"找不到翻译记忆 {memory_path}；英文同步按钮将始终提示未找到（请运行 migrate-v2.py 生成）"
+    try:
+        raw = json.loads(memory_path.read_text(encoding="utf-8-sig"))
+    except Exception as exc:
+        return [], f"读取翻译记忆失败：{exc}"
+    pairs: list = []
+    if isinstance(raw, list):
+        pairs = raw
+    elif isinstance(raw, dict) and isinstance(raw.get("entries"), list):
+        pairs = raw["entries"]
+    elif isinstance(raw, dict):
+        pairs = [{"zh": k, "en": v} for k, v in raw.items()]
+    ordered: dict[str, str] = {}
+    for e in pairs:
+        if isinstance(e, dict) and isinstance(e.get("zh"), str) and isinstance(e.get("en"), str):
+            if e["zh"].strip() and e["en"].strip():
+                ordered[e["zh"]] = e["en"]
+    return [{"zh": zh, "en": en} for zh, en in ordered.items()], None
 
-    source_keys = _extract_builtin_keys_from_sources(project_root)
-    if source_keys is not None:
-        if manifest_keys is not None and set(manifest_keys) != set(source_keys):
-            added = len(set(source_keys) - set(manifest_keys))
-            removed = len(set(manifest_keys) - set(source_keys))
-            return source_keys, (
-                f"内置键清单与 C# 源码不一致（源码多 {added} 条、清单多 {removed} 条）；"
-                "已按源码最新词条识别内置键；请运行 extract-localization.py --missing-only 同步 JSON 与清单"
-            )
-        return source_keys, manifest_error
-    if manifest_keys is not None:
-        return manifest_keys, manifest_error
-    return [], (
-        manifest_error or
-        f"找不到内置键清单 {manifest_path}，且源码不可用；内置词条保护将不可用（请先运行 extract-localization.py）"
+
+# ===================== Git 基线 / 提交 =====================
+
+class GitError(RuntimeError):
+    pass
+
+
+def _git_env():
+    env = os.environ.copy()
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    return env
+
+
+def run_git(project_root: Path, args: list[str], timeout: int = 30) -> subprocess.CompletedProcess:
+    """通过参数列表调用 git（绝不 shell=True）；返回 CompletedProcess(bytes stdout/stderr)。"""
+    try:
+        return subprocess.run(
+            ["git", "-C", str(project_root)] + list(args),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=timeout,
+            env=_git_env(),
+        )
+    except FileNotFoundError as exc:
+        raise GitError("找不到 git 命令（请安装 Git 并加入 PATH）") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise GitError("git 命令执行超时") from exc
+
+
+def _git_text(proc: subprocess.CompletedProcess) -> tuple[str, str]:
+    return (
+        (proc.stdout or b"").decode("utf-8", "replace").strip(),
+        (proc.stderr or b"").decode("utf-8", "replace").strip(),
     )
+
+
+def _git_show_bytes(project_root: Path, rel: str):
+    try:
+        r = run_git(project_root, ["show", "HEAD:" + rel])
+    except GitError:
+        return None
+    if r.returncode != 0:
+        return None
+    return r.stdout
+
+
+def get_git_status(project_root: Path) -> dict:
+    """读取当前分支 / HEAD / 三份数据文件的 HEAD 基线（旧 schema 原样返回，由前端兼容）。"""
+    info = {
+        "available": False,
+        "reason": None,
+        "branch": None,
+        "head": None,
+        "baseline": None,
+        "repoRoot": None,
+        "files": list(DATA_RELS.values()),
+    }
+    try:
+        r = run_git(project_root, ["rev-parse", "--is-inside-work-tree"])
+        out, err = _git_text(r)
+        if r.returncode != 0 or out != "true":
+            info["reason"] = "当前工程目录不是 Git 仓库（或 git 不可用）" + (("：" + err) if err else "")
+            return info
+        r = run_git(project_root, ["rev-parse", "--show-toplevel"])
+        top, _ = _git_text(r)
+        info["repoRoot"] = top or None
+        r = run_git(project_root, ["rev-parse", "--abbrev-ref", "HEAD"])
+        branch, _ = _git_text(r)
+        info["branch"] = branch if r.returncode == 0 and branch else None
+        r = run_git(project_root, ["rev-parse", "HEAD"])
+        head_hash, _ = _git_text(r)
+        if r.returncode != 0 or not head_hash:
+            info["reason"] = "Git 仓库还没有任何提交（HEAD 不存在）"
+            return info
+        r = run_git(project_root, ["log", "-1", "--format=%s", "HEAD"])
+        msg, _ = _git_text(r)
+        info["head"] = {"hash": head_hash, "short": head_hash[:7], "message": msg}
+        baseline = {}
+        missing = []
+        for key, rel in DATA_RELS.items():
+            raw = _git_show_bytes(project_root, rel)
+            if raw is None:
+                missing.append(rel)
+                continue
+            try:
+                baseline[key] = json.loads(raw.decode("utf-8-sig"))
+            except Exception:
+                missing.append(rel + "（JSON 解析失败）")
+        if missing:
+            info["reason"] = "HEAD 中缺少可用的配表数据文件：" + "、".join(missing)
+            return info
+        info["baseline"] = baseline
+        info["available"] = True
+        return info
+    except GitError as exc:
+        info["reason"] = str(exc)
+        return info
+    except Exception as exc:
+        info["reason"] = "读取 Git 状态失败：" + str(exc)
+        return info
+
+
+def changed_data_files(project_root: Path, paths: dict) -> list[str]:
+    """比较磁盘三份数据文件与 HEAD 内容，返回有变化的相对路径列表。"""
+    changed = []
+    for key, rel in DATA_RELS.items():
+        head_bytes = _git_show_bytes(project_root, rel)
+        if head_bytes is None:
+            continue
+        try:
+            cur = Path(paths[key]).read_bytes()
+        except OSError:
+            continue
+        if cur != head_bytes:
+            changed.append(rel)
+    return changed
 
 
 # ===================== HTTP 服务 =====================
@@ -767,17 +830,21 @@ class ConfigEditorServer(ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
 
-    def __init__(self, addr, handler, paths: dict, builtin_keys: list[str], manifest_path: Path, project_root: Path):
+    def __init__(self, addr, handler, paths: dict, builtin_keys: list[str], translation_memory: list[dict],
+                 manifest_path: Path, memory_path: Path, project_root: Path, atlas_path):
         super().__init__(addr, handler)
         self.paths = paths
         self.builtin_keys = builtin_keys
+        self.translation_memory = translation_memory
         self.manifest_path = manifest_path
+        self.memory_path = memory_path
         self.project_root = project_root
+        self.atlas_path = atlas_path
         self.save_lock = threading.Lock()
 
 
 class ConfigEditorHandler(SimpleHTTPRequestHandler):
-    server_version = "ConfigEditor/1.0"
+    server_version = "ConfigEditor/2.0"
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(HERE), **kwargs)
@@ -801,28 +868,120 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_bytes(self, status: int, data: bytes, content_type: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _read_json_body(self):
+        """解析 POST JSON body；失败时已发送响应并返回 None。"""
+        content_type = (self.headers.get("Content-Type") or "").lower()
+        if "application/json" not in content_type:
+            self._send_json(415, {"ok": False, "error": "Content-Type 必须为 application/json"})
+            return None
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        if length <= 0:
+            self._send_json(400, {"ok": False, "error": "请求体为空"})
+            return None
+        if length > MAX_BODY:
+            self._send_json(413, {"ok": False, "error": "请求体过大（上限 4MB）"})
+            return None
+        try:
+            raw = self.rfile.read(length)
+        except OSError as exc:
+            self._send_json(400, {"ok": False, "error": "读取请求体失败：" + str(exc)})
+            return None
+        try:
+            data = json.loads(raw.decode("utf-8-sig"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            self._send_json(400, {"ok": False, "error": "JSON 解析失败：" + str(exc)})
+            return None
+        if not isinstance(data, dict):
+            self._send_json(400, {"ok": False, "error": "请求体必须为 JSON 对象"})
+            return None
+        return data
+
+    def _workspace(self) -> dict:
+        return make_workspace(self.server.paths, self.server.builtin_keys, self.server.translation_memory)
+
+    def _data_response(self, ws: dict) -> dict:
+        resp = {"ok": True}
+        resp.update(ws)
+        resp["git"] = get_git_status(self.server.project_root)
+        return resp
+
+    def _summary(self, ws: dict, elapsed_ms: int, bytes_map: dict | None = None) -> dict:
+        paths = self.server.paths
+        if bytes_map is None:
+            bytes_map = {k: os.path.getsize(paths[k]) for k in ("catalog", "config", "localization")}
+        return {
+            "savedAt": now_iso(),
+            "elapsedMs": int(elapsed_ms),
+            "items": len(ws["catalog"]["items"]),
+            "upgrades": len(ws["config"]["upgrades"]),
+            "consumables": len(ws["config"]["consumables"]),
+            "localizationEntries": len(ws["localization"]["entries"]),
+            "bytes": bytes_map,
+            "totalBytes": sum(bytes_map.values()),
+            "paths": {k: str(v) for k, v in paths.items()},
+        }
+
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path
         if path == "/api/health":
+            git = get_git_status(self.server.project_root)
             self._send_json(200, {
                 "ok": True,
                 "name": "config-editor",
-                "version": 1,
+                "version": 2,
+                "schemaVersion": 2,
                 "paths": {k: str(v) for k, v in self.server.paths.items()},
                 "builtinCount": len(self.server.builtin_keys),
+                "memoryCount": len(self.server.translation_memory),
+                "atlasAvailable": bool(self.server.atlas_path and Path(self.server.atlas_path).is_file()),
+                "git": {"available": git["available"], "branch": git["branch"], "head": git["head"], "reason": git["reason"]},
                 "now": now_iso(),
             })
             return
         if path == "/api/data":
             try:
-                ws = make_workspace(self.server.paths, self.server.builtin_keys)
+                ws = self._workspace()
             except ValueError as exc:
                 self._send_json(500, {"ok": False, "error": str(exc)})
                 return
+            self._send_json(200, self._data_response(ws))
+            return
+        if path == "/api/git/status":
+            self._send_json(200, {"ok": True, "git": get_git_status(self.server.project_root)})
+            return
+        if path == "/api/translation-memory":
+            self._send_json(200, {"ok": True, "entries": self.server.translation_memory})
+            return
+        if path == "/api/glyph-map":
             payload = {"ok": True}
-            payload.update(ws)
+            payload.update(GLYPH_MAP)
             self._send_json(200, payload)
+            return
+        if path == "/api/atlas.png":
+            atlas = Path(self.server.atlas_path) if self.server.atlas_path else None
+            if atlas is None or not atlas.is_file():
+                self._send_json(404, {"ok": False, "error": "找不到图集文件 Assets/Resources/FairgroundIcons/Treasures.png"})
+                return
+            try:
+                data = atlas.read_bytes()
+            except OSError as exc:
+                self._send_json(500, {"ok": False, "error": "读取图集失败：" + str(exc)})
+                return
+            self._send_bytes(200, data, "image/png")
             return
         if path.startswith("/api/"):
             self._send_json(404, {"ok": False, "error": "未找到接口：" + path})
@@ -833,41 +992,20 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
-        if parsed.path != "/api/save":
+        if parsed.path == "/api/save":
+            self._handle_save()
+        elif parsed.path == "/api/commit":
+            self._handle_commit()
+        else:
             self._send_json(404, {"ok": False, "error": "未找到接口：" + parsed.path})
-            return
-        content_type = (self.headers.get("Content-Type") or "").lower()
-        if "application/json" not in content_type:
-            self._send_json(415, {"ok": False, "error": "Content-Type 必须为 application/json"})
-            return
-        try:
-            length = int(self.headers.get("Content-Length", "0"))
-        except ValueError:
-            length = 0
-        if length <= 0:
-            self._send_json(400, {"ok": False, "error": "请求体为空"})
-            return
-        if length > MAX_BODY:
-            self._send_json(413, {"ok": False, "error": "请求体过大（上限 4MB）"})
-            return
-        try:
-            raw = self.rfile.read(length)
-        except OSError as exc:
-            self._send_json(400, {"ok": False, "error": "读取请求体失败：" + str(exc)})
-            return
-        try:
-            payload = json.loads(raw.decode("utf-8-sig"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            self._send_json(400, {"ok": False, "error": "JSON 解析失败：" + str(exc)})
-            return
-        if not isinstance(payload, dict):
-            self._send_json(400, {"ok": False, "error": "请求体必须为 JSON 对象"})
-            return
 
+    def _handle_save(self):
+        payload = self._read_json_body()
+        if payload is None:
+            return
         with self.server.save_lock:
             started = time.perf_counter()
-            old = collect_old_state(self.server.paths)
-            result = prepare_save(payload, old, self.server.builtin_keys)
+            result = prepare_save(payload, self.server.builtin_keys)
             if result["errors"]:
                 self._send_json(400, {
                     "ok": False,
@@ -886,59 +1024,143 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
             except Exception as exc:
                 self._send_json(500, {"ok": False, "error": "写入失败，已回滚：" + str(exc)})
                 return
-
             try:
-                ws = make_workspace(self.server.paths, self.server.builtin_keys)
+                ws = self._workspace()
             except ValueError as exc:
                 self._send_json(500, {"ok": False, "error": "已写入但回读失败：" + str(exc)})
                 return
-
             bytes_map = {
                 "catalog": len(files["catalog"].encode("utf-8")),
                 "config": len(files["config"].encode("utf-8")),
                 "localization": len(files["localization"].encode("utf-8")),
             }
-            counts = result["counts"]
-            summary = {
-                "savedAt": now_iso(),
-                "elapsedMs": int(round((time.perf_counter() - started) * 1000)),
-                "items": counts["items"],
-                "upgrades": counts["upgrades"],
-                "consumables": counts["consumables"],
-                "localizationEntries": counts["localizationEntries"],
-                "bytes": bytes_map,
-                "totalBytes": sum(bytes_map.values()),
-                "renamedOldKeys": result["renamedOldKeys"],
-                "addedFromTables": result["addedFromTables"],
-                "paths": {k: str(v) for k, v in self.server.paths.items()},
+            elapsed = int(round((time.perf_counter() - started) * 1000))
+            summary = self._summary(ws, elapsed, bytes_map)
+            resp = self._data_response(ws)
+            resp["summary"] = summary
+            self._send_json(200, resp)
+
+    def _handle_commit(self):
+        body = self._read_json_body()
+        if body is None:
+            return
+        message = body.get("message")
+        if not isinstance(message, str) or message.strip() == "":
+            self._send_json(400, {"ok": False, "error": "提交说明不能为空"})
+            return
+        message = message.strip()
+        if len(message) > MAX_COMMIT_MESSAGE:
+            self._send_json(400, {"ok": False, "error": f"提交说明过长（最多 {MAX_COMMIT_MESSAGE} 字）"})
+            return
+        workspace = body.get("workspace")
+        if workspace is not None and not isinstance(workspace, dict):
+            self._send_json(400, {"ok": False, "error": "workspace 必须为 JSON 对象"})
+            return
+
+        root = self.server.project_root
+        paths = self.server.paths
+        # 提交只针对仓库根目录下的标准三路径；若用 --catalog 等改到别处则拒绝，避免提交错文件。
+        for key, rel in DATA_RELS.items():
+            try:
+                same = Path(paths[key]).resolve() == (root / rel).resolve()
+            except OSError:
+                same = False
+            if not same:
+                self._send_json(400, {"ok": False, "error": "提交仅支持工程根目录下的标准配表数据路径，请用 --root 指向仓库根目录"})
+                return
+
+        with self.server.save_lock:
+            started = time.perf_counter()
+            git_before = get_git_status(root)
+            if not git_before.get("available"):
+                self._send_json(409, {"ok": False, "error": "无法提交：" + (git_before.get("reason") or "Git 不可用"), "git": git_before})
+                return
+            saved = False
+            files = None
+            try:
+                if workspace is not None:
+                    result = prepare_save(workspace, self.server.builtin_keys)
+                    if result["errors"]:
+                        self._send_json(400, {"ok": False, "error": "校验未通过，未写入任何文件，也未提交", "errors": result["errors"]})
+                        return
+                    files = result["files"]
+                    write_three_atomic([
+                        (paths["catalog"], files["catalog"]),
+                        (paths["config"], files["config"]),
+                        (paths["localization"], files["localization"]),
+                    ])
+                    saved = True
+                else:
+                    try:
+                        ws_now = self._workspace()
+                    except ValueError as exc:
+                        self._send_json(400, {"ok": False, "error": "校验未通过，未提交：" + str(exc)})
+                        return
+                    result = prepare_save(workspace_to_payload(ws_now), self.server.builtin_keys)
+                    if result["errors"]:
+                        self._send_json(400, {"ok": False, "error": "校验未通过，未写入任何文件，也未提交", "errors": result["errors"]})
+                        return
+
+                changed = changed_data_files(root, paths)
+                if not changed:
+                    self._send_json(409, {"ok": False, "error": "没有可提交的配表变更（三份数据与 HEAD 一致）", "git": git_before})
+                    return
+
+                rels = list(DATA_RELS.values())
+                r_add = run_git(root, ["add", "--"] + rels)
+                if r_add.returncode != 0:
+                    _, errtxt = _git_text(r_add)
+                    raise GitError("git add 失败：" + (errtxt or "未知错误"))
+                r_commit = run_git(root, ["commit", "--only", "-m", message, "--"] + rels)
+                if r_commit.returncode != 0:
+                    outtxt, errtxt = _git_text(r_commit)
+                    raise GitError("git commit 失败：" + (errtxt or outtxt or "未知错误"))
+            except GitError as exc:
+                self._send_json(500, {
+                    "ok": False,
+                    "error": str(exc) + ("（数据已保存，但未提交；可修正后重试提交）" if saved else "（数据未写入、未提交）"),
+                    "saved": saved,
+                })
+                return
+            except Exception as exc:
+                self._send_json(500, {"ok": False, "error": "提交过程失败：" + str(exc), "saved": saved})
+                return
+
+            try:
+                ws = self._workspace()
+            except ValueError as exc:
+                self._send_json(500, {"ok": False, "error": "Git 提交成功但回读数据失败：" + str(exc)})
+                return
+            git_after = get_git_status(root)
+            head_hash = (git_after.get("head") or {}).get("hash") or ""
+            commit = {
+                "hash": head_hash,
+                "short": head_hash[:7],
+                "message": message,
+                "files": changed,
+                "branch": git_after.get("branch"),
+                "pushed": False,
             }
-            response = {"ok": True, "summary": summary}
-            response.update(ws)
-            self._send_json(200, response)
+            elapsed = int(round((time.perf_counter() - started) * 1000))
+            resp = self._data_response(ws)
+            resp["commit"] = commit
+            resp["summary"] = self._summary(ws, elapsed)
+            resp["saved"] = saved
+            self._send_json(200, resp)
 
 
 # ===================== CLI =====================
 
-def run_check(paths: dict, builtin_keys: list[str]) -> int:
-    """用与 POST /api/save 相同的规则校验磁盘三份文件；不写盘。"""
+def run_check(paths: dict, builtin_keys: list[str], translation_memory: list[dict]) -> int:
     print("校验目标：")
     for k in ("catalog", "config", "localization"):
         print(f"  {k}: {paths[k]}")
     try:
-        ws = make_workspace(paths, builtin_keys)
+        ws = make_workspace(paths, builtin_keys, translation_memory)
     except ValueError as exc:
         print("校验失败：" + str(exc), file=sys.stderr)
         return 1
-    located = {
-        "loc": len(ws["localization"]["entries"]),
-    }
-    payload = {
-        "catalog": {"items": ws["catalog"]["items"]},
-        "config": ws["config"],
-        "localization": ws["localization"],
-    }
-    old = collect_old_state(paths)
-    result = prepare_save(payload, old, builtin_keys)
+    result = prepare_save(workspace_to_payload(ws), builtin_keys)
     if result["errors"]:
         print(f"校验失败：{len(result['errors'])} 项问题")
         for e in result["errors"]:
@@ -946,22 +1168,24 @@ def run_check(paths: dict, builtin_keys: list[str]) -> int:
         return 1
     print(
         f"校验通过：物品 {len(ws['catalog']['items'])} 条 / 强化 {len(ws['config']['upgrades'])} 条 / "
-        f"道具 {len(ws['config']['consumables'])} 条 / 本地化 {located['loc']} 条"
+        f"道具 {len(ws['config']['consumables'])} 条 / 本地化 {len(ws['localization']['entries'])} 条"
     )
     return 0
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器（仅标准库）")
+    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器 v0.2.5（仅标准库）")
     parser.add_argument("--host", default="127.0.0.1", help="监听地址，默认 127.0.0.1（仅本机）")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"监听端口，默认 {DEFAULT_PORT}；0 表示自动选空闲端口")
     parser.add_argument("--open", action="store_true", help="启动成功后打开系统默认浏览器")
-    parser.add_argument("--root", default=None, help="替代工程根目录：三份数据相对该目录定位（验证/测试用临时副本时使用）")
+    parser.add_argument("--root", default=None, help="替代工程根目录（也决定 Git 仓库根）；验证/测试用临时副本时使用")
     parser.add_argument("--catalog", default=None, help="覆盖 catalog.json 路径（默认 <root>/Assets/Resources/Catalog/catalog.json）")
     parser.add_argument("--config", default=None, help="覆盖 game-config.json 路径（默认 <root>/Assets/Resources/Config/game-config.json）")
     parser.add_argument("--localization", default=None, help="覆盖 localization.json 路径（默认 <root>/Assets/Resources/Config/localization.json）")
     parser.add_argument("--builtin-keys", default=None, help="内置键清单路径（默认 tools/config-editor/builtin-keys.json）")
-    parser.add_argument("--check", action="store_true", help="只校验当前三份文件后退出（不启动服务器、不写盘）")
+    parser.add_argument("--memory", default=None, help="翻译记忆路径（默认 tools/config-editor/translation-memory.json）")
+    parser.add_argument("--atlas", default=None, help="glyph 图集 PNG 路径（默认 <root>/Assets/Resources/FairgroundIcons/Treasures.png，找不到则用真实工程图集）")
+    parser.add_argument("--check", action="store_true", help="只校验当前三份文件后退出（不启动服务器、不写盘、不提交）")
     return parser
 
 
@@ -974,29 +1198,44 @@ def main(argv=None) -> int:
         "localization": Path(args.localization).resolve() if args.localization else root / REL_LOCALIZATION,
     }
     manifest_path = Path(args.builtin_keys).resolve() if args.builtin_keys else DEFAULT_MANIFEST
+    memory_path = Path(args.memory).resolve() if args.memory else DEFAULT_MEMORY
 
-    builtin_keys, warning = load_builtin_keys(manifest_path, root)
+    atlas_path = None
+    if args.atlas:
+        atlas_path = Path(args.atlas).resolve()
+    else:
+        for cand in (root / DEFAULT_ATLAS_REL, PROJECT_ROOT / DEFAULT_ATLAS_REL):
+            if cand.is_file():
+                atlas_path = cand
+                break
+
+    builtin_keys, warning = load_builtin_keys(manifest_path)
     if warning:
         print("警告：" + warning, file=sys.stderr)
         sys.stderr.flush()
+    translation_memory, mem_warning = load_translation_memory(memory_path)
+    if mem_warning:
+        print("警告：" + mem_warning, file=sys.stderr)
+        sys.stderr.flush()
 
     if args.check:
-        return run_check(paths, builtin_keys)
+        return run_check(paths, builtin_keys, translation_memory)
 
     try:
-        server = ConfigEditorServer((args.host, args.port), ConfigEditorHandler, paths, builtin_keys, manifest_path, root)
+        server = ConfigEditorServer((args.host, args.port), ConfigEditorHandler, paths, builtin_keys, translation_memory,
+                                    manifest_path, memory_path, root, atlas_path)
     except OSError as exc:
         print(f"启动失败：无法监听 {args.host}:{args.port}：{exc}", file=sys.stderr)
         print("提示：可能端口被占用，可改用 --port 0 自动选空闲端口。", file=sys.stderr)
         return 1
 
     actual_port = server.server_address[1]
-    print("亿万娃娃屋 · 配表工坊（本地服务器）")
+    print("亿万娃娃屋 · 配表工坊（本地服务器 v0.2.5 · 稳定 key + 本地修改/Git 提交）")
     print(f"页面地址：http://{args.host}:{actual_port}/")
     print(f"物品表：{paths['catalog']}")
     print(f"强化/道具表：{paths['config']}")
     print(f"本地化表：{paths['localization']}")
-    print(f"内置词条：{len(builtin_keys)} 条")
+    print(f"内置词条 key：{len(builtin_keys)} 条；翻译记忆：{len(translation_memory)} 条；图集：{atlas_path or '（未找到）'}")
     print("按 Ctrl+C 停止。", flush=True)
 
     if args.open:

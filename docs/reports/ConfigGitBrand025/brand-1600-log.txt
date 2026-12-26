@@ -1,0 +1,11 @@
+运行环境 0.2.5 NVIDIA GeForce RTX 5070 Ti 5.994819 娃娃=1456
+配置加载 loaded=True err= 强化=巨型钛金爪/lv12/cost4000/x1.8/step0.05 本地化覆盖=2 开始=开始游戏
+start 1600x900 文字溢出 
+品牌探针 中文=超级娃娃屋 英文=超级娃娃屋 customized=True 场景字数=2 窗口标题=超级娃娃屋
+场景品牌文字 招牌主标题=超级娃娃屋 | 门头品牌字=超级娃娃屋
+开始页 Logo图active=False 文字回退active=True 文本=超级娃娃屋
+brand-start 1600x900 文字溢出 
+英文品牌 中文=超级娃娃屋 当前=Super Dollhouse fallback=Super Dollhouse 窗口标题=Super Dollhouse
+brand-start-en 1600x900 文字溢出 
+brand-roam 1600x900 文字溢出 
+进入后 顶栏Brand=超级娃娃屋 场景 招牌主标题=超级娃娃屋 | 门头品牌字=超级娃娃屋 窗口标题=超级娃娃屋

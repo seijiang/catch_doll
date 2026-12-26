@@ -1,34 +1,35 @@
-// 亿万娃娃屋 · 配表工坊 · 页面交互
-// 依赖：config-core.js（window.ConfigCore）；数据与保存全部通过同源本地服务器（serve.py）。
-// 设计：状态只在内存中改；输入时实时校验；「保存回工程」POST 整份工作区，全部校验通过才原子写三份文件。
+// 亿万娃娃屋 · 配表工坊 · 页面交互（v0.2.5）
+// 数据模型：localization = [{key, zh, en}]；表格只存 *Key 绑定，文本来自 localization 对应条目（单一数据源）。
+// 新增：英文单元格「按中文同步英文」（翻译记忆）、glyph 图标预览、左侧「本地修改」栏 / 未提交高亮 / 本地 Git 提交。
 (function () {
   'use strict';
 
   var Core = window.ConfigCore;
   var $ = function (id) { return document.getElementById(id); };
-
   var TABLE_NAMES = { items: '物品表', upgrades: '强化表', consumables: '道具表', localization: '本地化表' };
+  var PREVIEW_PX = 40; // glyph 预览边长（与 editor.css .glyph-preview 一致）
+  var MAX_COMMIT_MESSAGE = 200;
 
   var TAB_META = {
     items: {
       title: '物品表',
-      hint: '48 件藏品 · 全部字段可直接改。改中文名 / 类别 / 描述会联动替换本地化旧键；改 English 会同步本地化同一条目（同一中文的行共用英文）。',
-      footnote: '规则：恰好 48 条；id 唯一非空；rarity 3–6；basePrice 正整数；每个星级至少 1 件；相邻星级价格带 max[r] < min[r+1]；accent / sub 为 #RRGGBB；中英文文本非空。'
+      hint: '48 件藏品 · 中文 / English 列绑定稳定 key（改中文会更新该 key 的 localization.zh 并同步所有引用；key 不变）。English 列右侧 ↻ 或右键可按中文从翻译记忆同步英文；glyph 列带图集预览。',
+      footnote: '规则：恰好 48 条；id 唯一非空；rarity 3–6；basePrice 正整数；每个星级至少 1 件；相邻星级价格带 max[r] < min[r+1]；accent / sub 为 #RRGGBB；glyph 非空；中英文文本非空（来自绑定的本地化条目）。'
     },
     upgrades: {
       title: '强化表',
-      hint: '6 项强化 · id 只读，不可新增 / 删除；step 为每级数值步进（如 0.05 = 每级 +0.05）。「每级效果」列随 step 实时更新。',
+      hint: '6 项强化 · id 只读，不可新增 / 删除；step 为每级数值步进（如 0.05 = 每级 +0.05）。「每级效果」列随 step 实时更新；English 列可 ↻ 按中文同步。',
       footnote: '规则：恰好 6 条且 id 固定为 clawSize、valueMult、clawGrip、luck、clawSpeed、critSell；maxLevel 1–99；baseCost 正整数；costScale 1–3；step > 0 且 ≤ 1；中英文与 tag 非空。'
     },
     consumables: {
       title: '道具表',
-      hint: '2 项道具 · id 只读，不可新增 / 删除；基础成本为正整数；中英文与 tag 非空。',
+      hint: '2 项道具 · id 只读，不可新增 / 删除；基础成本为正整数；中英文与 tag 非空；English 列可 ↻ 按中文同步。',
       footnote: '规则：恰好 2 条且 id 固定为 fever_charm、gold_bless；baseCost 正整数；中英文与 tag 非空。'
     },
     localization: {
       title: '本地化文本表',
-      hint: '代码精确词条（内置）的中文原文只读、不可删除；可改英文、新增自定义词条并删除新增行。物品 / 强化 / 道具表的 English 列与本表共用同一条目。',
-      footnote: '规则：中文原文非空且唯一、English 非空；内置键不可删除（表内中文改名除外）；被表引用的自定义行需先在对应表改名后才能删除。'
+      hint: 'key 稳定只读（永不因改中文而变）；中文文本与 English 均可编辑，并自动同步所有引用它的表格单元格。新增自定义行自动生成 custom_N key；内置 key 不可删除，未被表引用的自定义行可删除。',
+      footnote: '规则：key 非空唯一；中文文本非空且全局唯一（不 trim）；English 非空；内置 key 不可删除；被物品 / 强化 / 道具表引用的 key 不可删除。'
     }
   };
 
@@ -38,14 +39,18 @@
   var loaded = false;
   var loading = false;
   var saving = false;
+  var committing = false;
   var offline = false;
   var currentTab = 'items';
   var validation = { ok: false, errors: [], bad: {} };
   var serverErrors = [];
   var saveSummary = null;
+  var gitInfo = { available: false, reason: '尚未加载', baseline: null, branch: null, head: null };
+  var diff = { available: false, count: 0, items: [], marks: { items: {}, upgrades: {}, consumables: {}, localization: {} }, addedRowKeys: [], deletedKeys: [] };
   var locFilter = '';
   var locShownCount = 0;
   var toastTimer = null;
+  var ctxTarget = null;
 
   // ===================== 小工具 =====================
 
@@ -59,12 +64,7 @@
   }
 
   function text(value) { return Core.text(value); }
-
-  function nf(n) {
-    var s = String(n === null || n === undefined ? 0 : n);
-    return s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  }
-
+  function nf(n) { return Core.nf(n); }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
   function formatClock(iso) {
@@ -85,9 +85,17 @@
     parts.push('道具 ' + s.consumables);
     parts.push('本地化 ' + s.localizationEntries + ' 条');
     parts.push(nf(s.totalBytes) + ' 字节');
-    if (s.renamedOldKeys && s.renamedOldKeys.length) parts.push('替换旧中文键 ' + s.renamedOldKeys.length + ' 个');
-    if (s.addedFromTables && s.addedFromTables.length) parts.push('表文本补入本地化 ' + s.addedFromTables.length + ' 条');
     return parts.join(' · ');
+  }
+
+  function defaultCommitMessage() {
+    var d = new Date();
+    return '配表更新 ' + d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function ensureCommitMessage(reset) {
+    if (!els.commitMessage) return;
+    if (reset || els.commitMessage.value.trim() === '') els.commitMessage.value = defaultCommitMessage();
   }
 
   // ===================== 状态与提示 =====================
@@ -104,16 +112,35 @@
     els.countLocalization.textContent = String(state.loc.length);
   }
 
+  function updateCommitControls() {
+    if (!els.btnCommit) return;
+    var gitAvailable = !!(gitInfo && gitInfo.available);
+    var hasChanges = !!(gitAvailable && diff && diff.available && diff.count > 0);
+    var disabled = !loaded || offline || loading || saving || committing || !gitAvailable || !validation.ok || !hasChanges;
+    els.btnCommit.disabled = disabled;
+    els.btnCommit.textContent = committing ? '提交中…' : '提交到 Git';
+    els.btnCommit.classList.toggle('is-busy', committing);
+    var title = '提交三份配表数据文件到本地 Git（不自动 push）';
+    if (!gitAvailable) title = '未连接 Git：' + ((gitInfo && gitInfo.reason) || 'Git 不可用');
+    else if (!validation.ok) title = '校验未通过，无法提交';
+    else if (!hasChanges) title = '与 HEAD 一致，没有可提交的变更';
+    else if (committing) title = '正在校验、保存并提交…';
+    els.btnCommit.title = title;
+    if (els.commitMessage) els.commitMessage.disabled = !gitAvailable || committing;
+  }
+
   function updateStatuses() {
     var badge = els.modeBadge;
     var btnSave = els.btnSave;
     var btnReload = els.btnReload;
+    if (els.btnSidebarToggle) els.btnSidebarToggle.disabled = !loaded;
 
     if (offline) {
       badge.textContent = '离线打开 · 需要本地服务器';
       badge.className = 'badge badge-offline';
       btnSave.disabled = true;
       btnReload.disabled = true;
+      updateCommitControls();
       return;
     }
 
@@ -125,6 +152,7 @@
       els.loadState.textContent = '正在加载三份配置表…';
       els.dirtyState.textContent = '尚未加载';
       els.dirtyState.className = 'status-item status-neutral';
+      updateCommitControls();
       return;
     }
 
@@ -133,10 +161,14 @@
       badge.className = 'badge badge-offline';
       btnSave.disabled = true;
       btnReload.disabled = true;
+      updateCommitControls();
       return;
     }
 
-    if (saving) {
+    if (committing) {
+      badge.textContent = '正在提交到 Git…';
+      badge.className = 'badge badge-loading';
+    } else if (saving) {
       badge.textContent = '正在保存回工程…';
       badge.className = 'badge badge-loading';
     } else if (loading) {
@@ -151,8 +183,8 @@
       ' · 道具 ' + state.consumables.length + ' · 本地化 ' + state.loc.length + ' 条';
 
     var dirty = isDirty();
-    if (saving) {
-      els.dirtyState.textContent = '保存中…';
+    if (saving || committing) {
+      els.dirtyState.textContent = committing ? '提交中…' : '保存中…';
       els.dirtyState.className = 'status-item status-neutral';
     } else if (dirty) {
       els.dirtyState.textContent = '● 有未保存修改';
@@ -164,12 +196,15 @@
 
     els.saveSummary.textContent = saveSummary ? formatSummary(saveSummary) : '';
 
-    btnSave.disabled = !!(loading || saving || !validation.ok || (validation.errors && validation.errors.length));
-    btnReload.disabled = !!(loading || saving);
+    btnSave.disabled = !!(loading || saving || committing || !validation.ok || (validation.errors && validation.errors.length));
+    btnReload.disabled = !!(loading || saving || committing);
     btnSave.classList.toggle('is-busy', saving);
     btnSave.textContent = saving ? '保存中…' : '保存回工程';
 
     document.title = (dirty ? '● ' : '') + '亿万娃娃屋 · 配表工坊';
+
+    if (els.topChangeCount) els.topChangeCount.textContent = (diff && diff.available) ? String(diff.count) : '–';
+    updateCommitControls();
   }
 
   function showToast(message, kind) {
@@ -197,7 +232,7 @@
       '</ol>',
       '<pre>python tools/config-editor/serve.py --open</pre>',
       '<p>然后从终端显示的地址打开（默认 <code>http://127.0.0.1:8766/</code>）。若端口被占用，可用 <code>--port 0</code> 自动选择空闲端口。</p>',
-      '<p>本页面必须通过本地服务器打开：直接用 <code>file://</code> 打开时浏览器不允许写回工程文件，也读不到工程数据。</p>'
+      '<p>本页面必须通过本地服务器打开：直接用 <code>file://</code> 打开时浏览器不允许写回工程文件，也读不到工程数据与 Git 基线。</p>'
     ].join('');
   }
 
@@ -207,8 +242,9 @@
     els.workspace.hidden = true;
     els.fatalPanel.hidden = false;
     els.fatalPanel.innerHTML = '<h2>请通过本地服务器打开配表工坊</h2>' +
-      '<p class="fatal-detail">当前页面是直接以 file:// 打开的，无法读取工程数据或保存回工程。</p>' +
+      '<p class="fatal-detail">当前页面是直接以 file:// 打开的，无法读取工程数据、Git 基线或保存回工程。</p>' +
       fatalInstructionsHtml();
+    renderSidebar();
     updateStatuses();
     document.body.dataset.ready = 'offline';
   }
@@ -220,20 +256,22 @@
     els.fatalPanel.innerHTML = '<h2>' + esc(title) + '</h2>' +
       '<p class="fatal-detail">' + esc(detail || '未知错误') + '</p>' +
       fatalInstructionsHtml();
+    renderSidebar();
     updateStatuses();
   }
 
   // ===================== 加载 / 应用数据 =====================
 
   function applyLoaded(resp) {
-    state = Core.hydrateWorkspace(resp, resp.meta || {});
+    state = Core.hydrateWorkspace(resp);
+    gitInfo = resp.git ? resp.git : { available: false, reason: '未提供 Git 信息', baseline: null, branch: null, head: null };
     savedSnapshot = Core.stateSnapshot(state);
     serverErrors = [];
     loaded = true;
     loading = false;
     offline = false;
     validation = Core.validateWorkspace(state);
-    locFilter = '';
+    diff = Core.computeDiff(state, gitInfo);
   }
 
   function loadFromServer(isReload) {
@@ -246,6 +284,7 @@
     }
     hideErrorBanner();
     updateStatuses();
+    renderSidebar();
 
     fetch('/api/data', { cache: 'no-store', headers: { 'Accept': 'application/json' } })
       .then(function (res) {
@@ -256,7 +295,9 @@
           throw new Error((r.body && r.body.error) || ('HTTP ' + r.res.status));
         }
         applyLoaded(r.body);
+        locFilter = '';
         renderAll();
+        ensureCommitMessage(false);
         hideErrorBanner();
         if (isReload) showToast('已重新从磁盘载入三份配置表', 'ok');
       })
@@ -268,11 +309,12 @@
         } else {
           showErrorBanner('重新载入失败：' + message + '。当前页面仍显示上次载入的内容，未丢失你的修改。');
           updateStatuses();
+          renderSidebar();
         }
       });
   }
 
-  // ===================== 校验展示 =====================
+  // ===================== 校验 / 标记 / 侧栏 =====================
 
   function currentBad() {
     var base = validation.bad || {};
@@ -289,9 +331,11 @@
     return out;
   }
 
-  function applyBadMarks() {
+  // 同时应用：校验错误标红、相对 HEAD 的未提交高亮、新增本地化行整行高亮。
+  function applyMarks() {
     if (!els.tableHost) return;
     var bad = currentBad();
+    var dm = (diff && diff.marks) || { items: {}, upgrades: {}, consumables: {}, localization: {} };
     var nodes = els.tableHost.querySelectorAll('[data-table][data-index][data-field]');
     for (var i = 0; i < nodes.length; i++) {
       var n = nodes[i];
@@ -299,9 +343,19 @@
       var idx = n.dataset.index;
       var f = n.dataset.field;
       var isBad = !!(bad[t] && bad[t][idx] && bad[t][idx][f]);
+      var isUncommitted = !!(dm[t] && dm[t][idx] && dm[t][idx][f]);
       n.classList.toggle('is-invalid', isBad);
-      if (isBad) n.setAttribute('aria-invalid', 'true');
-      else n.removeAttribute('aria-invalid');
+      if (isBad) n.setAttribute('aria-invalid', 'true'); else n.removeAttribute('aria-invalid');
+      n.classList.toggle('is-uncommitted', isUncommitted);
+      if (isUncommitted) n.setAttribute('data-uncommitted', '1'); else n.removeAttribute('data-uncommitted');
+    }
+    var rowEls = els.tableHost.querySelectorAll('tr[data-loc-row]');
+    for (var j = 0; j < rowEls.length; j++) {
+      var tr = rowEls[j];
+      var rowIdx = parseInt(tr.dataset.locRow, 10);
+      var entry = state && state.loc && state.loc[rowIdx];
+      var added = !!(entry && diff && diff.addedRowKeys && diff.addedRowKeys.indexOf(entry.key) >= 0);
+      tr.classList.toggle('is-uncommitted-row', added);
     }
   }
 
@@ -326,9 +380,7 @@
     els.validationList.innerHTML = errs.map(function (e) {
       var msg = e && e.message ? e.message : String(e);
       var clickable = !!(e && e.table && TAB_META[e.table]);
-      if (!clickable) {
-        return '<li class="validation-item"><span class="validation-text">' + esc(msg) + '</span></li>';
-      }
+      if (!clickable) return '<li class="validation-item"><span class="validation-text">' + esc(msg) + '</span></li>';
       var idxAttr = (e.index === null || e.index === undefined) ? '' : String(e.index);
       return '<li class="validation-item"><button type="button" class="validation-link" data-err-table="' + esc(e.table) +
         '" data-err-index="' + esc(idxAttr) + '" data-err-field="' + esc(e.field || '') +
@@ -336,36 +388,117 @@
     }).join('');
   }
 
-  function focusError(table, indexStr, field) {
-    if (!state || !TAB_META[table]) return;
-    if (table === 'localization' && locFilter) locFilter = '';
+  // 跳转到某个单元格（切页签 / 清筛选 / 滚动 / 聚焦 / 短暂高亮）。
+  function revealCell(table, indexStr, field) {
+    if (!state || !TAB_META[table]) return false;
+    if (table === 'localization' && locFilter) {
+      locFilter = '';
+      if (currentTab === 'localization') renderCurrentTab(false);
+    }
     if (currentTab !== table) switchTab(table);
-    else if (table === 'localization' && locFilter === '') { /* no-op */ }
-    var index = (indexStr === '' || indexStr === undefined) ? null : Number(indexStr);
+    var index = (indexStr === '' || indexStr === undefined || indexStr === null) ? null : Number(indexStr);
     var target = null;
     if (index !== null && !isNaN(index)) {
       if (field) target = els.tableHost.querySelector('[data-table="' + table + '"][data-index="' + index + '"][data-field="' + field + '"]');
-      if (!target) {
-        var nodes = els.tableHost.querySelectorAll('[data-table="' + table + '"][data-index="' + index + '"]');
-        target = nodes.length ? nodes[0] : null;
-      }
+      if (!target) target = els.tableHost.querySelector('[data-table="' + table + '"][data-index="' + index + '"]');
     }
     if (target) {
       if (target.scrollIntoView) target.scrollIntoView({ block: 'center', inline: 'center' });
       try { target.focus({ preventScroll: true }); } catch (e2) { target.focus(); }
-    } else {
-      els.tableScroll.scrollTop = 0;
-      els.tableScroll.scrollLeft = 0;
+      target.classList.remove('flash-target');
+      void target.offsetWidth;
+      target.classList.add('flash-target');
+      setTimeout(function () { target.classList.remove('flash-target'); }, 1900);
+      return true;
     }
+    els.tableScroll.scrollTop = 0;
+    els.tableScroll.scrollLeft = 0;
+    return false;
+  }
+
+  function focusError(table, indexStr, field) {
+    revealCell(table, indexStr, field);
+  }
+
+  function jumpToDiff(table, indexStr, field) {
+    if (!table) return;
+    var ok = revealCell(table, indexStr, field);
+    if (!ok && table === 'localization' && (indexStr === '' || indexStr === undefined)) {
+      showToast('这条词条在 HEAD 中存在、当前已删除，没有可跳转的单元格', '');
+    }
+  }
+
+  function renderDiffItem(it) {
+    var oldRaw = it.oldValue === null || it.oldValue === undefined ? '（不存在）' : (it.oldValue === '' ? '（空）' : it.oldValue);
+    var newRaw = it.newValue === null || it.newValue === undefined ? '（已删除）' : (it.newValue === '' ? '（空）' : it.newValue);
+    var title = it.tableLabel + ' · ' + it.rowLabel + ' · ' + it.fieldLabel + '\n旧值：' + oldRaw + '\n新值：' + newRaw;
+    var cls = it.kind === 'added' ? 'diff-added' : (it.kind === 'deleted' ? 'diff-deleted' : 'diff-changed');
+    var idxStr = (it.index === null || it.index === undefined) ? '' : String(it.index);
+    return '<li class="diff-entry ' + cls + '">' +
+      '<button type="button" class="diff-item" data-diff-table="' + esc(it.table) + '" data-diff-index="' + esc(idxStr) + '" data-diff-field="' + esc(it.field || '') + '" title="' + esc(title) + '">' +
+      '<span class="diff-where"><span class="diff-table">' + esc(it.tableLabel) + '</span><span class="diff-row-name">' + esc(it.rowLabel) + '</span></span>' +
+      '<span class="diff-field-line"><span class="diff-field">' + esc(it.fieldLabel) + '</span>' +
+      '<span class="diff-value diff-old" title="' + esc(oldRaw) + '">' + esc(oldRaw) + '</span>' +
+      '<span class="diff-arrow">→</span>' +
+      '<span class="diff-value diff-new" title="' + esc(newRaw) + '">' + esc(newRaw) + '</span></span>' +
+      '</button></li>';
+  }
+
+  function renderSidebar() {
+    if (!els.gitSidebar) return;
+    var gitAvailable = !!(gitInfo && gitInfo.available);
+    var count = (diff && diff.available) ? diff.count : null;
+    els.gitChangeCount.textContent = count === null ? '–' : String(count);
+    els.topChangeCount.textContent = count === null ? '–' : String(count);
+    els.btnSidebarToggle.disabled = !loaded;
+    els.btnSidebarToggle.setAttribute('aria-expanded', els.appShell.classList.contains('sidebar-collapsed') ? 'false' : 'true');
+
+    if (!gitAvailable) {
+      var reason = !loaded ? '尚未载入配表数据' : (gitInfo && gitInfo.reason ? gitInfo.reason : 'Git 不可用');
+      els.gitBranch.textContent = (gitInfo && gitInfo.branch) || '—';
+      els.gitHead.textContent = (gitInfo && gitInfo.head && gitInfo.head.short) ? '@' + gitInfo.head.short : '—';
+      els.gitHead.title = (gitInfo && gitInfo.head && gitInfo.head.hash) || '';
+      els.gitNotice.hidden = false;
+      els.gitNotice.textContent = '未连接 Git：' + reason + '。本地修改对比与提交暂不可用（编辑 / 保存仍正常）。';
+      els.gitDiffWrap.hidden = true;
+      els.gitDiffList.innerHTML = '';
+      els.gitEmpty.hidden = true;
+      if (els.commitMessage) els.commitMessage.disabled = true;
+      updateCommitControls();
+      return;
+    }
+
+    els.gitNotice.hidden = true;
+    var br = gitInfo.branch || '—';
+    if (br === 'HEAD') br = 'detached HEAD';
+    els.gitBranch.textContent = br;
+    els.gitBranch.title = '当前分支';
+    els.gitHead.textContent = '@' + ((gitInfo.head && gitInfo.head.short) || '???????');
+    els.gitHead.title = gitInfo.head ? (gitInfo.head.hash + '\n' + (gitInfo.head.message || '')) : '';
+    els.gitDiffWrap.hidden = false;
+    if (els.commitMessage) els.commitMessage.disabled = false;
+
+    var c = (diff && diff.available) ? diff.count : 0;
+    if (c === 0) {
+      els.gitEmpty.hidden = false;
+      els.gitEmpty.textContent = '与 HEAD 一致';
+      els.gitDiffList.innerHTML = '';
+    } else {
+      els.gitEmpty.hidden = true;
+      els.gitDiffList.innerHTML = (diff.items || []).map(renderDiffItem).join('');
+    }
+    updateCommitControls();
   }
 
   function recompute() {
     if (!state) return;
     serverErrors = [];
     validation = Core.validateWorkspace(state);
+    diff = Core.computeDiff(state, gitInfo);
     updateTabCounts();
     renderValidation();
-    applyBadMarks();
+    renderSidebar();
+    applyMarks();
     updateStatuses();
   }
 
@@ -390,7 +523,6 @@
     if (opts.code) cls.push('mono');
     var attrs = ' data-table="' + table + '" data-index="' + i + '" data-field="' + field + '"';
     if (opts.commit === 'change') attrs += ' data-commit="change"';
-    if (opts.enZh !== undefined) attrs += ' data-en-zh="' + esc(opts.enZh) + '"';
     if (opts.readOnly) attrs += ' readonly';
     if (opts.disabled) attrs += ' disabled';
     if (opts.placeholder) attrs += ' placeholder="' + esc(opts.placeholder) + '"';
@@ -404,7 +536,6 @@
     opts = opts || {};
     var attrs = ' data-table="' + table + '" data-index="' + i + '" data-field="' + field + '"';
     if (opts.commit === 'change') attrs += ' data-commit="change"';
-    if (opts.enZh !== undefined) attrs += ' data-en-zh="' + esc(opts.enZh) + '"';
     if (opts.readOnly) attrs += ' readonly';
     if (opts.disabled) attrs += ' disabled';
     if (opts.placeholder) attrs += ' placeholder="' + esc(opts.placeholder) + '"';
@@ -413,55 +544,84 @@
     return '<textarea rows="1" class="cell-textarea"' + attrs + ' aria-label="' + esc(label) + '" spellcheck="false">' + esc(v) + '</textarea>';
   }
 
-  // English 单元格：值来自本地化表（同 zh 共用同一 en）；zh 为空时禁用并提示先填中文。
-  function enFieldHtml(table, i, zhValue, enField, opts) {
+  // English 单元格：输入/文本域 + 小同步按钮（title=「按中文同步英文」）；值来自绑定 key 的 localization.en。
+  function enCellHtml(table, i, key, enField, label, opts) {
     opts = opts || {};
-    var zh = text(zhValue);
-    var blank = zh.trim() === '';
-    var en = blank ? '' : Core.getLocEn(state, zh);
+    var entry = (key !== null && key !== undefined) ? Core.getEntryByKey(state, key) : null;
+    var en = entry ? text(entry.en) : '';
+    var disabled = !entry;
     var base = {
-      enZh: zh,
-      disabled: blank,
-      label: opts.label || enField,
-      placeholder: blank ? '先填中文原文' : (en.trim() === '' ? '缺少英文，请填写' : '')
+      disabled: disabled,
+      label: label,
+      placeholder: disabled ? '未绑定本地化词条' : (en.trim() === '' ? '缺少英文，请填写' : '')
     };
-    if (opts.textarea) return textareaHtml(table, i, enField, en, base);
-    return inputHtml(table, i, enField, en, base);
+    var inner = opts.textarea ? textareaHtml(table, i, enField, en, base) : inputHtml(table, i, enField, en, base);
+    return '<div class="en-cell" data-en-sync="1" data-en-table="' + table + '" data-en-index="' + i + '" data-en-field="' + enField + '">' +
+      inner +
+      '<button type="button" class="sync-btn" data-action="sync-en" data-sync-table="' + table + '" data-sync-index="' + i + '" data-sync-field="' + enField +
+      '" title="按中文同步英文" aria-label="按中文同步英文">↻</button>' +
+      '</div>';
+  }
+
+  function glyphPreviewInfo(glyph) {
+    var map = state.glyphMap || Core.DEFAULT_GLYPH_MAP;
+    var info = Core.glyphInfo(state, glyph);
+    if (!info.known) {
+      return { cls: ' is-unknown', style: '', title: 'glyph: ' + (glyph || '（空）') + '（未知，无图）' };
+    }
+    var x = (info.index % map.columns) * PREVIEW_PX;
+    var y = Math.floor(info.index / map.columns) * PREVIEW_PX;
+    var url = String(map.atlasUrl || '/api/atlas.png').replace(/"/g, '%22');
+    return {
+      cls: '',
+      style: ' style="background-image:url(\'' + esc(url) + '\');background-size:' + (map.columns * PREVIEW_PX) + 'px ' +
+        (map.rows * PREVIEW_PX) + 'px;background-position:-' + x + 'px -' + y + 'px"',
+      title: 'glyph: ' + glyph
+    };
+  }
+
+  function glyphCellHtml(i, glyph) {
+    var s = glyphPreviewInfo(glyph);
+    return '<div class="glyph-cell">' +
+      '<div class="glyph-preview' + s.cls + '" data-glyph-preview data-index="' + i + '" role="img" aria-label="图标预览：' + esc(glyph || '未知') +
+      '"' + s.style + ' title="' + esc(s.title) + '"></div>' +
+      inputHtml('items', i, 'glyph', glyph, { code: true, label: 'glyph' }) +
+      '</div>';
   }
 
   function buildItemsTable() {
     var cols = [
       { label: '#', w: 40 },
-      { label: 'id', w: 84, title: '物品 id：唯一非空；建议保留原 id，避免影响旧存档图鉴' },
+      { label: 'id', w: 82, title: '物品 id：唯一非空；建议保留原 id，避免影响旧存档图鉴' },
       { label: '星级', w: 62, title: '3–6 的整数；每个星级至少 1 件' },
-      { label: '中文名', w: 150, title: '中文原文；改名会联动替换本地化旧键' },
-      { label: 'English name', w: 196, title: '与本地化表共用同一条目；同一中文名共用英文' },
-      { label: '类别中文', w: 116, title: '中文原文；改名会联动本地化表' },
-      { label: 'English category', w: 150, title: '与本地化表共用同一条目' },
-      { label: '固定价值 basePrice', w: 102, title: '正整数；相邻星级价格带不重叠：3★ < 4★ < 5★ < 6★' },
-      { label: '中文描述', w: 340, title: '中文原文；改名会联动本地化表' },
-      { label: 'English description', w: 360, title: '与本地化表共用同一条目' },
-      { label: 'glyph', w: 104, title: '缺字图标名（非空）' },
+      { label: '中文名', w: 148, title: '绑定 key 的 localization.zh；改这里会更新该 key 的 zh（key 不变）并同步所有引用' },
+      { label: 'English name', w: 196, title: '绑定 key 的 localization.en；↻ 或右键可按中文同步英文' },
+      { label: '类别中文', w: 112, title: '绑定 key 的 localization.zh' },
+      { label: 'English category', w: 158, title: '绑定 key 的 localization.en；同一 key 共用英文' },
+      { label: '固定价值 basePrice', w: 100, title: '正整数；相邻星级价格带不重叠：3★ < 4★ < 5★ < 6★' },
+      { label: '中文描述', w: 334, title: '绑定 key 的 localization.zh' },
+      { label: 'English description', w: 352, title: '绑定 key 的 localization.en；可 ↻ 按中文同步' },
+      { label: 'glyph（含预览）', w: 152, title: '图标名（非空）；左侧 40px 预览来自 8×6 图集 Treasures.png，随 glyph 文本实时变化；未知 glyph 显示占位' },
       { label: 'accent', w: 88, title: '#RRGGBB' },
       { label: 'sub', w: 88, title: '#RRGGBB' }
     ];
     var layout = colHeader(cols);
     var rows = state.items.map(function (row, i) {
-      var name = text(row.name);
-      var category = text(row.category);
-      var desc = text(row.desc);
+      var nameKey = row.nameKey;
+      var categoryKey = row.categoryKey;
+      var descKey = row.descKey;
       return '<tr>' +
         '<td class="row-num">' + (i + 1) + '</td>' +
         '<td>' + inputHtml('items', i, 'id', row.id, { code: true, label: 'id' }) + '</td>' +
         '<td>' + inputHtml('items', i, 'rarity', row.rarity, { numeric: true, label: '星级 rarity' }) + '</td>' +
-        '<td>' + inputHtml('items', i, 'name', row.name, { commit: 'change', label: '中文名' }) + '</td>' +
-        '<td>' + enFieldHtml('items', i, name, 'nameEn', { label: 'English name' }) + '</td>' +
-        '<td>' + inputHtml('items', i, 'category', row.category, { commit: 'change', label: '类别中文' }) + '</td>' +
-        '<td>' + enFieldHtml('items', i, category, 'categoryEn', { label: 'English category' }) + '</td>' +
+        '<td>' + inputHtml('items', i, 'name', Core.getZhForKey(state, nameKey), { commit: 'change', label: '中文名' }) + '</td>' +
+        '<td>' + enCellHtml('items', i, nameKey, 'nameEn', 'English name') + '</td>' +
+        '<td>' + inputHtml('items', i, 'category', Core.getZhForKey(state, categoryKey), { commit: 'change', label: '类别中文' }) + '</td>' +
+        '<td>' + enCellHtml('items', i, categoryKey, 'categoryEn', 'English category') + '</td>' +
         '<td>' + inputHtml('items', i, 'basePrice', row.basePrice, { numeric: true, label: '固定价值 basePrice' }) + '</td>' +
-        '<td>' + textareaHtml('items', i, 'desc', row.desc, { commit: 'change', label: '中文描述' }) + '</td>' +
-        '<td>' + enFieldHtml('items', i, desc, 'descEn', { textarea: true, label: 'English description' }) + '</td>' +
-        '<td>' + inputHtml('items', i, 'glyph', row.glyph, { code: true, label: 'glyph' }) + '</td>' +
+        '<td>' + textareaHtml('items', i, 'desc', Core.getZhForKey(state, descKey), { commit: 'change', label: '中文描述' }) + '</td>' +
+        '<td>' + enCellHtml('items', i, descKey, 'descEn', 'English description', { textarea: true }) + '</td>' +
+        '<td>' + glyphCellHtml(i, row.glyph) + '</td>' +
         '<td>' + inputHtml('items', i, 'accent', row.accent, { code: true, label: 'accent' }) + '</td>' +
         '<td>' + inputHtml('items', i, 'sub', row.sub, { code: true, label: 'sub' }) + '</td>' +
         '</tr>';
@@ -474,11 +634,11 @@
     var cols = [
       { label: '#', w: 40 },
       { label: 'id（只读）', w: 96, title: '不可新增 / 删除；固定六项' },
-      { label: '中文名', w: 150, title: '中文原文；改名会联动替换本地化旧键' },
-      { label: 'English name', w: 188, title: '与本地化表共用同一条目' },
-      { label: 'tag', w: 76, title: '英文标签，六项共用英文；非空' },
-      { label: '中文描述', w: 360, title: '中文原文；改名会联动本地化表' },
-      { label: 'English description', w: 380, title: '与本地化表共用同一条目' },
+      { label: '中文名', w: 148, title: '绑定 key 的 localization.zh' },
+      { label: 'English name', w: 190, title: '绑定 key 的 localization.en；↻ 按中文同步' },
+      { label: 'tag', w: 76, title: '英文标签；非空' },
+      { label: '中文描述', w: 340, title: '绑定 key 的 localization.zh' },
+      { label: 'English description', w: 360, title: '绑定 key 的 localization.en；可 ↻ 按中文同步' },
       { label: '最大等级 maxLevel', w: 92, title: '1–99 的整数' },
       { label: '初始成本 baseCost', w: 96, title: '正整数' },
       { label: '成本倍率 costScale', w: 96, title: '1–3 之间的数字' },
@@ -490,11 +650,11 @@
       return '<tr>' +
         '<td class="row-num">' + (i + 1) + '</td>' +
         '<td>' + inputHtml('upgrades', i, 'id', row.id, { code: true, readOnly: true, label: 'id（只读）' }) + '</td>' +
-        '<td>' + inputHtml('upgrades', i, 'name', row.name, { commit: 'change', label: '中文名' }) + '</td>' +
-        '<td>' + enFieldHtml('upgrades', i, row.name, 'nameEn', { label: 'English name' }) + '</td>' +
+        '<td>' + inputHtml('upgrades', i, 'name', Core.getZhForKey(state, row.nameKey), { commit: 'change', label: '中文名' }) + '</td>' +
+        '<td>' + enCellHtml('upgrades', i, row.nameKey, 'nameEn', 'English name') + '</td>' +
         '<td>' + inputHtml('upgrades', i, 'tag', row.tag, { code: true, label: 'tag' }) + '</td>' +
-        '<td>' + textareaHtml('upgrades', i, 'desc', row.desc, { commit: 'change', label: '中文描述' }) + '</td>' +
-        '<td>' + enFieldHtml('upgrades', i, row.desc, 'descEn', { textarea: true, label: 'English description' }) + '</td>' +
+        '<td>' + textareaHtml('upgrades', i, 'desc', Core.getZhForKey(state, row.descKey), { commit: 'change', label: '中文描述' }) + '</td>' +
+        '<td>' + enCellHtml('upgrades', i, row.descKey, 'descEn', 'English description', { textarea: true }) + '</td>' +
         '<td>' + inputHtml('upgrades', i, 'maxLevel', row.maxLevel, { numeric: true, label: '最大等级 maxLevel' }) + '</td>' +
         '<td>' + inputHtml('upgrades', i, 'baseCost', row.baseCost, { numeric: true, label: '初始成本 baseCost' }) + '</td>' +
         '<td>' + inputHtml('upgrades', i, 'costScale', row.costScale, { numeric: true, label: '成本倍率 costScale' }) + '</td>' +
@@ -510,11 +670,11 @@
     var cols = [
       { label: '#', w: 40 },
       { label: 'id（只读）', w: 106, title: '不可新增 / 删除；固定两项' },
-      { label: '中文名', w: 170, title: '中文原文；改名会联动替换本地化旧键' },
-      { label: 'English name', w: 196, title: '与本地化表共用同一条目' },
+      { label: '中文名', w: 168, title: '绑定 key 的 localization.zh' },
+      { label: 'English name', w: 196, title: '绑定 key 的 localization.en；↻ 按中文同步' },
       { label: 'tag', w: 78, title: '英文标签；非空' },
-      { label: '中文描述', w: 360, title: '中文原文；改名会联动本地化表' },
-      { label: 'English description', w: 390, title: '与本地化表共用同一条目' },
+      { label: '中文描述', w: 340, title: '绑定 key 的 localization.zh' },
+      { label: 'English description', w: 370, title: '绑定 key 的 localization.en；可 ↻ 按中文同步' },
       { label: '基础成本 baseCost', w: 108, title: '正整数' }
     ];
     var layout = colHeader(cols);
@@ -522,11 +682,11 @@
       return '<tr>' +
         '<td class="row-num">' + (i + 1) + '</td>' +
         '<td>' + inputHtml('consumables', i, 'id', row.id, { code: true, readOnly: true, label: 'id（只读）' }) + '</td>' +
-        '<td>' + inputHtml('consumables', i, 'name', row.name, { commit: 'change', label: '中文名' }) + '</td>' +
-        '<td>' + enFieldHtml('consumables', i, row.name, 'nameEn', { label: 'English name' }) + '</td>' +
+        '<td>' + inputHtml('consumables', i, 'name', Core.getZhForKey(state, row.nameKey), { commit: 'change', label: '中文名' }) + '</td>' +
+        '<td>' + enCellHtml('consumables', i, row.nameKey, 'nameEn', 'English name') + '</td>' +
         '<td>' + inputHtml('consumables', i, 'tag', row.tag, { code: true, label: 'tag' }) + '</td>' +
-        '<td>' + textareaHtml('consumables', i, 'desc', row.desc, { commit: 'change', label: '中文描述' }) + '</td>' +
-        '<td>' + enFieldHtml('consumables', i, row.desc, 'descEn', { textarea: true, label: 'English description' }) + '</td>' +
+        '<td>' + textareaHtml('consumables', i, 'desc', Core.getZhForKey(state, row.descKey), { commit: 'change', label: '中文描述' }) + '</td>' +
+        '<td>' + enCellHtml('consumables', i, row.descKey, 'descEn', 'English description', { textarea: true }) + '</td>' +
         '<td>' + inputHtml('consumables', i, 'baseCost', row.baseCost, { numeric: true, label: '基础成本 baseCost' }) + '</td>' +
         '</tr>';
     }).join('');
@@ -534,40 +694,29 @@
       layout.html + '<tbody>' + rows + '</tbody></table>';
   }
 
-  function isBuiltinRow(zh) {
-    if (zh === '') return false;
-    return Core.isBuiltinKey(state, zh) || state.meta.requiredBuiltinKeys.indexOf(zh) >= 0;
-  }
-
+  // 本地化表：4 列 key（只读）| 中文文本（可编辑）| English（可编辑）| 操作（自定义且未被引用可删除）。
   function buildLocRows() {
     var usage = Core.locUsage(state);
     var q = locFilter.trim().toLowerCase();
     var out = [];
     var shown = 0;
     state.loc.forEach(function (entry, i) {
+      var key = text(entry.key);
       var zh = text(entry.zh);
       var en = text(entry.en);
-      if (q && zh.toLowerCase().indexOf(q) < 0 && en.toLowerCase().indexOf(q) < 0) return;
+      if (q && key.toLowerCase().indexOf(q) < 0 && zh.toLowerCase().indexOf(q) < 0 && en.toLowerCase().indexOf(q) < 0) return;
       shown++;
-      var builtin = isBuiltinRow(zh);
-      var used = zh !== '' && (usage[zh] || 0) > 0;
+      var builtin = Core.isBuiltinKey(state, key);
       var deletable = Core.canDeleteLocEntry(state, i);
-      var tag;
-      if (builtin) tag = '<span class="tag tag-builtin" title="来自代码精确词条：中文原文只读，只能改英文；不可删除">内置</span>';
-      else if (used) tag = '<span class="tag tag-used" title="被物品 / 强化 / 道具表引用；请先在对应表改名或替换后再删除">表引用</span>';
-      else tag = '<span class="tag tag-custom" title="新增的自定义词条">新增</span>';
-      var delTitle = builtin ? '内置词条不可删除；只能修改英文' :
-        (used ? '被物品 / 强化 / 道具表引用，请先在对应表修改中文原文后再删除' : '删除这条新增词条');
-      out.push('<tr data-loc-row="' + i + '">' +
-        '<td class="row-num">' + (i + 1) + '</td>' +
-        '<td>' + textareaHtml('localization', i, 'zh', zh, {
-          commit: 'change', readOnly: builtin,
-          label: '中文原文' + (builtin ? '（内置只读）' : '（新增可改）')
-        }) + '</td>' +
-        '<td>' + textareaHtml('localization', i, 'en', en, { label: 'English' }) + '</td>' +
-        '<td class="loc-badge-cell">' + tag + '</td>' +
-        '<td class="loc-action-cell"><button type="button" class="row-btn" data-action="delete-loc" data-index="' + i + '"' +
-        (deletable ? '' : ' disabled') + ' title="' + esc(delTitle) + '">删除</button></td>' +
+      var delTitle = builtin ? '内置 key 不可删除（可修改中文 / 英文）' : (usage[key] ? '该 key 仍被物品 / 强化 / 道具表引用，不能删除' : '删除这条自定义词条');
+      out.push('<tr data-loc-row="' + i + '" data-loc-kind="' + (builtin ? 'builtin' : 'custom') + '">' +
+        '<td class="loc-key-cell"><input type="text" class="cell-input mono loc-key-input" value="' + esc(key) + '" readonly tabindex="-1" aria-label="本地化表第 ' + (i + 1) + ' 行 key（只读）" title="稳定 key（只读' + (builtin ? ' · 内置' : ' · 自定义') + '）：' + esc(key) + '"></td>' +
+        '<td>' + textareaHtml('localization', i, 'zh', zh, { commit: 'change', label: '中文文本（可编辑）' }) + '</td>' +
+        '<td><div class="en-cell" data-en-sync="1" data-en-table="localization" data-en-index="' + i + '" data-en-field="en">' +
+        textareaHtml('localization', i, 'en', en, { label: 'English' }) +
+        '<button type="button" class="sync-btn" data-action="sync-en" data-sync-table="localization" data-sync-index="' + i + '" data-sync-field="en" title="按中文同步英文" aria-label="按中文同步英文">↻</button>' +
+        '</div></td>' +
+        '<td class="loc-action-cell"><button type="button" class="row-btn" data-action="delete-loc" data-index="' + i + '"' + (deletable ? '' : ' disabled') + ' title="' + esc(delTitle) + '">删除</button></td>' +
         '</tr>');
     });
     locShownCount = shown;
@@ -576,11 +725,10 @@
 
   function buildLocalizationTable() {
     var cols = [
-      { label: '#', w: 44 },
-      { label: '中文原文（zh）', w: 386, title: '本地化键：内置词条只读；新增词条可编辑；改名会同步物品 / 强化 / 道具表里的中文引用' },
-      { label: 'English（en）', w: 448, title: '不能为空；与物品 / 强化 / 道具表的 English 列共用同一条目' },
-      { label: '类型', w: 88 },
-      { label: '操作', w: 74 }
+      { label: 'key（只读 · 稳定）', w: 300, title: '稳定 key：永不因改中文而变；内置 key（来自 builtin-keys.json）不可删除' },
+      { label: '中文文本（可编辑）', w: 390, title: 'zh：可编辑；必须非空且全局唯一；改这里会同步所有引用该 key 的表格中文单元格' },
+      { label: 'English（可编辑）', w: 450, title: 'en：不能为空；改这里会同步所有引用该 key 的表格 English 单元格；↻ 可按中文同步英文' },
+      { label: '操作', w: 76, title: '仅自定义且未被表引用的 key 可删除；内置 key 不可删除' }
     ];
     var layout = colHeader(cols);
     return '<table class="grid grid-localization" data-grid="localization" style="width:' + layout.width + 'px">' +
@@ -631,8 +779,8 @@
 
     if (currentTab === 'localization') {
       els.tableTools.hidden = false;
-      els.tableTools.innerHTML = '<button type="button" class="btn btn-small" id="btn-add-loc" title="在本地化表末尾新增一条自定义词条">＋ 新增词条</button>' +
-        '<label class="filter-label">筛选 <input type="search" id="loc-filter" class="filter-input" placeholder="中文 / English 关键字…" value="' + esc(locFilter) + '" autocomplete="off"></label>' +
+      els.tableTools.innerHTML = '<button type="button" class="btn btn-small" id="btn-add-loc" title="在本地化表末尾新增一条自定义词条（key 自动生成 custom_N）">＋ 新增词条</button>' +
+        '<label class="filter-label">筛选 <input type="search" id="loc-filter" class="filter-input" placeholder="key / 中文 / English 关键字…" value="' + esc(locFilter) + '" autocomplete="off"></label>' +
         '<span class="filter-count" id="loc-filter-count"></span>';
     } else {
       els.tableTools.hidden = true;
@@ -650,7 +798,7 @@
     scroll.scrollTop = top;
 
     autoGrowAll();
-    applyBadMarks();
+    applyMarks();
     updateLocFilterCount();
   }
 
@@ -664,6 +812,7 @@
     renderValidation();
     renderFooter();
     renderCurrentTab(false);
+    renderSidebar();
     updateStatuses();
   }
 
@@ -683,6 +832,7 @@
     currentTab = tab;
     setActiveTabUI();
     renderCurrentTab(false);
+    hideCtxMenu();
   }
 
   function updateEffectHint(index) {
@@ -692,15 +842,59 @@
     if (node) node.textContent = Core.effectHint(row.id, row.step);
   }
 
+  function updateGlyphPreview(index, glyph) {
+    var preview = els.tableHost.querySelector('[data-glyph-preview][data-index="' + index + '"]');
+    if (!preview) return;
+    var s = glyphPreviewInfo(glyph);
+    preview.className = 'glyph-preview' + s.cls;
+    preview.style.backgroundImage = '';
+    preview.style.backgroundSize = '';
+    preview.style.backgroundPosition = '';
+    if (!s.cls) {
+      var map = state.glyphMap || Core.DEFAULT_GLYPH_MAP;
+      var info = Core.glyphInfo(state, glyph);
+      preview.style.backgroundImage = 'url("' + String(map.atlasUrl || '/api/atlas.png') + '")';
+      preview.style.backgroundSize = (map.columns * PREVIEW_PX) + 'px ' + (map.rows * PREVIEW_PX) + 'px';
+      preview.style.backgroundPosition = '-' + ((info.index % map.columns) * PREVIEW_PX) + 'px -' +
+        (Math.floor(info.index / map.columns) * PREVIEW_PX) + 'px';
+    }
+    preview.title = s.title;
+    preview.setAttribute('aria-label', '图标预览：' + (glyph || '未知'));
+  }
+
+  // 找到某个 .en-cell 绑定的 key。
+  function boundKeyForEnCell(cell) {
+    var t = cell.dataset.enTable;
+    var i = parseInt(cell.dataset.enIndex, 10);
+    var f = cell.dataset.enField;
+    if (!state || isNaN(i)) return null;
+    if (t === 'localization') return state.loc[i] ? text(state.loc[i].key) : null;
+    var row = state[t] && state[t][i];
+    if (!row) return null;
+    var pairs = Core.EN_PAIRS_BY_TABLE[t] || [];
+    var pair = null;
+    pairs.forEach(function (p) { if (p.enField === f) pair = p; });
+    return pair ? row[pair.keyField] : null;
+  }
+
+  // 同一 key 的其它 English 单元格（例如共享类别）同步显示新英文。
   function syncSharedEnInputs(source) {
-    var zh = source.dataset.enZh;
-    if (!zh) return;
-    var en = Core.getLocEn(state, zh);
-    var nodes = els.tableHost.querySelectorAll('[data-en-zh]');
-    for (var i = 0; i < nodes.length; i++) {
-      var n = nodes[i];
-      if (n === source) continue;
-      if ((n.dataset.enZh || '') === zh && n.value !== en) n.value = en;
+    var srcCell = source.closest ? source.closest('.en-cell') : null;
+    if (!srcCell) return;
+    var key = boundKeyForEnCell(srcCell);
+    if (!key) return;
+    var en = Core.getEnForKey(state, key);
+    var cells = els.tableHost.querySelectorAll('.en-cell');
+    for (var j = 0; j < cells.length; j++) {
+      var c = cells[j];
+      if (c === srcCell) continue;
+      if (boundKeyForEnCell(c) === key) {
+        var inp = c.querySelector('input[data-field], textarea[data-field]');
+        if (inp && inp.value !== en) {
+          inp.value = en;
+          if (inp.tagName === 'TEXTAREA') autoGrow(inp);
+        }
+      }
     }
   }
 
@@ -722,6 +916,7 @@
     } else {
       state[table][index][field] = el.value;
       if (table === 'upgrades' && field === 'step') updateEffectHint(index);
+      if (table === 'items' && field === 'glyph') updateGlyphPreview(index, el.value);
     }
     if (el.tagName === 'TEXTAREA') autoGrow(el);
     recompute();
@@ -737,15 +932,11 @@
     if (!state || isNaN(index)) return;
 
     if (table === 'localization' && field === 'zh') {
-      if (Core.isBuiltinKey(state, text(state.loc[index] && state.loc[index].zh))) {
-        // 内置键中文原文只读；防止 DOM 被改写后误提交。
-        var ro = els.tableHost.querySelector('[data-table="localization"][data-index="' + index + '"][data-field="zh"]');
-        if (ro) ro.value = text(state.loc[index].zh);
-        return;
-      }
       Core.setLocZh(state, index, el.value);
+    } else if (table !== 'localization') {
+      Core.setTableZh(state, table, index, field, el.value);
     } else {
-      Core.setTableCellZh(state, table, index, field, el.value);
+      return;
     }
     recompute();
     renderCurrentTab(true);
@@ -768,13 +959,15 @@
 
   function handleDeleteLoc(index) {
     if (!Core.canDeleteLocEntry(state, index)) {
-      showToast('这条词条不可删除：内置键只能改英文；被表引用的词条需先在对应表改名。', 'error');
+      showToast('这条词条不可删除：内置 key 不可删除；被表引用的 key 也不可删除。', 'error');
       return;
     }
+    var key = state.loc[index] ? state.loc[index].key : '';
     Core.deleteLocEntry(state, index);
     recompute();
     renderCurrentTab(true);
     updateStatuses();
+    showToast('已删除自定义词条：' + key, '');
   }
 
   function handleFilterInput(value) {
@@ -784,23 +977,70 @@
     if (tbody) {
       tbody.innerHTML = buildLocRows();
       autoGrowAll();
-      applyBadMarks();
+      applyMarks();
     }
     updateLocFilterCount();
   }
 
-  function onHostClick(e) {
-    var target = e.target && e.target.closest ? e.target.closest('[data-action="delete-loc"]') : null;
-    if (!target) return;
-    var index = parseInt(target.dataset.index, 10);
-    if (isNaN(index)) return;
-    handleDeleteLoc(index);
+  // 按中文同步英文：取该格对应中文（本地化表=同行 zh；表格=绑定 key 的 zh），查翻译记忆；找不到不改动。
+  function performSync(table, index, field) {
+    if (!state) return;
+    var res = Core.syncEnFromMemory(state, table, index, field);
+    if (!res.ok) {
+      if (res.reason === 'not-found') showToast('未找到该中文对应的英文，请手动填写', 'error');
+      else if (res.reason === 'empty-zh') showToast('该格对应的中文为空，无法按中文同步英文，请先填写中文', 'error');
+      else showToast('无法按中文同步英文（未找到对应本地化条目）', 'error');
+      return;
+    }
+    recompute();
+    renderCurrentTab(true);
+    showToast('已按翻译记忆同步英文：' + res.en, 'ok');
   }
 
-  // ===================== 保存 / 重载 =====================
+  function hideCtxMenu() {
+    if (els.enContextMenu && !els.enContextMenu.hidden) els.enContextMenu.hidden = true;
+    ctxTarget = null;
+  }
+
+  function showCtxMenu(x, y, target) {
+    ctxTarget = target;
+    els.enContextMenu.hidden = false;
+    var rect = els.enContextMenu.getBoundingClientRect();
+    var left = Math.min(x, window.innerWidth - rect.width - 8);
+    var top = Math.min(y, window.innerHeight - rect.height - 8);
+    els.enContextMenu.style.left = Math.max(4, left) + 'px';
+    els.enContextMenu.style.top = Math.max(4, top) + 'px';
+  }
+
+  function onHostContextMenu(e) {
+    var cell = e.target && e.target.closest ? e.target.closest('.en-cell') : null;
+    if (!cell) return;
+    e.preventDefault();
+    showCtxMenu(e.clientX, e.clientY, {
+      table: cell.dataset.enTable,
+      index: parseInt(cell.dataset.enIndex, 10),
+      field: cell.dataset.enField
+    });
+  }
+
+  function onHostClick(e) {
+    var syncBtn = e.target && e.target.closest ? e.target.closest('[data-action="sync-en"]') : null;
+    if (syncBtn) {
+      hideCtxMenu();
+      performSync(syncBtn.dataset.syncTable, parseInt(syncBtn.dataset.syncIndex, 10), syncBtn.dataset.syncField);
+      return;
+    }
+    var delBtn = e.target && e.target.closest ? e.target.closest('[data-action="delete-loc"]') : null;
+    if (delBtn) {
+      var index = parseInt(delBtn.dataset.index, 10);
+      if (!isNaN(index)) handleDeleteLoc(index);
+    }
+  }
+
+  // ===================== 保存 / 提交 / 重载 =====================
 
   function save() {
-    if (!state || !loaded || saving || loading) return;
+    if (!state || !loaded || saving || loading || committing) return;
     if (!validation.ok) {
       showErrorBanner('校验未通过：' + validation.errors.length + ' 项问题，未提交、未写入任何文件。');
       showToast('校验未通过，未保存', 'error');
@@ -810,7 +1050,7 @@
     serverErrors = [];
     hideErrorBanner();
     renderValidation();
-    applyBadMarks();
+    applyMarks();
     updateStatuses();
 
     var payload;
@@ -837,13 +1077,14 @@
         saveSummary = summary;
         renderAll();
         hideErrorBanner();
-        showToast('已保存回工程：' + (summary ? (summary.items + ' 物品 · ' + summary.upgrades + ' 强化 · ' + summary.consumables + ' 道具 · ' + summary.localizationEntries + ' 本地化 · ' + nf(summary.totalBytes) + ' 字节') : '写入成功'), 'ok');
+        showToast('已保存回工程：' + (summary ? (summary.items + ' 物品 · ' + summary.upgrades + ' 强化 · ' + summary.consumables + ' 道具 · ' + summary.localizationEntries + ' 本地化 · ' + nf(summary.totalBytes) + ' 字节') : '写入成功') + '（尚未提交 Git）', 'ok');
       } else {
         serverErrors = (r.body && Array.isArray(r.body.errors) && r.body.errors.length)
           ? r.body.errors.map(function (e) { return typeof e === 'string' ? { message: e } : e; })
           : [{ message: (r.body && r.body.error) || ('HTTP ' + r.res.status) }];
         renderValidation();
-        applyBadMarks();
+        renderSidebar();
+        applyMarks();
         updateStatuses();
         var why = (r.body && r.body.error) ? r.body.error : ('HTTP ' + r.res.status);
         showErrorBanner('保存失败：' + why + '（' + serverErrors.length + ' 项问题）。三份文件均未写入。');
@@ -852,24 +1093,119 @@
     }).catch(function (err) {
       saving = false;
       updateStatuses();
+      renderSidebar();
       showErrorBanner('保存失败：无法连接本地服务器（' + (err && err.message ? err.message : err) + '）。未写入任何文件，请确认 serve.py 仍在运行后重试。');
       showToast('保存失败：无法连接本地服务器', 'error');
     });
   }
 
+  function commit() {
+    if (!state || !loaded || committing || saving || loading) return;
+    if (!gitInfo || !gitInfo.available) {
+      showToast('未连接 Git，无法提交', 'error');
+      return;
+    }
+    if (!validation.ok) {
+      showErrorBanner('校验未通过：' + validation.errors.length + ' 项问题，无法提交（未写入、未提交）。');
+      showToast('校验未通过，无法提交', 'error');
+      return;
+    }
+    if (!diff || !diff.available || diff.count === 0) {
+      showToast('没有可提交的配表变更（与 HEAD 一致）', 'error');
+      return;
+    }
+    var message = (els.commitMessage.value || '').trim();
+    if (!message) {
+      showErrorBanner('提交说明不能为空：请填写提交说明后再提交（未写入、未提交）。');
+      showToast('提交说明不能为空', 'error');
+      if (els.commitMessage && !els.commitMessage.disabled) els.commitMessage.focus();
+      return;
+    }
+    if (message.length > MAX_COMMIT_MESSAGE) {
+      showErrorBanner('提交说明过长（最多 ' + MAX_COMMIT_MESSAGE + ' 字）。');
+      showToast('提交说明过长', 'error');
+      return;
+    }
+
+    committing = true;
+    serverErrors = [];
+    hideErrorBanner();
+    updateStatuses();
+
+    var payload;
+    try {
+      payload = Core.buildPayload(state);
+    } catch (err) {
+      committing = false;
+      updateStatuses();
+      showErrorBanner('构造提交数据失败：' + (err && err.message ? err.message : err));
+      return;
+    }
+
+    fetch('/api/commit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ message: message, workspace: payload })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) { return { res: res, body: body }; });
+    }).then(function (r) {
+      committing = false;
+      if (r.res.ok && r.body && r.body.ok) {
+        var summary = r.body.summary || null;
+        var c = r.body.commit || {};
+        applyLoaded(r.body);
+        saveSummary = summary;
+        renderAll();
+        ensureCommitMessage(true);
+        hideErrorBanner();
+        showToast('已提交到 Git：' + (c.short || '') + ' · ' + (c.message || message) + '（仅本地 commit，未 push）', 'ok');
+      } else {
+        if (r.body && Array.isArray(r.body.errors) && r.body.errors.length) {
+          serverErrors = r.body.errors.map(function (e) { return typeof e === 'string' ? { message: e } : e; });
+        } else {
+          serverErrors = [];
+        }
+        if (r.body && r.body.saved) savedSnapshot = Core.stateSnapshot(state);
+        renderValidation();
+        renderSidebar();
+        applyMarks();
+        updateStatuses();
+        var why = (r.body && r.body.error) ? r.body.error : ('HTTP ' + r.res.status);
+        showErrorBanner('提交失败：' + why + '。' + (r.body && r.body.saved ? '配表数据已保存，但 Git 未提交；修正后可直接重试「提交到 Git」。' : '三份文件均未写入、未提交。'));
+        showToast('提交失败：' + why, 'error');
+      }
+    }).catch(function (err) {
+      committing = false;
+      updateStatuses();
+      renderSidebar();
+      showErrorBanner('提交失败：无法连接本地服务器（' + (err && err.message ? err.message : err) + '）。未提交，请确认 serve.py 仍在运行后重试。');
+      showToast('提交失败：无法连接本地服务器', 'error');
+    });
+  }
+
   function reload() {
-    if (!loaded || loading || saving) return;
+    if (!loaded || loading || saving || committing) return;
     if (isDirty() && !window.confirm('有未保存的修改，确定放弃并重新从磁盘载入三份配置表吗？')) return;
     loadFromServer(true);
+  }
+
+  // ===================== 侧栏折叠 =====================
+
+  function setSidebarCollapsed(collapsed) {
+    els.appShell.classList.toggle('sidebar-collapsed', !!collapsed);
+    els.btnSidebarToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
   }
 
   // ===================== 事件绑定与初始化 =====================
 
   function cacheElements() {
     els = {
+      appShell: $('app-shell'),
       modeBadge: $('mode-badge'),
       btnReload: $('btn-reload'),
       btnSave: $('btn-save'),
+      btnSidebarToggle: $('btn-sidebar-toggle'),
+      topChangeCount: $('top-change-count'),
       loadState: $('load-state'),
       dirtyState: $('dirty-state'),
       saveSummary: $('save-summary'),
@@ -895,13 +1231,33 @@
       countItems: $('count-items'),
       countUpgrades: $('count-upgrades'),
       countConsumables: $('count-consumables'),
-      countLocalization: $('count-localization')
+      countLocalization: $('count-localization'),
+      gitSidebar: $('git-sidebar'),
+      btnSidebarClose: $('btn-sidebar-close'),
+      gitChangeCount: $('git-change-count'),
+      gitBranch: $('git-branch'),
+      gitHead: $('git-head'),
+      gitNotice: $('git-notice'),
+      gitDiffWrap: $('git-diff-wrap'),
+      gitEmpty: $('git-empty'),
+      gitDiffList: $('git-diff-list'),
+      commitMessage: $('commit-message'),
+      btnCommit: $('btn-commit'),
+      enContextMenu: $('en-context-menu'),
+      ctxSyncEn: $('ctx-sync-en')
     };
   }
 
   function bindEvents() {
     els.btnSave.addEventListener('click', save);
     els.btnReload.addEventListener('click', reload);
+    els.btnCommit.addEventListener('click', commit);
+    els.commitMessage.addEventListener('input', updateCommitControls);
+
+    els.btnSidebarToggle.addEventListener('click', function () {
+      setSidebarCollapsed(!els.appShell.classList.contains('sidebar-collapsed'));
+    });
+    els.btnSidebarClose.addEventListener('click', function () { setSidebarCollapsed(true); });
 
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (btn) {
       btn.addEventListener('click', function () { switchTab(btn.dataset.tab); });
@@ -910,6 +1266,27 @@
     els.tableHost.addEventListener('input', onHostInput);
     els.tableHost.addEventListener('change', onHostChange);
     els.tableHost.addEventListener('click', onHostClick);
+    els.tableHost.addEventListener('contextmenu', onHostContextMenu);
+    els.tableScroll.addEventListener('scroll', hideCtxMenu, { passive: true });
+    window.addEventListener('scroll', hideCtxMenu, { passive: true });
+    window.addEventListener('resize', hideCtxMenu);
+
+    document.addEventListener('mousedown', function (e) {
+      if (els.enContextMenu.hidden) return;
+      if (e.target && e.target.closest && e.target.closest('#en-context-menu')) return;
+      hideCtxMenu();
+    }, true);
+    els.ctxSyncEn.addEventListener('click', function () {
+      var t = ctxTarget;
+      hideCtxMenu();
+      if (t && !isNaN(t.index)) performSync(t.table, t.index, t.field);
+    });
+
+    els.gitDiffList.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.diff-item') : null;
+      if (!btn) return;
+      jumpToDiff(btn.dataset.diffTable, btn.dataset.diffIndex, btn.dataset.diffField);
+    });
 
     els.tableTools.addEventListener('input', function (e) {
       if (e.target && e.target.id === 'loc-filter') handleFilterInput(e.target.value);
@@ -925,9 +1302,10 @@
     });
 
     document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') hideCtxMenu();
       if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 's' || e.key === 'S')) {
         e.preventDefault();
-        if (loaded && validation.ok && !saving && !loading) save();
+        if (loaded && validation.ok && !saving && !loading && !committing) save();
       }
     });
 
@@ -943,12 +1321,14 @@
   function init() {
     cacheElements();
     bindEvents();
-    // 测试/调试只读钩子（不参与业务逻辑）。
     window.__configEditor = {
       getState: function () { return state; },
       getValidation: function () { return validation; },
+      getDiff: function () { return diff; },
+      getGit: function () { return gitInfo; },
       isDirty: isDirty
     };
+    if (window.innerWidth < 1180) setSidebarCollapsed(true);
 
     if (location.protocol === 'file:' || location.protocol === 'null') {
       showOffline();

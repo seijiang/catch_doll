@@ -1,0 +1,22 @@
+独立 HTTP / Git 复核（2026-12-26，临时仓库 Logs/ConfigEditorGitProof2，非真实仓库）
+
+命令：python tools/config-editor/serve.py --root Logs/ConfigEditorGitProof2 --port 8773
+基线：复制当前三份数据（含用户 fever 改名）到临时仓库 → git init → commit "baseline"；
+      另新建 unrelated-staged.txt 并 git add（暂存）、unrelated-work.txt 未跟踪。
+操作：GET /api/data → 修改 clawSize.baseCost=4321；key=开始游戏 zh=开始冒险、en=Start Adventure；
+      新增 localization key=custom_probe；POST /api/commit {message:"配表更新：验证 Git 提交", workspace}。
+
+结果：
+- commit ok True hash 4418939 files ['Assets/Resources/Config/game-config.json', 'Assets/Resources/Config/localization.json'] pushed False
+- committed names ['Assets/Resources/Config/game-config.json', 'Assets/Resources/Config/localization.json']
+  （catalog 未改，未进 commit；恰好只提交有变化的数据文件）
+- status after ['A  unrelated-staged.txt', '?? unrelated-work.txt']
+  （无关已暂存文件仍在暂存区，无关未跟踪文件仍在工作区；均未进入 commit）
+- git after 4418939 baseline? True（/api/data 返回新 HEAD 与新基线）
+- 落盘：key=开始游戏 的 zh=开始冒险；clawSize.baseCost=4321
+- 空消息 → 400「提交说明不能为空」
+- 无变更再次提交 → 409「没有可提交的配表变更（三份数据与 HEAD 一致）」
+
+浏览器全量验证：tools/config-editor/verify-report.json（2026-12-26T07:41:02.620Z）443 passed / 0 failed / 0 skipped；
+其中无头 Chrome 90 项：左侧本地修改/未提交高亮、glyph 图标、中文编辑联动、按中文同步（按钮/右键/未找到不清空）、
+校验错误、保存、仅三文件 Git 提交、无关 staged 保留、提交后基线刷新与高亮清除、无 Git 降级等。

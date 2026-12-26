@@ -88,6 +88,8 @@ namespace CatchDoll.UI
         private GameObject _goalTargetPanel;
         private GameObject _goalShadowPanel;
         private TMP_Text _startGameLabel;
+        private Image _startLogoArt;
+        private TMP_Text _startLogoFallback;
         // 抓取专用控件（仅抓取区显示；自由区隐藏，但顶栏/入口/钥匙槽保留）
         private GameObject _movementDock, _dropDock;
         // 1 亿钥匙槽 + 飞入动画 + 大门开启序列（世界侧大门由 GameFlow 驱动，这里只负责 HUD 状态）
@@ -188,6 +190,7 @@ namespace CatchDoll.UI
             _portalTransform = null; _entryPulse = 0f; _entryPulseSeconds = 0.55f; _pulseTier = 0;
             if (_store != null) _store.OnStateChanged += RefreshHUD;
             if (_crane != null) { _crane.OnDollsCollected += OnDollsCollected; _crane.OnStatusChanged += OnStatusChanged; }
+            GameLocalization.LanguageChanged += OnLanguageChanged;
             _subscribed = true;
             RefreshHUD(); UpdateSafeArea(); UpdateDropButtonState(); RefreshEntryVisual(); SyncAudioFromEngine();
         }
@@ -196,7 +199,20 @@ namespace CatchDoll.UI
             if (!_subscribed) return;
             if (_store != null) _store.OnStateChanged -= RefreshHUD;
             if (_crane != null) { _crane.OnDollsCollected -= OnDollsCollected; _crane.OnStatusChanged -= OnStatusChanged; }
+            GameLocalization.LanguageChanged -= OnLanguageChanged;
             _subscribed = false;
+        }
+        private void OnLanguageChanged()
+        {
+            RefreshBrandVisuals();
+            BrandRuntime.ApplyWindowTitle();
+        }
+        /// <summary>品牌中文被配表修改后：隐藏烘焙的 Marquee 图，改用可本地化的文字标题。</summary>
+        private void RefreshBrandVisuals()
+        {
+            bool custom = GameLocalization.IsBrandCustomized;
+            if (_startLogoArt != null && _startLogoArt.gameObject.activeSelf == custom) _startLogoArt.gameObject.SetActive(!custom);
+            if (_startLogoFallback != null && _startLogoFallback.gameObject.activeSelf != custom) _startLogoFallback.gameObject.SetActive(custom);
         }
         private void OnDestroy() { Unsubscribe(); }
         private void OnDisable()
@@ -1720,7 +1736,15 @@ namespace CatchDoll.UI
             GalleryUI.Place(card,.043f,.09f,.557f,.865f);
             var logo = AddDecor(card, "亿万娃娃屋", FairgroundArt.Load("Marquee"), Color.white, 0,.545f,1,1f);
             logo.rectTransform.localRotation = Quaternion.Euler(0,0,3.5f);
+            _startLogoArt = logo;
             var intro = logo.gameObject.AddComponent<CandyIntro>(); intro.fromScale = .76f; intro.duration = .48f;
+            // 配表把品牌中文改掉后，烘焙 Logo 图不再适用：回退为可本地化的文字标题（默认品牌仍用原画）。
+            var brandFallback = GalleryUI.Number(card, "BrandTitleFallback", GameLocalization.BrandKey, 86, GalleryUI.StrawberryDeep, TextAlignmentOptions.Center, true);
+            GalleryUI.Place(brandFallback.rectTransform, .055f, .585f, .985f, .865f);
+            brandFallback.fontSizeMin = 40f; brandFallback.fontSizeMax = 86f;
+            brandFallback.outlineWidth = .16f; brandFallback.outlineColor = GalleryUI.CreamWhite;
+            brandFallback.gameObject.SetActive(false);
+            _startLogoFallback = brandFallback;
             var tagline = GalleryUI.Text(card, "Tagline", "抓空娃娃山，凑齐一亿就逃跑", 34, GalleryUI.Cocoa, TextAlignmentOptions.Center, true, false);
             GalleryUI.Place(tagline.rectTransform,.06f,.451f,.94f,.563f);
             tagline.characterSpacing = 5f;
@@ -1752,6 +1776,7 @@ namespace CatchDoll.UI
             settings.onClick.AddListener(() => SetSettingsOpen(true)); quit.onClick.AddListener(QuitGame);
             _startSettingsButton = settings; _startQuitButton = quit;
             RefreshStartButtonLabel();
+            RefreshBrandVisuals();
             SetStartButtonsInteractable(true);
         }
         /// <summary>开始页三按钮的可点状态：设置面板打开时禁点（同时设置全屏遮罩盖住开始页），关闭后恢复。</summary>

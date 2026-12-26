@@ -10,7 +10,7 @@ namespace CatchDoll.UI
 {
     public enum GameLanguage { Chinese = 0, English = 1 }
     [Serializable]
-    public class LocalizationEntryRecord { public string zh; public string en; }
+    public class LocalizationEntryRecord { public string key; public string zh; public string en; }
     [Serializable]
     public class LocalizationConfigFile { public LocalizationEntryRecord[] entries; }
 
@@ -26,11 +26,16 @@ namespace CatchDoll.UI
         private static bool _initialized;
         static GameLocalization() { AddExtra(); LoadConfigOverrides(); }
         static partial void AddExtra();
+        public const string BrandKey = "亿万娃娃屋";
+        private static readonly Dictionary<string, string> _enByKey = new Dictionary<string, string>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, string> _zhByKey = new Dictionary<string, string>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, string> _enByZh = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>加载网页配表工坊写入的精确词条覆盖；内置字典继续作为未覆盖词条与回退。</summary>
         private static void LoadConfigOverrides()
         {
             ConfigOverrideCount = 0;
+            _enByKey.Clear(); _zhByKey.Clear(); _enByZh.Clear();
             var asset = Resources.Load<TextAsset>("Config/localization");
             if (asset == null || string.IsNullOrEmpty(asset.text)) return;
             try
@@ -38,11 +43,28 @@ namespace CatchDoll.UI
                 var file = JsonUtility.FromJson<LocalizationConfigFile>(asset.text);
                 if (file == null || file.entries == null) return;
                 foreach (var e in file.entries)
-                    if (e != null && !string.IsNullOrEmpty(e.zh) && !string.IsNullOrEmpty(e.en)) { if (Exact.TryGetValue(e.zh, out var old)) { if (old != e.en) ConfigOverrideCount++; } else ConfigOverrideCount++; Exact[e.zh] = e.en; }
+                {
+                    if (e == null || string.IsNullOrEmpty(e.zh) || string.IsNullOrEmpty(e.en)) continue;
+                    string key = string.IsNullOrEmpty(e.key) ? e.zh : e.key;
+                    _enByKey[key] = e.en;
+                    _zhByKey[key] = e.zh;
+                    _enByZh[e.zh] = e.en;
+                    if (e.zh != key || !Exact.TryGetValue(key, out var old) || old != e.en) ConfigOverrideCount++;
+                }
             }
             catch (Exception e) { UnityEngine.Debug.LogWarning("localization.json 解析失败，使用内置词典：" + e.Message); }
         }
         public static int ConfigOverrideCount { get; private set; }
+        /// <summary>稳定本地化键的当前中文显示文本；未配置时返回 key 本身。</summary>
+        public static string ChineseDisplay(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return key;
+            return _zhByKey.TryGetValue(key, out var zh) && !string.IsNullOrEmpty(zh) ? zh : key;
+        }
+        public static string BrandChinese => ChineseDisplay(BrandKey);
+        public static string BrandCurrent => Translate(BrandKey);
+        /// <summary>品牌中文显示是否已被配表改过（用于决定是否用文字标题替换烘焙的 Logo 图）。</summary>
+        public static bool IsBrandCustomized => BrandChinese != BrandKey;
         private static GameLanguage _current = GameLanguage.Chinese;
         public static GameLanguage Current { get { Initialize(); return _current; } }
         public static bool IsEnglish { get { return Current == GameLanguage.English; } }
@@ -384,11 +406,16 @@ namespace CatchDoll.UI
 
         public static string Translate(string text)
         {
-            if (Current != GameLanguage.English || string.IsNullOrEmpty(text)) return text;
+            if (string.IsNullOrEmpty(text)) return text;
+            if (Current != GameLanguage.English)
+                return _zhByKey.TryGetValue(text, out var zhDisplay) && !string.IsNullOrEmpty(zhDisplay) ? zhDisplay : text;
             bool hasChinese = false;
             for (int i = 0; i < text.Length; i++) if (text[i] >= '\u4e00' && text[i] <= '\u9fff') { hasChinese = true; break; }
             if (!hasChinese) return text;
             text = NormalizeCurrencyForEnglish(text);
+            // 配表覆盖优先：既支持代码用的稳定 key，也支持表格里改过中文后的当前文本。
+            if (_enByKey.TryGetValue(text, out var cfgEn)) return cfgEn;
+            if (_enByZh.TryGetValue(text, out cfgEn)) return cfgEn;
             if (Exact.TryGetValue(text, out var exact)) return exact;
             string pattern = MatchPattern(text);
             if (pattern != null) return pattern;
