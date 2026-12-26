@@ -277,6 +277,17 @@
       "sub": "#5E4A78"
     },
     {
+      "id": "i314",
+      "rarity": 4,
+      "name": "演唱会门票",
+      "category": "放松娱乐",
+      "basePrice": 46731,
+      "desc": "著名歌手的演唱会门票",
+      "glyph": "ticket",
+      "accent": "#9A82B8",
+      "sub": "#5E4A78"
+    },
+    {
       "id": "i501",
       "rarity": 5,
       "name": "24K黄金招财熊",

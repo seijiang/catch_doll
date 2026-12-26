@@ -1549,6 +1549,21 @@
       "key": "custom_6",
       "zh": "使用时间长达两年半的篮球",
       "en": "A basketball that has been used for as long as two and a half years"
+    },
+    {
+      "key": "custom_7",
+      "zh": "演唱会门票",
+      "en": "Concert ticket"
+    },
+    {
+      "key": "custom_8",
+      "zh": "放松娱乐",
+      "en": "Sports and Entertainment"
+    },
+    {
+      "key": "custom_9",
+      "zh": "著名歌手的演唱会门票",
+      "en": "Tickets to a famous singer's concert"
     }
   ]
 }
