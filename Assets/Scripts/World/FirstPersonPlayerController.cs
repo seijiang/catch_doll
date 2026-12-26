@@ -105,6 +105,21 @@ namespace CatchDoll.World
         public float Pitch => _pitch;
         public Camera PlayerCamera => playerCamera;
 
+        /// <summary>开场演出专用：躺在低处缓慢起身。只影响相机本地姿态，不改角色位置与碰撞。</summary>
+        public void SetOpeningPose(bool active)
+        {
+            _openingPose = active;
+            _openingProgress = 0f;
+            if (armRoot != null) armRoot.gameObject.SetActive(!active);
+            if (!active) ApplyPose();
+        }
+
+        public void SetOpeningProgress(float progress)
+        {
+            if (!_openingPose) return;
+            _openingProgress = Mathf.Clamp01(progress);
+        }
+
         private CharacterController _controller;
         private float _yaw;
         private float _pitch;
@@ -118,6 +133,8 @@ namespace CatchDoll.World
         private float _lookSwayX;
         private float _lookSwayY;
         private bool _isMoving;
+        private bool _openingPose;
+        private float _openingProgress;
         private Vector3 _cameraRestLocal;
         private Vector3 _armRestLocal;
         private Quaternion _armRestRot = Quaternion.identity;
@@ -317,6 +334,18 @@ namespace CatchDoll.World
 
         private void LateUpdate()
         {
+            if (_openingPose)
+            {
+                if (playerCamera != null)
+                {
+                    float p = Mathf.SmoothStep(0f, 1f, _openingProgress);
+                    Vector3 low = _cameraRestLocal + new Vector3(0f, -eyeHeight * 0.82f, -0.14f);
+                    Quaternion lowRot = Quaternion.Euler(-24f, 0f, 58f);
+                    playerCamera.transform.localPosition = Vector3.Lerp(low, _cameraRestLocal, p);
+                    playerCamera.transform.localRotation = Quaternion.Slerp(lowRot, Quaternion.Euler(_pitch, 0f, 0f), p);
+                }
+                return;
+            }
             if (playerCamera == null) return;
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             float k = 1f - Mathf.Exp(-16f * dt);

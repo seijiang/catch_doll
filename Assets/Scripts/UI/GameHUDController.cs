@@ -34,6 +34,9 @@ namespace CatchDoll.UI
         private Slider _audioVolumeSlider;
         private GameObject _audioModal;
         private Button _pauseAudioButton, _settingsHelpButton, _settingsAudioButton;
+        private Button _settingsLanguageButton, _settingsFullscreenButton, _pauseSettingsButton;
+        private TMP_Text _settingsLanguageLabel, _settingsFullscreenLabel;
+        private int _settingsSyncFrames;
         private Button _startGameButton, _startSettingsButton, _startQuitButton;
         private GameObject _settingsModal;
         private GameObject _startMenu, _pauseMenu, _dropKeyCap;
@@ -44,6 +47,8 @@ namespace CatchDoll.UI
         private bool _shownOverChute;
         private bool _started = true, _paused, _menuOwnsTimeScale, _clawMode = true;
         private float _timeScaleBeforeMenu = 1f;
+        private OpeningSequenceUI _opening;
+        public bool IsOpeningActive => _opening != null && _opening.IsPlaying;
         public bool IsStartScreenVisible => !_started;
         public bool IsPaused => _paused;
         public bool IsClawMode => _clawMode;
@@ -53,7 +58,7 @@ namespace CatchDoll.UI
         public int BoxShopTab => _boxShopTab;
         /// <summary>当前在飞的入仓 token 数（只读，验收用）。</summary>
         public int PendingTokenCount => _flyTokens.Count;
-        public bool IsBlockingOverlayOpen => Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || _gateSequence || (_gachaStage != null && _gachaStage.IsOpen) || (_collectionDetail != null && _collectionDetail.IsOpen);
+        public bool IsBlockingOverlayOpen => IsOpeningActive || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || _gateSequence || (_gachaStage != null && _gachaStage.IsOpen) || (_collectionDetail != null && _collectionDetail.IsOpen);
         /// <summary>左下角钥匙槽当前是否可见（验收/测试用）。</summary>
         public bool IsKeyBadgeVisible => _keyBadge != null && _keyBadge.activeInHierarchy;
         private Image _escapeFill;
@@ -224,6 +229,7 @@ namespace CatchDoll.UI
                 if (_saveTimer > 15) { _saveTimer = 0; _store.Save(); }
             }
             if (_lastSafeArea != Screen.safeArea || _lastScreen.x != Screen.width || _lastScreen.y != Screen.height) UpdateSafeArea();
+            if (Active(_settingsModal) && _settingsSyncFrames > 0) { _settingsSyncFrames--; SyncSettingsLabels(); }
             if (Input.GetKeyDown(KeyCode.Escape) && !(_gachaStage != null && _gachaStage.IsOpen)) HandleEscape();
             if (Input.GetKeyDown(KeyCode.Tab)) HandleTabShortcut();
             if (_screenFadeAlpha > 0f && _screenFade != null)
@@ -258,7 +264,7 @@ namespace CatchDoll.UI
         /// </summary>
         public void HandleTabShortcut()
         {
-            if (_boxShopModal == null || !_started || _paused || _gateSequence) return;
+            if (_boxShopModal == null || !_started || _paused || _gateSequence || IsOpeningActive) return;
             if (_gachaStage != null && _gachaStage.IsOpen) return;
             if (Active(_confirmModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal) || Active(_settingsModal)) return;
             if (_collectionDetail != null && _collectionDetail.IsOpen) return;
@@ -274,6 +280,7 @@ namespace CatchDoll.UI
         public void HandleEscape()
         {
             if (_gateSequence) return;
+            if (IsOpeningActive) { if (_opening != null) _opening.Skip(); return; }
             if (_collectionDetail != null && _collectionDetail.IsOpen) _collectionDetail.Hide();
             else if (Active(_confirmModal)) CancelConfirmation();
             else if (Active(_boxShopModal)) SetBoxShopOpen(false);
@@ -529,6 +536,11 @@ namespace CatchDoll.UI
         public void BeginGame() { if (!_started) StartGameFromMenu(); }
         private void StartGameFromMenu()
         {
+            if (OpeningSequenceUI.ShouldPlay(_store))
+            {
+                StartOpeningSequence();
+                return;
+            }
             _started = true; _paused = false; _clawMode = true; _gateSequence = false;
             UISound.Bgm(3); FlashScreen();
             RestoreMenuTimeScale();
@@ -547,9 +559,37 @@ namespace CatchDoll.UI
             LockInputs(); RefreshHUD(); _shownCraneState = (CraneState)(-1); _shownOverChute = false; UpdateDropButtonState();
             UISound.Start(); FlashScreen();
         }
+        private void StartOpeningSequence()
+        {
+            _started = true; _paused = false; _clawMode = false; _gateSequence = false;
+            RestoreMenuTimeScale();
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_helpModal != null) _helpModal.SetActive(false);
+            if (_audioModal != null) _audioModal.SetActive(false);
+            SetStartButtonsInteractable(true);
+            if (_menuRoot != null) _menuRoot.gameObject.SetActive(false);
+            if (_startMenu != null) _startMenu.SetActive(false);
+            if (_pauseMenu != null) _pauseMenu.SetActive(false);
+            if (_safeRoot != null) _safeRoot.gameObject.SetActive(false);
+            if (_roamRoot != null) _roamRoot.gameObject.SetActive(false);
+            if (_roamPrompt != null) _roamPrompt.SetActive(false);
+            if (_toastRoot != null) _toastRoot.gameObject.SetActive(false);
+            RefreshHudChrome(); LockInputs(); RefreshHUD();
+            OpeningSequenceUI.MarkSeen();
+            GameBootstrap.Instance?.Flow?.BeginOpening();
+            _opening = _canvasRoot.gameObject.AddComponent<OpeningSequenceUI>();
+            _opening.Begin(_canvasRoot, OnOpeningFinished);
+            UISound.Bgm(2);
+        }
+        private void OnOpeningFinished()
+        {
+            var seq = _opening; _opening = null;
+            if (seq != null) Destroy(seq);
+            GameBootstrap.Instance?.Flow?.CompleteOpening();
+        }
         public void PauseGame()
         {
-            if (!_started || _paused || _gateSequence || Active(_confirmModal) || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_settingsModal) || Active(_victoryModal) || (_gachaStage != null && _gachaStage.IsOpen)) return;
+            if (IsOpeningActive || !_started || _paused || _gateSequence || Active(_confirmModal) || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_settingsModal) || Active(_victoryModal) || (_gachaStage != null && _gachaStage.IsOpen)) return;
             _paused = true;
             _timeScaleBeforeMenu = Time.timeScale;
             _menuOwnsTimeScale = true;
@@ -1687,6 +1727,11 @@ namespace CatchDoll.UI
             GalleryUI.Frame(_pauseHelpButton.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
             GalleryUI.Place((RectTransform)_pauseHelpButton.transform, 0.5125f, 0.385f, 0.87f, 0.475f);
             _pauseHelpButton.onClick.AddListener(() => SetHelpOpen(true));
+            _pauseSettingsButton = GalleryUI.Button(sheet.transform, "PauseSettings", "设置", false, 22, true);
+            StyleButton(_pauseSettingsButton, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
+            GalleryUI.Frame(_pauseSettingsButton.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
+            GalleryUI.Place((RectTransform)_pauseSettingsButton.transform, 0.735f, 0.842f, 0.945f, 0.923f);
+            _pauseSettingsButton.onClick.AddListener(() => SetSettingsOpen(true, true));
             var restart = GalleryUI.Button(sheet.transform, "Restart", "重新开始", false, 26, true);
             StyleButton(restart, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
             GalleryUI.Frame(restart.transform, "GhostBorder", GalleryUI.A(GalleryUI.Peach, 0.82f), 1.5f);
@@ -1726,7 +1771,7 @@ namespace CatchDoll.UI
             if (_audioModal == null) return;
             if (fromSettings)
             {
-                if (_started || !Active(_settingsModal) || Active(_helpModal) || Active(_audioModal)) return;
+                if (!Active(_settingsModal) || Active(_helpModal) || Active(_audioModal)) return;
             }
             else
             {
@@ -1868,36 +1913,60 @@ namespace CatchDoll.UI
         /// </summary>
         private void BuildSettings()
         {
-            // 真实设置行：音效设置 / 操作说明 / 全屏开关 / 动效开关 / 关闭（幽灵，不抢红）。保持「关闭」文字/顺序/字号断言（check-menu 同步更新为 6 文本、5 按钮）。
+            // 设置行：音效设置 / 操作说明 / 语言 / 全屏 / 关闭。动效始终开启，不再提供关闭开关。
             var sheet = Modal(_menuRoot, "SettingsModal", out _settingsModal, "设置", 0.32f, 0.20f, 0.68f, 0.80f);
             _settingsAudioButton = GalleryUI.Button(sheet, "SettingsAudio", "音效设置", false, 28, true);
             StyleButton(_settingsAudioButton, GalleryUI.Mint, GalleryUI.Cocoa);
-            GalleryUI.Place((RectTransform)_settingsAudioButton.transform, 0.13f, 0.705f, 0.87f, 0.805f);
+            GalleryUI.Place((RectTransform)_settingsAudioButton.transform, 0.13f, 0.715f, 0.87f, 0.805f);
             _settingsAudioButton.onClick.AddListener(() => OpenAudioSettings(true));
             _settingsHelpButton = GalleryUI.Button(sheet, "SettingsHelp", "操作说明", false, 26, true);
             StyleButton(_settingsHelpButton, GalleryUI.Sky, GalleryUI.Cocoa);
-            GalleryUI.Place((RectTransform)_settingsHelpButton.transform, 0.13f, 0.575f, 0.87f, 0.675f);
+            GalleryUI.Place((RectTransform)_settingsHelpButton.transform, 0.13f, 0.585f, 0.87f, 0.675f);
             _settingsHelpButton.onClick.AddListener(() => SetHelpOpen(true, true));
-            // 全屏切换（真实行为：Screen.fullScreen 取反；标签随状态更新）。
-            var fullBtn = GalleryUI.Button(sheet, "SettingsFullscreen", "全屏：" + (Screen.fullScreen ? "开" : "关"), false, 26, true);
+            _settingsLanguageButton = GalleryUI.Button(sheet, "SettingsLanguage", GameLocalization.LanguageButtonLabel, false, 26, true);
+            StyleButton(_settingsLanguageButton, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
+            GalleryUI.Frame(_settingsLanguageButton.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
+            GalleryUI.Place((RectTransform)_settingsLanguageButton.transform, 0.13f, 0.455f, 0.87f, 0.545f);
+            _settingsLanguageLabel = _settingsLanguageButton.GetComponentInChildren<TMP_Text>(true);
+            _settingsLanguageButton.onClick.AddListener(ToggleLanguage);
+            var fullBtn = GalleryUI.Button(sheet, "SettingsFullscreen", "全屏：" + (GameSettings.IsFullscreen ? "开" : "关"), false, 26, true);
             StyleButton(fullBtn, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
             GalleryUI.Frame(fullBtn.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
-            GalleryUI.Place((RectTransform)fullBtn.transform, 0.13f, 0.445f, 0.87f, 0.545f);
-            var fullLabel = fullBtn.GetComponentInChildren<TMP_Text>(true);
-            fullBtn.onClick.AddListener(() => { Screen.fullScreen = !Screen.fullScreen; if (fullLabel != null) fullLabel.text = "全屏：" + (Screen.fullScreen ? "开" : "关"); ProceduralAudioEngine.Instance?.PlayClick(); });
-            // 动效减弱（减少粒子/闪光/震屏/入场/常驻呼吸；不写存档键，纯运行时）。
-            var motionBtn = GalleryUI.Button(sheet, "SettingsMotion", "动效：开", false, 26, true);
-            StyleButton(motionBtn, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
-            GalleryUI.Frame(motionBtn.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
-            GalleryUI.Place((RectTransform)motionBtn.transform, 0.13f, 0.315f, 0.87f, 0.415f);
-            var motionLabel = motionBtn.GetComponentInChildren<TMP_Text>(true);
-            motionBtn.onClick.AddListener(() => { CandyMotion.Reduced = !CandyMotion.Reduced; if (motionLabel != null) motionLabel.text = CandyMotion.Reduced ? "动效：关" : "动效：开"; ProceduralAudioEngine.Instance?.PlayClick(); });
+            GalleryUI.Place((RectTransform)fullBtn.transform, 0.13f, 0.325f, 0.87f, 0.415f);
+            _settingsFullscreenButton = fullBtn;
+            _settingsFullscreenLabel = fullBtn.GetComponentInChildren<TMP_Text>(true);
+            fullBtn.onClick.AddListener(ToggleFullscreen);
             var close = GalleryUI.Button(sheet, "SettingsClose", "关闭", false, 26, true);
             StyleButton(close, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
             GalleryUI.Frame(close.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
             GalleryUI.Place((RectTransform)close.transform, 0.13f, 0.105f, 0.87f, 0.205f);
             close.onClick.AddListener(() => SetSettingsOpen(false));
             _settingsModal.SetActive(false);
+        }
+        private void ToggleLanguage()
+        {
+            GameLocalization.SetLanguage(GameLocalization.IsEnglish ? GameLanguage.Chinese : GameLanguage.English);
+            SyncSettingsLabels();
+            ProceduralAudioEngine.Instance?.PlayClick();
+        }
+        private void ToggleFullscreen()
+        {
+            GameSettings.ToggleFullscreen();
+            SyncSettingsLabels();
+            _settingsSyncFrames = 5;
+            ProceduralAudioEngine.Instance?.PlayClick();
+        }
+        private void SyncSettingsLabels()
+        {
+            SetLocalizedSource(_settingsLanguageLabel, GameLocalization.LanguageButtonLabel);
+            SetLocalizedSource(_settingsFullscreenLabel, "全屏：" + (GameSettings.IsFullscreen ? "开" : "关"));
+        }
+        private static void SetLocalizedSource(TMP_Text label, string source)
+        {
+            if (label == null) return;
+            var localized = label.GetComponent<LocalizedText>();
+            if (localized != null) localized.SetSource(source);
+            else label.text = GameLocalization.Translate(source);
         }
         /// <summary>
         /// 嵌套「音效设置」面板（AudioSettingsModal）：标题「音效设置」+「音效 N」Noto 粗体标签 + 0–100 滑条 + 底部「返回」。
@@ -1948,16 +2017,20 @@ namespace CatchDoll.UI
             back.onClick.AddListener(CloseAudioSettings);
             _audioModal.SetActive(false);
         }
-        /// <summary>开始页打开设置：仅开始页可用；打开时禁用开始页三按钮；关闭（按钮/ESC）回开始页并恢复按钮。</summary>
-        private void SetSettingsOpen(bool open)
+        /// <summary>开始页或暂停菜单打开同一套设置；暂停保持 timeScale=0，不恢复游戏。</summary>
+        private void SetSettingsOpen(bool open, bool fromPause = false)
         {
             if (_settingsModal == null) return;
             if (open)
             {
-                if (_started || _startMenu == null || !_startMenu.activeSelf || (_gachaStage != null && _gachaStage.IsOpen)) return;
+                bool startOk = !_started && _startMenu != null && _startMenu.activeSelf;
+                bool pauseOk = fromPause && _started && _paused && _pauseMenu != null && _pauseMenu.activeSelf;
+                if ((!startOk && !pauseOk) || (_gachaStage != null && _gachaStage.IsOpen)) return;
                 if (Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_confirmModal) || Active(_victoryModal)) return;
+                SyncSettingsLabels();
+                _settingsSyncFrames = 2;
                 _settingsModal.SetActive(true);
-                SetStartButtonsInteractable(false);
+                if (startOk) SetStartButtonsInteractable(false);
                 ProceduralAudioEngine.Instance?.PlayClick();
             }
             else
@@ -1966,7 +2039,7 @@ namespace CatchDoll.UI
                 if (_audioModal != null && _audioModal.activeSelf) _audioModal.SetActive(false);
                 if (_helpModal != null && _helpModal.activeSelf) _helpModal.SetActive(false);
                 if (_settingsModal.activeSelf) { _settingsModal.SetActive(false); CandyScreenFx.Pulse(); }
-                SetStartButtonsInteractable(true);
+                if (!_started) SetStartButtonsInteractable(true);
             }
             LockInputs();
         }

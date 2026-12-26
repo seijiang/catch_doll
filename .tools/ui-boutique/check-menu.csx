@@ -111,7 +111,7 @@ bool startButtonsOk = startGameBtn != null && startSettingsBtn != null && startQ
 lines.Add((startButtonsOk ? "PASS" : "FAIL") + " 开始页三按钮：StartGame/StartSettings/StartQuit=开始游戏/设置/退出游戏（字号 " + (startGameLabel != null ? startGameLabel.fontSizeMax.ToString("F0") : "?") + "/" + (startSettingsLabel != null ? startSettingsLabel.fontSizeMax.ToString("F0") : "?") + "/" + (startQuitLabel != null ? startQuitLabel.fontSizeMax.ToString("F0") : "?") + " ≥26、无溢出、在卡片内=" + startBtnsInside + "、不重叠=" + startBtnsSeparate + "）");
 lines.Add(scanRounded(go.transform, "开始页"));
 
-// B) 开始页→设置菜单：三按钮 操作说明/音效设置/关闭（无内联滑条）；层级 开始页 < 设置 < 操作说明 < 音效设置
+// B) 开始页→设置菜单：音效设置/操作说明/语言/全屏/关闭；动效开关已移除；层级 开始页 < 设置 < 操作说明 < 音效设置
 System.Func<bool> startDisabled = () => startGameBtn != null && !startGameBtn.interactable && startSettingsBtn != null && !startSettingsBtn.interactable && startQuitBtn != null && !startQuitBtn.interactable;
 if (startSettingsBtn != null) startSettingsBtn.onClick.Invoke();
 UnityEngine.Canvas.ForceUpdateCanvases();
@@ -122,7 +122,7 @@ var settingsTitleT = settingsTf != null ? findText(settingsTf, "Title") : null;
 var settingsHelpTf = settingsTf != null ? findDeep(settingsTf, "SettingsHelp") : null;
 var settingsAudioTf = settingsTf != null ? findDeep(settingsTf, "SettingsAudio") : null;
 var settingsFullTf = settingsTf != null ? findDeep(settingsTf, "SettingsFullscreen") : null;
-var settingsMotionTf = settingsTf != null ? findDeep(settingsTf, "SettingsMotion") : null;
+var settingsLangTf = settingsTf != null ? findDeep(settingsTf, "SettingsLanguage") : null;
 var settingsCloseTf = settingsTf != null ? findDeep(settingsTf, "SettingsClose") : null;
 var settingsHelpBtn = settingsHelpTf != null ? settingsHelpTf.GetComponent<UnityEngine.UI.Button>() : null;
 var settingsAudioBtn = settingsAudioTf != null ? settingsAudioTf.GetComponent<UnityEngine.UI.Button>() : null;
@@ -131,8 +131,8 @@ var settingsHelpLabel = settingsHelpTf != null ? settingsHelpTf.GetComponentInCh
 var settingsAudioLabel = settingsAudioTf != null ? settingsAudioTf.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
 var settingsCloseLabel = settingsCloseTf != null ? settingsCloseTf.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
 var settingsFullLabel = settingsFullTf != null ? settingsFullTf.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
-var settingsMotionLabel = settingsMotionTf != null ? settingsMotionTf.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
-foreach (var lb2 in new[] { settingsHelpLabel, settingsAudioLabel, settingsCloseLabel, settingsFullLabel, settingsMotionLabel }) { if (lb2 != null) lb2.ForceMeshUpdate(); }
+var settingsLangLabel = settingsLangTf != null ? settingsLangTf.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
+foreach (var lb2 in new[] { settingsHelpLabel, settingsAudioLabel, settingsCloseLabel, settingsFullLabel, settingsLangLabel }) { if (lb2 != null) lb2.ForceMeshUpdate(); }
 int settingsTexts = 0; string settingsAll = ""; bool settingsOverflow = false;
 if (settingsTf != null) foreach (var tx in settingsTf.GetComponentsInChildren<TMPro.TMP_Text>(true))
 {
@@ -145,18 +145,45 @@ bool settingsContentOk = settingsTitleT != null && settingsTitleT.text == "设�
     && settingsHelpLabel != null && settingsHelpLabel.text == "操作说明" && settingsAudioLabel != null && settingsAudioLabel.text == "音效设置" && settingsCloseLabel != null && settingsCloseLabel.text == "关闭"
     && settingsHelpLabel.fontSizeMax >= 26f && settingsAudioLabel.fontSizeMax >= 26f && settingsCloseLabel.fontSizeMax >= 26f
     && !settingsHelpLabel.isTextOverflowing && !settingsAudioLabel.isTextOverflowing && !settingsCloseLabel.isTextOverflowing
-    && settingsTexts == 6 && settingsAll.Contains("操作说明") && settingsAll.Contains("音效设置") && settingsAll.Contains("关闭") && settingsAll.Contains("全屏") && settingsAll.Contains("动效")
-    && settingsFullLabel != null && settingsMotionLabel != null && settingsFullLabel.fontSizeMax >= 26f && settingsMotionLabel.fontSizeMax >= 26f
-    && !settingsFullLabel.isTextOverflowing && !settingsMotionLabel.isTextOverflowing
+    && settingsTexts == 6 && settingsAll.Contains("操作说明") && settingsAll.Contains("音效设置") && settingsAll.Contains("关闭") && settingsAll.Contains("全屏") && settingsAll.Contains("语言")
+    && settingsLangTf != null && settingsFullLabel != null && settingsLangLabel != null && settingsFullLabel.fontSizeMax >= 26f && settingsLangLabel.fontSizeMax >= 26f
+    && !settingsFullLabel.isTextOverflowing && !settingsLangLabel.isTextOverflowing && findDeep(settingsTf, "SettingsMotion") == null && !settingsAll.Contains("动效")
+    && settingsFullLabel.text == "全屏：" + (CatchDoll.UI.GameSettings.IsFullscreen ? "开" : "关")
     && !settingsAll.Contains("WASD") && !settingsAll.Contains("鼠标") && !settingsAll.Contains("接管") && !settingsAll.Contains("保底")
     && settingsInlineGone && !settingsOverflow;
-bool settingsOrderOk = settingsAudioBtn != null && settingsHelpBtn != null && settingsCloseBtn != null && settingsFullTf != null && settingsMotionTf != null
+bool settingsOrderOk = settingsAudioBtn != null && settingsHelpBtn != null && settingsCloseBtn != null && settingsFullTf != null && settingsLangTf != null
     && settingsAudioBtn.transform.position.y > settingsHelpBtn.transform.position.y
-    && settingsHelpBtn.transform.position.y > settingsFullTf.position.y
-    && settingsFullTf.position.y > settingsMotionTf.position.y
-    && settingsMotionTf.position.y > settingsCloseBtn.transform.position.y;
-lines.Add((settingsOpen && settingsLayer && startDisabled() && settingsContentOk && settingsOrderOk ? "PASS" : "FAIL") + " 设置菜单打开：盖在开始页上、开始三按钮禁点、非暂停/timeScale不变(" + UnityEngine.Time.timeScale + ")、「设置」+音效设置/操作说明/全屏/动效/关闭 五按钮(≥26、无内联滑条、音效设置置顶)（文本=" + settingsTexts + " 禁点=" + startDisabled() + " 层级=" + settingsLayer + " 顺序=" + settingsOrderOk + "）");
+    && settingsHelpBtn.transform.position.y > settingsLangTf.position.y
+    && settingsLangTf.position.y > settingsFullTf.position.y
+    && settingsFullTf.position.y > settingsCloseBtn.transform.position.y;
+lines.Add((settingsOpen && settingsLayer && startDisabled() && settingsContentOk && settingsOrderOk ? "PASS" : "FAIL") + " 设置菜单打开：盖在开始页上、开始三按钮禁点、非暂停/timeScale不变(" + UnityEngine.Time.timeScale + ")、音效设置/操作说明/语言/全屏/关闭 五按钮(≥26、无内联滑条、无动效开关)（文本=" + settingsTexts + " 禁点=" + startDisabled() + " 层级=" + settingsLayer + " 顺序=" + settingsOrderOk + "）");
 lines.Add(scanRounded(go.transform, "设置菜单"));
+// B2) 开始页语言切换：中文→English 即时刷新所有打开中的设置项，再切回中文。
+var settingsLangBtn = settingsLangTf != null ? settingsLangTf.GetComponent<UnityEngine.UI.Button>() : null;
+if (settingsLangBtn != null) settingsLangBtn.onClick.Invoke();
+UnityEngine.Canvas.ForceUpdateCanvases();
+bool langEn = settingsTitleT != null && settingsTitleT.text == "Settings"
+    && settingsLangLabel != null && settingsLangLabel.text == "Language: English"
+    && settingsFullLabel != null && settingsFullLabel.text.StartsWith("Fullscreen:")
+    && settingsAudioLabel != null && settingsAudioLabel.text == "Audio Settings"
+    && settingsHelpLabel != null && settingsHelpLabel.text == "Controls"
+    && settingsCloseLabel != null && settingsCloseLabel.text == "Close"
+    && UnityEngine.PlayerPrefs.GetInt(CatchDoll.UI.GameLocalization.LanguagePrefKey, -1) == 1;
+if (settingsLangBtn != null) settingsLangBtn.onClick.Invoke();
+UnityEngine.Canvas.ForceUpdateCanvases();
+bool langZh = settingsTitleT != null && settingsTitleT.text == "设置"
+    && settingsLangLabel != null && settingsLangLabel.text == "语言：中文"
+    && settingsFullLabel != null && settingsFullLabel.text.StartsWith("全屏：")
+    && CatchDoll.UI.GameLocalization.Current == CatchDoll.UI.GameLanguage.Chinese
+    && UnityEngine.PlayerPrefs.GetInt(CatchDoll.UI.GameLocalization.LanguagePrefKey, -1) == 0;
+lines.Add((langEn && langZh ? "PASS" : "FAIL") + " 语言切换：开始页设置为 English（标题/操作说明/音效设置/语言/全屏/关闭即时更新）→ 再切回中文；当前=" + CatchDoll.UI.GameLocalization.Current);
+bool steamLangMap = CatchDoll.UI.GameLocalization.LanguageFromSteamCode("english") == CatchDoll.UI.GameLanguage.English
+    && CatchDoll.UI.GameLocalization.LanguageFromSteamCode("japanese") == CatchDoll.UI.GameLanguage.English
+    && CatchDoll.UI.GameLocalization.LanguageFromSteamCode("schinese") == CatchDoll.UI.GameLanguage.Chinese
+    && CatchDoll.UI.GameLocalization.LanguageFromSteamCode("tchinese") == CatchDoll.UI.GameLanguage.Chinese
+    && CatchDoll.UI.GameLocalization.LanguageFromSteamCode("") == CatchDoll.UI.GameLanguage.Chinese;
+var detectedSteam = CatchDoll.UI.GameLocalization.DetectSteamDefault();
+lines.Add((steamLangMap && detectedSteam == CatchDoll.UI.GameLanguage.Chinese ? "PASS" : "FAIL") + " Steam 默认语言规则：english/japanese→English、schinese/tchinese/空→中文；本机实际探测=" + detectedSteam + "（未登录或读不到时中文）");
 
 // C) 设置→操作说明：HelpModal 盖在设置上；关闭/ESC 回设置（设置仍在、开始按钮仍禁点）
 if (settingsHelpBtn != null) settingsHelpBtn.onClick.Invoke();
@@ -515,4 +542,33 @@ if (hundred40Opened)
 }
 UnityEngine.Canvas.ForceUpdateCanvases();
 lines.Add((before140 && hundred40Opened && cards140 == 140 && mode140 == 140 && diag140 && againHidden140 && lastVisible && store.State.dollStash.Count == 0 ? "PASS" : "FAIL") + " 待开启=140：全开一次开完 140 张（卡片=" + cards140 + " 模式=" + mode140 + " 诊断=" + diag140 + " 再拆隐藏=" + againHidden140 + "）、滚到底末张完整可见=" + lastVisible + "（>100 滚动正常）");
+
+// H) 局内设置：暂停→PauseSettings→共用 SettingsModal（语言/全屏/音效/操作说明），保持暂停；ESC 逐层回暂停，再继续。
+hud.PauseGame(); UnityEngine.Canvas.ForceUpdateCanvases();
+var pauseMenuTf2 = go.transform.Find("GalleryHUDCanvas/MenuRoot/PauseMenu");
+var pauseSettingsTf = pauseMenuTf2 != null ? findDeep(pauseMenuTf2, "PauseSettings") : null;
+var pauseSettingsBtn = pauseSettingsTf != null ? pauseSettingsTf.GetComponent<UnityEngine.UI.Button>() : null;
+var pauseSettingsLabel = pauseSettingsTf != null ? pauseSettingsTf.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
+if (pauseSettingsLabel != null) pauseSettingsLabel.ForceMeshUpdate();
+bool pauseGearOk = pauseSettingsBtn != null && pauseSettingsBtn.interactable && pauseSettingsLabel != null && pauseSettingsLabel.text == "设置" && pauseSettingsLabel.fontSizeMax >= 20f && !pauseSettingsLabel.isTextOverflowing;
+if (pauseSettingsBtn != null) pauseSettingsBtn.onClick.Invoke();
+UnityEngine.Canvas.ForceUpdateCanvases();
+bool pauseSettingsOpen = settingsTf != null && settingsTf.gameObject.activeInHierarchy && settingsTf.GetSiblingIndex() > pauseMenuTf2.GetSiblingIndex()
+    && hud.IsPaused && UnityEngine.Time.timeScale == 0f && hud.IsBlockingOverlayOpen
+    && findDeep(settingsTf, "SettingsLanguage") != null && findDeep(settingsTf, "SettingsFullscreen") != null;
+bool pauseSettingsTextsEn = settingsLangLabel != null && settingsLangLabel.text == "语言：中文" && settingsTitleT != null && settingsTitleT.text == "设置";
+// 从暂停设置打开操作说明与音效设置，ESC 依次返回设置→暂停；全程保持暂停。
+if (settingsHelpBtn != null) settingsHelpBtn.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool helpOverPausedSettings = helpTf != null && helpTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
+hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool helpBackToPauseSettings = helpTf != null && !helpTf.gameObject.activeInHierarchy && settingsTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
+if (settingsAudioBtn != null) settingsAudioBtn.onClick.Invoke(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool audioOverPausedSettings = audioTf != null && audioTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
+hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool audioBackToPauseSettings = audioTf != null && !audioTf.gameObject.activeInHierarchy && settingsTf.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
+hud.HandleEscape(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool settingsBackToPause = settingsTf != null && !settingsTf.gameObject.activeInHierarchy && pauseMenuTf2 != null && pauseMenuTf2.gameObject.activeInHierarchy && hud.IsPaused && UnityEngine.Time.timeScale == 0f;
+hud.ResumeGame(); UnityEngine.Canvas.ForceUpdateCanvases();
+bool resumedAfterPauseSettings = !hud.IsPaused && UnityEngine.Time.timeScale > 0f && (pauseMenuTf2 == null || !pauseMenuTf2.gameObject.activeInHierarchy);
+lines.Add((pauseGearOk && pauseSettingsOpen && pauseSettingsTextsEn && helpOverPausedSettings && helpBackToPauseSettings && audioOverPausedSettings && audioBackToPauseSettings && settingsBackToPause && resumedAfterPauseSettings ? "PASS" : "FAIL") + " 局内设置：暂停→设置（语言/全屏/音效/操作说明，保持 paused/timeScale=0）→ ESC 逐层关闭→暂停→继续（gear=" + pauseGearOk + " open=" + pauseSettingsOpen + " help=" + (helpOverPausedSettings && helpBackToPauseSettings) + " audio=" + (audioOverPausedSettings && audioBackToPauseSettings) + " backPause=" + settingsBackToPause + " resume=" + resumedAfterPauseSettings + "）");
 return string.Join("\n", lines);

@@ -12,7 +12,7 @@ namespace CatchDoll
     [DefaultExecutionOrder(60)]
     public class GameFlowController : MonoBehaviour
     {
-        public enum FlowMode { Start, FreeRoam, Claw }
+        public enum FlowMode { Start, Opening, FreeRoam, Claw }
 
         public FlowMode CurrentMode { get; private set; } = FlowMode.Start;
 
@@ -51,6 +51,17 @@ namespace CatchDoll
         {
             if (_hud == null) return;
             UpdateRestock();
+            if (_hud.IsOpeningActive)
+            {
+                if (CurrentMode != FlowMode.Opening) BeginOpening();
+                if (_player != null) _player.SetControlEnabled(false);
+                return;
+            }
+            if (CurrentMode == FlowMode.Opening)
+            {
+                EnterFreeRoamInternal();
+                return;
+            }
             if (CurrentMode == FlowMode.Start)
             {
                 // HUD 的开始按钮会把自己的开始页收起；GameFlow 随后切到第一人称自由区。
@@ -188,10 +199,31 @@ namespace CatchDoll
             if (_player != null)
             {
                 if (_player.PlayerCamera != null) _player.PlayerCamera.gameObject.SetActive(true);
+                _player.SetOpeningPose(false);
                 _player.SetControlEnabled(!_hud.IsPaused && !_hud.IsBlockingOverlayOpen);
             }
             _hud.EnterFreeRoam();
             _hud.SetRoamPrompt(false);
+        }
+
+        /// <summary>开场演出：启用第一人称相机与低处姿态，禁用移动；演出结束或跳过后进入自由区。</summary>
+        public void BeginOpening()
+        {
+            CurrentMode = FlowMode.Opening;
+            if (_operator != null) _operator.SetOperate(false);
+            if (_orbit != null) _orbit.gameObject.SetActive(false);
+            if (_player != null)
+            {
+                if (_player.PlayerCamera != null) _player.PlayerCamera.gameObject.SetActive(true);
+                _player.SetControlEnabled(false);
+                _player.SetOpeningPose(true);
+            }
+            _hud.SetRoamPrompt(false);
+        }
+
+        public void CompleteOpening()
+        {
+            if (CurrentMode == FlowMode.Opening || CurrentMode == FlowMode.Start) EnterFreeRoamInternal();
         }
 
         /// <summary>测试/HUD 旧脚本入口：跳过开始页并直接进入操控台视角；正式流程仍走开始按钮与位置 F 互动。</summary>

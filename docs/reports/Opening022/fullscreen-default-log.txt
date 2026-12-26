@@ -1,0 +1,10 @@
+运行环境 0.2.2 NVIDIA GeForce RTX 5070 Ti 4.513052 娃娃=520
+start 1920x1080 文字溢出 
+全屏=初始 Screen=True mode=FullScreenWindow 1920x1080 IsFullscreen=True
+全屏=点前 按钮=全屏：开 Screen=True mode=FullScreenWindow 1920x1080 IsFullscreen=True
+fullscreen-0-before 1920x1080 文字溢出 
+全屏=点击1 按钮=全屏：关 Screen=False mode=Windowed 1920x1080 IsFullscreen=False
+fullscreen-1 1920x1080 文字溢出 
+全屏=点击2 按钮=全屏：开 Screen=True mode=FullScreenWindow 1920x1080 IsFullscreen=True
+fullscreen-2 1920x1080 文字溢出 
+全屏=恢复后 按钮=全屏：开 Screen=True mode=FullScreenWindow 1920x1080 IsFullscreen=True

@@ -1,0 +1,25 @@
+运行环境 0.2.2 NVIDIA GeForce RTX 5070 Ti 5.094383 娃娃=904
+start 1600x900 文字溢出 
+开场=开始前 start=True opening=False 语言=English
+开场=Start后 opening=True seq=True mode=Opening camera=True
+开场节点 opening-0-black t=0.13 subtitle= narrator=False opening=True start=False
+opening-0-black 1600x900 文字溢出 
+开场节点 opening-1-wake t=0.96 subtitle= narrator=False opening=True start=False
+opening-1-wake 1600x900 文字溢出 
+开场节点 opening-2-line1 t=1.66 subtitle=Where am I? narrator=False opening=True start=False
+opening-2-line1 1600x900 文字溢出 
+开场节点 opening-3-line2 t=2.96 subtitle=Why am I here? narrator=False opening=True start=False
+opening-3-line2 1600x900 文字溢出 
+开场节点 opening-4-appear t=4.36 subtitle=Welcome to the Giant Doll House. narrator=True opening=True start=False
+opening-4-appear 1600x900 文字溢出 
+开场节点 opening-5-greet t=5.10 subtitle=Welcome to the Giant Doll House. narrator=True opening=True start=False
+opening-5-greet 1600x900 文字溢出 
+开场节点 opening-6-goal t=7.11 subtitle=You need one hundred million to leave. narrator=True opening=True start=False
+opening-6-goal 1600x900 文字溢出 
+开场节点 opening-7-look t=9.40 subtitle=Go ahead and take a look around. narrator=True opening=True start=False
+opening-7-look 1600x900 文字溢出 
+开场节点 opening-8-vanish t=10.80 subtitle=Go ahead and take a look around. narrator=True opening=True start=False
+opening-8-vanish 1600x900 文字溢出 
+开场节点 opening-9-roam t=11.47 subtitle=<finished> narrator=False opening=False start=False
+opening-9-roam 1600x900 文字溢出 
+开场结束 opening=False startVisible=False mode=FreeRoam control=True cam=True

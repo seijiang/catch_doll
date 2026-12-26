@@ -29,6 +29,8 @@ namespace CatchDoll
         private void Awake()
         {
             Instance = this;
+            GameLocalization.Initialize();
+            GameSettings.Initialize();
             Application.targetFrameRate = 60; // 编辑器建场景时的设置不会带入独立进程，运行时明确限帧。
 
             // 标准重力；夹持和滑落取决于关节力矩与接触，不额外修改娃娃重力。
@@ -118,13 +120,13 @@ namespace CatchDoll
                 if (warmed < CollectibleDatabase.AllItems.Count) CollectibleIconFactory.GetIcon(CollectibleDatabase.AllItems[warmed++]);
                 float worldProgress = dollRoom == null ? 1f : (dollRoom.IsSettling ? dollRoom.SettlingProgress : 1f);
                 float progress = worldProgress * 0.85f + warmed / (float)CollectibleDatabase.AllItems.Count * 0.15f;
-                captionText.text="正在布置娃娃屋 · "+Mathf.RoundToInt(progress*100)+"%";
+                captionText.text=GameLocalization.T("正在布置娃娃屋")+" · "+Mathf.RoundToInt(progress*100)+"%";
                 fill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(progress),1);
                 if (!CandyMotion.Reduced) mascot.rectTransform.localRotation = Quaternion.Euler(0,0,Mathf.Sin(Time.unscaledTime*4)*6);
                 yield return null;
             }
             if (dollRoom != null) dollRoom.ApplyPendingBlessings(Store);
-            captionText.text="娃娃屋已就绪";
+            captionText.text=GameLocalization.T("娃娃屋已就绪");
             fill.rectTransform.anchorMax = Vector2.one;
             yield return new WaitForSecondsRealtime(0.25f);
             Destroy(loading);

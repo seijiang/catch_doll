@@ -131,7 +131,7 @@ namespace CatchDoll.Editor
             // 公司名/产品名关系到 PlayerPrefs 存档路径，保持原值不改。
             PlayerSettings.companyName = "Plush Reserve"; PlayerSettings.productName = "亿万娃娃屋";
             PlayerSettings.defaultScreenWidth = 1600; PlayerSettings.defaultScreenHeight = 900;
-            PlayerSettings.resizableWindow = true; PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.resizableWindow = true; PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             AssetDatabase.SaveAssets();
             Debug.Log("场景已重建（可爱简约·奶油草莓·亿万娃娃屋），需物理与画面验收：" + ScenePath
                 + (cameraPreset.captured

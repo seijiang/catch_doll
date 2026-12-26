@@ -131,6 +131,7 @@ namespace CatchDoll.UI
             text.overflowMode = TextOverflowModes.Ellipsis;
             text.enableWordWrapping = wrap;
             if (display) ArcadeFonts.Apply(text);
+            text.gameObject.AddComponent<LocalizedText>();
             return text;
         }
 
@@ -155,6 +156,7 @@ namespace CatchDoll.UI
             text.overflowMode = TextOverflowModes.Ellipsis;
             text.enableWordWrapping = wrap;
             text.fontStyle = FontStyles.Bold;
+            text.gameObject.AddComponent<LocalizedText>();
             return text;
         }
 

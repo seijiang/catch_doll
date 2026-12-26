@@ -1,0 +1,4 @@
+运行环境 0.2.2 NVIDIA GeForce RTX 5070 Ti 5.047105 娃娃=904
+start 1600x900 文字溢出 
+跳过=Esc前正在演=True 后 opening=False paused=False mode=FreeRoam timeScale=1 control=True seq=False start=False
+opening-skip 1600x900 文字溢出 
