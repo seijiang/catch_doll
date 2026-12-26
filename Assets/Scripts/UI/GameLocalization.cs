@@ -9,6 +9,10 @@ using UnityEngine;
 namespace CatchDoll.UI
 {
     public enum GameLanguage { Chinese = 0, English = 1 }
+    [Serializable]
+    public class LocalizationEntryRecord { public string zh; public string en; }
+    [Serializable]
+    public class LocalizationConfigFile { public LocalizationEntryRecord[] entries; }
 
     /// <summary>
     /// 界面文本的中英本地化。中文为原文与默认语言；首次启动按 Steam 语言决定，
@@ -20,8 +24,25 @@ namespace CatchDoll.UI
         public static event Action LanguageChanged;
 
         private static bool _initialized;
-        static GameLocalization() { AddExtra(); }
+        static GameLocalization() { AddExtra(); LoadConfigOverrides(); }
         static partial void AddExtra();
+
+        /// <summary>加载网页配表工坊写入的精确词条覆盖；内置字典继续作为未覆盖词条与回退。</summary>
+        private static void LoadConfigOverrides()
+        {
+            ConfigOverrideCount = 0;
+            var asset = Resources.Load<TextAsset>("Config/localization");
+            if (asset == null || string.IsNullOrEmpty(asset.text)) return;
+            try
+            {
+                var file = JsonUtility.FromJson<LocalizationConfigFile>(asset.text);
+                if (file == null || file.entries == null) return;
+                foreach (var e in file.entries)
+                    if (e != null && !string.IsNullOrEmpty(e.zh) && !string.IsNullOrEmpty(e.en)) { if (Exact.TryGetValue(e.zh, out var old)) { if (old != e.en) ConfigOverrideCount++; } else ConfigOverrideCount++; Exact[e.zh] = e.en; }
+            }
+            catch (Exception e) { UnityEngine.Debug.LogWarning("localization.json 解析失败，使用内置词典：" + e.Message); }
+        }
+        public static int ConfigOverrideCount { get; private set; }
         private static GameLanguage _current = GameLanguage.Chinese;
         public static GameLanguage Current { get { Initialize(); return _current; } }
         public static bool IsEnglish { get { return Current == GameLanguage.English; } }
@@ -153,6 +174,7 @@ namespace CatchDoll.UI
             { "亿万娃娃屋", "Billion-Dollar Dollhouse" },
             { "抓空娃娃山，凑齐一亿就逃跑", "Clear the dolls. Make ¥100M. Escape!" },
             { "开始游戏", "Start Game" },
+            { "自由模式", "Free Mode" },
             { "设置", "Settings" },
             { "游戏设置", "Game Settings" },
             { "退出游戏", "Quit Game" },
@@ -194,6 +216,11 @@ namespace CatchDoll.UI
             { "打开/关闭商店", "Open / close shop" },
             { "按Tab打开商店", "Tab: Shop" },
             { "大门钥匙", "Gate Key" },
+            { "更大的娃娃屋", "A Bigger Dollhouse" },
+            { "新目标：10 亿", "New goal: ¥1 billion" },
+            { "所有的钱，凝成一把钥匙", "All that money becomes one key." },
+            { "钥匙飞向大门", "The key flies to the door." },
+            { "门开了……", "The door opens..." },
             { "打开娃娃", "Open Dolls" },
             { "能力强化", "Upgrades" },
             { "稀有品相：开卡 4★ 起", "Rare grade: cards 4★ and up" },
@@ -292,6 +319,8 @@ namespace CatchDoll.UI
         private static string MatchPattern(string text)
         {
             Match m;
+            m = Regex.Match(text, @"^新目标 (¥[\d,]+)  ·  (.+)%$");
+            if (m.Success) return $"New goal {m.Groups[1].Value}  ·  {m.Groups[2].Value}%";
             m = Regex.Match(text, @"^逃离目标 (¥[\d,]+)  ·  (.+)%$");
             if (m.Success) return $"Goal {m.Groups[1].Value}  ·  {m.Groups[2].Value}%";
             m = Regex.Match(text, @"^音效 (\d+)$");

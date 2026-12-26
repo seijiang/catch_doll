@@ -1,0 +1,16 @@
+运行环境 0.2.4 NVIDIA GeForce RTX 5070 Ti 6.417269 娃娃=1800
+配置加载 loaded=True err= 强化=巨型钛金爪/lv12/cost4000/x1.8/step0.05 本地化覆盖=0 开始=开始游戏
+start 1600x900 文字溢出 
+结尾触发=True before=True escaped=True 重读=True mode=Ending blocking=True timeScale=1
+结尾锁定 ESC/Tab/暂停=True paused=False box=False mode=Ending timeScale=1
+ending-1-gather 1600x900 文字溢出 
+ending-2-gather 1600x900 文字溢出 
+ending-3-key 1600x900 文字溢出 
+ending-4-fly 1600x900 文字溢出 
+ending-5-door 1600x900 文字溢出 
+ending-6-light 1600x900 文字溢出 
+ending-7-white 1600x900 文字溢出 
+ending-8-reveal 1600x900 文字溢出 
+ending-9-newhouse 1600x900 文字溢出 
+结尾结束 ending=False nextGoal=True goalVisible=True goal=新目标 ¥1,000,000,000  ·  10.00% money=¥100,000,000 mode=FreeRoam control=True timeScale=1
+PASS 结尾：触发/立即写盘/ESC与暂停失效/完成切 10 亿目标

@@ -49,6 +49,16 @@ namespace CatchDoll.UI
         private float _timeScaleBeforeMenu = 1f;
         private OpeningSequenceUI _opening;
         public bool IsOpeningActive => _opening != null && _opening.IsPlaying;
+        private EndingSequenceUI _ending;
+        public bool IsEndingActive => _ending != null && _ending.IsPlaying;
+        /// <summary>本次启动读到的存档已通关：开始按钮显示自由模式，进入后无目标只显示金额。</summary>
+        private bool _freeModeAtStart;
+        /// <summary>本次运行刚看完结尾演出：目标切换为 10 亿（下次启动才进入自由模式）。</summary>
+        private bool _nextGoalActive;
+        public bool IsFreeMode => _freeModeAtStart && _store != null && _store.State.escaped && !_nextGoalActive;
+        public bool IsNextGoalActive => _nextGoalActive;
+        public bool IsGoalPanelVisible => _goalTargetPanel != null && _goalTargetPanel.activeSelf;
+        public bool SuppressEndingAutoStartForTests { get; set; }
         public bool IsStartScreenVisible => !_started;
         public bool IsPaused => _paused;
         public bool IsClawMode => _clawMode;
@@ -58,7 +68,7 @@ namespace CatchDoll.UI
         public int BoxShopTab => _boxShopTab;
         /// <summary>当前在飞的入仓 token 数（只读，验收用）。</summary>
         public int PendingTokenCount => _flyTokens.Count;
-        public bool IsBlockingOverlayOpen => IsOpeningActive || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || _gateSequence || (_gachaStage != null && _gachaStage.IsOpen) || (_collectionDetail != null && _collectionDetail.IsOpen);
+        public bool IsBlockingOverlayOpen => IsOpeningActive || IsEndingActive || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || _gateSequence || (_gachaStage != null && _gachaStage.IsOpen) || (_collectionDetail != null && _collectionDetail.IsOpen);
         /// <summary>左下角钥匙槽当前是否可见（验收/测试用）。</summary>
         public bool IsKeyBadgeVisible => _keyBadge != null && _keyBadge.activeInHierarchy;
         private Image _escapeFill;
@@ -75,6 +85,9 @@ namespace CatchDoll.UI
         private float _hudMoneyPop;
         private Image _boxLabelBg;
         private GameObject _boxShopModal, _collectionModal, _helpModal, _victoryModal, _confirmModal, _feverBadge;
+        private GameObject _goalTargetPanel;
+        private GameObject _goalShadowPanel;
+        private TMP_Text _startGameLabel;
         // 抓取专用控件（仅抓取区显示；自由区隐藏，但顶栏/入口/钥匙槽保留）
         private GameObject _movementDock, _dropDock;
         // 1 亿钥匙槽 + 飞入动画 + 大门开启序列（世界侧大门由 GameFlow 驱动，这里只负责 HUD 状态）
@@ -118,6 +131,10 @@ namespace CatchDoll.UI
         private int _boxShopTab, _pendingDolls;
         private float _entryPulse, _entryPulseSeconds = 0.55f;
         private int _pulseTier;
+        private bool _entryHovered;
+        private float _entryHover;
+        private bool _entryHoverForced;
+        public bool IsEntryHovered => _entryHovered;
         // 入仓品质（只读状态，供 check/诊断）：0=普通 1=优质 2=稀有；Title=最近一条入仓提示；Accent=最近 Toast accent；TokenCount=飞入 token 数；PulseDuration=最近脉冲时长。
         public int LastCollectTier { get; private set; }
         public string LastCollectTitle { get; private set; } = string.Empty;
@@ -144,6 +161,8 @@ namespace CatchDoll.UI
             _started = true; _paused = false; _menuOwnsTimeScale = false; _shownCraneState = (CraneState)(-1); _shownOverChute = false;
             _clawMode = true;
             _keyShown = false; _gateSequence = false; _keyFlightActive = false; _keyFlightSwapped = false; _keyBadgePulse = -1f;
+            _ending = null; _nextGoalActive = false; _freeModeAtStart = _store != null && _store.State.escaped;
+            _entryHovered = false; _entryHover = 0f;
             CancelKeyFlight();
             if (_canvasRoot == null) BuildEntireUI();
             else
@@ -253,7 +272,8 @@ namespace CatchDoll.UI
             UpdateFlyTokens();
             UpdateKeyAnimation();
             UpdateKeyFlight();
-            TryStartKeyPresentation();
+            TryStartEndingSequence();
+            if (!IsEndingActive) TryStartKeyPresentation();
             LockInputs();
             UpdateDropButtonState();
         }
@@ -279,7 +299,7 @@ namespace CatchDoll.UI
         /// </summary>
         public void HandleEscape()
         {
-            if (_gateSequence) return;
+            if (_gateSequence || IsEndingActive) return;
             if (IsOpeningActive) { if (_opening != null) _opening.Skip(); return; }
             if (_collectionDetail != null && _collectionDetail.IsOpen) _collectionDetail.Hide();
             else if (Active(_confirmModal)) CancelConfirmation();
@@ -327,11 +347,26 @@ namespace CatchDoll.UI
             if (_store == null) return;
             var state = _store.State;
             if (_moneyText != null) _moneyText.text = CollectibleDatabase.FormatMoney(state.money);
-            double progress = Math.Max(0d, Math.Min(1d, (double)state.money / CollectibleDatabase.GoalMoney));
-            // 最后一元到手前不能因显示精度提前报达标。
-            double percent = progress >= 1d ? 100d : Math.Min(99.99d, progress * 100d);
-            if (_escapePctText != null) _escapePctText.text = $"逃离目标 ¥100,000,000  ·  {percent:F2}%";
-            UpdateGoalFill((float)progress);
+            if (!state.escaped) _nextGoalActive = false;
+            bool hideGoal = _freeModeAtStart && state.escaped && !_nextGoalActive;
+            if (_goalTargetPanel != null && _goalTargetPanel.activeSelf == hideGoal) _goalTargetPanel.SetActive(!hideGoal);
+            if (_goalShadowPanel != null && _goalShadowPanel.activeSelf == hideGoal) _goalShadowPanel.SetActive(!hideGoal);
+            if (hideGoal)
+            {
+                UpdateGoalFill(0f);
+            }
+            else
+            {
+                long goalMoney = _nextGoalActive ? CollectibleDatabase.NextGoalMoney : CollectibleDatabase.GoalMoney;
+                double progress = Math.Max(0d, Math.Min(1d, (double)state.money / goalMoney));
+                // 最后一元到手前不能因显示精度提前报达标。
+                double percent = progress >= 1d ? 100d : Math.Min(99.99d, progress * 100d);
+                if (_escapePctText != null) _escapePctText.text = _nextGoalActive
+                    ? $"新目标 ¥1,000,000,000  ·  {percent:F2}%"
+                    : $"逃离目标 ¥100,000,000  ·  {percent:F2}%";
+                UpdateGoalFill((float)progress);
+            }
+            RefreshStartButtonLabel();
             // 顶栏不再有「目标达成 · 开启金库」按钮；达标后改为钥匙飞入左下 KeyBadge（见 UpdateKeyFlight / TryStartKeyPresentation）。
             // 钥匙持有条件：money≥1亿 且未 escaped；未达标/通关/重开后隐藏并复位 _keyShown。
             bool hasKey = state.money >= CollectibleDatabase.GoalMoney && !state.escaped;
@@ -854,10 +889,59 @@ namespace CatchDoll.UI
                 if (_keyBadgeGlow != null) { var gc = _keyBadgeGlow.color; gc.a = 0.55f; _keyBadgeGlow.color = gc; }
             }
         }
+        /// <summary>达到 1 亿且当前无弹层时，自动进入强制结尾演出（只触发一次；MarkEscaped 立即写盘）。</summary>
+        private void TryStartEndingSequence()
+        {
+            if (SuppressEndingAutoStartForTests || IsEndingActive || _store == null) return;
+            var state = _store.State;
+            if (state.escaped || state.money < CollectibleDatabase.GoalMoney) return;
+            if (!_started || _paused || _gateSequence || IsOpeningActive) return;
+            if (Active(_confirmModal) || Active(_victoryModal) || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_settingsModal)) return;
+            if (_collectionDetail != null && _collectionDetail.IsOpen) return;
+            if (_gachaStage != null && _gachaStage.IsOpen) return;
+            BeginEndingSequence();
+        }
+        public void BeginEndingSequence()
+        {
+            if (IsEndingActive || _store == null) return;
+            var state = _store.State;
+            if (state.escaped || state.money < CollectibleDatabase.GoalMoney) return;
+            _gateSequence = true;
+            CloseTransientOverlays();
+            if (_roamPrompt != null) _roamPrompt.SetActive(false);
+            if (_toastRoot != null) _toastRoot.gameObject.SetActive(false);
+            CancelKeyFlight(); _keyShown = false;
+            _store.MarkEscaped(); // 立即写入存档：下次启动为自由模式
+            if (_safeRoot != null) _safeRoot.gameObject.SetActive(false);
+            if (_roamRoot != null) _roamRoot.gameObject.SetActive(false);
+            RefreshHUD(); LockInputs();
+            GameBootstrap.Instance?.Flow?.BeginEnding();
+            _ending = _canvasRoot.gameObject.AddComponent<EndingSequenceUI>();
+            _ending.Begin(_canvasRoot, _store, OnEndingFinished);
+        }
+        private void OnEndingFinished()
+        {
+            var seq = _ending; _ending = null;
+            if (seq != null) Destroy(seq);
+            _gateSequence = false;
+            _nextGoalActive = true;
+            _clawMode = false;
+            if (_safeRoot != null) _safeRoot.gameObject.SetActive(true);
+            RefreshHudChrome(); RefreshHUD(); LockInputs();
+        }
+        private void RefreshStartButtonLabel()
+        {
+            if (_startGameLabel == null || _store == null) return;
+            string source = _store.State.escaped ? "自由模式" : "开始游戏";
+            var loc = _startGameLabel.GetComponent<LocalizedText>();
+            if (loc != null) { if (loc.SourceText != source) loc.SetSource(source); }
+            else if (_startGameLabel.text != source) _startGameLabel.text = source;
+        }
         /// <summary>首次达标/读档达标/开卡舞台关闭后：条件满足时开始一次钥匙飞入（只播一次，_keyShown 标记已展示）。</summary>
         private void TryStartKeyPresentation()
         {
             if (_keyFlightActive || _keyShown || _store == null || _keyBadge == null || _keyFlightLayer == null) return;
+            if (IsEndingActive || _nextGoalActive) return;
             if (!_started || _paused || _gateSequence) return;
             if (_safeRoot == null || !_safeRoot.gameObject.activeInHierarchy) return;
             if (_gachaStage != null && _gachaStage.IsOpen) return;
@@ -995,6 +1079,7 @@ namespace CatchDoll.UI
             {
                 if (_boxShopModal != null) _boxShopModal.SetActive(false);
                 _collectionModal.SetActive(false); _victoryModal.SetActive(false);
+                _freeModeAtStart = false; _nextGoalActive = false;
                 _store.ResetSave();
                 if (_room != null) { _room.PrepareWorld(0, _store.State.settledDollIds, _store.State.worldBlessings); _room.SpawnInitialSandpile(); }
                 ShowToast("重新开始！新的 1 亿挑战来了", GalleryUI.Strawberry);
@@ -1115,6 +1200,7 @@ namespace CatchDoll.UI
             bool hot = _pendingDolls > 0;
             float breath = hot ? 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 2.2f) : 0f;
             float pulse = _entryPulse;
+            float hover = _entryHover;
             int pt = _pulseTier;
             bool pulsing = pulse > 0.001f;
             Color glowCol = pulsing && pt == 2 ? GalleryUI.Strawberry : (pulsing && pt == 1 ? GalleryUI.Sky : GalleryUI.Peach);
@@ -1122,12 +1208,12 @@ namespace CatchDoll.UI
             float glowPulse = pt == 2 ? 0.64f : pt == 1 ? 0.56f : 0.48f;
             float scaleGain = pt == 2 ? 0.20f : pt == 1 ? 0.16f : 0.12f;
             if (_boxGlow != null)
-                _boxGlow.color = new Color(glowCol.r, glowCol.g, glowCol.b, hot ? Mathf.Clamp01(0.34f + 0.12f * breath + glowPulse * pulse) : 0f);
+                _boxGlow.color = new Color(glowCol.r, glowCol.g, glowCol.b, hot ? Mathf.Clamp01(0.34f + 0.12f * breath + glowPulse * pulse + 0.18f * hover) : 0.26f * hover);
             if (_boxRing != null)
             {
-                _boxRing.color = new Color(ringCol.r, ringCol.g, ringCol.b, (pt == 2 ? 0.92f : 0.82f) * pulse);
+                _boxRing.color = new Color(ringCol.r, ringCol.g, ringCol.b, Mathf.Clamp01((pt == 2 ? 0.92f : 0.82f) * pulse + 0.46f * hover));
                 // 待机只轻微外扩（1.22x）；入仓脉冲时回到 1x 再收束（稀有扩得更开）。
-                _boxRing.rectTransform.localScale = Vector3.one * (1f + (1f - pulse) * (pt == 2 ? 0.30f : 0.22f));
+                _boxRing.rectTransform.localScale = Vector3.one * (1f + (1f - pulse) * (pt == 2 ? 0.30f : 0.22f) + 0.06f * hover);
             }
             if (_boxRingOuter != null)
             {
@@ -1138,24 +1224,33 @@ namespace CatchDoll.UI
             }
             if (_boxEntryRt != null)
             {
-                float s = 1f + scaleGain * pulse;
+                float s = (1f + scaleGain * pulse) * (1f + 0.065f * hover);
                 _boxEntryRt.localScale = new Vector3(s, s, 1f);
             }
-            if (_boxMedallion != null) _boxMedallion.color = hot ? Color.Lerp(GalleryUI.CreamWhite, GalleryUI.Butter, 0.52f + 0.28f * breath) : GalleryUI.CreamWhite;
+            if (_boxMedallion != null) _boxMedallion.color = Color.Lerp(hot ? Color.Lerp(GalleryUI.CreamWhite, GalleryUI.Butter, 0.52f + 0.28f * breath) : GalleryUI.CreamWhite, GalleryUI.Butter, 0.18f * hover);
             if (_boxBadgeBg != null) _boxBadgeBg.color = hot ? GalleryUI.Strawberry : GalleryUI.PinkMid;
             if (_boxBadgeText != null) _boxBadgeText.color = hot ? GalleryUI.CreamWhite : GalleryUI.CocoaSoft;
             // 入口标签统一奶油白字（深可可胶囊底上的浅色字；待开启/脉冲只改徽标/图标底/光晕/光环，不改字色，保证对比度恒定）。
             if (_boxLabel != null) _boxLabel.color = GalleryUI.Cream;
+            if (_boxLabelBg != null) _boxLabelBg.color = Color.Lerp(GalleryUI.A(GalleryUI.Cocoa, 0.90f), GalleryUI.A(GalleryUI.Strawberry, 0.96f), 0.78f * hover);
         }
         private void UpdateEntryAnimation()
         {
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            bool canHover = _entryDock != null && _entryDock.gameObject.activeInHierarchy && _started && !_paused && !IsBlockingOverlayOpen;
+            if (!_entryHoverForced) _entryHovered = canHover && RectTransformUtility.RectangleContainsScreenPoint(_entryDock, Input.mousePosition, null);
+            _entryHover = Mathf.MoveTowards(_entryHover, _entryHovered ? 1f : 0f, dt * 6.5f);
             if (_entryPulse > 0f)
             {
                 _entryPulse = Mathf.Max(0f, _entryPulse - dt / Mathf.Max(0.01f, _entryPulseSeconds));
                 if (_entryPulse <= 0f) _pulseTier = 0;
             }
             RefreshEntryVisual();
+        }
+        /// <summary>验收/截图用：直接切换入口 hover 视觉状态，不改布局与点击。</summary>
+        public void SetEntryHoverForTests(bool hovered)
+        {
+            _entryHoverForced = hovered; _entryHovered = hovered; _entryHover = hovered ? 1f : 0f; RefreshEntryVisual();
         }
         /// <summary>传送门世界点 → 画布坐标；无相机/无传送门/离屏时 fallback 画布中心。</summary>
         private Vector2 ResolveTokenStart()
@@ -1639,6 +1734,7 @@ namespace CatchDoll.UI
             AddDecor(start.transform,"PlayMark",FairgroundArt.Load("Play"),Color.white,.085f,.225f,.204f,.815f);
             GalleryUI.Star(start.transform,"KeyStar",.82f,.32f,.92f,.75f,GalleryUI.Butter);
             start.onClick.AddListener(StartGameFromMenu); _startGameButton = start;
+            _startGameLabel = start.GetComponentInChildren<TMP_Text>(true);
             foreach (var buttonFace in new[]{startShadow.gameObject, start.gameObject})
             {
                 var pop = buttonFace.AddComponent<CandyIntro>(); pop.fromScale = .82f; pop.delay = .19f; pop.duration = .42f;
@@ -1655,6 +1751,7 @@ namespace CatchDoll.UI
             GalleryUI.Place((RectTransform)quit.transform,.52f,.102f,.8f,.201f);
             settings.onClick.AddListener(() => SetSettingsOpen(true)); quit.onClick.AddListener(QuitGame);
             _startSettingsButton = settings; _startQuitButton = quit;
+            RefreshStartButtonLabel();
             SetStartButtonsInteractable(true);
         }
         /// <summary>开始页三按钮的可点状态：设置面板打开时禁点（同时设置全屏遮罩盖住开始页），关闭后恢复。</summary>
@@ -2053,6 +2150,9 @@ namespace CatchDoll.UI
             GalleryUI.Place(_moneyText.rectTransform,.258f,.055f,.966f,.619f);
             GalleryUI.PlaceShadow(bar,"GoalShadow",.675f,0,1,1,11,5);
             var wallet = GalleryUI.Panel(bar,"Target",GalleryUI.CreamWhite,false,true);
+            _goalTargetPanel = wallet.gameObject;
+            var goalShadowTf = bar.Find("GoalShadow");
+            if (goalShadowTf != null) _goalShadowPanel = goalShadowTf.gameObject;
             GalleryUI.Place(wallet.rectTransform,.675f,0,1,1);
             GalleryUI.Gloss(wallet.transform,"ArtTopGloss",.06f,.6f,.94f,1);
             GalleryUI.Shade(wallet.transform,"ArtTopShade",.06f,0,.94f,.33f,.12f);

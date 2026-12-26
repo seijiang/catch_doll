@@ -63,9 +63,12 @@ namespace UnityEngine
     {
         // 由测试程序在首次访问 CollectibleDatabase 之前写入，用来模拟 Resources/Catalog/catalog.json。
         public static string CatalogText;
+        public static string GameConfigText;
         public static T Load<T>(string path) where T : class
         {
-            if (typeof(T) == typeof(TextAsset) && CatalogText != null)
+            if (typeof(T) == typeof(TextAsset) && path == "Config/game-config")
+                return GameConfigText != null ? new TextAsset { text = GameConfigText } as T : null;
+            if (typeof(T) == typeof(TextAsset) && path == "Catalog/catalog" && CatalogText != null)
                 return new TextAsset { text = CatalogText } as T;
             return null;
         }

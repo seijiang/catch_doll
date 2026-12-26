@@ -1,0 +1,56 @@
+运行环境 0.2.4 NVIDIA GeForce RTX 5070 Ti 5.769535 娃娃=1672
+配置加载 loaded=True err= 强化=巨型钛金爪/lv12/cost4000/x1.8/step0.05 本地化覆盖=0 开始=开始游戏
+start 1920x1080 文字溢出 
+settings 1920x1080 文字溢出 
+settings-en 1920x1080 文字溢出 
+help 1920x1080 文字溢出 
+roam 1920x1080 文字溢出 
+entry-hover 1920x1080 文字溢出 
+PASS 入口 hover：scale 1.000→1.065→1.000 hovered=False
+goal-0 1920x1080 文字溢出 
+goal-50000 1920x1080 文字溢出 
+goal-1000000 1920x1080 文字溢出 
+goal-2500000 1920x1080 文字溢出 
+goal-50000000 1920x1080 文字溢出 
+goal-99999999 1920x1080 文字溢出 
+goal-100000000 1920x1080 文字溢出 
+claw 1920x1080 文字溢出 
+俯视帧时间毫秒 p50=16.6669 p95=16.8135 max=108.8442
+drop 1920x1080 文字溢出 
+catch 1920x1080 文字溢出 
+lift 1920x1080 文字溢出 
+warehouse 1920x1080 文字溢出 
+shop 1920x1080 文字溢出 
+shop-end 1920x1080 文字溢出 
+效果行=2 爪径 ×1.00 · 3 瓣 <color=#DA3658>→ ×1.05 · 3 瓣</color>
+效果行=1 售价 +0% <color=#DA3658>→ +26%</color>
+效果行=1 夹持力 ×1.00 <color=#DA3658>→ ×1.08</color>
+效果行=1 幸运权重 +0.00 <color=#DA3658>→ +0.65</color>
+效果行=1 速度 ×1.00 <color=#DA3658>→ ×1.09</color>
+效果行=2 整批加价概率 0.0% <color=#DA3658>→ 3.5%（+面价）</color>
+效果行=2 接下来15抽幸运提升
+仅影响藏品
+效果行=2 从上往下升级普通娃
+1-24只，本次升24只
+PASS 点金 普通=0 预计=0 实际=0
+PASS 点金 普通=1 预计=1 实际=1
+PASS 点金 普通=9 预计=9 实际=9
+PASS 点金 普通=24 预计=24 实际=24
+PASS 点金 普通=31 预计=24 实际=24
+box 1920x1080 文字溢出 
+burst 1920x1080 文字溢出 
+cards 1920x1080 文字溢出 
+卡背=3/Mystery/False,3/Mystery/False,6/Mystery/False,3/Mystery/False,4/Mystery/False,5/Mystery/False,5/Mystery/False,3/Mystery/False,3/Mystery/False,4/Mystery/False
+turn 1920x1080 文字溢出 
+ten 1920x1080 文字溢出 
+pause 1920x1080 文字溢出 
+collection 1920x1080 文字溢出 
+single 1920x1080 文字溢出 
+测试0 PASS=1 FAIL=0
+测试1 PASS=97 FAIL=0
+测试2 PASS=26 FAIL=0
+测试3 PASS=11 FAIL=0
+测试4 PASS=12 FAIL=0
+测试5 PASS=17 FAIL=0
+测试6 PASS=11 FAIL=0
+结束 错误=0

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>亿万娃娃屋 · 配表工坊</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body data-ready="false">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">配</span>
+      <div class="brand-text">
+        <h1>亿万娃娃屋 · 配表工坊</h1>
+        <p class="brand-sub">物品表 / 强化表 / 道具表 / 本地化文本 —— 表格式直接改，保存回工程</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="mode-badge" class="badge badge-loading">连接本地服务器…</span>
+      <button id="btn-reload" type="button" class="btn" disabled title="放弃未保存修改，重新从磁盘载入三份配置表">重新载入</button>
+      <button id="btn-save" type="button" class="btn btn-primary" disabled title="校验全部通过后原子写入三份配置表（Ctrl+S）">保存回工程</button>
+    </div>
+  </header>
+
+  <div class="status-strip" aria-live="polite">
+    <span id="load-state" class="status-item">正在加载…</span>
+    <span id="dirty-state" class="status-item status-neutral">尚未加载</span>
+    <span id="save-summary" class="status-item status-summary"></span>
+  </div>
+
+  <main class="page">
+    <div id="error-banner" class="banner banner-error" role="alert" hidden></div>
+
+    <div id="loading-panel" class="panel loading-panel">
+      <span class="spinner" aria-hidden="true"></span>
+      <span id="loading-text">正在从本地服务器读取三份配置表…</span>
+    </div>
+
+    <div id="fatal-panel" class="panel fatal-panel" hidden></div>
+
+    <div id="workspace" hidden>
+      <nav class="tabs" role="tablist" aria-label="配置表切换">
+        <button type="button" class="tab is-active" role="tab" id="tab-items" data-tab="items" aria-controls="table-panel" aria-selected="true">物品表 <span class="tab-count" id="count-items">—</span></button>
+        <button type="button" class="tab" role="tab" id="tab-upgrades" data-tab="upgrades" aria-controls="table-panel" aria-selected="false">强化表 <span class="tab-count" id="count-upgrades">—</span></button>
+        <button type="button" class="tab" role="tab" id="tab-consumables" data-tab="consumables" aria-controls="table-panel" aria-selected="false">道具表 <span class="tab-count" id="count-consumables">—</span></button>
+        <button type="button" class="tab" role="tab" id="tab-localization" data-tab="localization" aria-controls="table-panel" aria-selected="false">本地化文本 <span class="tab-count" id="count-localization">—</span></button>
+      </nav>
+
+      <section class="panel validation-panel" id="validation-panel" aria-live="polite" aria-label="校验结果">
+        <div class="validation-head">
+          <h2>校验结果</h2>
+          <span id="validation-count" class="validation-count">—</span>
+        </div>
+        <ul id="validation-list" class="validation-list" hidden></ul>
+        <p id="validation-ok" class="validation-ok" hidden>全部规则通过，可以保存回工程。</p>
+      </section>
+
+      <section class="panel table-panel" id="table-panel" role="tabpanel" aria-labelledby="tab-items">
+        <div class="table-head">
+          <div class="table-title-line">
+            <h2 id="table-title">物品表</h2>
+            <p id="table-hint" class="table-hint"></p>
+          </div>
+          <div class="table-tools" id="table-tools" hidden></div>
+        </div>
+        <div class="table-scroll" id="table-scroll" tabindex="-1">
+          <div id="table-host"></div>
+        </div>
+        <p class="table-footnote" id="table-footnote"></p>
+      </section>
+    </div>
+
+    <footer class="footer" id="footer">
+      <div class="footer-paths">数据文件：<span id="paths-text">—</span></div>
+      <div class="footer-note">本页面需通过本地服务器打开（仅监听 127.0.0.1）；保存会同时写入 catalog.json、game-config.json、localization.json。测试请用 <code>--root</code> 指向临时副本。</div>
+    </footer>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="config-core.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>

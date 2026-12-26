@@ -1,0 +1,1294 @@
+{
+  "generatedAt": "2026-12-26T05:53:05.403Z",
+  "root": "D:\\Own\\unity_project\\catch_doll",
+  "node": "v24.24.0",
+  "python": "python",
+  "args": [],
+  "passed": 317,
+  "failed": 0,
+  "skipped": 0,
+  "total": 317,
+  "fatal": null,
+  "notes": [],
+  "browserEvidence": [
+    "tools/config-editor/evidence/browser-items.png",
+    "tools/config-editor/evidence/browser-localization.png",
+    "tools/config-editor/evidence/browser-upgrades.png"
+  ],
+  "realFileHashes": {
+    "catalog": "6014ace83d13ed64d8909a7f8a3b392c4b72d1961cd838e460623485b3e21929",
+    "config": "0e4035c4f1b5631e1aea93709e7cd8cf2be769fcc186194caecdfad811b6cac9",
+    "localization": "5da20eb2953f8e7490ecdd705f9dc00d0471e8b1471dd7efc66258cebdd9d980",
+    "manifest": "a2061656fce5c437b20f4ec6f0ac3c346e9b5f243ba5ab39a668e5d645a835f4"
+  },
+  "checks": [
+    {
+      "ok": true,
+      "name": "内置键清单 builtin-keys.json 可读（304 条）"
+    },
+    {
+      "ok": true,
+      "name": "catalog.json 恰好 48 件物品"
+    },
+    {
+      "ok": true,
+      "name": "game-config.json 为 6 强化 + 2 道具"
+    },
+    {
+      "ok": true,
+      "name": "localization.json 条数等于内置键数（304）"
+    },
+    {
+      "ok": true,
+      "name": "localization.json 覆盖全部内置键"
+    },
+    {
+      "ok": true,
+      "name": "内置键清单无重复"
+    },
+    {
+      "ok": true,
+      "name": "新加的 6 条结尾 / 自由模式词条已进入 localization.json 与 builtin-keys.json"
+    },
+    {
+      "ok": true,
+      "name": "强化表 id 顺序与 GameStore.UpgradeDefs 一致"
+    },
+    {
+      "ok": true,
+      "name": "game-config.json 六项强化与 GameStore.UpgradeDefs 一致（含 step）"
+    },
+    {
+      "ok": true,
+      "name": "GameStore.cs 的六项 effectText 步进常量与 step 对应（0.05/0.26/0.08/0.65/0.09/0.035）"
+    },
+    {
+      "ok": true,
+      "name": "game-config.json 两项道具与 GameStore.ConsumableDefs 一致"
+    },
+    {
+      "ok": true,
+      "name": "全部物品/强化/道具中文文本在 localization.json 中有非空英文"
+    },
+    {
+      "ok": true,
+      "name": "三份 JSON 均为 UTF-8 无 BOM"
+    },
+    {
+      "ok": true,
+      "name": "三份 JSON 末尾均有换行"
+    },
+    {
+      "ok": true,
+      "name": "catalog.json 与 Core.serializeCatalog（字段顺序/2 空格缩进）逐字一致"
+    },
+    {
+      "ok": true,
+      "name": "localization.json 与 Core.serializeLocalization 逐字一致"
+    },
+    {
+      "ok": true,
+      "name": "game-config.json 与 Core.serializeConfig 逐字一致（当前数据）"
+    },
+    {
+      "ok": true,
+      "name": "catalog.json 物品无额外字段（9 字段顺序一致）"
+    },
+    {
+      "ok": true,
+      "name": "extract-localization.py --check 通过（代码精确词条全覆盖）"
+    },
+    {
+      "ok": true,
+      "name": "配表工坊文件齐全（页面/样式/JS/服务/提取/启动脚本/README）"
+    },
+    {
+      "ok": true,
+      "name": "index.html 含全部必需控件与状态区"
+    },
+    {
+      "ok": true,
+      "name": "页面中文文案齐全（四个页签 / 保存 / 重载）"
+    },
+    {
+      "ok": true,
+      "name": "页面与样式零外部资源（无 CDN）"
+    },
+    {
+      "ok": true,
+      "name": "editor.js 使用 GET /api/data 与 POST /api/save"
+    },
+    {
+      "ok": true,
+      "name": "打开配表工坊.cmd 切到脚本目录并以 --port 0 --open 启动"
+    },
+    {
+      "ok": true,
+      "name": "editor.js 通过 node --check 语法检查"
+    },
+    {
+      "ok": true,
+      "name": "基线阶段真实数据文件哈希未变"
+    },
+    {
+      "ok": true,
+      "name": "基线状态 validateWorkspace 通过（48 / 6 / 2 / 304）"
+    },
+    {
+      "ok": true,
+      "name": "hydrateWorkspace 条目数正确"
+    },
+    {
+      "ok": true,
+      "name": "物品：恰好 48 条"
+    },
+    {
+      "ok": true,
+      "name": "物品：id 重复"
+    },
+    {
+      "ok": true,
+      "name": "物品：id 为空"
+    },
+    {
+      "ok": true,
+      "name": "物品：rarity 非 3–6（2）"
+    },
+    {
+      "ok": true,
+      "name": "物品：rarity 非整数（3.5）"
+    },
+    {
+      "ok": true,
+      "name": "物品：basePrice 为 0"
+    },
+    {
+      "ok": true,
+      "name": "物品：basePrice 非整数（1.5）"
+    },
+    {
+      "ok": true,
+      "name": "物品：basePrice 非数字（abc）"
+    },
+    {
+      "ok": true,
+      "name": "物品：中文名为空"
+    },
+    {
+      "ok": true,
+      "name": "物品：类别中文为空"
+    },
+    {
+      "ok": true,
+      "name": "物品：中文描述为空"
+    },
+    {
+      "ok": true,
+      "name": "物品：glyph 为空"
+    },
+    {
+      "ok": true,
+      "name": "物品：accent 非 #RRGGBB"
+    },
+    {
+      "ok": true,
+      "name": "物品：sub 非 #RRGGBB"
+    },
+    {
+      "ok": true,
+      "name": "物品：某星级没有物品（3★ 全清空）"
+    },
+    {
+      "ok": true,
+      "name": "物品：相邻星级价格带重叠"
+    },
+    {
+      "ok": true,
+      "name": "物品：中文名不在本地化表 → 缺少 English name"
+    },
+    {
+      "ok": true,
+      "name": "物品：本地化英文为空 → English name 不能为空"
+    },
+    {
+      "ok": true,
+      "name": "物品：数字字符串（rarity \"3\" / basePrice \"4660\"）合法"
+    },
+    {
+      "ok": true,
+      "name": "物品：accent/sub 小写十六进制合法（保存时归一化为大写）"
+    },
+    {
+      "ok": true,
+      "name": "payload 规范化：accent 小写 → 大写 #6FA8A0"
+    },
+    {
+      "ok": true,
+      "name": "强化：恰好 6 条"
+    },
+    {
+      "ok": true,
+      "name": "强化：不可新增 id"
+    },
+    {
+      "ok": true,
+      "name": "强化：缺少固定 id"
+    },
+    {
+      "ok": true,
+      "name": "强化：id 重复"
+    },
+    {
+      "ok": true,
+      "name": "强化：中文名为空"
+    },
+    {
+      "ok": true,
+      "name": "强化：tag 为空"
+    },
+    {
+      "ok": true,
+      "name": "强化：中文描述为空"
+    },
+    {
+      "ok": true,
+      "name": "强化：maxLevel 为 0"
+    },
+    {
+      "ok": true,
+      "name": "强化：maxLevel 为 100"
+    },
+    {
+      "ok": true,
+      "name": "强化：maxLevel 非整数"
+    },
+    {
+      "ok": true,
+      "name": "强化：baseCost 为 0"
+    },
+    {
+      "ok": true,
+      "name": "强化：baseCost 非整数"
+    },
+    {
+      "ok": true,
+      "name": "强化：costScale 小于 1"
+    },
+    {
+      "ok": true,
+      "name": "强化：costScale 大于 3"
+    },
+    {
+      "ok": true,
+      "name": "强化：step 为 0"
+    },
+    {
+      "ok": true,
+      "name": "强化：step 为负"
+    },
+    {
+      "ok": true,
+      "name": "强化：step 大于 1"
+    },
+    {
+      "ok": true,
+      "name": "强化：中文名不在本地化表 → 缺少 English name"
+    },
+    {
+      "ok": true,
+      "name": "强化：边界值 costScale=1 / maxLevel=99 / step=1 合法"
+    },
+    {
+      "ok": true,
+      "name": "强化：边界值 costScale=3 合法"
+    },
+    {
+      "ok": true,
+      "name": "强化：step 可写小数字符串 \"0.035\""
+    },
+    {
+      "ok": true,
+      "name": "道具：恰好 2 条"
+    },
+    {
+      "ok": true,
+      "name": "道具：不可新增 id"
+    },
+    {
+      "ok": true,
+      "name": "道具：缺少固定 id"
+    },
+    {
+      "ok": true,
+      "name": "道具：id 重复"
+    },
+    {
+      "ok": true,
+      "name": "道具：baseCost 为 0"
+    },
+    {
+      "ok": true,
+      "name": "道具：baseCost 非整数"
+    },
+    {
+      "ok": true,
+      "name": "道具：中文名为空"
+    },
+    {
+      "ok": true,
+      "name": "道具：tag 为空"
+    },
+    {
+      "ok": true,
+      "name": "道具：中文描述为空"
+    },
+    {
+      "ok": true,
+      "name": "道具：英文描述为空"
+    },
+    {
+      "ok": true,
+      "name": "本地化：中文原文为空"
+    },
+    {
+      "ok": true,
+      "name": "本地化：English 为空"
+    },
+    {
+      "ok": true,
+      "name": "本地化：新增条目的 zh 与现有键重复"
+    },
+    {
+      "ok": true,
+      "name": "本地化：内置词条不可删除（纯 UI 键）"
+    },
+    {
+      "ok": true,
+      "name": "本地化：被表引用的内置词条不可删除"
+    },
+    {
+      "ok": true,
+      "name": "addLocEntry 追加一行"
+    },
+    {
+      "ok": true,
+      "name": "未被表引用的新增词条可删除"
+    },
+    {
+      "ok": true,
+      "name": "新增自定义词条后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "deleteLocEntry 删除新增词条"
+    },
+    {
+      "ok": true,
+      "name": "删除新增词条后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "deleteLocEntry 拒绝删除内置键"
+    },
+    {
+      "ok": true,
+      "name": "被表引用的新增词条不可删除（UI 禁用删除）"
+    },
+    {
+      "ok": true,
+      "name": "表引用新词条后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "setTableCellZh 写入新中文名"
+    },
+    {
+      "ok": true,
+      "name": "中文改名：旧键已从本地化表移除"
+    },
+    {
+      "ok": true,
+      "name": "中文改名：新键继承原英文"
+    },
+    {
+      "ok": true,
+      "name": "中文改名后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "中文改名：旧内置键记入 renamedBuiltin（允许被替换）"
+    },
+    {
+      "ok": true,
+      "name": "中文改名后 payload 的 name/nameEn 正确"
+    },
+    {
+      "ok": true,
+      "name": "stateSnapshot 反映修改（未保存修改检测）"
+    },
+    {
+      "ok": true,
+      "name": "setTableEn 把表内 English 写回本地化条目"
+    },
+    {
+      "ok": true,
+      "name": "改 English 后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "payload 携带更新后的 nameEn"
+    },
+    {
+      "ok": true,
+      "name": "共享类别部分改名：旧键仍被另一行引用，保留"
+    },
+    {
+      "ok": true,
+      "name": "共享类别部分改名：新键继承英文"
+    },
+    {
+      "ok": true,
+      "name": "共享类别部分改名：本地化新增一条（305）"
+    },
+    {
+      "ok": true,
+      "name": "共享类别部分改名后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "共享类别全部改名：旧键最终移除"
+    },
+    {
+      "ok": true,
+      "name": "共享类别全部改名：本地化条数恢复"
+    },
+    {
+      "ok": true,
+      "name": "共享类别全部改名：旧内置键记入 renamedBuiltin"
+    },
+    {
+      "ok": true,
+      "name": "共享类别全部改名后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "改名为已存在键：旧键移除"
+    },
+    {
+      "ok": true,
+      "name": "改名为已存在键：沿用已存在键的英文"
+    },
+    {
+      "ok": true,
+      "name": "改名为已存在键：本地化条目合并（少一条）"
+    },
+    {
+      "ok": true,
+      "name": "改名为已存在键后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "物品名改为自定义词条后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "物品名改为自定义词条：旧内置键被替换并移除"
+    },
+    {
+      "ok": true,
+      "name": "自定义词条在本地化表改名 → 物品表引用联动"
+    },
+    {
+      "ok": true,
+      "name": "自定义词条改名后英文保留"
+    },
+    {
+      "ok": true,
+      "name": "自定义词条改名联动后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "本地化表拒绝修改内置键中文原文"
+    },
+    {
+      "ok": true,
+      "name": "setLocEn 修改本地化英文并通过校验"
+    },
+    {
+      "ok": true,
+      "name": "payload 物品行 = 9 基础字段 + 3 个 *En 字段"
+    },
+    {
+      "ok": true,
+      "name": "payload 强化行 = 8 基础字段 + nameEn/descEn"
+    },
+    {
+      "ok": true,
+      "name": "payload 道具行 = 5 基础字段 + nameEn/descEn"
+    },
+    {
+      "ok": true,
+      "name": "payload 结构与条目数正确"
+    },
+    {
+      "ok": true,
+      "name": "payload *En 字段由本地化表派生"
+    },
+    {
+      "ok": true,
+      "name": "payload i301 英文与真实本地化一致"
+    },
+    {
+      "ok": true,
+      "name": "每级效果提示：爪径 +0.05/级"
+    },
+    {
+      "ok": true,
+      "name": "每级效果提示：售价 +26%/级"
+    },
+    {
+      "ok": true,
+      "name": "每级效果提示：整批加价概率 +3.5%/级"
+    },
+    {
+      "ok": true,
+      "name": "每级效果提示随 step 变化"
+    },
+    {
+      "ok": true,
+      "name": "夹具提取运行成功"
+    },
+    {
+      "ok": true,
+      "name": "夹具：main 8 条 + content 4 条"
+    },
+    {
+      "ok": true,
+      "name": "夹具：重叠 2 条、冲突 1 条（冲突由 Content 优先覆盖）"
+    },
+    {
+      "ok": true,
+      "name": "夹具：合并去重后 10 条精确词条"
+    },
+    {
+      "ok": true,
+      "name": "夹具：普通字符串"
+    },
+    {
+      "ok": true,
+      "name": "夹具：\\\" 转义"
+    },
+    {
+      "ok": true,
+      "name": "夹具：\\\\ 转义"
+    },
+    {
+      "ok": true,
+      "name": "夹具：\\n 转义（键与值）"
+    },
+    {
+      "ok": true,
+      "name": "夹具：\\t 转义"
+    },
+    {
+      "ok": true,
+      "name": "夹具：\\uXXXX 转义"
+    },
+    {
+      "ok": true,
+      "name": "夹具：逐字字符串 @\"...\" 与 \"\" 转义"
+    },
+    {
+      "ok": true,
+      "name": "夹具：同 zh 冲突 → Content.cs 优先"
+    },
+    {
+      "ok": true,
+      "name": "夹具：UTF-16 代理对转义"
+    },
+    {
+      "ok": true,
+      "name": "夹具：同步输出内置键清单 10 条"
+    },
+    {
+      "ok": true,
+      "name": "--missing-only 保留手工编辑与自定义词条"
+    },
+    {
+      "ok": true,
+      "name": "--missing-only 报告：新增 0、保留差异 1、共 11 条"
+    },
+    {
+      "ok": true,
+      "name": "--missing-only 补回缺失的代码词条「物品一」"
+    },
+    {
+      "ok": true,
+      "name": "--missing-only 补回时不覆盖原有手工编辑"
+    },
+    {
+      "ok": true,
+      "name": "--resync 用代码英文重写内置词条（含 Content 优先）"
+    },
+    {
+      "ok": true,
+      "name": "--resync 保留自定义词条（共 11 条）"
+    },
+    {
+      "ok": true,
+      "name": "--resync 报告：更新 1 条、保留自定义 1 条"
+    },
+    {
+      "ok": true,
+      "name": "--check 在一致时通过"
+    },
+    {
+      "ok": true,
+      "name": "--check 在英文不一致时失败并报告差异"
+    },
+    {
+      "ok": true,
+      "name": "夹具：--resync 恢复一致"
+    },
+    {
+      "ok": true,
+      "name": "夹具：恢复后 --check 再次通过"
+    },
+    {
+      "ok": true,
+      "name": "--check 在 localization.json 缺失时返回非 0"
+    },
+    {
+      "ok": true,
+      "name": "提取器遇到损坏源码时明确失败（非 0 退出）"
+    },
+    {
+      "ok": true,
+      "name": "serve.py 启动并仅监听 127.0.0.1（端口 62394）"
+    },
+    {
+      "ok": true,
+      "name": "serve.py 启动日志含工坊标题"
+    },
+    {
+      "ok": true,
+      "name": "临时副本路径位于系统临时目录"
+    },
+    {
+      "ok": true,
+      "name": "GET /api/data 返回 200 与 ok:true"
+    },
+    {
+      "ok": true,
+      "name": "GET 数据条目数：48 / 6 / 2 / 304"
+    },
+    {
+      "ok": true,
+      "name": "GET 已为物品补齐 English 列（i301）"
+    },
+    {
+      "ok": true,
+      "name": "GET 物品类别/描述英文正确（i301）"
+    },
+    {
+      "ok": true,
+      "name": "GET 强化英文正确（clawSize）"
+    },
+    {
+      "ok": true,
+      "name": "GET 道具英文含换行正确（fever_charm）"
+    },
+    {
+      "ok": true,
+      "name": "GET meta.builtinKeys 条数正确（304）"
+    },
+    {
+      "ok": true,
+      "name": "GET meta.requiredBuiltinKeys 初始包含全部内置键（304）"
+    },
+    {
+      "ok": true,
+      "name": "GET meta.paths 指向临时副本"
+    },
+    {
+      "ok": true,
+      "name": "API 响应带 Cache-Control: no-store"
+    },
+    {
+      "ok": true,
+      "name": "API 响应为 application/json; charset=utf-8"
+    },
+    {
+      "ok": true,
+      "name": "GET 幂等（两次内容一致）"
+    },
+    {
+      "ok": true,
+      "name": "GET / 返回配表工坊页面"
+    },
+    {
+      "ok": true,
+      "name": "GET /editor.js 静态资源可访问"
+    },
+    {
+      "ok": true,
+      "name": "GET /api/health 正常"
+    },
+    {
+      "ok": true,
+      "name": "未知 /api/* 返回 404 JSON"
+    },
+    {
+      "ok": true,
+      "name": "首次 POST /api/save（GET 数据回存）返回 200"
+    },
+    {
+      "ok": true,
+      "name": "无修改回存：三份文件字节不变（幂等）"
+    },
+    {
+      "ok": true,
+      "name": "临时副本保存后的三文件与真实源文件逐字节一致"
+    },
+    {
+      "ok": true,
+      "name": "保存摘要：条目数 48 / 6 / 2 / 304"
+    },
+    {
+      "ok": true,
+      "name": "保存摘要：三文件字节数与 totalBytes"
+    },
+    {
+      "ok": true,
+      "name": "保存摘要：savedAt 为合法时间（2026-12-26T13:52:53+08:00）"
+    },
+    {
+      "ok": true,
+      "name": "保存摘要：elapsedMs 计时"
+    },
+    {
+      "ok": true,
+      "name": "保存响应回读数据完整（含 English 列）"
+    },
+    {
+      "ok": true,
+      "name": "首次保存无旧键被替换"
+    },
+    {
+      "ok": true,
+      "name": "A. 修改物品后前端校验通过"
+    },
+    {
+      "ok": true,
+      "name": "A. 修改物品 POST 保存成功"
+    },
+    {
+      "ok": true,
+      "name": "A. 改物品不改动 game-config.json（字节不变）"
+    },
+    {
+      "ok": true,
+      "name": "A. catalog.json 落盘：中文名/价格/大写颜色正确"
+    },
+    {
+      "ok": true,
+      "name": "A. catalog.json 未混入 nameEn 等额外字段"
+    },
+    {
+      "ok": true,
+      "name": "A. localization.json：旧中文键移除、新键英文正确"
+    },
+    {
+      "ok": true,
+      "name": "A. 改名后本地化条数不变（304）"
+    },
+    {
+      "ok": true,
+      "name": "A. 摘要 renamedOldKeys 含被替换的旧键"
+    },
+    {
+      "ok": true,
+      "name": "A. 重新 GET 可见新物品名与英文"
+    },
+    {
+      "ok": true,
+      "name": "A. 重新 GET：旧内置键不再要求保留"
+    },
+    {
+      "ok": true,
+      "name": "B. 修改强化后前端校验通过"
+    },
+    {
+      "ok": true,
+      "name": "B. 修改强化 POST 保存成功"
+    },
+    {
+      "ok": true,
+      "name": "B. 改强化不改动 catalog.json（字节不变）"
+    },
+    {
+      "ok": true,
+      "name": "B. game-config.json 落盘：step/baseCost/maxLevel/costScale 正确"
+    },
+    {
+      "ok": true,
+      "name": "B. 强化改名联动 localization.json（旧键替换）"
+    },
+    {
+      "ok": true,
+      "name": "B. game-config.json 强化仅 8 个基础字段，无 *En 字段"
+    },
+    {
+      "ok": true,
+      "name": "B. 重新 GET 可见新强化数值与英文"
+    },
+    {
+      "ok": true,
+      "name": "C. 修改道具后前端校验通过"
+    },
+    {
+      "ok": true,
+      "name": "C. 修改道具 POST 保存成功"
+    },
+    {
+      "ok": true,
+      "name": "C. 改道具不改动 catalog.json（字节不变）"
+    },
+    {
+      "ok": true,
+      "name": "C. game-config.json 落盘：道具 baseCost 28800"
+    },
+    {
+      "ok": true,
+      "name": "C. 道具中文描述改名：旧键替换、保留换行的英文正确"
+    },
+    {
+      "ok": true,
+      "name": "C. game-config.json 道具仅 5 个基础字段"
+    },
+    {
+      "ok": true,
+      "name": "C. 重新 GET 可见新道具数值与英文"
+    },
+    {
+      "ok": true,
+      "name": "D1. 改纯 UI 词条英文后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "D1. 改纯 UI 词条英文：catalog/config 字节不变"
+    },
+    {
+      "ok": true,
+      "name": "D1. localization.json 落盘「开始游戏 → Start Game Now」"
+    },
+    {
+      "ok": true,
+      "name": "D1. 重新 GET 可见新英文"
+    },
+    {
+      "ok": true,
+      "name": "D2. 本地化表改物品英文后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "D2. 本地化表改表键英文保存成功"
+    },
+    {
+      "ok": true,
+      "name": "D2. 只改本地化英文：catalog/config 字节不变"
+    },
+    {
+      "ok": true,
+      "name": "D2. 重新 GET：物品 English 列随本地化表更新"
+    },
+    {
+      "ok": true,
+      "name": "D3. 新增自定义词条后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "D3. 新增自定义词条：catalog/config 字节不变，保存成功"
+    },
+    {
+      "ok": true,
+      "name": "D3. 新增自定义词条已落盘并可 GET 回读（305 条）"
+    },
+    {
+      "ok": true,
+      "name": "D3. 内置键保护集合随改名缩减（301 条）"
+    },
+    {
+      "ok": true,
+      "name": "D4. 未被引用的新增行可删除"
+    },
+    {
+      "ok": true,
+      "name": "D4. 删除新增行后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "D4. 删除新增行落盘并可 GET 回读（回到 304 条）"
+    },
+    {
+      "ok": true,
+      "name": "E. 直接 API 改中文键：服务端自动迁移旧键并保存成功"
+    },
+    {
+      "ok": true,
+      "name": "E. 旧键被替换为新键（英文保留），无重复键"
+    },
+    {
+      "ok": true,
+      "name": "E. 摘要 renamedOldKeys 记录自动替换的旧键"
+    },
+    {
+      "ok": true,
+      "name": "E. 重新 GET 可见 API 改名结果"
+    },
+    {
+      "ok": true,
+      "name": "F. 原始文件形状 payload 不含 *En 字段"
+    },
+    {
+      "ok": true,
+      "name": "F. 省略 *En 字段的 payload 可从 localization 回退英文并通过校验"
+    },
+    {
+      "ok": true,
+      "name": "F. 原始形状 payload 回存为规范格式且内容不变（字节一致）"
+    },
+    {
+      "ok": true,
+      "name": "G. GET → POST 幂等（字节不变）"
+    },
+    {
+      "ok": true,
+      "name": "H1. 物品少一条 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H2. 物品星级 9 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H3. 物品价格带重叠 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H4. 物品 accent 非法 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H5. 物品中文名改为空 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H6. 强化 step=0 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H7. 强化新增 id → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H8. 强化 id 缺失 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H9. 道具 baseCost=0 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H10. 道具少一条 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H11. 本地化 en 为空 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H12. 本地化新增重复 zh → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H13. 删除纯 UI 内置词条 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H14. 删除被表引用的内置词条 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H15. 物品表 English 与本地化表冲突 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H16. 同一 zh 在不同表英文冲突 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H17. 物品英文名显式置空 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "H18. 强化中文名不在本地化表且无英文 → 400 不写盘"
+    },
+    {
+      "ok": true,
+      "name": "畸形 JSON 请求返回 400"
+    },
+    {
+      "ok": true,
+      "name": "错误 Content-Type 返回 415"
+    },
+    {
+      "ok": true,
+      "name": "空 body 返回 400"
+    },
+    {
+      "ok": true,
+      "name": "非对象 JSON 返回 400"
+    },
+    {
+      "ok": true,
+      "name": "畸形/非法请求均未写盘（三文件哈希不变）"
+    },
+    {
+      "ok": true,
+      "name": "错误请求后 GET 仍正常（文件未被破坏）"
+    },
+    {
+      "ok": true,
+      "name": "错误请求后正常保存仍可用"
+    },
+    {
+      "ok": true,
+      "name": "经过全部保存后，六条新词条仍保留在临时 localization.json"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：模式徽标显示「本地服务器 · 可写回工程」"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：加载状态与「与磁盘一致」提示"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：初始校验通过"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表渲染 48 行"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表列含 English name / English category / English description"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表首行中文名来自真实数据"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表首行 English name 来自本地化表"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：四个页签计数 48 / 6 / 2 / 304"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：初始「保存回工程」可用"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：编辑后出现「有未保存修改」提示"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表改 English 同步写回内存中的本地化条目"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：强化表 id 只读"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：强化表 clawSize step = 0.05"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：强化表「每级效果」显示爪径 +0.05/级"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：强化表列含最大等级/初始成本/成本倍率/每级数值/每级效果"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：修改 step 后每级效果实时更新为 +0.06/级"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：切表不丢未保存修改"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：道具表 id 只读"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：道具表 fever_charm baseCost = 8000"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：道具描述保留换行"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：修改道具 baseCost 写入状态"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化表内置词条中文原文只读"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化表内置词条删除按钮禁用"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化表包含「开始游戏」"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化表筛选生效（显示 1 / 304 行）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：清空筛选恢复全部 304 行"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化表直接改英文生效"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：点击「新增词条」追加一行"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：新增自定义词条可填写中文与英文"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：新增自定义词条后校验仍通过"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：未被表引用的新增行删除按钮可用"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：删除新增行生效"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：删除新增行后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：保存成功后展示摘要（条目数 + 字节数 + 时间）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：保存后未保存提示清除"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：仅改英文/数值，catalog.json 字节不变"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：升级 step 与道具 baseCost 已落盘 game-config.json"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：本地化表英文修改已落盘"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：物品表 English 修改已落盘 localization.json"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：新增自定义词条已落盘（305 条）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：临时删除词条未落盘"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：重新载入后本地化表显示 305 行"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：重新载入后升级 step 持久化 = 0.06"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：重新载入后物品 English 持久化"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：非法价格出现校验错误计数"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：校验错误列表显示价格带重叠详情"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：非法字段标红（is-invalid / aria-invalid）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：校验未通过时保存按钮禁用"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：非法编辑仍提示未保存修改"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：有未保存修改时重新载入弹出确认框"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：放弃修改重新载入后恢复校验通过"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：重新载入恢复磁盘值 basePrice=4660"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：已保存截图证据（3 张）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：无 pageerror / console error / 失败请求"
+    },
+    {
+      "ok": true,
+      "name": "真实 catalog.json / game-config.json / localization.json 哈希与验证前一致"
+    },
+    {
+      "ok": true,
+      "name": "真实 tools/config-editor/builtin-keys.json 哈希与验证前一致"
+    }
+  ]
+}

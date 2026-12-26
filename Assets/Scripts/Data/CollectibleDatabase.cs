@@ -108,6 +108,7 @@ namespace CatchDoll.Data
     public static class CollectibleDatabase
     {
         public const long GoalMoney = 100_000_000L; // 1 个亿目标
+        public const long NextGoalMoney = 1_000_000_000L; // 通关动画揭示的新目标：10 个亿
         public const int InitialDollCount = 1800;    // 与 GiantDollRoom.targetDollCount 初始值保持一致
         public const double FullClearMarginFactor = 1.15; // 期望全抓完相对（目标 + 全升级成本）的最低余量
 

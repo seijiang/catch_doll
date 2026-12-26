@@ -9,6 +9,7 @@
 var go = UnityEngine.GameObject.Find("UI最终验收");
 if (go == null) return "先运行 ui-boutique/setup-100.csx";
 var hud = go.GetComponent<CatchDoll.UI.GameHUDController>();
+hud.SuppressEndingAutoStartForTests = true; // 旧钥匙/大门流程回归保留；新结尾由 PresentationTour 专项验证
 var g = hud.GachaStage;
 var store = (CatchDoll.Data.GameStore)typeof(CatchDoll.UI.GameHUDController).GetField("_store", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(hud);
 var engine = CatchDoll.Audio.ProceduralAudioEngine.Instance;

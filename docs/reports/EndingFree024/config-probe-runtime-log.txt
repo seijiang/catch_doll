@@ -1,0 +1,4 @@
+运行环境 0.2.4 NVIDIA GeForce RTX 5070 Ti 6.145883 娃娃=1520
+配置加载 loaded=True err= 强化=巨型钛金爪·测试改/lv12/cost4321/x1.8/step0.07 本地化覆盖=2 开始=开始游戏
+start 1600x900 文字溢出 
+配置探针 upgrade=巨型钛金爪·测试改/lv12/cost4321/scale1.8/step0.07 locStart=Start Game [edited] locUpgrade=Giant Titanium Claw

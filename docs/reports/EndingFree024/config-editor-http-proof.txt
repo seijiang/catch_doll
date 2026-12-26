@@ -1,0 +1,7 @@
+GET /api/data: 物品 48 / 强化 6 / 道具 2 / 本地化 304
+POST /api/save: ok=True 摘要={'savedAt': '2026-12-26T13:52:58+08:00', 'elapsedMs': 34, 'items': 48, 'upgrades': 6, 'consumables': 2, 'localizationEntries': 304, 'bytes': {'catalog': 18942, 'config': 2269, 'localization': 34964}, 'totalBytes': 56175, 'renamedOldKeys': ['巨型钛金爪'], 'addedFromTables': ['巨型钛金爪·测试改'], 'paths': {'catalog': 'D:\\Own\\unity_project\\catch_doll\\Logs\\ConfigEditorProof\\Assets\\Resources\\Catalog\\catalog.json', 'config': 'D:\\Own\\unity_project\\catch_doll\\Logs\\ConfigEditorProof\\Assets\\Resources\\Config\\game-config.json', 'localization': 'D:\\Own\\unity_project\\catch_doll\\Logs\\ConfigEditorProof\\Assets\\Resources\\Config\\localization.json'}}
+临时副本回读: 巨型钛金爪·测试改 cost=4321 step=0.07
+临时副本回读: 开始游戏 => Start Game [edited]
+非法 baseCost=-1: HTTP 400, 磁盘未变=True
+真实工程三份数据哈希未变=True
+随后用临时副本中的 game-config.json/localization.json 重建 QA 测试包并运行 -configprobe，见 config-probe-runtime-log.txt（loaded=True，名称/成本/step 与英文覆盖均在运行时生效）。

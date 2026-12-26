@@ -72,6 +72,7 @@ namespace CatchDoll.Data
         public int maxLevel;
         public long baseCost;
         public double costScale;
+        public double step; // 每级步进（网页配表可调；默认值见 UpgradeDefs）
         public Func<int, string> effectText;
         public Func<int, string> nextEffectText;
 
@@ -133,6 +134,7 @@ namespace CatchDoll.Data
                 maxLevel = 12,
                 baseCost = 4000,
                 costScale = 1.80,
+                step = 0.05,
                 // 商店效果文案精简：箭头后的下一级不再重复前缀（避免长差量换行到 3 行/被裁切）。
                 effectText = lv => $"爪径 ×{1f + lv * 0.05f:F2} · {GetFingerCount(lv)} 瓣",
                 nextEffectText = lv => $"×{1f + (lv + 1) * 0.05f:F2} · {GetFingerCount(lv + 1)} 瓣"
@@ -146,6 +148,7 @@ namespace CatchDoll.Data
                 maxLevel = 15,
                 baseCost = 3500,
                 costScale = 1.72,
+                step = 0.26,
                 effectText = lv => $"售价 +{lv * 26}%",
                 nextEffectText = lv => $"+{(lv + 1) * 26}%"
             },
@@ -158,6 +161,7 @@ namespace CatchDoll.Data
                 maxLevel = 12,
                 baseCost = 4500,
                 costScale = 1.80,
+                step = 0.08,
                 effectText = lv => $"夹持力 ×{1f + lv * 0.08f:F2}",
                 nextEffectText = lv => $"×{1f + (lv + 1) * 0.08f:F2}"
             },
@@ -170,6 +174,7 @@ namespace CatchDoll.Data
                 maxLevel = 12,
                 baseCost = 5000,
                 costScale = 1.80,
+                step = 0.65,
                 effectText = lv => $"幸运权重 +{lv * 0.65f:F2}",
                 nextEffectText = lv => $"+{(lv + 1) * 0.65f:F2}"
             },
@@ -182,6 +187,7 @@ namespace CatchDoll.Data
                 maxLevel = 8,
                 baseCost = 4000,
                 costScale = 1.78,
+                step = 0.09,
                 effectText = lv => $"速度 ×{1f + lv * 0.09f:F2}",
                 nextEffectText = lv => $"×{1f + (lv + 1) * 0.09f:F2}"
             },
@@ -194,6 +200,7 @@ namespace CatchDoll.Data
                 maxLevel = 10,
                 baseCost = 6000,
                 costScale = 1.82,
+                step = 0.035,
                 effectText = lv => $"整批加价概率 {lv * 3.5f:F1}%",
                 nextEffectText = lv => $"{(lv + 1) * 3.5f:F1}%（+面价）"
             }
@@ -218,6 +225,11 @@ namespace CatchDoll.Data
                 baseCost = 28000
             }
         };
+
+        static GameStore()
+        {
+            GameConfig.Apply(UpgradeDefs, ConsumableDefs);
+        }
 
         public SaveData State { get; private set; }
         private readonly Dictionary<string, int> _upgradeMap = new Dictionary<string, int>();
@@ -386,18 +398,26 @@ namespace CatchDoll.Data
             int uSpd = GetUpgradeLevel("clawSpeed");
             int uCrit = GetUpgradeLevel("critSell");
 
+            float stepSize = UpgradeStep("clawSize"), stepVal = UpgradeStep("valueMult"), stepGrip = UpgradeStep("clawGrip");
+            float stepLuck = UpgradeStep("luck"), stepSpd = UpgradeStep("clawSpeed"), stepCrit = UpgradeStep("critSell");
             return new ComputedPlayerStats
             {
-                clawScale = 1f + uSize * 0.05f,
+                clawScale = 1f + uSize * stepSize,
                 maxCatchCount = 2 + uGrip * 2, // 兼容旧 UI 的参考值；不得用于选择娃娃或强制成功。
                 fingerCount = GetFingerCount(uSize),
-                valueMult = 1f + uVal * 0.26f,
-                luckBonus = uLuck * 0.65f + (State.feverCharges > 0 ? 6f : 0f),
-                speedMult = 1f + uSpd * 0.09f,
-                critChance = uCrit * 0.035f,
+                valueMult = 1f + uVal * stepVal,
+                luckBonus = uLuck * stepLuck + (State.feverCharges > 0 ? 6f : 0f),
+                speedMult = 1f + uSpd * stepSpd,
+                critChance = uCrit * stepCrit,
                 // 物理爪增长控制在实测稳定区间（满级 1.60 / 1.96）：旧 1.84 / 2.44 会让大垫片在闭爪时互相顶死，整轮 0 抓。
-                gripStrength = 1f + uGrip * 0.08f
+                gripStrength = 1f + uGrip * stepGrip
             };
+        }
+
+        private static float UpgradeStep(string id)
+        {
+            foreach (var def in UpgradeDefs) if (def.id == id) return (float)def.step;
+            return 0f;
         }
 
         /// <summary>全部升级从 0 级买满的总成本（基于当前 UpgradeDefs 的 GetCost 逐级累加）。</summary>
