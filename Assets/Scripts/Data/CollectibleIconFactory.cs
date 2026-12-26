@@ -45,10 +45,42 @@ namespace CatchDoll.Data
             return icon;
         }
 
+        /// <summary>可选的 deepseek-flash 自定义图标（catalog 里的 PNG data URL）：解码为 384 左右贴图；失败返回 null 回退图集/画稿。</summary>
+        private static Sprite FromCustomIcon(CollectibleDef def)
+        {
+            if (def == null || string.IsNullOrEmpty(def.icon)) return null;
+            const string prefix = "data:image/png;base64,";
+            if (!def.icon.StartsWith(prefix, System.StringComparison.Ordinal)) return null;
+            try
+            {
+                byte[] bytes = System.Convert.FromBase64String(def.icon.Substring(prefix.Length));
+                if (bytes == null || bytes.Length < 8 || bytes.Length > 540000) return null;
+                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                if (!tex.LoadImage(bytes, false))
+                {
+                    Object.Destroy(tex);
+                    return null;
+                }
+                tex.name = "CustomIcon_" + def.id;
+                tex.wrapMode = TextureWrapMode.Clamp;
+                tex.filterMode = FilterMode.Bilinear;
+                var sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect);
+                if (sprite != null) sprite.name = "藏品_" + def.id;
+                return sprite;
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[CollectibleIconFactory] 自定义图标解码失败，回退 glyph 图集：" + def.id + " / " + e.Message);
+                return null;
+            }
+        }
+
         public static Sprite GetIcon(CollectibleDef def)
         {
             if (def == null) return null;
             if (Cache.TryGetValue(def.id, out var sprite) && sprite != null) return sprite;
+            sprite = FromCustomIcon(def);
+            if (sprite != null) return Cache[def.id] = sprite;
             sprite = FromAtlas(def);
             if (sprite != null) return Cache[def.id] = sprite;
             var p = new Painter(IconResolution, IconResolution);

@@ -50,6 +50,7 @@ namespace CatchDoll.Data
         public string glyph;
         public Color accent;
         public Color sub;
+        public string icon;       // 可选：deepseek-flash 生成的自定义图标（data:image/png;base64,...）；非空时优先于图集 glyph
     }
 
     /// <summary>娃娃形态：只决定出货星数下限与外观强调，不参与定价或暴击。</summary>
@@ -91,6 +92,7 @@ namespace CatchDoll.Data
         public string glyph;
         public string accent;
         public string sub;
+        public string icon;       // 可选；缺省/空串时用 glyph 图集
     }
 
     [Serializable]
@@ -600,6 +602,7 @@ namespace CatchDoll.Data
                 if (it.basePrice <= 0) errors.Add($"{label}：basePrice 必须大于 0");
                 if (it.accent.a <= 0f) errors.Add($"{label}：accent 颜色无效");
                 if (it.sub.a <= 0f) errors.Add($"{label}：sub 颜色无效");
+                if (!string.IsNullOrEmpty(it.icon) && !IsValidIconDataUrl(it.icon, out string iconError)) errors.Add($"{label}：{iconError}");
                 if (r >= (int)RarityTier.Rare3 && r <= (int)RarityTier.Mythic6)
                 {
                     if (!bandMin[r].HasValue || it.basePrice < bandMin[r].Value) bandMin[r] = it.basePrice;
@@ -659,10 +662,30 @@ namespace CatchDoll.Data
                     desc = rec.desc,
                     glyph = rec.glyph,
                     accent = accent,
-                    sub = sub
+                    sub = sub,
+                    icon = rec.icon ?? ""
                 });
             }
             return list;
+        }
+
+        /// <summary>可选自定义图标：仅接受 PNG data URL，解码后 384×384 左右、不超过 512KB；非法时回退 glyph 图集。</summary>
+        public static bool IsValidIconDataUrl(string icon, out string error)
+        {
+            error = null;
+            if (string.IsNullOrEmpty(icon)) return true;
+            const string prefix = "data:image/png;base64,";
+            if (!icon.StartsWith(prefix, StringComparison.Ordinal)) { error = "icon 必须为 data:image/png;base64,... 的自定义图标"; return false; }
+            string b64 = icon.Substring(prefix.Length);
+            if (b64.Length == 0 || b64.Length > 720000) { error = "icon 自定义图标数据为空或过大（限制 512KB PNG）"; return false; }
+            try
+            {
+                byte[] bytes = Convert.FromBase64String(b64);
+                if (bytes.Length < 8 || bytes.Length > 540000) { error = "icon 自定义图标数据为空或过大（限制 512KB PNG）"; return false; }
+                if (bytes[0] != 0x89 || bytes[1] != 0x50 || bytes[2] != 0x4E || bytes[3] != 0x47) { error = "icon 自定义图标必须是 PNG 图片"; return false; }
+                return true;
+            }
+            catch (FormatException) { error = "icon 自定义图标 base64 无法解析"; return false; }
         }
 
         private static List<CollectibleDef> TryLoadCatalogFromResources()
@@ -710,7 +733,9 @@ namespace CatchDoll.Data
                 sb.Append("      \"desc\": ").Append(JsonString(it.desc)).Append(",\n");
                 sb.Append("      \"glyph\": ").Append(JsonString(it.glyph)).Append(",\n");
                 sb.Append("      \"accent\": ").Append(JsonString(ToHex(it.accent))).Append(",\n");
-                sb.Append("      \"sub\": ").Append(JsonString(ToHex(it.sub))).Append("\n");
+                sb.Append("      \"sub\": ").Append(JsonString(ToHex(it.sub)));
+                if (!string.IsNullOrEmpty(it.icon)) sb.Append(",\n      \"icon\": ").Append(JsonString(it.icon));
+                sb.Append("\n");
                 sb.Append("    }").Append(i < AllItems.Count - 1 ? "," : "").Append("\n");
             }
             sb.Append("  ]\n}\n");

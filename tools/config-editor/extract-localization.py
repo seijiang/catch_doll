@@ -39,6 +39,8 @@ DEFAULT_ROOT = HERE.parent.parent
 REL_MAIN = Path("Assets/Scripts/UI/GameLocalization.cs")
 REL_CONTENT = Path("Assets/Scripts/UI/GameLocalization.Content.cs")
 REL_OUT = Path("Assets/Resources/Config/localization.json")
+REL_CATALOG = Path("Assets/Resources/Catalog/catalog.json")
+REL_CONFIG = Path("Assets/Resources/Config/game-config.json")
 REL_MANIFEST = Path("tools/config-editor/builtin-keys.json")
 REL_MEMORY = Path("tools/config-editor/translation-memory.json")
 
@@ -353,6 +355,44 @@ def load_memory(path: Path) -> dict[str, str]:
     return mem
 
 
+def load_table_texts(root: Path) -> set[str]:
+    """读取三张表当前引用的中文文本（items name/category/desc + upgrades/consumables name/desc）。
+
+    用于判定「表内词条由 owning 表拥有」：被表引用的代码词条归表，不再算内置通用 key。
+    文件缺失/格式异常时返回空集合（只影响内置键分类，不阻断 C# 词条提取）。
+    """
+    used: set[str] = set()
+    try:
+        cat = json.loads((root / REL_CATALOG).read_text(encoding="utf-8-sig"))
+        if isinstance(cat, dict) and isinstance(cat.get("items"), list):
+            for it in cat["items"]:
+                if not isinstance(it, dict):
+                    continue
+                for f in ("name", "category", "desc"):
+                    v = it.get(f)
+                    if isinstance(v, str) and v:
+                        used.add(v)
+    except (OSError, ValueError):
+        pass
+    try:
+        cfg = json.loads((root / REL_CONFIG).read_text(encoding="utf-8-sig"))
+        if isinstance(cfg, dict):
+            for table in ("upgrades", "consumables"):
+                rows = cfg.get(table)
+                if not isinstance(rows, list):
+                    continue
+                for row in rows:
+                    if not isinstance(row, dict):
+                        continue
+                    for f in ("name", "desc"):
+                        v = row.get(f)
+                        if isinstance(v, str) and v:
+                            used.add(v)
+    except (OSError, ValueError):
+        pass
+    return used
+
+
 def canonical_localization(entries: list[dict]) -> str:
     payload = {"entries": [{"key": e["key"], "zh": e["zh"], "en": e["en"]} for e in entries]}
     return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
@@ -445,12 +485,17 @@ def main(argv=None) -> int:
         existing, existing_found = load_existing(out_path)
         manifest_keys, manifest_found = load_manifest(manifest_path)
         memory = load_memory(memory_path)
+        table_texts = load_table_texts(root)
     except ValueError as exc:
         print(f"[extract-localization] 失败：{exc}", file=sys.stderr)
         return 1
 
     code_entries: list[tuple[str, str]] = extracted["entries"]
     matched, memory_covered, missing = analyze(code_entries, existing, memory)
+    # 被表引用的 key（按 zh 归属；改名后键仍是旧代码词的也识别）
+    bound_keys = {e["key"] for e in existing if e["zh"] in table_texts}
+    bound_by_key = {m[0][0] for m in matched if m[1]["key"] in bound_keys}
+    generic_code_count = sum(1 for zh, _en in code_entries if zh not in table_texts and zh not in bound_by_key)
     matched_entries = {id(m[1]) for m in matched}
     missing_set = {zh for zh, _ in missing}
 
@@ -502,6 +547,9 @@ def main(argv=None) -> int:
         "mismatches": mismatches,
         "builtinCount": len(manifest_keys),
         "builtinAdded": [],
+        "tableTextCount": len(table_texts),
+        "tableBoundCodeCount": len(code_entries) - generic_code_count,
+        "genericCodeCount": generic_code_count,
         "ok": False,
     }
 
@@ -551,7 +599,7 @@ def main(argv=None) -> int:
         summary["ok"] = True
         print(f"[check] 通过：localization {len(existing)} 条覆盖全部 {len(code_entries)} 条代码精确词条"
               f"（匹配 {len(matched)} 条 + 翻译记忆旧词条 {len(memory_covered)} 条；自定义/非代码 key {len(custom_keys)} 条；"
-              f"英文不一致 0 条；内置键 {len(manifest_keys)} 条齐全）。")
+              f"英文不一致 0 条；内置通用词条 {len(manifest_keys)} 条齐全，表内词条 {len(bound_keys)} 个由表拥有）。")
         emit_report()
         return 0
 
@@ -561,11 +609,14 @@ def main(argv=None) -> int:
     by_zh = {e["zh"]: e for e in out_entries}
     used_keys = set(by_key.keys())
     used_zh = set(by_zh.keys())
-    builtin_out: list[str] = [k for k in manifest_keys if k in used_keys or not existing_found]
-
     added: list[dict] = []
     updated: list[dict] = []
     kept_diff: list[dict] = []
+    generic_keys: list[str] = []
+
+    def mark_generic(key: str) -> None:
+        if key not in generic_keys:
+            generic_keys.append(key)
 
     for (zh, en), entry, how in matched:
         target = by_key.get(entry["key"]) or by_zh.get(entry["zh"])
@@ -577,8 +628,9 @@ def main(argv=None) -> int:
             updated.append({"key": target["key"], "zh": target["zh"], "oldEn": old, "newEn": en})
         elif args.mode == "missing-only" and target["en"] != en:
             kept_diff.append({"key": target["key"], "zh": target["zh"], "fileEn": target["en"], "codeEn": en})
-        if target["key"] not in builtin_out:
-            builtin_out.append(target["key"])
+        # 内置只收「未被表引用的代码词条」：被表引用（按 zh 或改名后仍被引用的 key）归 owning 表，可随行删除/重建。
+        if zh not in table_texts and target["key"] not in bound_keys:
+            mark_generic(target["key"])
 
     for zh, en in missing:
         key = _unique_key(zh, used_keys, used_zh)
@@ -586,9 +638,12 @@ def main(argv=None) -> int:
         out_entries.append(new_entry)
         used_keys.add(key)
         used_zh.add(zh)
-        if key not in builtin_out:
-            builtin_out.append(key)
+        if zh not in table_texts:
+            mark_generic(key)
         added.append({"key": key, "zh": zh, "en": en})
+
+    generic_set = set(generic_keys)
+    builtin_out: list[str] = [e["key"] for e in out_entries if e["key"] in generic_set]
 
     # --missing-only 且未新增/未更新时也统一写盘（内容等价、格式化一致）
     loc_text = canonical_localization(out_entries)

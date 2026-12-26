@@ -1,0 +1,17 @@
+运行环境 0.2.7 NVIDIA GeForce RTX 5070 Ti 6.186426 娃娃=1596
+配置加载 loaded=True err= 强化=巨型钛金爪/lv12/cost4000/x1.8/step0.05 本地化覆盖=4 开始=开始游戏
+start 1600x900 文字溢出 
+start-en 1600x900 文字溢出 
+settings-en 1600x900 文字溢出 
+help-en 1600x900 文字溢出 
+roam-en 1600x900 文字溢出 
+claw-en 1600x900 文字溢出 
+box-en 1600x900 文字溢出 
+shop-en 1600x900 文字溢出 
+pause-en 1600x900 文字溢出 
+pause-settings-en 1600x900 文字溢出 
+collection-en 1600x900 文字溢出 
+gacha-sealed-en 1600x900 文字溢出 
+gacha-cards-en 1600x900 文字溢出 
+gacha-ten-en 1600x900 文字溢出 
+gacha-single-en 1600x900 文字溢出 

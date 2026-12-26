@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""亿万娃娃屋 · 配表工坊 本地服务器（v0.2.6；仅 Python 标准库，离线可用）。
+"""亿万娃娃屋 · 配表工坊 本地服务器（v0.2.7；仅 Python 标准库，离线可用；AI 只用 deepseek-flash）。
 
 提供：
   * http://127.0.0.1:8766/ 的静态页面（index.html / editor.css / editor.js / config-core.js）；
   * GET  /api/data              读取三份数据 + 绑定 key + 派生英文 + glyphMap + translationMemory + git 信息/HEAD 基线；
   * POST /api/save              一次性提交三张表；全部校验通过才原子写入三份文件，成功后回读并返回摘要；
   * GET  /api/git/status        当前分支 / HEAD / 三份数据文件的 HEAD 基线；
-  * POST /api/commit            {message, workspace?}：校验+保存工作区（若提供）→ 只 git add + commit 三份数据文件 → 不 push；
+  * POST /api/commit            {message, tables?, workspace?}：校验+保存整个工作区 → 只提交所选逻辑表的实际差异（不 push）；
+  * POST /api/ai/translate      {text}：deepseek-flash 英文翻译（内存缓存；不写 translation-memory.json）；
+  * POST /api/ai/icon           {name,category,desc,rarity,glyph,accent,sub}：deepseek-flash 写 SVG → 本地无头 Chrome → 384 PNG dataUrl；
   * GET  /api/atlas.png         物品 glyph 图集（直接读 Assets/Resources/FairgroundIcons/Treasures.png，不复制）；
   * GET  /api/glyph-map         8×6 图集 glyph 索引表；GET /api/translation-memory 翻译记忆；GET /api/health 健康检查。
 
@@ -21,6 +23,8 @@ game-config.json(v0.2.6) = {"rarities":[4 行],"upgrades":[6 行],"consumables":
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import json
 import math
 import os
@@ -31,6 +35,9 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
+import urllib.request
+import uuid
 from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -49,11 +56,21 @@ DATA_RELS = {
 }
 DEFAULT_ATLAS_REL = Path("Assets/Resources/FairgroundIcons/Treasures.png")
 DEFAULT_MANIFEST = HERE / "builtin-keys.json"
-DEFAULT_ITEM_MANIFEST = HERE / "builtin-item-ids.json"
 DEFAULT_MEMORY = HERE / "translation-memory.json"
+ICON_FIXTURE = HERE / "evidence" / "fixtures" / "ds-icon-sample.png"
 DEFAULT_PORT = 8766
-MAX_BODY = 4 * 1024 * 1024
+MAX_BODY = 64 * 1024 * 1024
 MAX_COMMIT_MESSAGE = 200
+MAX_ICON_BYTES = 512 * 1024
+ICON_PREFIX = "data:image/png;base64,"
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+AI_MODEL = "deepseek-flash"
+AI_GATEWAY_DEFAULT = "https://ai.leihuo.netease.com/v1"
+AI_ICON_TIMEOUT = 600
+AI_TRANSLATE_TIMEOUT = 180
+AI_ICON_MAX_TOKENS = 96000      # 用户要求：图标只看质量，不吝啬 token（推理 effort=high 不降低）
+AI_TRANSLATE_MAX_TOKENS = 32000
+LOGICAL_TABLES = ("items", "upgrades", "consumables", "rarities", "localization")
 
 ITEM_MIN = 1
 ITEM_MAX = 200
@@ -226,7 +243,32 @@ def _bind_pair(errors, table, i, raw, pair, label, loc_by_key, loc_by_zh):
     return {"ok": True, "key": key, "zh": entry["zh"], "en": entry["en"]}
 
 
-def prepare_save(payload, builtin_keys, builtin_item_ids=None):
+def validate_icon_data_url(raw) -> tuple[str, str | None]:
+    """校验可选 icon（data:image/png;base64,...）。返回 (规范值, 错误消息)；空串表示无 icon。"""
+    if raw is None:
+        return "", None
+    if not isinstance(raw, str):
+        return "", "icon 必须为字符串（data:image/png;base64,...）"
+    value = raw.strip()
+    if value == "":
+        return "", None
+    if not value.startswith(ICON_PREFIX):
+        return "", "icon 必须以 data:image/png;base64, 开头"
+    b64 = value[len(ICON_PREFIX):]
+    if b64 == "":
+        return "", "icon 的 base64 内容为空"
+    try:
+        png = base64.b64decode(b64, validate=True)
+    except (binascii.Error, ValueError):
+        return "", "icon 的 base64 内容无效"
+    if len(png) > MAX_ICON_BYTES:
+        return "", f"icon 解码后超过 {MAX_ICON_BYTES // 1024}KB（当前 {len(png)} 字节）"
+    if not png.startswith(PNG_SIGNATURE):
+        return "", "icon 解码后不是合法 PNG（缺少 PNG 签名）"
+    return value, None
+
+
+def prepare_save(payload, builtin_keys):
     """校验整个提交负载；全部通过时构造三份规范 JSON 文本。
 
     返回 {"errors": [...], "files": {...}, "counts": {...}}；errors 非空时 files 为 None（调用方绝不写盘）。
@@ -284,12 +326,12 @@ def prepare_save(payload, builtin_keys, builtin_item_ids=None):
                 seen_zh[zh] = i
                 loc_by_zh[zh] = loc_entries[-1]
 
-    # 内置 key 不可删除（builtin-keys 清单中的 key 必须都存在）
+    # 内置 key（145 条未被表引用的通用词条）不可删除；表内绑定词由 owning 表拥有，可随行删除。
     for k in builtin_keys:
         if k not in seen_key:
             errors.append(err(
                 "localization", None, "key",
-                f"内置词条不可删除：key={json_key(k)}（内置 key 不能删除；可修改其 zh / en）",
+                f"内置通用词条不可删除：key={json_key(k)}（内置 key 不能删除；可修改其 zh / en）",
             ))
 
     # ---------- 星级表（rarities 必须 4 行、rarity 3–6 各一行；accent/sub 只在这里校验） ----------
@@ -401,14 +443,20 @@ def prepare_save(payload, builtin_keys, builtin_item_ids=None):
                 b["max"] = price
                 b["maxIndex"] = i
 
+        icon_value, icon_err = validate_icon_data_url(raw.get("icon"))
+        if icon_err:
+            errors.append(err("items", i, "icon", label + "：" + icon_err))
         # accent/sub 不再由物品表决定（payload 里即使带了不同值也被忽略）：保存时按 item.rarity 从星级表派生（大写）。
         colors = rarity_colors.get(rarity, {})
-        items_out.append({
+        item_out = {
             "id": it_id, "rarity": rarity,
             "name": binds["name"]["zh"], "category": binds["category"]["zh"], "basePrice": price,
             "desc": binds["desc"]["zh"], "glyph": to_text(raw.get("glyph")),
             "accent": colors.get("accent", ""), "sub": colors.get("sub", ""),
-        })
+        }
+        if icon_value:
+            item_out["icon"] = icon_value  # 字段顺序：9 个基础字段之后；无 icon 时不写该字段
+        items_out.append(item_out)
 
     for r in RARITIES:
         if bands[r]["count"] == 0:
@@ -418,14 +466,6 @@ def prepare_save(payload, builtin_keys, builtin_item_ids=None):
                 "items", bands[r]["maxIndex"], "basePrice",
                 f"价格带重叠：{r}★ 上限 {bands[r]['max']} 不低于 {r + 1}★ 下限 {bands[r + 1]['min']}",
             ))
-    # 内置物品 id（builtin-item-ids.json）不可删除；自定义物品可删。
-    for bid in (builtin_item_ids or []):
-        if bid not in seen_item_ids:
-            errors.append(err(
-                "items", None, "id",
-                f"内置物品不可删除：缺少 id={bid}（builtin-item-ids.json 中的内置 id 必须保留）",
-            ))
-
     # ---------- 强化表 ----------
     up_raw = config.get("upgrades") if isinstance(config, dict) else None
     if not isinstance(up_raw, list):
@@ -571,7 +611,7 @@ def read_json_or_error(path: Path, label: str):
         raise ValueError(f"{label} JSON 解析失败：{exc}") from exc
 
 
-def make_workspace(paths: dict, builtin_keys: list[str], translation_memory: list[dict], builtin_item_ids=None) -> dict:
+def make_workspace(paths: dict, builtin_keys: list[str], translation_memory: list[dict]) -> dict:
     """读取磁盘三份文件，按「表内中文 == localization.zh」建立稳定 key 绑定，返回带 meta/glyphMap/memory 的工作区（不含 git）。
 
     rarities 缺失（旧 schema）→ 默认 4 行；物品的 accent/sub 一律按星级表派生（忽略磁盘不一致值，不报错）。
@@ -579,6 +619,12 @@ def make_workspace(paths: dict, builtin_keys: list[str], translation_memory: lis
     cat = read_json_or_error(paths["catalog"], "物品表 catalog.json")
     cfg = read_json_or_error(paths["config"], "强化/道具表 game-config.json")
     loc = read_json_or_error(paths["localization"], "本地化表 localization.json")
+    return workspace_from_docs(cat, cfg, loc, builtin_keys, translation_memory, paths)
+
+
+def workspace_from_docs(cat, cfg, loc, builtin_keys, translation_memory=None, paths=None) -> dict:
+    """与 make_workspace 同口径，但直接接收已解析的三份 JSON（HEAD 基线也用它归一化）。"""
+    translation_memory = translation_memory or []
     if not isinstance(cat, dict) or not isinstance(cat.get("items"), list):
         raise ValueError('catalog.json 结构应为 {"items": [...]}')
     if not isinstance(cfg, dict) or not isinstance(cfg.get("upgrades"), list) or not isinstance(cfg.get("consumables"), list):
@@ -654,6 +700,7 @@ def make_workspace(paths: dict, builtin_keys: list[str], translation_memory: lis
             "id": raw.get("id"), "rarity": raw.get("rarity"),
             "name": texts["name"], "category": texts["category"], "basePrice": raw.get("basePrice"),
             "desc": texts["desc"], "glyph": raw.get("glyph"), "accent": accent, "sub": sub,
+            "icon": to_text(raw.get("icon")),
             "nameKey": keys["nameKey"], "categoryKey": keys["categoryKey"], "descKey": keys["descKey"],
             "nameEn": texts["nameEn"], "categoryEn": texts["categoryEn"], "descEn": texts["descEn"],
         }
@@ -691,8 +738,7 @@ def make_workspace(paths: dict, builtin_keys: list[str], translation_memory: lis
         "translationMemory": [{"zh": e["zh"], "en": e["en"]} for e in translation_memory],
         "meta": {
             "builtinKeys": list(builtin_keys),
-            "builtinItemIds": list(builtin_item_ids) if builtin_item_ids is not None else [],
-            "paths": {k: str(v) for k, v in paths.items()},
+            "paths": {k: str(v) for k, v in (paths or {}).items()},
             "loadedAt": now_iso(),
         },
     }
@@ -789,24 +835,6 @@ def load_builtin_keys(manifest_path: Path) -> tuple[list[str], str | None]:
         return out, None
     except Exception as exc:
         return [], f"读取内置键清单失败：{exc}"
-
-
-def load_builtin_item_ids(manifest_path: Path) -> tuple[list[str], str | None]:
-    """读取 builtin-item-ids.json（{"ids": ["i301", ...]}）：48 个内置物品 id 不可删除。"""
-    if not manifest_path.exists():
-        return [], f"找不到内置物品清单 {manifest_path}；内置物品删除保护将不可用"
-    try:
-        data = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
-        ids = data.get("ids") if isinstance(data, dict) else data
-        if not isinstance(ids, list):
-            return [], f"内置物品清单格式无效：{manifest_path}（应为 {{\"ids\": [...]}}）"
-        out: list[str] = []
-        for v in ids:
-            if isinstance(v, str) and v.strip() and v not in out:
-                out.append(v)
-        return out, None
-    except Exception as exc:
-        return [], f"读取内置物品清单失败：{exc}"
 
 
 def load_translation_memory(memory_path: Path) -> tuple[list[dict], str | None]:
@@ -948,6 +976,320 @@ def changed_data_files(project_root: Path, paths: dict) -> list[str]:
     return changed
 
 
+# ===================== deepseek-flash AI（唯一允许的模型） =====================
+
+class AiError(RuntimeError):
+    def __init__(self, message: str, status: int = 502):
+        super().__init__(message)
+        self.status = status
+
+
+def read_deepseek_api_key() -> str:
+    """DEEPSEEK_API_KEY：环境变量优先，其次 ~/.dsh/.credentials.yaml（只读，绝不打印/写日志）。"""
+    env = os.environ.get("DEEPSEEK_API_KEY", "").strip()
+    if env:
+        return env
+    try:
+        text = (Path.home() / ".dsh" / ".credentials.yaml").read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return ""
+    m = re.search(r"(?m)^\s*DEEPSEEK_API_KEY\s*:\s*(.+?)\s*$", text)
+    if not m:
+        return ""
+    value = m.group(1).strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        value = value[1:-1]
+    return value.strip()
+
+
+def ds_chat(messages: list[dict], *, max_tokens: int, temperature: float, timeout: int) -> str:
+    """调用网关 /chat/completions；模型永远只用 deepseek-flash。"""
+    key = read_deepseek_api_key()
+    if not key:
+        raise AiError("未配置 DEEPSEEK_API_KEY（环境变量或 ~/.dsh/.credentials.yaml）", 503)
+    base = (os.environ.get("DS_GATEWAY_URL") or AI_GATEWAY_DEFAULT).rstrip("/")
+    payload = {
+        "model": AI_MODEL,
+        "messages": messages,
+        "reasoning_effort": "high",
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+    }
+    request = urllib.request.Request(
+        base + "/chat/completions",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as resp:
+            raw = resp.read()
+    except urllib.error.HTTPError as exc:
+        raise AiError(f"deepseek-flash 网关返回 HTTP {exc.code}，请稍后重试", 502) from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise AiError("deepseek-flash 网关请求超时或连接失败，请重试", 504) from exc
+    try:
+        data = json.loads(raw.decode("utf-8"))
+        choices = data.get("choices") if isinstance(data, dict) else None
+        choice = choices[0] if isinstance(choices, list) and choices and isinstance(choices[0], dict) else {}
+        message = choice.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+        finish_reason = choice.get("finish_reason")
+    except Exception as exc:
+        raise AiError("deepseek-flash 返回了无法解析的响应，请重试", 502) from exc
+    return (content if isinstance(content, str) else ""), finish_reason
+
+
+AI_TRANSLATE_SYSTEM = (
+    "你是游戏本地化译者。请把用户给出的简体中文游戏文本译成自然、简洁的英文，保留原意、数字、换行与专有名词；"
+    "只输出英文译文本身，不要解释、不要加引号、不要 Markdown、不要任何额外文字。"
+)
+
+AI_ICON_SYSTEM = """你是“亿万娃娃屋”配表工坊的图标设计师。请根据用户提供的物品资料，只输出一个完整、可直接渲染的 SVG 文档（从 <svg 开始到 </svg> 结束），不要 Markdown 代码围栏，不要解释，不要任何 SVG 之外的文字。
+
+硬性要求：
+- 根 <svg> 必须带 xmlns="http://www.w3.org/2000/svg"、viewBox="0 0 512 512"、width="512"、height="512"。
+- 最终在 384×384 的方形画布中展示，主体居中、占画面约 80%，轮廓清晰、易读。
+- 风格：明亮奶油草莓游园会的可爱扁平贴纸风；暖可可棕粗描边；粉彩配色（草莓粉、薄荷、奶黄、浅紫、天蓝、蜜桃）；柔和高光、浅阴影、细腻渐变；认真设计，精细但保持可读性，不吝啬 SVG 代码。
+- 物品名称、类别、星级、完整中文描述、当前 glyph（仅作参考）和星级主色/深色都要纳入设计考量；造型需让玩家一眼看出物品是什么。
+- 可以使用 defs、linearGradient、radialGradient、clipPath、path、circle、ellipse、rect、polygon、polyline、line、g、use、mask、filter 等；只使用内部引用（如 url(#id)、href="#id"）。
+- 画面中禁止出现任何文字、字母、数字、水印或相框；背景必须用奶油/粉彩渐变，禁止深色或黑色背景；禁止 <script>、<foreignObject>、<image>、任何 on* 事件属性、javascript:、外部 href 或 url(http...)。
+- 只输出 SVG，不要说明自己做了什么。"""
+
+
+def mock_translate(text: str) -> str:
+    """CONFIG_EDITOR_AI_MOCK=1 时的确定性翻译占位（不触网，不调用任何模型）。"""
+    m = re.fullmatch(r"新物品 (\d+)", text)
+    if m:
+        return "New Item " + m.group(1)
+    m = re.fullmatch(r"新类别 (\d+)", text)
+    if m:
+        return "New Category " + m.group(1)
+    m = re.fullmatch(r"新物品 (\d+) 的占位描述。", text)
+    if m:
+        return "Placeholder description for New Item " + m.group(1) + "."
+    if text == "开始游戏":
+        return "Start Game"
+    return "[EN] " + text
+
+
+def extract_svg(content: str) -> str:
+    """从模型 content 中提取 <svg>...</svg>，做安全清理与 viewBox 归一；不合规直接拒绝。"""
+    m = re.search(r"<svg\b[^>]*>.*?</svg\s*>", content or "", re.S | re.I)
+    if not m:
+        raise AiError("deepseek-flash 图标生成未完成（模型未返回完整 SVG），请重试", 502)
+    svg = m.group(0).strip()
+    forbidden = [
+        (r"<\s*script\b", "<script>"), (r"<\s*foreignObject\b", "<foreignObject>"),
+        (r"<\s*image\b", "<image>"), (r"<\s*(?:iframe|object|embed|audio|video|form|meta|link)\b", "不允许的嵌入标签"),
+        (r"\son[a-z]+\s*=", "on* 事件属性"), (r"javascript\s*:", "javascript:"),
+        (r"(?:href|src)\s*=\s*[\"']\s*(?!#)", "外部 href/src"),
+        (r"url\(\s*[\"']?\s*(?!#)", "外部 url(...)"),
+        (r"<!\s*(?:DOCTYPE|ENTITY)\b", "DOCTYPE/ENTITY"),
+    ]
+    for pattern, label in forbidden:
+        if re.search(pattern, svg, re.I):
+            raise AiError("deepseek-flash 输出的 SVG 未通过安全检查（含 " + label + "），请重试", 502)
+    head_match = re.search(r"<svg\b[^>]*>", svg, re.S | re.I)
+    if not head_match:
+        raise AiError("deepseek-flash 输出的 SVG 缺少根标签，请重试", 502)
+    head = head_match.group(0)
+    vb = re.search(r"viewBox\s*=\s*[\"']([^\"']*)[\"']", head, re.I)
+    if vb:
+        parts = []
+        for token in re.split(r"[\s,]+", vb.group(1).strip()):
+            if token == "":
+                continue
+            try:
+                parts.append(float(token))
+            except ValueError as exc:
+                raise AiError("deepseek-flash 输出的 SVG viewBox 无法归一，请重试", 502) from exc
+        if len(parts) != 4 or not all(math.isfinite(x) for x in parts) or abs(parts[0]) > 1e-9 or abs(parts[1]) > 1e-9 or parts[2] <= 0 or parts[3] <= 0:
+            raise AiError("deepseek-flash 输出的 SVG viewBox 无法归一（需 0 0 512 512），请重试", 502)
+        new_head = re.sub(r"viewBox\s*=\s*[\"'][^\"']*[\"']", 'viewBox="0 0 512 512"', head, count=1, flags=re.I)
+    else:
+        new_head = head[:4] + ' viewBox="0 0 512 512"' + head[4:]
+    svg = svg[:head_match.start()] + new_head + svg[head_match.end():]
+    return svg
+
+
+def find_browser() -> str | None:
+    """与 verify.cjs 的 findChrome 同口径（另支持 EDGE 环境变量）。"""
+    candidates = [
+        os.environ.get("CHROME_PATH"), os.environ.get("EDGE"),
+        "C:/Program Files/Google/Chrome/Application/chrome.exe",
+        "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+        "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+        "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+        "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    ]
+    for candidate in candidates:
+        if candidate and Path(candidate).is_file():
+            return candidate
+    return None
+
+
+def render_svg_to_png(svg: str) -> bytes:
+    """本地无头 Chrome/Edge 渲染内联 SVG → PIL 量化为 384×384 256 色 PNG（绝不用 PyMuPDF）。"""
+    browser = find_browser()
+    if not browser:
+        raise AiError("找不到本机 Chrome/Edge，无法渲染 SVG 图标（可设置 CHROME_PATH）", 500)
+    tempdir = Path(tempfile.mkdtemp(prefix="config-editor-icon-"))
+    try:
+        html_path = tempdir / "icon.html"
+        shot_path = tempdir / "icon.png"
+        out_path = tempdir / "icon_q.png"
+        html = (
+            '<!doctype html><html><head><meta charset="utf-8"><style>'
+            "html,body{width:384px;height:384px;margin:0;background:#FFF7EE;overflow:hidden}"
+            "svg{width:384px!important;height:384px!important;display:block}"
+            "</style></head><body>" + svg + "</body></html>"
+        )
+        html_path.write_text(html, encoding="utf-8")
+        profile = tempdir / "profile"
+        cmd = [
+            browser, "--headless=new", "--disable-gpu", "--hide-scrollbars",
+            "--force-device-scale-factor=1", "--window-size=384,384",
+            "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+            "--user-data-dir=" + str(profile),
+            "--screenshot=" + str(shot_path), html_path.resolve().as_uri(),
+        ]
+        try:
+            proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+        except subprocess.TimeoutExpired as exc:
+            raise AiError("deepseek-flash 图标渲染超时，请重试", 504) from exc
+        if not shot_path.is_file() or not shot_path.read_bytes().startswith(PNG_SIGNATURE):
+            raise AiError("deepseek-flash 图标渲染失败，请重试", 502)
+        try:
+            from PIL import Image
+        except Exception as exc:  # pragma: no cover - 环境依赖
+            raise AiError("缺少 Pillow，无法把渲染结果量化为 PNG", 500) from exc
+        with Image.open(shot_path) as im:
+            quantized = im.convert("RGB").resize((384, 384)).quantize(
+                colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE
+            )
+            quantized.save(out_path, format="PNG", optimize=True)
+        png = out_path.read_bytes()
+        if not png.startswith(PNG_SIGNATURE):
+            raise AiError("deepseek-flash 图标量化失败（PNG 无效），请重试", 502)
+        return png
+    finally:
+        shutil.rmtree(tempdir, ignore_errors=True)
+
+
+def ai_icon_failure_marker(data: dict) -> bool:
+    for key in ("name", "category", "desc", "glyph"):
+        if isinstance(data.get(key), str) and "__AI_FAIL__" in data[key]:
+            return True
+    return False
+
+
+# ===================== 按逻辑表部分提交：只应用所选表的最终三文件 =====================
+
+def _baseline_is_v2(baseline: dict) -> bool:
+    cfg = baseline.get("config") if isinstance(baseline, dict) else None
+    loc = baseline.get("localization") if isinstance(baseline, dict) else None
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("rarities"), list):
+        return False
+    if not isinstance(loc, dict) or not isinstance(loc.get("entries"), list):
+        return False
+    for e in loc["entries"]:
+        if not isinstance(e, dict) or not isinstance(e.get("key"), str) or e.get("key") == "":
+            return False
+    return True
+
+
+def _ws_owner_tables(ws: dict) -> dict:
+    """key → 引用它的 owning 表集合（items / upgrades / consumables）。"""
+    owners: dict[str, set] = {}
+    catalog = ws.get("catalog") if isinstance(ws.get("catalog"), dict) else {}
+    config = ws.get("config") if isinstance(ws.get("config"), dict) else {}
+    rows_by_table = {
+        "items": catalog.get("items") or [],
+        "upgrades": config.get("upgrades") or [],
+        "consumables": config.get("consumables") or [],
+    }
+    key_fields = {
+        "items": ("nameKey", "categoryKey", "descKey"),
+        "upgrades": ("nameKey", "descKey"),
+        "consumables": ("nameKey", "descKey"),
+    }
+    for table, fields in key_fields.items():
+        rows = rows_by_table.get(table) or []
+        for row in rows:
+            for field in fields:
+                key = row.get(field)
+                if isinstance(key, str) and key:
+                    owners.setdefault(key, set()).add(table)
+    return owners
+
+
+def build_partial_commit_plan(baseline: dict, cur_ws: dict, selected: list[str], builtin_keys: list[str]) -> dict:
+    """依据 HEAD 基线与当前工作区，构造“只应用所选逻辑表”的最终三文件（尚未校验）。
+
+    返回 {"errors": [...], "files": {...}}；errors 非空时 files 为 None。
+    """
+    if not _baseline_is_v2(baseline):
+        return {"errors": [err(None, None, None, "当前 HEAD 基线为旧 schema（缺少稳定 key 或星级表），暂不支持按表部分提交；请先完整提交一次（不传 tables）")], "files": None}
+    try:
+        base_ws = workspace_from_docs(
+            json.loads(json.dumps(baseline["catalog"])),
+            json.loads(json.dumps(baseline["config"])),
+            json.loads(json.dumps(baseline["localization"])),
+            builtin_keys, [], None,
+        )
+    except ValueError as exc:
+        return {"errors": [err(None, None, None, "无法解析 HEAD 基线：" + str(exc))], "files": None}
+    sel = set(selected)
+    base_owner = _ws_owner_tables(base_ws)
+    cur_owner = _ws_owner_tables(cur_ws)
+    all_owner: dict[str, set] = {}
+    for owners in (base_owner, cur_owner):
+        for key, tables in owners.items():
+            all_owner.setdefault(key, set()).update(tables)
+
+    def use_current(key: str) -> bool:
+        owners = all_owner.get(key, set())
+        if owners:
+            return bool(owners & sel)
+        return "localization" in sel
+
+    cur_loc = {e["key"]: e for e in cur_ws["localization"]["entries"]}
+    base_loc = base_ws["localization"]["entries"]
+    base_keys = {e["key"] for e in base_loc}
+    final_loc: list[dict] = []
+    for be in base_loc:
+        if use_current(be["key"]):
+            if be["key"] in cur_loc:
+                final_loc.append(dict(cur_loc[be["key"]]))
+        else:
+            final_loc.append(dict(be))
+    for ce in cur_ws["localization"]["entries"]:
+        if ce["key"] in base_keys:
+            continue
+        if use_current(ce["key"]):
+            final_loc.append(dict(ce))
+
+    final_items = cur_ws["catalog"]["items"] if "items" in sel else base_ws["catalog"]["items"]
+    final_rarities = cur_ws["config"]["rarities"] if "rarities" in sel else base_ws["config"]["rarities"]
+    final_ups = cur_ws["config"]["upgrades"] if "upgrades" in sel else base_ws["config"]["upgrades"]
+    final_cons = cur_ws["config"]["consumables"] if "consumables" in sel else base_ws["config"]["consumables"]
+    payload = {
+        "catalog": {"items": [dict(r) for r in final_items]},
+        "config": {
+            "rarities": [dict(r) for r in final_rarities],
+            "upgrades": [dict(r) for r in final_ups],
+            "consumables": [dict(r) for r in final_cons],
+        },
+        "localization": {"entries": final_loc},
+    }
+    result = prepare_save(payload, builtin_keys)
+    if result["errors"]:
+        return {"errors": result["errors"], "files": None}
+    return {"errors": [], "files": result["files"]}
+
+
 # ===================== HTTP 服务 =====================
 
 class ConfigEditorServer(ThreadingHTTPServer):
@@ -955,19 +1297,20 @@ class ConfigEditorServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, addr, handler, paths: dict, builtin_keys: list[str], translation_memory: list[dict],
-                 manifest_path: Path, memory_path: Path, project_root: Path, atlas_path, builtin_item_ids=None,
-                 item_manifest_path: Path | None = None):
+                 manifest_path: Path, memory_path: Path, project_root: Path, atlas_path):
         super().__init__(addr, handler)
         self.paths = paths
         self.builtin_keys = builtin_keys
-        self.builtin_item_ids = list(builtin_item_ids or [])
-        self.item_manifest_path = item_manifest_path
         self.translation_memory = translation_memory
         self.manifest_path = manifest_path
         self.memory_path = memory_path
         self.project_root = project_root
         self.atlas_path = atlas_path
         self.save_lock = threading.Lock()
+        self.ai_mock = os.environ.get("CONFIG_EDITOR_AI_MOCK", "") == "1"
+        self.ai_mock_fail = os.environ.get("CONFIG_EDITOR_AI_MOCK_FAIL", "") == "1"
+        self.ai_cache: dict[str, str] = {}
+        self.ai_cache_lock = threading.Lock()
 
 
 class ConfigEditorHandler(SimpleHTTPRequestHandler):
@@ -1019,7 +1362,7 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
             self._send_json(400, {"ok": False, "error": "请求体为空"})
             return None
         if length > MAX_BODY:
-            self._send_json(413, {"ok": False, "error": "请求体过大（上限 4MB）"})
+            self._send_json(413, {"ok": False, "error": f"请求体过大（上限 {MAX_BODY // (1024 * 1024)}MB）"})
             return None
         try:
             raw = self.rfile.read(length)
@@ -1037,7 +1380,7 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
         return data
 
     def _workspace(self) -> dict:
-        return make_workspace(self.server.paths, self.server.builtin_keys, self.server.translation_memory, self.server.builtin_item_ids)
+        return make_workspace(self.server.paths, self.server.builtin_keys, self.server.translation_memory)
 
     def _data_response(self, ws: dict) -> dict:
         resp = {"ok": True}
@@ -1074,9 +1417,10 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
                 "schemaVersion": 2,
                 "paths": {k: str(v) for k, v in self.server.paths.items()},
                 "builtinCount": len(self.server.builtin_keys),
-                "builtinItemCount": len(self.server.builtin_item_ids),
                 "memoryCount": len(self.server.translation_memory),
                 "atlasAvailable": bool(self.server.atlas_path and Path(self.server.atlas_path).is_file()),
+                "aiModel": AI_MODEL,
+                "aiMock": bool(self.server.ai_mock),
                 "git": {"available": git["available"], "branch": git["branch"], "head": git["head"], "reason": git["reason"]},
                 "now": now_iso(),
             })
@@ -1125,6 +1469,10 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
             self._handle_save()
         elif parsed.path == "/api/commit":
             self._handle_commit()
+        elif parsed.path == "/api/ai/translate":
+            self._handle_ai_translate()
+        elif parsed.path == "/api/ai/icon":
+            self._handle_ai_icon()
         else:
             self._send_json(404, {"ok": False, "error": "未找到接口：" + parsed.path})
 
@@ -1134,7 +1482,7 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
             return
         with self.server.save_lock:
             started = time.perf_counter()
-            result = prepare_save(payload, self.server.builtin_keys, self.server.builtin_item_ids)
+            result = prepare_save(payload, self.server.builtin_keys)
             if result["errors"]:
                 self._send_json(400, {
                     "ok": False,
@@ -1169,6 +1517,105 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
             resp["summary"] = summary
             self._send_json(200, resp)
 
+    def _handle_ai_translate(self):
+        body = self._read_json_body()
+        if body is None:
+            return
+        text = body.get("text")
+        if not isinstance(text, str) or text.strip() == "":
+            self._send_json(400, {"ok": False, "error": "中文不能为空"})
+            return
+        if self.server.ai_mock:
+            if self.server.ai_mock_fail or "__AI_FAIL__" in text:
+                self._send_json(502, {"ok": False, "error": "mock 模式：模拟翻译失败，请重试"})
+                return
+            self._send_json(200, {"ok": True, "en": mock_translate(text).strip(), "text": text,
+                                   "model": AI_MODEL, "cached": False, "mock": True})
+            return
+        with self.server.ai_cache_lock:
+            cached = self.server.ai_cache.get(text)
+        if cached:
+            self._send_json(200, {"ok": True, "en": cached, "text": text, "model": AI_MODEL, "cached": True})
+            return
+        try:
+            content, _finish_reason = ds_chat([
+                {"role": "system", "content": AI_TRANSLATE_SYSTEM},
+                {"role": "user", "content": text},
+            ], max_tokens=AI_TRANSLATE_MAX_TOKENS, temperature=0.4, timeout=AI_TRANSLATE_TIMEOUT)
+        except AiError as exc:
+            self._send_json(exc.status, {"ok": False, "error": str(exc)})
+            return
+        except Exception:
+            self._send_json(500, {"ok": False, "error": "deepseek-flash 翻译请求失败，请重试"})
+            return
+        en = (content or "").strip()
+        if en == "":
+            self._send_json(502, {"ok": False, "error": "deepseek-flash 返回空译文，请重试"})
+            return
+        with self.server.ai_cache_lock:
+            self.server.ai_cache[text] = en
+        self._send_json(200, {"ok": True, "en": en, "text": text, "model": AI_MODEL, "cached": False})
+
+    def _handle_ai_icon(self):
+        body = self._read_json_body()
+        if body is None:
+            return
+        fields = {}
+        for key in ("name", "category", "desc", "glyph", "accent", "sub"):
+            value = body.get(key)
+            if not isinstance(value, str) or value.strip() == "":
+                self._send_json(400, {"ok": False, "error": "图标请求缺少必要字段：" + key})
+                return
+            fields[key] = value.strip()
+        rarity = to_int(body.get("rarity"))
+        if rarity not in RARITIES:
+            self._send_json(400, {"ok": False, "error": "图标请求的 rarity 必须为 3–6 的整数"})
+            return
+        if not HEX_COLOR_RE.match(fields["accent"]) or not HEX_COLOR_RE.match(fields["sub"]):
+            self._send_json(400, {"ok": False, "error": "图标请求的 accent / sub 必须为 #RRGGBB 颜色"})
+            return
+        fields["rarity"] = rarity
+        if self.server.ai_mock:
+            if self.server.ai_mock_fail or ai_icon_failure_marker(fields):
+                self._send_json(502, {"ok": False, "error": "mock 模式：模拟 deepseek-flash 图标生成失败，请重试"})
+                return
+            try:
+                png = ICON_FIXTURE.read_bytes()
+            except OSError:
+                self._send_json(500, {"ok": False, "error": "找不到 mock 图标 fixture：evidence/fixtures/ds-icon-sample.png"})
+                return
+            if not png.startswith(PNG_SIGNATURE) or len(png) > MAX_ICON_BYTES:
+                self._send_json(500, {"ok": False, "error": "mock 图标 fixture 无效"})
+                return
+            data_url = ICON_PREFIX + base64.b64encode(png).decode("ascii")
+            self._send_json(200, {"ok": True, "dataUrl": data_url, "model": AI_MODEL, "kind": "svg",
+                                   "width": 384, "height": 384, "bytes": len(png), "mock": True})
+            return
+        user_prompt = (
+            "物品名称：" + fields["name"] + "\n类别：" + fields["category"] + "\n星级：" + str(rarity) + "★\n"
+            "中文描述：" + fields["desc"] + "\n当前 glyph（仅作参考）：" + fields["glyph"] + "\n"
+            "星级主色 accent：" + fields["accent"].upper() + "\n星级深色 sub：" + fields["sub"].upper() + "\n"
+            "请为这件物品设计一枚 512×512 的可爱贴纸风图标，只输出完整 SVG。"
+        )
+        try:
+            content, finish_reason = ds_chat([
+                {"role": "system", "content": AI_ICON_SYSTEM},
+                {"role": "user", "content": user_prompt},
+            ], max_tokens=AI_ICON_MAX_TOKENS, temperature=0.4, timeout=AI_ICON_TIMEOUT)
+            if finish_reason == "length":
+                raise AiError("deepseek-flash 图标生成未完成（finish_reason=length，输出被截断），请重试", 502)
+            svg = extract_svg(content)
+            png = render_svg_to_png(svg)
+        except AiError as exc:
+            self._send_json(exc.status, {"ok": False, "error": str(exc)})
+            return
+        except Exception:
+            self._send_json(500, {"ok": False, "error": "deepseek-flash 图标生成失败，请重试"})
+            return
+        data_url = ICON_PREFIX + base64.b64encode(png).decode("ascii")
+        self._send_json(200, {"ok": True, "dataUrl": data_url, "model": AI_MODEL, "kind": "svg",
+                               "width": 384, "height": 384, "bytes": len(png)})
+
     def _handle_commit(self):
         body = self._read_json_body()
         if body is None:
@@ -1185,6 +1632,21 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
         if workspace is not None and not isinstance(workspace, dict):
             self._send_json(400, {"ok": False, "error": "workspace 必须为 JSON 对象"})
             return
+        tables_raw = body.get("tables")
+        tables = None
+        if tables_raw is not None:
+            if not isinstance(tables_raw, list):
+                self._send_json(400, {"ok": False, "error": "tables 必须为逻辑表 id 数组：items / upgrades / consumables / rarities / localization"})
+                return
+            bad = [t for t in tables_raw if not isinstance(t, str) or t not in LOGICAL_TABLES]
+            if bad:
+                self._send_json(400, {"ok": False, "error": "未知的逻辑表：" + "、".join(str(t) for t in bad)})
+                return
+            selected_set = set(tables_raw)
+            if not selected_set:
+                self._send_json(400, {"ok": False, "error": "至少选择一张要提交的逻辑表"})
+                return
+            tables = [t for t in LOGICAL_TABLES if t in selected_set]
 
         root = self.server.project_root
         paths = self.server.paths
@@ -1206,9 +1668,11 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
                 return
             saved = False
             files = None
+            changed: list[str] = []
+            commit_tables: list[str] = list(LOGICAL_TABLES)
             try:
                 if workspace is not None:
-                    result = prepare_save(workspace, self.server.builtin_keys, self.server.builtin_item_ids)
+                    result = prepare_save(workspace, self.server.builtin_keys)
                     if result["errors"]:
                         self._send_json(400, {"ok": False, "error": "校验未通过，未写入任何文件，也未提交", "errors": result["errors"]})
                         return
@@ -1225,25 +1689,61 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
                     except ValueError as exc:
                         self._send_json(400, {"ok": False, "error": "校验未通过，未提交：" + str(exc)})
                         return
-                    result = prepare_save(workspace_to_payload(ws_now), self.server.builtin_keys, self.server.builtin_item_ids)
+                    result = prepare_save(workspace_to_payload(ws_now), self.server.builtin_keys)
                     if result["errors"]:
                         self._send_json(400, {"ok": False, "error": "校验未通过，未写入任何文件，也未提交", "errors": result["errors"]})
                         return
 
-                changed = changed_data_files(root, paths)
-                if not changed:
-                    self._send_json(409, {"ok": False, "error": "没有可提交的配表变更（三份数据与 HEAD 一致）", "git": git_before})
-                    return
-
                 rels = list(DATA_RELS.values())
-                r_add = run_git(root, ["add", "--"] + rels)
-                if r_add.returncode != 0:
-                    _, errtxt = _git_text(r_add)
-                    raise GitError("git add 失败：" + (errtxt or "未知错误"))
-                r_commit = run_git(root, ["commit", "--only", "-m", message, "--"] + rels)
-                if r_commit.returncode != 0:
-                    outtxt, errtxt = _git_text(r_commit)
-                    raise GitError("git commit 失败：" + (errtxt or outtxt or "未知错误"))
+                if tables is None:
+                    # 兼容旧调用：不传 tables = 提交全部有变更的逻辑表（三份文件整体）。
+                    changed = changed_data_files(root, paths)
+                    if not changed:
+                        self._send_json(409, {"ok": False, "error": "没有可提交的配表变更（三份数据与 HEAD 一致）", "git": git_before})
+                        return
+                    r_add = run_git(root, ["add", "--"] + rels)
+                    if r_add.returncode != 0:
+                        _, errtxt = _git_text(r_add)
+                        raise GitError("git add 失败：" + (errtxt or "未知错误"))
+                    r_commit = run_git(root, ["commit", "--only", "-m", message, "--"] + rels)
+                    if r_commit.returncode != 0:
+                        outtxt, errtxt = _git_text(r_commit)
+                        raise GitError("git commit 失败：" + (errtxt or outtxt or "未知错误"))
+                    commit_tables = list(LOGICAL_TABLES)
+                else:
+                    # 按逻辑表部分提交：先按 HEAD 基线 + 当前工作区构造“只应用所选表”的最终三文件。
+                    if not _baseline_is_v2(git_before.get("baseline") or {}):
+                        self._send_json(409, {"ok": False, "error": "当前 HEAD 基线为旧 schema（缺少稳定 key 或星级表），暂不支持按表部分提交；请先完整提交一次（不传 tables）", "saved": saved, "git": git_before})
+                        return
+                    cur_ws = self._workspace()
+                    plan = build_partial_commit_plan(git_before["baseline"], cur_ws, tables, self.server.builtin_keys)
+                    if plan["errors"]:
+                        self._send_json(400, {"ok": False, "error": "所选表组合后的最终配置未通过校验，未提交", "errors": plan["errors"], "saved": saved})
+                        return
+                    final_files = {k: preserve_eol(v, paths[k]) for k, v in plan["files"].items()}
+                    head_blobs = {k: _git_show_bytes(root, DATA_RELS[k]) for k in ("catalog", "config", "localization")}
+                    changed = [DATA_RELS[k] for k in ("catalog", "config", "localization")
+                               if head_blobs[k] is None or final_files[k].encode("utf-8") != head_blobs[k]]
+                    if not changed:
+                        self._send_json(409, {"ok": False, "error": "所选表没有实际可提交的变更（与 HEAD 对比无差异，未提交）", "saved": saved, "git": git_before})
+                        return
+                    backups = {k: paths[k].read_bytes() for k in ("catalog", "config", "localization")}
+                    try:
+                        write_three_atomic([(paths[k], final_files[k]) for k in ("catalog", "config", "localization")])
+                        r_commit = run_git(root, ["commit", "--only", "-m", message, "--"] + rels)
+                        if r_commit.returncode != 0:
+                            outtxt, errtxt = _git_text(r_commit)
+                            raise GitError("git commit 失败：" + (errtxt or outtxt or "未知错误"))
+                    finally:
+                        restore_error = None
+                        for k in ("catalog", "config", "localization"):
+                            try:
+                                _write_bytes_atomic(paths[k], backups[k])
+                            except Exception as exc:  # pragma: no cover - 磁盘故障兜底
+                                restore_error = exc
+                        if restore_error is not None:
+                            raise GitError("恢复当前工作区三文件失败：" + str(restore_error))
+                    commit_tables = list(tables)
             except GitError as exc:
                 self._send_json(500, {
                     "ok": False,
@@ -1266,6 +1766,7 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
                 "hash": head_hash,
                 "short": head_hash[:7],
                 "message": message,
+                "tables": commit_tables,
                 "files": changed,
                 "branch": git_after.get("branch"),
                 "pushed": False,
@@ -1280,16 +1781,16 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
 
 # ===================== CLI =====================
 
-def run_check(paths: dict, builtin_keys: list[str], translation_memory: list[dict], builtin_item_ids=None) -> int:
+def run_check(paths: dict, builtin_keys: list[str], translation_memory: list[dict]) -> int:
     print("校验目标：")
     for k in ("catalog", "config", "localization"):
         print(f"  {k}: {paths[k]}")
     try:
-        ws = make_workspace(paths, builtin_keys, translation_memory, builtin_item_ids)
+        ws = make_workspace(paths, builtin_keys, translation_memory)
     except ValueError as exc:
         print("校验失败：" + str(exc), file=sys.stderr)
         return 1
-    result = prepare_save(workspace_to_payload(ws), builtin_keys, builtin_item_ids)
+    result = prepare_save(workspace_to_payload(ws), builtin_keys)
     if result["errors"]:
         print(f"校验失败：{len(result['errors'])} 项问题")
         for e in result["errors"]:
@@ -1303,7 +1804,7 @@ def run_check(paths: dict, builtin_keys: list[str], translation_memory: list[dic
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器 v0.2.6（仅标准库）")
+    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器 v0.2.7（仅标准库；AI 只用 deepseek-flash）")
     parser.add_argument("--host", default="127.0.0.1", help="监听地址，默认 127.0.0.1（仅本机）")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"监听端口，默认 {DEFAULT_PORT}；0 表示自动选空闲端口")
     parser.add_argument("--open", action="store_true", help="启动成功后打开系统默认浏览器")
@@ -1312,7 +1813,6 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", default=None, help="覆盖 game-config.json 路径（默认 <root>/Assets/Resources/Config/game-config.json）")
     parser.add_argument("--localization", default=None, help="覆盖 localization.json 路径（默认 <root>/Assets/Resources/Config/localization.json）")
     parser.add_argument("--builtin-keys", default=None, help="内置键清单路径（默认 tools/config-editor/builtin-keys.json）")
-    parser.add_argument("--builtin-item-ids", default=None, help="内置物品 id 清单路径（默认 tools/config-editor/builtin-item-ids.json）")
     parser.add_argument("--memory", default=None, help="翻译记忆路径（默认 tools/config-editor/translation-memory.json）")
     parser.add_argument("--atlas", default=None, help="glyph 图集 PNG 路径（默认 <root>/Assets/Resources/FairgroundIcons/Treasures.png，找不到则用真实工程图集）")
     parser.add_argument("--check", action="store_true", help="只校验当前三份文件后退出（不启动服务器、不写盘、不提交）")
@@ -1328,7 +1828,6 @@ def main(argv=None) -> int:
         "localization": Path(args.localization).resolve() if args.localization else root / REL_LOCALIZATION,
     }
     manifest_path = Path(args.builtin_keys).resolve() if args.builtin_keys else DEFAULT_MANIFEST
-    item_manifest_path = Path(args.builtin_item_ids).resolve() if args.builtin_item_ids else DEFAULT_ITEM_MANIFEST
     memory_path = Path(args.memory).resolve() if args.memory else DEFAULT_MEMORY
 
     atlas_path = None
@@ -1344,34 +1843,31 @@ def main(argv=None) -> int:
     if warning:
         print("警告：" + warning, file=sys.stderr)
         sys.stderr.flush()
-    builtin_item_ids, item_warning = load_builtin_item_ids(item_manifest_path)
-    if item_warning:
-        print("警告：" + item_warning, file=sys.stderr)
-        sys.stderr.flush()
     translation_memory, mem_warning = load_translation_memory(memory_path)
     if mem_warning:
         print("警告：" + mem_warning, file=sys.stderr)
         sys.stderr.flush()
 
     if args.check:
-        return run_check(paths, builtin_keys, translation_memory, builtin_item_ids)
+        return run_check(paths, builtin_keys, translation_memory)
 
     try:
         server = ConfigEditorServer((args.host, args.port), ConfigEditorHandler, paths, builtin_keys, translation_memory,
-                                    manifest_path, memory_path, root, atlas_path, builtin_item_ids, item_manifest_path)
+                                    manifest_path, memory_path, root, atlas_path)
     except OSError as exc:
         print(f"启动失败：无法监听 {args.host}:{args.port}：{exc}", file=sys.stderr)
         print("提示：可能端口被占用，可改用 --port 0 自动选空闲端口。", file=sys.stderr)
         return 1
 
     actual_port = server.server_address[1]
-    print("亿万娃娃屋 · 配表工坊（本地服务器 v0.2.6 · 稳定 key + 星级表/概率 + 本地修改/Git 提交）")
+    print("亿万娃娃屋 · 配表工坊（本地服务器 v0.2.7 · 稳定 key + 星级表/概率 + 按表提交 + deepseek-flash 翻译/图标）")
     print(f"页面地址：http://{args.host}:{actual_port}/")
     print(f"物品表：{paths['catalog']}")
     print(f"强化/道具表：{paths['config']}")
     print(f"本地化表：{paths['localization']}")
     print(f"内置词条 key：{len(builtin_keys)} 条；翻译记忆：{len(translation_memory)} 条；图集：{atlas_path or '（未找到）'}")
-    print(f"内置物品 id：{len(builtin_item_ids)} 条（不可删除）")
+    if os.environ.get("CONFIG_EDITOR_AI_MOCK", "") == "1":
+        print("AI：CONFIG_EDITOR_AI_MOCK=1（mock 模式：不触网；模型名仍为 deepseek-flash）")
     print("按 Ctrl+C 停止。", flush=True)
 
     if args.open:

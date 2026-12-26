@@ -13,7 +13,7 @@
       <span class="brand-mark" aria-hidden="true">配</span>
       <div class="brand-text">
         <h1>亿万娃娃屋 · 配表工坊</h1>
-        <p class="brand-sub">物品表 / 强化表 / 道具表 / 星级表 / 本地化文本 —— 稳定 key 表格式编辑，保存回工程，本地 Git 提交</p>
+        <p class="brand-sub">物品表 / 强化表 / 道具表 / 星级表 / 本地化文本 —— 稳定 key 表格式编辑，保存回工程，按逻辑表提交到本地 Git</p>
       </div>
     </div>
     <div class="top-actions">
@@ -35,7 +35,7 @@
       <div class="git-side-head">
         <div class="git-side-title">
           <h2>本地修改 <span id="git-change-count" class="change-count">0</span></h2>
-          <span class="git-side-sub">相对 Git HEAD 的逐格变更（含未保存）</span>
+          <span class="git-side-sub">相对 Git HEAD 的本地修改（按逻辑表汇总）</span>
         </div>
         <button id="btn-sidebar-close" type="button" class="icon-btn" title="收起左侧栏" aria-label="收起左侧栏">‹</button>
       </div>
@@ -46,13 +46,11 @@
       <div id="git-notice" class="git-notice" hidden></div>
       <div class="git-diff-wrap" id="git-diff-wrap">
         <p class="git-empty" id="git-empty" hidden>与 HEAD 一致</p>
-        <ul class="git-diff-list" id="git-diff-list"></ul>
+        <ul class="git-table-list" id="git-table-list"></ul>
       </div>
       <div class="git-commit-box">
-        <label for="commit-message" class="commit-label">提交说明</label>
-        <textarea id="commit-message" class="commit-input" rows="2" maxlength="200" placeholder="配表更新 YYYY-MM-DD HH:mm" spellcheck="false" autocomplete="off"></textarea>
-        <button id="btn-commit" type="button" class="btn btn-primary btn-block" disabled title="提交三份配表数据文件到本地 Git（不自动 push）">提交到 Git</button>
-        <p class="git-commit-hint">仅本地 commit，<strong>不自动 push</strong>。只提交三份配表数据文件（catalog.json / game-config.json / localization.json），不会带上其它已暂存 / 未暂存文件；提交前会先校验并保存当前工作区。</p>
+        <button id="btn-open-commit" type="button" class="btn btn-primary btn-block" disabled title="打开提交弹窗：选择要提交的逻辑表并查看具体更改（不自动 push）">提交到 Git…</button>
+        <p class="git-commit-hint">仅本地 commit，<strong>不自动 push</strong>。点击「提交到 Git…」在弹窗中选择要提交的逻辑表、查看每表具体更改并填写提交说明；未勾选的修改会保留为本地未提交改动。</p>
         <p class="git-unity-note" id="unity-note">写入的是工程 JSON；回到 Unity 请先停止 Play，等自动刷新 / 按 Ctrl+R 重新导入，再进入 Play 或重新打包；运行中的旧 Play 不会热更新配置。</p>
       </div>
     </aside>
@@ -102,13 +100,40 @@
 
       <footer class="footer" id="footer">
         <div class="footer-paths">数据文件：<span id="paths-text">—</span></div>
-        <div class="footer-note">本页面需通过本地服务器打开（仅监听 127.0.0.1）；保存会同时写入 catalog.json、game-config.json、localization.json。测试请用 <code>--root</code> 指向临时副本；提交只针对本地 Git，不会 push。</div>
+        <div class="footer-note">本页面需通过本地服务器打开（仅监听 127.0.0.1）；保存会同时写入 catalog.json、game-config.json、localization.json。测试请用 <code>--root</code> 指向临时副本；提交只针对本地 Git，不会 push。英文翻译与图标只用 deepseek-flash（图标为 SVG → 本地无头 Chrome → 384 PNG）。</div>
       </footer>
     </main>
   </div>
 
+  <div id="commit-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="commit-modal-title">
+      <div class="modal-head">
+        <h2 id="commit-modal-title">提交到 Git</h2>
+        <button type="button" id="btn-close-commit" class="icon-btn modal-close" title="关闭（Esc）" aria-label="关闭提交弹窗">×</button>
+      </div>
+      <div class="modal-body" id="commit-modal-body">
+        <p class="modal-hint">勾选要提交的逻辑表（默认全选）：只把所选表写入本次 commit，未勾选的修改仍保留为本地未提交改动。<strong>仅本地 commit，不自动 push</strong>。</p>
+        <div id="commit-table-list" class="commit-table-list"></div>
+        <div id="commit-error" class="commit-error" role="alert" hidden></div>
+        <label for="commit-message" class="commit-label">提交说明（必填，最多 200 字）</label>
+        <textarea id="commit-message" class="commit-input" rows="2" maxlength="200" placeholder="配表更新 YYYY-MM-DD HH:mm" spellcheck="false" autocomplete="off"></textarea>
+        <p class="git-commit-hint modal-hint">只提交所选逻辑表的实际变化（catalog.json / game-config.json / localization.json 中相应部分），不会带上无关的已暂存 / 未跟踪文件；提交前会先校验并保存整个工作区。</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="btn-cancel-commit" class="btn">取消</button>
+        <button type="button" id="btn-commit" class="btn btn-primary" disabled title="提交所选表到本地 Git（不自动 push）">提交所选表到 Git</button>
+      </div>
+    </div>
+  </div>
+
   <div id="en-context-menu" class="context-menu" role="menu" aria-label="English 单元格菜单" hidden>
-    <button type="button" id="ctx-sync-en" class="context-menu-item" role="menuitem" title="按该格对应的中文在翻译记忆中查找英文并写入">↻ 按中文同步英文</button>
+    <button type="button" id="ctx-sync-en" class="context-menu-item" role="menuitem" title="按该格对应的中文先查翻译记忆，未命中则用 deepseek-flash 翻译并写入">↻ 按中文同步英文（记忆 / deepseek-flash）</button>
+  </div>
+
+  <div id="row-context-menu" class="context-menu" role="menu" aria-label="物品行号菜单" hidden>
+    <button type="button" id="ctx-row-delete" class="context-menu-item" role="menuitem" title="删除该行，并清理它独占的绑定本地化词条">删除该行</button>
+    <button type="button" id="ctx-row-insert-next" class="context-menu-item" role="menuitem" title="在该行正下方插入一件新物品（3★，新 id，basePrice=当前 3★ 最高+1，3 条 custom 本地化）">插入下一行</button>
+    <button type="button" id="ctx-row-append" class="context-menu-item" role="menuitem" title="在物品表末尾追加一件新物品（同「＋ 新增物品」）">插入到最后一行</button>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

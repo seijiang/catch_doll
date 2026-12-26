@@ -1,0 +1,243 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+  <radialGradient id="bgG" cx="50%" cy="38%" r="78%">
+    <stop offset="0%" stop-color="#FFFEFB"/>
+    <stop offset="42%" stop-color="#FFF9F0"/>
+    <stop offset="74%" stop-color="#FFF2F4"/>
+    <stop offset="100%" stop-color="#FFE7EF"/>
+  </radialGradient>
+  <radialGradient id="glowY" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#FFE39A" stop-opacity="0.6"/>
+    <stop offset="100%" stop-color="#FFE39A" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="glowP" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#FFB3C7" stop-opacity="0.55"/>
+    <stop offset="100%" stop-color="#FFB3C7" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="ballG" cx="38%" cy="30%" r="82%">
+    <stop offset="0%" stop-color="#FFFAFC"/>
+    <stop offset="28%" stop-color="#FFEBF1"/>
+    <stop offset="58%" stop-color="#FFD2E0"/>
+    <stop offset="84%" stop-color="#FFB2C8"/>
+    <stop offset="100%" stop-color="#FF96B0"/>
+  </radialGradient>
+  <radialGradient id="nebPink" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9"/>
+    <stop offset="30%" stop-color="#FFD5E2" stop-opacity="0.85"/>
+    <stop offset="62%" stop-color="#FF9DB1" stop-opacity="0.55"/>
+    <stop offset="100%" stop-color="#FF9DB1" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="nebPeach" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#FFE7D6" stop-opacity="0.9"/>
+    <stop offset="55%" stop-color="#FFC9A8" stop-opacity="0.45"/>
+    <stop offset="100%" stop-color="#FFC9A8" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="nebLav" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#F0E8FF" stop-opacity="0.9"/>
+    <stop offset="55%" stop-color="#CDB9F2" stop-opacity="0.5"/>
+    <stop offset="100%" stop-color="#CDB9F2" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="nebMint" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#E9FDF8" stop-opacity="0.9"/>
+    <stop offset="55%" stop-color="#8EDFC8" stop-opacity="0.4"/>
+    <stop offset="100%" stop-color="#8EDFC8" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="nebBlue" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#EAF7FF" stop-opacity="0.88"/>
+    <stop offset="55%" stop-color="#ADE2FF" stop-opacity="0.42"/>
+    <stop offset="100%" stop-color="#ADE2FF" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="nebCore" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+    <stop offset="35%" stop-color="#FFE1EB" stop-opacity="0.8"/>
+    <stop offset="70%" stop-color="#FFA8BE" stop-opacity="0.4"/>
+    <stop offset="100%" stop-color="#FF9DB1" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="goldG" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFF3CE"/>
+    <stop offset="42%" stop-color="#FFE39A"/>
+    <stop offset="100%" stop-color="#F8D58B"/>
+  </linearGradient>
+  <linearGradient id="goldG2" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFE9AE"/>
+    <stop offset="100%" stop-color="#F2CB80"/>
+  </linearGradient>
+  <clipPath id="ballClip">
+    <circle cx="256" cy="188" r="146"/>
+  </clipPath>
+  <clipPath id="bowlClip">
+    <path d="M 150,288 A 146,146 0 0 0 362,288 C 380,306 388,330 386,352 C 384,394 334,420 256,420 C 178,420 128,394 126,352 C 124,330 132,306 150,288 Z"/>
+  </clipPath>
+  <clipPath id="footClip">
+    <path d="M 196,398 C 182,414 176,430 178,442 C 182,454 214,458 256,458 C 298,458 330,454 334,442 C 336,430 330,414 316,398 Z"/>
+  </clipPath>
+</defs>
+
+<!-- ===== 背景 ===== -->
+<rect x="0" y="0" width="512" height="512" fill="url(#bgG)"/>
+<circle cx="132" cy="126" r="176" fill="url(#glowY)"/>
+<circle cx="408" cy="392" r="180" fill="url(#glowP)"/>
+<circle cx="430" cy="120" r="120" fill="url(#glowP)" opacity="0.55"/>
+
+<!-- ===== 主体 ===== -->
+<g transform="translate(0,-6)">
+
+  <!-- 地面柔影 -->
+  <ellipse cx="256" cy="462" rx="124" ry="14" fill="#F0B6C8" opacity="0.42"/>
+
+  <!-- ===== 底座脚 ===== -->
+  <g>
+    <path d="M 196,398 C 182,414 176,430 178,442 C 182,454 214,458 256,458 C 298,458 330,454 334,442 C 336,430 330,414 316,398 Z" fill="url(#goldG2)"/>
+    <g clip-path="url(#footClip)">
+      <rect x="160" y="428" width="200" height="14" fill="#FF9DB1" opacity="0.95"/>
+      <rect x="160" y="428" width="200" height="5" fill="#FFC6D5" opacity="0.8"/>
+      <path d="M 198,414 C 188,428 185,440 187,450" stroke="#FFFDF2" stroke-width="9" fill="none" stroke-linecap="round" opacity="0.75"/>
+      <path d="M 322,416 C 330,430 332,442 330,452" stroke="#E2AC5E" stroke-width="8" fill="none" stroke-linecap="round" opacity="0.28"/>
+    </g>
+    <path d="M 196,398 C 182,414 176,430 178,442 C 182,454 214,458 256,458 C 298,458 330,454 334,442 C 336,430 330,414 316,398 Z" fill="none" stroke="#4A2E28" stroke-width="11" stroke-linejoin="round"/>
+  </g>
+
+  <!-- ===== 水晶球 ===== -->
+  <g clip-path="url(#ballClip)">
+    <!-- 球体底色 -->
+    <circle cx="256" cy="188" r="146" fill="url(#ballG)"/>
+
+    <!-- 星云团 -->
+    <ellipse cx="256" cy="200" rx="134" ry="116" fill="url(#nebPink)"/>
+    <ellipse cx="292" cy="228" rx="94" ry="80" fill="url(#nebPeach)"/>
+    <ellipse cx="304" cy="152" rx="82" ry="72" fill="url(#nebLav)"/>
+    <ellipse cx="208" cy="144" rx="74" ry="64" fill="url(#nebMint)"/>
+    <ellipse cx="226" cy="240" rx="60" ry="48" fill="url(#nebBlue)"/>
+    <ellipse cx="252" cy="186" rx="80" ry="68" fill="url(#nebCore)"/>
+
+    <!-- 星云涡流带 -->
+    <path d="M 176,152 C 206,112 262,104 296,138 C 322,164 316,208 282,228" stroke="#FFFFFF" stroke-width="15" fill="none" opacity="0.30" stroke-linecap="round"/>
+    <path d="M 336,214 C 330,252 292,272 254,262 C 222,254 206,226 214,198" stroke="#FFE9F0" stroke-width="11" fill="none" opacity="0.36" stroke-linecap="round"/>
+    <path d="M 190,232 C 186,196 208,164 244,152" stroke="#FFF4D6" stroke-width="8" fill="none" opacity="0.34" stroke-linecap="round"/>
+
+    <!-- 旋转星轨 -->
+    <g fill="none" stroke-linecap="round">
+      <ellipse cx="256" cy="190" rx="114" ry="41" stroke="#FFFFFF" stroke-width="3.6" stroke-dasharray="26 18" opacity="0.82" transform="rotate(-24 256 190)"/>
+      <ellipse cx="256" cy="190" rx="90" ry="32" stroke="#FFE39A" stroke-width="3.2" stroke-dasharray="16 15" opacity="0.72" transform="rotate(30 256 190)"/>
+      <ellipse cx="256" cy="190" rx="126" ry="47" stroke="#FFE9F0" stroke-width="2.6" stroke-dasharray="12 17" opacity="0.60" transform="rotate(-68 256 190)"/>
+      <ellipse cx="256" cy="190" rx="64" ry="22" stroke="#FFF1F6" stroke-width="2.4" stroke-dasharray="9 12" opacity="0.55" transform="rotate(58 256 190)"/>
+    </g>
+
+    <!-- 大星星 -->
+    <g fill="#FFFFFF">
+      <path d="M 0,-24 Q 0,0 24,0 Q 0,0 0,24 Q 0,0 -24,0 Q 0,0 0,-24 Z" transform="translate(208,124) scale(1.05)" opacity="0.96"/>
+      <path d="M 0,-24 Q 0,0 24,0 Q 0,0 0,24 Q 0,0 -24,0 Q 0,0 0,-24 Z" transform="translate(318,156) scale(0.72)" fill="#FFF0C0"/>
+      <path d="M 0,-24 Q 0,0 24,0 Q 0,0 0,24 Q 0,0 -24,0 Q 0,0 0,-24 Z" transform="translate(288,250) scale(0.80)" opacity="0.95"/>
+      <path d="M 0,-24 Q 0,0 24,0 Q 0,0 0,24 Q 0,0 -24,0 Q 0,0 0,-24 Z" transform="translate(196,226) scale(0.55)" fill="#FFE6EE"/>
+      <path d="M 0,-24 Q 0,0 24,0 Q 0,0 0,24 Q 0,0 -24,0 Q 0,0 0,-24 Z" transform="translate(334,238) scale(0.50)" opacity="0.9"/>
+      <path d="M 0,-24 Q 0,0 24,0 Q 0,0 0,24 Q 0,0 -24,0 Q 0,0 0,-24 Z" transform="translate(238,88) scale(0.45)" fill="#FFF6DA"/>
+      <path d="M 0,-24 Q 0,0 24,0 Q 0,0 0,24 Q 0,0 -24,0 Q 0,0 0,-24 Z" transform="translate(156,192) scale(0.42)" opacity="0.8"/>
+      <path d="M 0,-24 Q 0,0 24,0 Q 0,0 0,24 Q 0,0 -24,0 Q 0,0 0,-24 Z" transform="translate(304,108) scale(0.38)" fill="#FFE6EE"/>
+      <path d="M 0,-24 Q 0,0 24,0 Q 0,0 0,24 Q 0,0 -24,0 Q 0,0 0,-24 Z" transform="translate(354,178) scale(0.40)" opacity="0.85"/>
+      <path d="M 0,-24 Q 0,0 24,0 Q 0,0 0,24 Q 0,0 -24,0 Q 0,0 0,-24 Z" transform="translate(172,272) scale(0.35)" fill="#FFF0C0"/>
+      <path d="M 0,-24 Q 0,0 24,0 Q 0,0 0,24 Q 0,0 -24,0 Q 0,0 0,-24 Z" transform="translate(146,232) scale(0.30)" fill="#FFDDE5"/>
+    </g>
+
+    <!-- 星屑 -->
+    <g fill="#FFFFFF">
+      <circle cx="230" cy="150" r="3.4" opacity="0.9"/>
+      <circle cx="270" cy="202" r="2.6" opacity="0.8"/>
+      <circle cx="300" cy="190" r="3.6" opacity="0.85"/>
+      <circle cx="200" cy="172" r="2.2" opacity="0.75"/>
+      <circle cx="250" cy="240" r="3.2" opacity="0.85"/>
+      <circle cx="322" cy="202" r="2.6" opacity="0.8"/>
+      <circle cx="180" cy="242" r="3.6" opacity="0.75"/>
+      <circle cx="340" cy="260" r="2.2" opacity="0.7"/>
+      <circle cx="220" cy="282" r="2.6" opacity="0.7"/>
+      <circle cx="280" cy="140" r="3.0" opacity="0.85"/>
+      <circle cx="160" cy="160" r="2.6" opacity="0.7"/>
+      <circle cx="310" cy="270" r="3.0" opacity="0.75"/>
+      <circle cx="260" cy="110" r="2.6" opacity="0.8"/>
+      <circle cx="200" cy="100" r="3.0" opacity="0.7"/>
+      <circle cx="140" cy="220" r="2.4" opacity="0.65"/>
+      <circle cx="360" cy="212" r="3.0" opacity="0.7"/>
+      <circle cx="286" cy="176" r="2.0" opacity="0.9"/>
+      <circle cx="186" cy="196" r="2.2" opacity="0.8"/>
+    </g>
+    <g fill="#FFE39A">
+      <circle cx="246" cy="128" r="3.0" opacity="0.9"/>
+      <circle cx="326" cy="224" r="2.6" opacity="0.85"/>
+      <circle cx="212" cy="256" r="2.8" opacity="0.8"/>
+      <circle cx="176" cy="122" r="2.4" opacity="0.8"/>
+    </g>
+    <g fill="#ADE2FF">
+      <circle cx="244" cy="268" r="3.0" opacity="0.85"/>
+      <circle cx="296" cy="142" r="2.4" opacity="0.8"/>
+      <circle cx="218" cy="206" r="2.6" opacity="0.75"/>
+    </g>
+
+    <!-- 玻璃高光 -->
+    <path d="M 134,144 A 130,130 0 0 1 212,66" stroke="#FFFFFF" stroke-width="16" fill="none" stroke-linecap="round" opacity="0.85"/>
+    <circle cx="238" cy="64" r="8" fill="#FFFFFF" opacity="0.85"/>
+    <path d="M 385,223 A 134,134 0 0 1 319,306" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" opacity="0.45"/>
+    <path d="M 122,214 A 138,138 0 0 1 128,180" stroke="#FFF6FA" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.5"/>
+    <ellipse cx="188" cy="242" rx="30" ry="14" fill="#FFFFFF" opacity="0.16" transform="rotate(-38 188 242)"/>
+  </g>
+
+  <!-- 球体外轮廓 -->
+  <circle cx="256" cy="188" r="146" fill="none" stroke="#4A2E28" stroke-width="11"/>
+
+  <!-- ===== 底座杯托 ===== -->
+  <g>
+    <path d="M 150,288 A 146,146 0 0 0 362,288 C 380,306 388,330 386,352 C 384,394 334,420 256,420 C 178,420 128,394 126,352 C 124,330 132,306 150,288 Z" fill="url(#goldG)"/>
+    <g clip-path="url(#bowlClip)">
+      <!-- 草莓粉环带 -->
+      <path d="M 106,352 C 150,382 200,394 256,394 C 312,394 362,382 406,352" stroke="#FF9DB1" stroke-width="23" fill="none"/>
+      <path d="M 106,345 C 150,375 200,387 256,387 C 312,387 362,375 406,345" stroke="#FFC6D5" stroke-width="7" fill="none" opacity="0.85"/>
+      <!-- 左侧高光 -->
+      <path d="M 168,312 C 156,326 150,342 150,356" stroke="#FFFDF3" stroke-width="11" fill="none" stroke-linecap="round" opacity="0.9"/>
+      <path d="M 166,376 C 172,392 182,404 196,410" stroke="#FFFDF3" stroke-width="8" fill="none" stroke-linecap="round" opacity="0.55"/>
+      <!-- 右侧柔影 -->
+      <path d="M 372,318 C 380,336 382,350 380,364" stroke="#E0A85A" stroke-width="10" fill="none" stroke-linecap="round" opacity="0.28"/>
+      <!-- 顶部内侧暗边 -->
+      <path d="M 150,290 A 146,146 0 0 0 362,290" stroke="#F0C173" stroke-width="10" fill="none" opacity="0.30"/>
+    </g>
+    <path d="M 150,288 A 146,146 0 0 0 362,288 C 380,306 388,330 386,352 C 384,394 334,420 256,420 C 178,420 128,394 126,352 C 124,330 132,306 150,288 Z" fill="none" stroke="#4A2E28" stroke-width="11" stroke-linejoin="round"/>
+  </g>
+
+  <!-- ===== 装饰：小草莓 ===== -->
+  <g transform="translate(96,100) rotate(-16) scale(0.9)">
+    <path d="M 0,24 C -13,19 -21,9 -21,-3 C -21,-13 -12,-21 0,-21 C 12,-21 21,-13 21,-3 C 21,9 13,19 0,24 Z" fill="#FF9DB1" stroke="#4A2E28" stroke-width="7.5" stroke-linejoin="round"/>
+    <path d="M -12,-8 C -14,-2 -13,5 -9,10" stroke="#FFE8EE" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.95"/>
+    <ellipse cx="-5" cy="2" rx="1.9" ry="2.9" fill="#FFE39A"/>
+    <ellipse cx="6" cy="7" rx="1.9" ry="2.9" fill="#FFE39A"/>
+    <ellipse cx="9" cy="-5" rx="1.9" ry="2.9" fill="#FFE39A"/>
+    <ellipse cx="-2" cy="13" rx="1.9" ry="2.9" fill="#FFE39A"/>
+    <path d="M 0,-19 C -9,-20 -18,-25 -20,-32 C -12,-31 -5,-28 0,-23 C 5,-28 12,-31 20,-32 C 18,-25 9,-20 0,-19 Z" fill="#8EDFC8" stroke="#4A2E28" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M 0,-24 L 2,-36" stroke="#4A2E28" stroke-width="7.5" stroke-linecap="round"/>
+    <path d="M 0,-25 L 2,-35" stroke="#8EDFC8" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- ===== 装饰：闪烁星 ===== -->
+  <g>
+    <path d="M 0,-24 Q 0,0 24,0 Q 0,0 0,24 Q 0,0 -24,0 Q 0,0 0,-24 Z" transform="translate(420,106) scale(0.95)" fill="#FFF3C8" stroke="#4A2E28" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M 0,-24 Q 0,0 24,0 Q 0,0 0,24 Q 0,0 -24,0 Q 0,0 0,-24 Z" transform="translate(420,106) scale(0.45)" fill="#FFFFFF" opacity="0.9"/>
+  </g>
+  <g>
+    <path d="M 0,-24 Q 0,0 24,0 Q 0,0 0,24 Q 0,0 -24,0 Q 0,0 0,-24 Z" transform="translate(78,296) scale(0.68)" fill="#FFDDE5" stroke="#4A2E28" stroke-width="9" stroke-linejoin="round"/>
+    <path d="M 0,-24 Q 0,0 24,0 Q 0,0 0,24 Q 0,0 -24,0 Q 0,0 0,-24 Z" transform="translate(78,296) scale(0.30)" fill="#FFFFFF" opacity="0.9"/>
+  </g>
+
+  <!-- 小爱心与点缀 -->
+  <path d="M 0,-7 C 0,-12 -8,-13 -8,-6 C -8,-1 0,5 0,8 C 0,5 8,-1 8,-6 C 8,-13 0,-12 0,-7 Z" transform="translate(438,300) rotate(14) scale(1.7)" fill="#FF9DB1" stroke="#4A2E28" stroke-width="5" stroke-linejoin="round"/>
+
+  <!-- 角落小星屑 -->
+  <g fill="#FFFFFF">
+    <circle cx="52" cy="152" r="5" opacity="0.85"/>
+    <circle cx="452" cy="196" r="4" opacity="0.8"/>
+    <circle cx="468" cy="248" r="3" opacity="0.7"/>
+    <circle cx="40" cy="242" r="3.5" opacity="0.75"/>
+    <circle cx="470" cy="386" r="4" opacity="0.6"/>
+    <circle cx="46" cy="386" r="3.5" opacity="0.6"/>
+  </g>
+  <g fill="#FFE39A">
+    <circle cx="60" cy="200" r="4" opacity="0.85"/>
+    <circle cx="456" cy="152" r="3.5" opacity="0.8"/>
+  </g>
+</g>
+</svg>

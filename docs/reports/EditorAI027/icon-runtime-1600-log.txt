@@ -1,0 +1,7 @@
+运行环境 0.2.7 NVIDIA GeForce RTX 5070 Ti 7.095052 娃娃=1800
+配置加载 loaded=True err= 强化=巨型钛金爪/lv12/cost4000/x1.8/step0.05 本地化覆盖=1 开始=开始游戏
+start 1600x900 文字溢出 
+图标探针 物品数=48 带自定义icon=i301 默认图集icon=i302
+自定义icon 解码: sprite=True size=384x384 tex=CustomIcon_i301 384x384 spriteName=藏品_i301 dataLen=59042 校验=通过
+默认glyph图标 sprite=True size=384x384 name=藏品_i302
+图标缓存数=48

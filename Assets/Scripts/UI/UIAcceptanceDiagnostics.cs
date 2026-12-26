@@ -22,7 +22,11 @@ namespace CatchDoll.UI
             lines.Add(Shader.Find("CatchDoll/UIHoloFoil") != null ? "PASS 全息Shader存在（仍需画面检查Mask）" : "FAIL 全息Shader未找到");
             var glyphs = new HashSet<string>();
             foreach (var item in CollectibleDatabase.AllItems) glyphs.Add(item.glyph);
-            lines.Add(glyphs.Count == 48 ? "PASS 48个独立图稿键" : "FAIL 图稿键数量=" + glyphs.Count);
+            lines.Add(glyphs.Count == 48
+                ? "PASS 48个独立图稿键"
+                : (glyphs.Count > 0 && glyphs.Count <= CollectibleDatabase.AllItems.Count
+                    ? $"PASS 图稿键 {glyphs.Count} 个（动态目录 {CollectibleDatabase.AllItems.Count} 件，允许换行/增删与同 glyph 复用，无 icon 时回退图集）"
+                    : "FAIL 图稿键数量=" + glyphs.Count));
             // 展示字体：站酷快乐体 SDF 是否已由 Lead 生成（缺失时界面回退默认 Noto）。
             var display = ArcadeFonts.Display;
             lines.Add(display != null

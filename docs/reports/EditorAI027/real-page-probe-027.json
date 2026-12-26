@@ -1,0 +1,27 @@
+{
+  "realPage": {
+    "url": "http://127.0.0.1:61918/",
+    "gitHead": "@3622dfe",
+    "realDataBeforeOurProbe": "物品 49 · 强化 6 · 道具 2 · 星级 4 · 本地化 307（表内 162 / 通用 145）",
+    "note": "用户在验证期间通过网页保存了新行 i613 折扇(6★, 19371213, 历史遗物, glyph cassette) + custom_1..3；真实数据 diff 16 项只读保留、未提交。",
+    "validation": "通过",
+    "sidebarAfterPriceEdit": "物品表17（仅表名+计数，notes=0）",
+    "commitModal": {
+      "title": "提交到 Git",
+      "groups": 1,
+      "changes": 17,
+      "message": "配表更新 2026-12-26 19:14",
+      "btnDisabled": false
+    },
+    "rowContextMenu": [
+      "删除该行",
+      "插入下一行",
+      "插入到最后一行"
+    ],
+    "realTranslateOnNewUnsavedRow": {
+      "enAfter": "New Item 1",
+      "toast": "deepseek-flash 翻译完成：New Item 1"
+    },
+    "pageErrors": []
+  }
+}

@@ -1,43 +1,40 @@
 {
-  "generatedAt": "2026-12-26T09:22:17.740Z",
+  "generatedAt": "2026-12-26T11:09:38.620Z",
   "root": "D:\\Own\\unity_project\\catch_doll",
   "node": "v24.24.0",
   "python": "python",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "args": [],
-  "passed": 760,
+  "passed": 789,
   "failed": 0,
   "skipped": 0,
-  "total": 760,
+  "total": 789,
   "fatal": null,
   "notes": [
-    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-hindCM\\api-repo（如 --keep-temp 保留）",
-    "浏览器截图：tools/config-editor/evidence/browser-rarity-table.png, tools/config-editor/evidence/browser-localization.png, tools/config-editor/evidence/browser-context-menu.png, tools/config-editor/evidence/browser-shared-category.png, tools/config-editor/evidence/browser-localization-custom.png, tools/config-editor/evidence/browser-glyph-sidebar.png, tools/config-editor/evidence/browser-items-sidebar.png, tools/config-editor/evidence/browser-after-save.png, tools/config-editor/evidence/browser-committed.png, tools/config-editor/evidence/browser-items-final.png",
-    "增删流程浏览器截图：browser-items-added.png（共 1 张）"
+    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-mOIw96\\api-repo（如 --keep-temp 保留）",
+    "部分提交验证临时仓库：partial-a / partial-b / partial-c / partial-d / partial-e（如 --keep-temp 保留）",
+    "主流程浏览器截图：tools/config-editor/evidence/browser-localization.png, tools/config-editor/evidence/browser-rarity-table.png, tools/config-editor/evidence/browser-ai-translate.png, tools/config-editor/evidence/browser-ai-icon.png, tools/config-editor/evidence/browser-commit-modal.png, tools/config-editor/evidence/browser-after-save.png, tools/config-editor/evidence/browser-committed.png",
+    "增删流程浏览器截图：browser-row-context-menu.png（共 1 张）"
   ],
   "browserEvidence": [
-    "tools/config-editor/evidence/browser-rarity-table.png",
     "tools/config-editor/evidence/browser-localization.png",
-    "tools/config-editor/evidence/browser-context-menu.png",
-    "tools/config-editor/evidence/browser-shared-category.png",
-    "tools/config-editor/evidence/browser-localization-custom.png",
-    "tools/config-editor/evidence/browser-glyph-sidebar.png",
-    "tools/config-editor/evidence/browser-items-sidebar.png",
+    "tools/config-editor/evidence/browser-rarity-table.png",
+    "tools/config-editor/evidence/browser-ai-translate.png",
+    "tools/config-editor/evidence/browser-ai-icon.png",
+    "tools/config-editor/evidence/browser-commit-modal.png",
     "tools/config-editor/evidence/browser-after-save.png",
     "tools/config-editor/evidence/browser-committed.png",
-    "tools/config-editor/evidence/browser-items-final.png",
-    "tools/config-editor/evidence/browser-items-added.png"
+    "tools/config-editor/evidence/browser-row-context-menu.png"
   ],
   "realFileHashes": {
     "catalog": "6014ace83d13ed64d8909a7f8a3b392c4b72d1961cd838e460623485b3e21929",
     "config": "3b2354a57b613c7a2b3122839f700db0d2a642593c44affc39b0a12ed551ba97",
     "localization": "072b77f6bdb470a0b3d2f496c27ca069d2619281c00e0a8ccfbf29cad9a2290e",
-    "manifest": "7eeb398f993e7634a2860e141a8fb28191223519f2154feb8c4eb8466f15d2fc",
-    "memory": "1d6911e9a01a009222580c935532309a0a766d5e8fbf32f256ffcbf335e64e87",
-    "itemManifest": "6a76394953d824bffe58cbdfbf2568b672761a290e40ac75dfdc311e018db3f2"
+    "manifest": "56d2d9661c5953b0aa90b762fc45303e5ff5052ac08d5eb8d30f431930492ed2",
+    "memory": "1d6911e9a01a009222580c935532309a0a766d5e8fbf32f256ffcbf335e64e87"
   },
-  "realGitHeadBefore": "43a4a4d416e228ca186dc80f81466c9b80cbf309",
-  "realGitHeadAfter": "43a4a4d416e228ca186dc80f81466c9b80cbf309",
+  "realGitHeadBefore": "3622dfed8ef1f5cc063f019808a8b7ee65b0bdd1",
+  "realGitHeadAfter": "3622dfed8ef1f5cc063f019808a8b7ee65b0bdd1",
   "checks": [
     {
       "ok": true,
@@ -65,23 +62,23 @@
     },
     {
       "ok": true,
-      "name": "builtin-keys.json 为 304 个稳定 key 的列表"
+      "name": "builtin-keys.json 收敛为 145 个通用（未被表引用）key"
     },
     {
       "ok": true,
-      "name": "builtin-keys 顺序/内容与迁移后的 key 列表一致"
+      "name": "builtin-keys 顺序/内容 == 未被三表引用的 145 个通用 key（按 localization 顺序）"
     },
     {
       "ok": true,
-      "name": "builtin-keys 含「狂热幸运券 」、不含旧「狂热幸运券 (下15抽)」"
+      "name": "159 条表内绑定词（含 复古游戏卡带 / 巨型钛金爪 / 狂热幸运券 ）不再属于内置 key"
     },
     {
       "ok": true,
-      "name": "builtin-item-ids.json 为 48 个唯一内置物品 id 的列表"
+      "name": "builtin-keys 含通用词（开始游戏 / 设置），不含表内绑定词与旧词"
     },
     {
       "ok": true,
-      "name": "48 个内置物品 id 全部存在于真实 catalog"
+      "name": "builtin-item-ids.json 已删除（取消「48 件内置物品不可删」保护）"
     },
     {
       "ok": true,
@@ -181,6 +178,10 @@
     },
     {
       "ok": true,
+      "name": "builtin-keys.json == Core.locStats 动态算出的 145 条通用 key；159 条绑定 key 均不在内置清单（可随行删除）"
+    },
+    {
+      "ok": true,
       "name": "visibleIndexes = state.loc 原始索引（升序、不压缩）；隐藏行只是不渲染"
     },
     {
@@ -225,11 +226,7 @@
     },
     {
       "ok": true,
-      "name": "真实 HEAD 为旧 schema（无 rarities）：星级表 4 行按新增列出 20 格（4 行 × 5 字段），其余一致"
-    },
-    {
-      "ok": true,
-      "name": "diff marks：旧 schema 下 4 行星级表 (含 accent/baseWeight) 标未提交"
+      "name": "真实数据与当前 HEAD 一致：当前无未提交配表改动（diff=0）"
     },
     {
       "ok": true,
@@ -297,15 +294,27 @@
     },
     {
       "ok": true,
+      "name": "侧栏不再有逐格 #git-diff-list（只有逻辑表列表 #git-table-list）"
+    },
+    {
+      "ok": true,
       "name": "页面含 Unity 刷新提示文案（停止 Play / Ctrl+R / 旧 Play 不热更新）"
     },
     {
       "ok": true,
-      "name": "editor.js 含同步按钮与未找到提示文案"
+      "name": "editor.js 含同步按钮、deepseek-flash 翻译（未命中自动调用）与失败提示，旧「请手动填写」不再是唯一结果"
+    },
+    {
+      "ok": true,
+      "name": "editor.js 含 DS 生成图标 / 恢复图集 / 等待提示"
     },
     {
       "ok": true,
       "name": "editor.css 含未提交高亮 / 侧栏 / glyph 预览 / 右键菜单样式"
+    },
+    {
+      "ok": true,
+      "name": "editor.css 含逻辑表侧栏 / 提交弹窗 / 具体变更 / 图标按钮样式"
     },
     {
       "ok": true,
@@ -317,7 +326,7 @@
     },
     {
       "ok": true,
-      "name": "editor.js 含新增物品按钮与内置保护 / 强化道具固定说明"
+      "name": "editor.js 已取消内置物品保护；含新增 / 提交所选表 / 行号右键菜单文案；强化道具固定说明保留"
     },
     {
       "ok": true,
@@ -365,7 +374,7 @@
     },
     {
       "ok": true,
-      "name": "状态条目数正确（304 / 内置 key 304）"
+      "name": "状态条目数正确（304 / 内置通用 key 145）"
     },
     {
       "ok": true,
@@ -409,7 +418,7 @@
     },
     {
       "ok": true,
-      "name": "加载：meta.builtinItemIds = builtin-item-ids.json 的 48 个内置 id"
+      "name": "加载：meta 不再有 builtinItemIds；原 48 件物品全部可删"
     },
     {
       "ok": true,
@@ -621,10 +630,6 @@
     },
     {
       "ok": true,
-      "name": "物品：内置 48 个 id 不可删除（缺 i301）"
-    },
-    {
-      "ok": true,
       "name": "物品：id 重复"
     },
     {
@@ -701,11 +706,35 @@
     },
     {
       "ok": true,
-      "name": "内置 48 个物品 id 不可删除（i301 / i612 受保护）"
+      "name": "任意物品都可删除（i301/i612 与新增物品一致；meta 不再有 builtinItemIds）"
     },
     {
       "ok": true,
-      "name": "deleteItem 拒绝内置物品，状态不变"
+      "name": "删除原内置物品 i301：48→47、loc 304→301（独占的名称/类别/描述 3 条绑定词一并清理）"
+    },
+    {
+      "ok": true,
+      "name": "删除 i301 后校验通过（3★ 仍有 11 件）"
+    },
+    {
+      "ok": true,
+      "name": "删除共享类别行 i303（3★）：仍被 i402 引用的类别 潮流手办 保留，只删独占的名称/描述（304→302）"
+    },
+    {
+      "ok": true,
+      "name": "删除共享类别行后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "再删唯一引用者 i402：共享类别 潮流手办 不再被引用 → 最后一条引用删除时随行清理（302→299）"
+    },
+    {
+      "ok": true,
+      "name": "共享类别双方都删除后校验通过（4★ 仍 11 件）"
+    },
+    {
+      "ok": true,
+      "name": "删光 3★ 的 12 件物品 → 校验报「3★ 没有任何物品」错误（不可保存），直到加回或改星"
     },
     {
       "ok": true,
@@ -733,7 +762,7 @@
     },
     {
       "ok": true,
-      "name": "新增物（第 49 行）可删除；内置仍不可删"
+      "name": "新增物（第 49 行）可删除；原 48 件也同样可删"
     },
     {
       "ok": true,
@@ -773,11 +802,11 @@
     },
     {
       "ok": true,
-      "name": "删除自定义物品：引用的内置 key（复古游戏卡带）与其它内置 key 不被误删"
+      "name": "删除新增物品：引用的绑定 key（复古游戏卡带）仍被 i301 引用，不误删；潮流手办等其它词条不受影响"
     },
     {
       "ok": true,
-      "name": "内置 key 共享场景删除后校验通过"
+      "name": "绑定 key 共享场景删除后校验通过"
     },
     {
       "ok": true,
@@ -957,11 +986,11 @@
     },
     {
       "ok": true,
-      "name": "本地化：内置 key 不可删除（纯 UI 键）"
+      "name": "本地化：内置通用 key 不可删除（开始游戏）"
     },
     {
       "ok": true,
-      "name": "本地化：内置 key 不可删除（被表引用）"
+      "name": "本地化：表内绑定词（复古游戏卡带）不再受内置保护；直接删只报未绑定（应由 owning 表随行删除）"
     },
     {
       "ok": true,
@@ -1233,6 +1262,90 @@
     },
     {
       "ok": true,
+      "name": "addItem(state, 1) 插入下一行：新行在 index=1（原 i302 顺延到 index=2），i313 / 3★ / 10205 / cassette / custom_1-3"
+    },
+    {
+      "ok": true,
+      "name": "插入下一行后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "addItem(state, length) 追加到最后一行：i314 / custom_4-6"
+    },
+    {
+      "ok": true,
+      "name": "validateIconDataUrl：合法 PNG dataUrl / 空串 / null 通过（空 = 无 icon）"
+    },
+    {
+      "ok": true,
+      "name": "validateIconDataUrl：非法 base64 / 非 PNG 签名 / 超 512KB 均拒绝"
+    },
+    {
+      "ok": true,
+      "name": "带合法 icon 的 state.validateWorkspace 通过"
+    },
+    {
+      "ok": true,
+      "name": "buildPayload：仅带 icon 的物品行输出 icon（其余行不带）"
+    },
+    {
+      "ok": true,
+      "name": "serializeCatalog：有 icon 时字段顺序 = 9 基础字段后追加 icon；无 icon 的 47 件仍恰好 9 字段"
+    },
+    {
+      "ok": true,
+      "name": "diff：设置 icon 产生 items.icon 变更与未提交标记（oldValue 空 → 新 dataUrl）"
+    },
+    {
+      "ok": true,
+      "name": "stateSnapshot 包含 icon（设置 icon 标未保存）"
+    },
+    {
+      "ok": true,
+      "name": "validateWorkspace：非法 icon 报条目的 icon 字段错误"
+    },
+    {
+      "ok": true,
+      "name": "无 icon 时 serializeCatalog 默认 48 件仍 9 字段（格式不变）"
+    },
+    {
+      "ok": true,
+      "name": "groupDiff：逻辑表顺序 物品表/强化表/道具表/星级表/本地化文本"
+    },
+    {
+      "ok": true,
+      "name": "groupDiff：各逻辑表 count 之和 == diff.count（每格恰好归一组，自洽）"
+    },
+    {
+      "ok": true,
+      "name": "groupDiff：物品表组含 items.name / items.icon / 被 items 引用的 loc.zh（复古游戏卡带）"
+    },
+    {
+      "ok": true,
+      "name": "groupDiff：强化表组含 upgrades.nameEn + 它绑定的 loc.en（巨型钛金爪），不重复出现在本地化文本组"
+    },
+    {
+      "ok": true,
+      "name": "groupDiff：星级表组 1 项 accent；道具有 0 项不显示"
+    },
+    {
+      "ok": true,
+      "name": "groupDiff：本地化文本组只含未绑定通用词条（开始游戏），不含绑定的 loc 变更"
+    },
+    {
+      "ok": true,
+      "name": "groupDiff：星级表组注明同步 catalog 同星 accent / sub"
+    },
+    {
+      "ok": true,
+      "name": "groupDiff（删除物品）：items 的 deleted 变更 + 其独占 loc 删除都归物品表组，本地化文本组不重复显示"
+    },
+    {
+      "ok": true,
+      "name": "resolveEnTarget：items.nameEn → key 复古游戏卡带；localization.en → key 开始游戏；非法目标返回 ok=false"
+    },
+    {
+      "ok": true,
       "name": "migrate-v2：旧 zh-key 结构迁移成功"
     },
     {
@@ -1313,7 +1426,7 @@
     },
     {
       "ok": true,
-      "name": "新代码词条：builtin-keys 追加其 key（11 → 12）"
+      "name": "新代码词条：--missing-only 后 builtin-keys = 10 条通用代码词条 + 新代码词条 = 11 条（非代码的用户改名 词条不算内置）"
     },
     {
       "ok": true,
@@ -1341,7 +1454,7 @@
     },
     {
       "ok": true,
-      "name": "serve.py 启动（端口 51212，仅 127.0.0.1）"
+      "name": "serve.py 启动（端口 59498，仅 127.0.0.1）"
     },
     {
       "ok": true,
@@ -1365,7 +1478,7 @@
     },
     {
       "ok": true,
-      "name": "GET meta.builtinItemIds = 48 个内置物品 id"
+      "name": "GET meta 不再有 builtinItemIds（仅 builtinKeys / paths / loadedAt；原 48 件物品可删）"
     },
     {
       "ok": true,
@@ -1401,7 +1514,7 @@
     },
     {
       "ok": true,
-      "name": "GET meta.builtinKeys = 304 稳定 key（含 狂热幸运券 ）"
+      "name": "GET meta.builtinKeys = 145 条通用内置 key（含 开始游戏；不含表内绑定词 狂热幸运券 / 复古游戏卡带）"
     },
     {
       "ok": true,
@@ -1445,7 +1558,7 @@
     },
     {
       "ok": true,
-      "name": "/api/health：version 2 / atlasAvailable / memoryCount / builtinItemCount 48"
+      "name": "/api/health：version 2 / atlasAvailable / memoryCount 305 / builtinCount 145（无 builtinItemCount）/ aiModel deepseek-flash / aiMock"
     },
     {
       "ok": true,
@@ -1653,7 +1766,7 @@
     },
     {
       "ok": true,
-      "name": "D2. 自定义 key 不进入 builtinKeys"
+      "name": "D2. 自定义 key 不进入 builtinKeys（仍 145 条通用内置）"
     },
     {
       "ok": true,
@@ -1805,10 +1918,6 @@
     },
     {
       "ok": true,
-      "name": "H1b. 删除内置物品 i301 → 400（内置 48 个 id 不可删）"
-    },
-    {
-      "ok": true,
       "name": "H2. 物品星级 9 → 400"
     },
     {
@@ -1885,11 +1994,11 @@
     },
     {
       "ok": true,
-      "name": "H21. 删除纯 UI 内置 key → 400"
+      "name": "H21. 删除通用内置 key（开始游戏）→ 400"
     },
     {
       "ok": true,
-      "name": "H22. 删除被表引用的内置 key → 400"
+      "name": "H22. 删除被表引用的绑定 key（不再受内置保护）→ 400 未绑定本地化词条"
     },
     {
       "ok": true,
@@ -2021,7 +2130,7 @@
     },
     {
       "ok": true,
-      "name": "I. 内置 48 个物品在 HTTP 状态中不可删"
+      "name": "I. HTTP 状态中任意物品都可删（含原 48 件）"
     },
     {
       "ok": true,
@@ -2069,7 +2178,7 @@
     },
     {
       "ok": true,
-      "name": "I. 重新 GET 后新增物仍可删（内置不可删）、绑定 162 / 通用 145"
+      "name": "I. 重新 GET 后新增物可删、原 48 件同样可删；绑定 162 / 通用 145"
     },
     {
       "ok": true,
@@ -2089,7 +2198,23 @@
     },
     {
       "ok": true,
-      "name": "I. 删除内置 i301 的 payload → 400「内置物品不可删除」，不写盘"
+      "name": "I. 非法 icon（非 PNG 签名）→ 400 错误 field=icon，不写盘"
+    },
+    {
+      "ok": true,
+      "name": "I. 合法 icon 保存成功：catalog 写入 icon（第 10 字段，data:image/png;base64,...）"
+    },
+    {
+      "ok": true,
+      "name": "I. GET /api/data 返回 items[].icon（带 icon 行返回 dataUrl，无 icon 行返回空串）"
+    },
+    {
+      "ok": true,
+      "name": "I. 重新载入后 icon 保留且校验通过"
+    },
+    {
+      "ok": true,
+      "name": "I. 清除 icon 保存 → catalog 新增项回到 9 字段（icon 省略）；恢复图集等价操作"
     },
     {
       "ok": true,
@@ -2113,7 +2238,31 @@
     },
     {
       "ok": true,
-      "name": "无 Git 目录：GET /api/data 仍正常（48 件 / rarities 4 / 内置物品 id 48）"
+      "name": "I2. 删除原 48 件之一 i301：47 件 / localization 301 条（清理独占 3 条绑定词），下一行 i302 顺延为 index 0"
+    },
+    {
+      "ok": true,
+      "name": "I2. 删除 i301 后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "I2. 删除 i301 后 POST 保存成功 → GET 回读 47 件 / 301 条，绑定词 复古游戏卡带 不再在 localization"
+    },
+    {
+      "ok": true,
+      "name": "I3. 删除共享类别行 i303：只删独占的名称/描述（301→299），仍被 i402 引用的 潮流手办 保留"
+    },
+    {
+      "ok": true,
+      "name": "I3. 删除共享类别行后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "I3. 保存后 GET：46 件，i402 仍绑定共享类别 潮流手办（category 字段与 binding 均保留）"
+    },
+    {
+      "ok": true,
+      "name": "无 Git 目录：GET /api/data 仍正常（48 件 / rarities 4 / 通用内置 key 145）"
     },
     {
       "ok": true,
@@ -2145,11 +2294,247 @@
     },
     {
       "ok": true,
-      "name": "浏览器：加载状态/模式/校验通过"
+      "name": "AI mock：/api/ai/translate「新物品 1」→ New Item 1（deepseek-flash 名义、确定性、mock 标记）"
     },
     {
       "ok": true,
-      "name": "浏览器：顶部载入摘要区分 本地化 304（表内 159 / 通用 145）并含 星级 4：已加载：物品 48 · 强化 6 · 道具 2 · 星级 4 · 本地化 304（表内 159 / 通用 145）"
+      "name": "AI mock：占位描述确定性翻译（新物品 12 的占位描述。 → Placeholder description for New Item 12.）"
+    },
+    {
+      "ok": true,
+      "name": "AI mock：未在占位映射中的中文 → 确定性 [EN] 前缀"
+    },
+    {
+      "ok": true,
+      "name": "AI：空中文 translate → 400（前端会先提示先填中文）"
+    },
+    {
+      "ok": true,
+      "name": "AI mock：失败标记 __AI_FAIL__ → 502 明确错误且不返回译文"
+    },
+    {
+      "ok": true,
+      "name": "AI：/api/ai/translate 不写 translation-memory.json（哈希不变）"
+    },
+    {
+      "ok": true,
+      "name": "AI mock：/api/ai/icon 返回 {ok, model: deepseek-flash, kind: svg, width/height 384, bytes}"
+    },
+    {
+      "ok": true,
+      "name": "AI mock：icon dataUrl 为确定性 fixture → 合法 384×384 PNG（PNG 签名 / IHDR 宽高 / bytes=44263）"
+    },
+    {
+      "ok": true,
+      "name": "AI mock：图标失败标记 → 502 明确错误（deepseek-flash 图标生成失败）且无 dataUrl"
+    },
+    {
+      "ok": true,
+      "name": "AI：/api/ai/icon 缺字段 → 400"
+    },
+    {
+      "ok": true,
+      "name": "AI mock：未知额外字段被忽略（仍成功）"
+    },
+    {
+      "ok": true,
+      "name": "AI：/api/ai/icon 不写 translation-memory.json（哈希不变）"
+    },
+    {
+      "ok": true,
+      "name": "AI：服务端 stdout/stderr 未打印 API key 片段（mock 无 key 读取）"
+    },
+    {
+      "ok": true,
+      "name": "AI 失败路径：关闭 mock + DS_GATEWAY_URL 指向坏地址 → translate 返回 5xx 明确错误，不返回译文"
+    },
+    {
+      "ok": true,
+      "name": "AI 失败路径：关闭 mock + 坏地址 → icon 返回 5xx 明确错误，无 dataUrl"
+    },
+    {
+      "ok": true,
+      "name": "SVG：extract_svg 解析 ```svg 包裹 / 0 0 512 512 或可归一；script / foreignObject / image / on* / javascript: / 外链 href / url(http 均拒绝；无 svg 报错"
+    },
+    {
+      "ok": true,
+      "name": "SVG：render_svg_to_png 用本地无头 Chrome/Edge 实跑 → 384×384 PNG（非 PyMuPDF）"
+    },
+    {
+      "ok": true,
+      "name": "P-A0. 新 schema 临时仓库 HEAD 可用（当前真实 48/304 数据）"
+    },
+    {
+      "ok": true,
+      "name": "P-A1. 同时改 物品表 / 强化表 / 星级表 / 本地化通用词条 后完整工作区校验通过"
+    },
+    {
+      "ok": true,
+      "name": "P-A2. 只选 items+rarities 部分提交成功：HEAD 前进、commit.hash/short/message 正确、pushed=false"
+    },
+    {
+      "ok": true,
+      "name": "P-A3. commit.tables = [items, rarities]；本次实际变化三文件（catalog/config/localization）都在 commit.files"
+    },
+    {
+      "ok": true,
+      "name": "P-A4. git show HEAD catalog：选中物品的新 name / icon 已提交；全部 3★ accent 随星级变 #112233，异星不变"
+    },
+    {
+      "ok": true,
+      "name": "P-A5. git show HEAD config：rarities 新 accent 已提交；未选强化表（巨型钛金爪·未选）与道具表保持基线"
+    },
+    {
+      "ok": true,
+      "name": "P-A6. git show HEAD localization：items 独占绑定词随 items 提交新 zh/en；未选强化绑定词与通用词条保持基线"
+    },
+    {
+      "ok": true,
+      "name": "P-A7. 提交后 git status：只余未选表涉及的 game-config.json / localization.json 未提交修改；catalog.json 干净"
+    },
+    {
+      "ok": true,
+      "name": "P-A8. 无关 staged / untracked 文件保持原样且未进入提交（未使用 git add 把未选内容入库）"
+    },
+    {
+      "ok": true,
+      "name": "P-A9. 提交后磁盘恢复为完整的当前工作区（选中的物品新值 + 未选的强化 / 通用 loc 修改都还在，不丢用户编辑）"
+    },
+    {
+      "ok": true,
+      "name": "P-A10. /api/data 的 diff 基于新 HEAD：只剩未选表（强化表 4 格 + 本地化文本通用 1 格 = 5），选中表 diff 归零"
+    },
+    {
+      "ok": true,
+      "name": "P-A11. 再提交剩余 upgrades + localization 成功：只含 config / localization 两文件（catalog 与新 HEAD 一致不再带上）"
+    },
+    {
+      "ok": true,
+      "name": "P-A12. 第二次提交后 HEAD：强化 / 通用词条 / 物品新值 / icon 全部落库，值一致"
+    },
+    {
+      "ok": true,
+      "name": "P-A13. 全部提交后：diff=0，配表工作区干净；无关 staged / untracked 仍保留"
+    },
+    {
+      "ok": true,
+      "name": "P-B1. 改星级 accent + 未选物品名称/价格 后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "P-B2. 只选 rarities 提交成功：commit.files 仅 catalog + config（localization 与基线一致不带）"
+    },
+    {
+      "ok": true,
+      "name": "P-B3. 未选 items：HEAD catalog 中物品名字 / 价格仍为基线（未把「未选物品改名」带进 commit）"
+    },
+    {
+      "ok": true,
+      "name": "P-B4. 未选 items 时 catalog 只有 3★ 物品 accent 随星级变 #445566，其余字段（名字/价格/glyph/desc）与基线和异星完全一致"
+    },
+    {
+      "ok": true,
+      "name": "P-B5. HEAD config：rarities 新 accent 提交，其余星级字段 / 强化 / 道具同基线"
+    },
+    {
+      "ok": true,
+      "name": "P-B6. HEAD localization 与基线完全相同（未选 items 改名的绑定 loc / 未选通用词条不得进 commit）"
+    },
+    {
+      "ok": true,
+      "name": "P-B7. 提交后 /api/data：rarities 归零；未选 items 修改（name / basePrice / 绑定 loc.zh = 3 格）仍保留在本地"
+    },
+    {
+      "ok": true,
+      "name": "P-C1. 删除 i301（独占 3 条绑定的名称/类别/描述）"
+    },
+    {
+      "ok": true,
+      "name": "P-C2. 再删除共享类别行 i303：46 件 / localization 299 条（只删独占 2 条，共享类别 潮流手办 保留）"
+    },
+    {
+      "ok": true,
+      "name": "P-C3. 删除后校验通过、潮流手办 仍在"
+    },
+    {
+      "ok": true,
+      "name": "P-C4. 选 items 删除提交成功：commit.files = catalog + localization（config 无变化）"
+    },
+    {
+      "ok": true,
+      "name": "P-C5. HEAD catalog：46 件（i301/i303 已删），i402 的共享类别 潮流手办 保持不变"
+    },
+    {
+      "ok": true,
+      "name": "P-C6. HEAD localization：独占绑定词（名称/类别/描述）随行删除（304→299），仍被 i402 引用的 潮流手办 保留"
+    },
+    {
+      "ok": true,
+      "name": "P-C7. HEAD game-config 保持基线（只选 items，不夹带别的表）"
+    },
+    {
+      "ok": true,
+      "name": "P-C8. 提交后 /api/data：diff=0、校验通过、共享类别保留（重载一致）"
+    },
+    {
+      "ok": true,
+      "name": "P-D1. tables=[] 空选表 → 400「至少选择一张要提交的逻辑表」，不写盘不提交"
+    },
+    {
+      "ok": true,
+      "name": "P-D2. tables 含未知逻辑表 → 400，不提交"
+    },
+    {
+      "ok": true,
+      "name": "P-D3. 空消息 + tables → 400，不写盘不提交"
+    },
+    {
+      "ok": true,
+      "name": "P-D4. workspace 校验失败（step=0）+ tables → 400 错误列表，不写盘不提交"
+    },
+    {
+      "ok": true,
+      "name": "P-D5. 所选 rarities 没有实际差异（仅未选通用词条有改动）→ 409 明确报错，HEAD 不变"
+    },
+    {
+      "ok": true,
+      "name": "P-D6. 无实际差异报错时，完整工作区已按现有流程保存（未选修改保留为本地未提交，不丢）"
+    },
+    {
+      "ok": true,
+      "name": "P-D7. 组合前：当前完整工作区校验通过（开始游戏 通用词条改名 + 物品改名 开始游戏）"
+    },
+    {
+      "ok": true,
+      "name": "P-D8. 只选 items 时最终组合同基线通用词条中文重复 → 400 校验错误、不提交（HEAD 不变）"
+    },
+    {
+      "ok": true,
+      "name": "P-E1. git commit 被 hook 拒绝（模拟提交失败）→ 500 明确错误、HEAD 不变、saved=true"
+    },
+    {
+      "ok": true,
+      "name": "P-E2. 提交失败后 finally 恢复的是「全部当前修改」三文件（选中 + 未选的强化名 / 通用词条都在，不是只含所选表的半成品）"
+    },
+    {
+      "ok": true,
+      "name": "P-E3. 失败恢复后 /api/data 校验通过、当前编辑值完整"
+    },
+    {
+      "ok": true,
+      "name": "P-E4. 移除 hook 后重试（不带 workspace，提交已保存的当前工作区）→ 成功"
+    },
+    {
+      "ok": true,
+      "name": "P-E5. 重试成功 commit：message 正确 / pushed=false / files 非空（Assets/Resources/Catalog/catalog.json,Assets/Resources/Config/game-config.json,Assets/Resources/Config/localization.json）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：初始加载状态 / 本地服务器 / 校验通过"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：顶部载入摘要：本地化 304（表内 159 / 通用 145）、星级 4"
     },
     {
       "ok": true,
@@ -2157,95 +2542,31 @@
     },
     {
       "ok": true,
-      "name": "浏览器：本地化页签徽标显示 145（本地化文本 145）"
+      "name": "浏览器：初始 diff=0（HEAD 与当前真实数据一致）、state 304 / 159 / 145、未修改、校验通过"
     },
     {
       "ok": true,
-      "name": "浏览器：初始与磁盘一致"
+      "name": "浏览器：无修改时侧栏无逐格 diff 列表（旧 #git-diff-list / .diff-item 已移除）"
     },
     {
       "ok": true,
-      "name": "浏览器：初始 diff=26（旧 schema 6 项 + 星级表新增 20 格）；state 统计 304 / 绑定 159 / 通用 145"
+      "name": "浏览器：无修改时侧栏显示「与 HEAD 一致」"
     },
     {
       "ok": true,
-      "name": "浏览器：左侧栏 26 条逐格变更，计数徽标同步"
+      "name": "浏览器：变更计数 0；无变更时「提交到 Git…」按钮禁用"
     },
     {
       "ok": true,
-      "name": "浏览器：左侧栏列出星级表新增（4 行 / baseWeight 等）"
+      "name": "浏览器：提交说明默认值为「配表更新 YYYY-MM-DD HH:mm」（#commit-message 在弹窗内）"
     },
     {
       "ok": true,
-      "name": "浏览器：左侧栏显示 fever 改名（狂热幸运券）"
+      "name": "浏览器：左侧栏保留 Unity 刷新提示短句"
     },
     {
       "ok": true,
-      "name": "浏览器：左侧栏绑定词的 localization diff 标「由表同步」（初始 fever 新增行 2 条）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：显示分支与 HEAD 短 hash（master / @a271614）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：Git 可用时无未连接提示"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：提交说明默认自动填「配表更新 YYYY-MM-DD HH:mm」"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：有变更时「提交到 Git」可用"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：左侧栏含 Unity 刷新提示"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：未提交标记：fever_charm 中文名/English name 相对 HEAD 变更"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：物品表 48 行 / 144 个英文同步按钮 / 48 个 glyph 预览"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：共享类别 input title =「同 key 共 2 处引用，如 items[2].category / items[13].category」"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：共享类别两行均标 data-shared-count=2"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：物品表脚注标出共享 key 潮流手办及 owning 位置"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：物品表说明强调本地化唯一入口（表内词条不在本地化页）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：未修改的 items 名称不带 is-uncommitted"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：初始侧栏存在绑定词 localization diff（由表同步）可点击"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：点击绑定词 localization 侧栏项 → 切到 owning 道具表（不是隐藏行）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：侧栏绑定词 localization 项 → 聚焦/闪烁 consumables[0].name"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：侧栏映射跳转 toast 提示由道具表管理 + owning 位置"
+      "name": "浏览器：侧栏底部为「提交到 Git…」按钮 + 仅本地 commit / 不自动 push 提示（旧提交说明输入框已移入弹窗）"
     },
     {
       "ok": true,
@@ -2253,7 +2574,7 @@
     },
     {
       "ok": true,
-      "name": "浏览器：物品表 13 列：含只读「基础概率」与「操作」列，已无 accent / sub 可编辑列"
+      "name": "浏览器：物品表 13 列：含只读「基础概率」与「操作」列，无 accent / sub 可编辑列"
     },
     {
       "ok": true,
@@ -2265,11 +2586,11 @@
     },
     {
       "ok": true,
-      "name": "浏览器：基础概率 tooltip 说明是基础概率，实际还受幸运、形态下限、5★/6★ 保底影响"
+      "name": "浏览器：物品表 48 行 / 144 个英文同步按钮 / 48 个 glyph 预览"
     },
     {
       "ok": true,
-      "name": "浏览器：物品表 48 行均有删除按钮，且内置 48 个全部禁用（不可删）"
+      "name": "浏览器：物品表 48 行（含原 48 件）删除按钮全部可用；取消内置保护"
     },
     {
       "ok": true,
@@ -2277,87 +2598,15 @@
     },
     {
       "ok": true,
-      "name": "浏览器：物品表脚注说明 1–200 条 / 内置保护 / accent-sub 派生"
+      "name": "浏览器：物品表说明含 DS 生成图标 / 右键 # 行号 / 任意物品可删（不再说内置不可删）"
     },
     {
       "ok": true,
-      "name": "浏览器：星级表 8 列（# / rarity / accent / sub / baseWeight / priceWeightExponent / 基础星级概率 / 件数）"
+      "name": "浏览器：共享类别 input title =「同 key 共 2 处引用…」且 data-shared-count=2"
     },
     {
       "ok": true,
-      "name": "浏览器：星级表恰好 4 行，rarity 只读"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：星级表可编辑列 = accent / sub / baseWeight / priceWeightExponent"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：初始基础星级概率 64.000% / 25.000% / 9.000% / 2.000%，件数均为 12"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：星级表说明 / tooltip 说明备用图标配色与基础概率口径（含保底）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：星级表脚注写清指数 0/0.5/1 含义与幸运/形态/保底影响"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：3★ baseWeight 64→80 → 基础星级概率实时 68.966%，物品概率随之刷新（i301 7.007%）、校验通过"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：3★ 指数改 0 → 同星 12 件条件概率实时变为相等（1/12），校验通过"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：3★ 指数改 1 → 严格 1/价格（实时），星概率仍 68.966%、校验通过"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：星级表 3★ accent 改 #aa11bb → payload 全部 12 件 3★ accent 派生为 #AA11BB，异星不变"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：改星级表 accent → 该单元格未提交高亮（diff marks.rarities）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：切回物品表，基础概率列随 3★ baseWeight=80 的新值显示（7.007%，不再 6.502%）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：改 i301 basePrice 4660→5000 → 基础概率列实时刷新为 6.788%（与公式一致，校验通过）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：改一个物品价格 → 同星其它物品概率也实时刷新（i302 6.758%）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：basePrice 还原 4660 → 基础概率回到 7.007%"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：星级表改动（accent #AA11BB / baseWeight 80 / 指数 0.5）提前保存回工程，后续重新载入保留"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：glyph 预览方块 40×40（36–48px 范围）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：glyph 图标背景来自 /api/atlas.png 且图片已解码（3072×2304）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：cassette 裁切位置正确（0,0 / 8×6×40px）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：改 glyph 文本 → 图标实时切换（cat → -40px 0px）"
+      "name": "浏览器：物品表脚注标出共享 key 潮流手办及 owning 位置"
     },
     {
       "ok": true,
@@ -2365,39 +2614,11 @@
     },
     {
       "ok": true,
-      "name": "浏览器：glyph 恢复 cassette → 图标恢复"
+      "name": "浏览器：glyph 改回 cassette → 图集预览恢复（0px 0px）"
     },
     {
       "ok": true,
-      "name": "浏览器：物品表所有英文单元格都有 title=「按中文同步英文」的同步按钮"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：改表格中文 → 更新绑定 key 的 localization.zh（key 仍 复古游戏卡带）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：编辑后出现「有未保存修改」"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：同步按钮找不到中文 → toast「未找到该中文对应的英文，请手动填写」"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：未找到时不清空英文"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：按中文同步（旧记忆）→「狂热幸运券 (下15抽)」写入 Fever Ticket (15 pulls)"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：同步写入同 key 的 localization.en"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：同步旧词条后校验仍通过"
+      "name": "浏览器：glyph 来回改回原值 → diff 仍为 0"
     },
     {
       "ok": true,
@@ -2405,123 +2626,71 @@
     },
     {
       "ok": true,
-      "name": "浏览器：本地化页渲染的行索引 == 145 个通用词条的 state.loc 原始索引（稀疏、精确一致）"
+      "name": "浏览器：本地化页显示 开始游戏 等通用词，不显示绑定的 复古游戏卡带 / 巨型钛金爪 / 狂热幸运券 / 潮流手办"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化页展示的 key 均来自 145 个通用 key（含换行 key 的 input 值已按 HTML 规范去换行，行索引已精确验证）"
+      "name": "浏览器：本地化页说明 / 筛选计数 145 通用、159 隐藏"
     },
     {
       "ok": true,
-      "name": "浏览器：DOM 中不存在绑定 key（复古游戏卡带 / 巨型钛金爪 / 狂热幸运券  / 潮流手办 / 物品0 desc）"
+      "name": "浏览器：筛选「开始游戏」→ 1 条通用词条"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化页同步按钮数 = 可见通用条数 145（不是 304）"
+      "name": "浏览器：按绑定词「复古游戏卡带」筛选 → 0 条 + 空状态说明表内词条已隐藏"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化页签计数 145、载入摘要仍区分 304/159/145（绑定状态未变）"
+      "name": "浏览器：清空筛选恢复 145 条通用词条"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化页说明（145 通用 / 159 已隐藏 / 同一份记录，不需要两边都改）"
+      "name": "浏览器：星级表 8 列（# / rarity / accent / sub / baseWeight / priceWeightExponent / 基础星级概率 / 件数）"
     },
     {
       "ok": true,
-      "name": "浏览器：筛选计数初始 = 显示 145 / 145 通用 · 表内已隐藏 159"
+      "name": "浏览器：星级表基础概率 64/25/9/2%、件数均为 12"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表恰好 4 列（key 只读 / 中文文本 / English / 操作）"
+      "name": "浏览器：星级表 rarity 只读"
     },
     {
       "ok": true,
-      "name": "浏览器：筛选「开始游戏」→ 1 条通用词条（同步按钮 1 个）"
+      "name": "浏览器：强化表说明强调本地化唯一入口；12 个英文同步按钮"
     },
     {
       "ok": true,
-      "name": "浏览器：筛选计数 = 1 / 145 通用（隐藏 159）"
+      "name": "浏览器：翻译记忆命中 → 同旧行为（按中文同步 Giant Titanium Claw，toast 说明翻译记忆）"
     },
     {
       "ok": true,
-      "name": "浏览器：按绑定词「复古游戏卡带」筛选 → 0 条 + 空状态说明表内词条已隐藏 + 计数 0/145"
+      "name": "浏览器：记忆命中且值相同 → 未产生未保存修改"
     },
     {
       "ok": true,
-      "name": "浏览器：按绑定词「巨型钛金爪」筛选 → 0 条 + 空状态说明表内词条已隐藏 + 计数 0/145"
+      "name": "浏览器：翻译记忆未命中 → 请求 /api/ai/translate 期间按钮禁用并显示「翻译中…」（避免重复点击）"
     },
     {
       "ok": true,
-      "name": "浏览器：按绑定词「狂热幸运券 」筛选 → 0 条 + 空状态说明表内词条已隐藏 + 计数 0/145"
+      "name": "浏览器：未命中 → deepseek-flash（mock）翻译写入绑定 key 的 localization.en 并联动该格；toast「deepseek-flash 翻译完成」；标未保存"
     },
     {
       "ok": true,
-      "name": "浏览器：按绑定词「潮流手办」筛选 → 0 条 + 空状态说明表内词条已隐藏 + 计数 0/145"
+      "name": "浏览器：deepseek-flash 翻译失败 → toast「deepseek-flash 翻译失败：…（未修改，可手动填写）」，保留原英文，不破坏校验"
     },
     {
       "ok": true,
-      "name": "浏览器：清空筛选恢复 145 条通用词条 / 145 个同步按钮"
+      "name": "浏览器：失败提示不再以「未找到…手动填写」作为唯一结果"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表含通用 key「开始游戏」；key 输入只读（原始索引 2）"
+      "name": "浏览器：有未保存修改时重新载入 → 确认框 → 清理回到与 HEAD 一致"
     },
     {
       "ok": true,
-      "name": "浏览器：本地化表中文文本可编辑（通用内置 key 也可编辑）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：内置 key 的删除按钮禁用"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：通用文案 English 单元格右键出现菜单「按中文同步英文」"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：右键「按中文同步英文」→ 开始游戏 → Start Game"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：点击菜单项后右键菜单关闭"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：同步/右键后本地化页仍只显示 145 条通用词条"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：有未保存修改时「重新载入」弹出确认框"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：放弃修改并重新载入后恢复与磁盘一致"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：重新载入后绑定词仍不出现在本地化页（145 行 / 无隐藏 key）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：物品表改中文名 → 同一 loc 条目 zh 更新（key 仍 复古游戏卡带）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：改物品 English → 未保存修改提示"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：物品表改 English → 同一 loc 条目 en 更新"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：物品 i302 改中文名 → loc 同 key zh 更新，key 不变"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：共享 key 改中文（items[2].category）→ items[13].category 同步显示「潮流手办·改」"
+      "name": "浏览器：共享 key 改中文（items[2].category）→ items[13].category 同步显示"
     },
     {
       "ok": true,
@@ -2529,39 +2698,19 @@
     },
     {
       "ok": true,
-      "name": "浏览器：共享类别改 English（items[13].categoryEn）→ items[2].categoryEn 与 loc.en 同步为 Designer Toys v2"
+      "name": "浏览器：共享类别改中文 → diff 3 格（两行 category + loc.zh）；diff 按 id 对齐无额外噪声"
     },
     {
       "ok": true,
-      "name": "浏览器：编辑绑定词后侧栏 localization diff 标「由表同步」"
+      "name": "浏览器：共享类别编辑后重新载入恢复干净基线"
     },
     {
       "ok": true,
-      "name": "浏览器：侧栏存在共享类别 localization.zh diff（由表同步）"
+      "name": "测试前置：长描述 > 120 字符（160）"
     },
     {
       "ok": true,
-      "name": "浏览器：点击共享类别 localization.zh 侧栏项 → 聚焦/闪烁 items[2].category（不跳隐藏行）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：共享类别侧栏跳转 toast 指出 owning 位置 items[2].category"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：共享类别跳转后仍在物品表"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：强化表说明强调本地化唯一入口"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：强化表 12 个英文同步按钮（6×2）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：强化表改中文/英文 → loc 同 key（巨型钛金爪）zh/en 同步，key 不变"
+      "name": "浏览器：改 glyph 文本 → 图集预览实时切换（cat → -40px 0px）"
     },
     {
       "ok": true,
@@ -2569,51 +2718,183 @@
     },
     {
       "ok": true,
-      "name": "浏览器：道具表说明强调本地化唯一入口"
+      "name": "浏览器：星级表 baseWeight 64→80 → 基础星级概率实时 68.966%"
     },
     {
       "ok": true,
-      "name": "浏览器：道具表 4 个英文同步按钮（2×2）"
+      "name": "浏览器：改星级表 accent → 单元格未提交高亮"
     },
     {
       "ok": true,
-      "name": "浏览器：消耗品表加载用户改名：狂热幸运券  / Fever Ticket"
+      "name": "浏览器：生成中按钮禁用并显示「生成中…」；行内提示「deepseek-flash 正在画，约 2–4 分钟」"
     },
     {
       "ok": true,
-      "name": "浏览器：fever 在道具表改中文/英文 → loc 同 key（狂热幸运券 ）回写；key 仍固定含末尾空格"
+      "name": "浏览器：deepseek-flash（mock）生成图标成功 → 行 icon 写入 dataUrl，glyph 预览变为自定义 <img>（不再显示图集裁切）"
     },
     {
       "ok": true,
-      "name": "浏览器：三表编辑后校验通过"
+      "name": "浏览器：图标成功 toast 提示、校验通过、diff 标记 items.icon 变更（未保存）"
     },
     {
       "ok": true,
-      "name": "浏览器：三表编辑后本地化页仍只有 145 条通用词条（绑定词/新中文都不出现）"
+      "name": "浏览器：全部编辑 + icon 后 diff=16（物品 8 / 强化 5 / 星级 2 / 本地化 1）"
     },
     {
       "ok": true,
-      "name": "浏览器：三表编辑后页签/筛选计数仍 145、隐藏 159"
+      "name": "浏览器：逻辑表分组计数（绑定 loc 归 owning 表）物品 8 / 强化 5 / 星级 2 / 道具 0 / 本地化文本 1"
     },
     {
       "ok": true,
-      "name": "浏览器：通用文案「开始游戏」zh/en 可编辑（key 仍 开始游戏）"
+      "name": "浏览器：侧栏只列有变更的逻辑表（物品表 / 强化表 / 星级表 / 本地化文本），顶部与侧栏计数 16 一致"
     },
     {
       "ok": true,
-      "name": "浏览器：改通用文案后仍在可见页（145 行）"
+      "name": "浏览器：侧栏只显示逻辑表名 + 变更数（不再逐格列 old→new）"
     },
     {
       "ok": true,
-      "name": "浏览器：新增自定义行 → custom_1（state.loc 305 条）"
+      "name": "浏览器：侧栏只显示表名 + 计数，不渲染 note 说明（note 只保留在提交弹窗中）"
     },
     {
       "ok": true,
-      "name": "浏览器：新增后本地化页 146 行；页签 146；载入摘要 305（表内 159 / 通用 146）"
+      "name": "浏览器：点击侧栏「本地化文本」→ 切到本地化页签（145 行通用词条）"
     },
     {
       "ok": true,
-      "name": "浏览器：新增自定义词条可编辑 zh/en（原始索引 304）"
+      "name": "浏览器：有自定义 icon 时改 glyph 文本 → 预览仍为 img（icon 优先，glyph 仅回退元数据）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：「恢复图集」清空 icon → 预览回到 glyph 图集裁切（div background）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：恢复图集后 icon diff 消失（16→15）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：重新 DS 生成图标 → diff 回到 16"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：点击「提交到 Git…」弹出模态框 #commit-modal"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：提交弹窗列出有变更的逻辑表（物品表 / 强化表 / 星级表 / 本地化文本；道具表无变更不列）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：每表一个复选框（默认全选）+ 表名 + 变更数 + 具体更改数（8/5/2/1）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：弹窗注明本地化文本仅未绑定通用词条；星级表注明同步 catalog 同星 accent / sub"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：弹窗内逐格具体更改共 16 项（与 diff 一致）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：弹窗长文本显示截断（带 …）+ title 为全量新值"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：icon 变更显示为 PNG 摘要，title 保留完整 dataUrl"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：弹窗所有表均未勾选 → 「提交所选表到 Git」禁用"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：重新全选 → 提交按钮可用"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：空提交说明 → 弹窗内错误提示「提交说明不能为空」，不关闭不提交"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：Esc 关闭提交弹窗"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：弹窗内可只勾选 物品表+星级表（取消强化表 / 本地化文本），提交按钮仍可用"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：只提交所选表成功 → 弹窗关闭、toast 含新 HEAD 短 hash、仅本地 commit 未 push：已提交到 Git：88abe95 · 配表更新 · 浏览器部分提交 物品+星级（仅本地 commit，未 push）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：commit message 与弹窗输入一致；提交成功关闭弹窗"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：提交后重载状态 → diff 只剩未选的 强化表 5 + 本地化文本 1 = 6；选中表归零；校验通过"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：侧栏只保留未提交的逻辑表（强化表 / 本地化文本），计数 6"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：已提交的物品表不留未提交高亮（当前物品表无 is-uncommitted）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：切到未选强化表 → 未提交修改单元格仍带 is-uncommitted 高亮（name / nameEn / step / loc 同步）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器提交 HEAD catalog：物品新名 / 新英文（在 loc）/ glyph / 长描述 / icon 字段顺序正确（第 10 字段）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器提交 HEAD config：星级表 accent #AA11BB / baseWeight 80 已提交；未选强化表仍是基线（未选内容未入库）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器提交 HEAD localization：items 绑定 loc（含新英文 / 长描述）随 items；未选强化 loc 与通用词条维持基线"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：提交后 git status 只剩未选表对应的 config / localization 修改；无关 staged / untracked 保持"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：提交后磁盘仍保留未选修改（强化名 / step / 通用词条 en），不丢用户编辑"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：保存回工程成功 → 摘要 物品 48 / 星级 4 / 本地化 304 条"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：保存不提交 → 未提交 diff 仍为 6"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：重新载入磁盘后未保存修改清除、未提交 diff 6 保留、校验通过"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：重开提交弹窗只列剩余两张表（默认全选）6 项具体更改"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：弹窗「取消」按钮关闭"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：新增通用词条 → custom_1（state.loc 305 条）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：新增后本地化页签 146、载入摘要 305（表内 159 / 通用 146）"
     },
     {
       "ok": true,
@@ -2621,171 +2902,27 @@
     },
     {
       "ok": true,
-      "name": "浏览器：未被表引用的自定义行删除按钮可用"
+      "name": "浏览器：弹窗本地化文本组 = 开始游戏 en 修改 + custom_1 新增 zh/en（带「新增」标记）"
     },
     {
       "ok": true,
-      "name": "浏览器：删除新增行生效（state.loc 305，页内 146 行）"
+      "name": "浏览器：再选本地化文本提交 → HEAD 前进；侧栏只剩未提交的强化表（5 项）"
     },
     {
       "ok": true,
-      "name": "浏览器：删除后本地化页 146 行 / 页签 146 / 通用 146"
+      "name": "浏览器：HEAD localization 含 custom_1 与 开始游戏 en；未选强化绑定 zh 仍基线"
     },
     {
       "ok": true,
-      "name": "浏览器：删除新增行后校验通过"
+      "name": "浏览器：最后提交强化表成功（HEAD 含强化新名与 step 0.06），toast 含短 hash"
     },
     {
       "ok": true,
-      "name": "浏览器：物品表 i302 中文名（表内编辑）为 蓝釉招财猫·改"
+      "name": "浏览器：全部提交后侧栏「与 HEAD 一致」、计数 0、未提交高亮全清"
     },
     {
       "ok": true,
-      "name": "浏览器：物品表修改单元格带未提交高亮（i302 中文 / i301 English）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：共享类别两行最终显示同一新中文 潮流手办·改"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：保存前 diff 增长（49 项）、校验通过、通用 146 / 绑定 159"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：左侧栏计数与 diff 实时一致"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：保存摘要：星级 4 / 本地化总 305 条 / 字节 / 时间"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：保存后未保存提示清除"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：保存改变了 catalog.json"
-    },
-    {
-      "ok": true,
-      "name": "浏览器写入：catalog i301 name/glyph、i302 name 正确"
-    },
-    {
-      "ok": true,
-      "name": "浏览器写入：共享类别 catalog 两行 category 均为 潮流手办·改"
-    },
-    {
-      "ok": true,
-      "name": "浏览器写入：catalog 仍只有 9 字段（无 key / English）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器写入：game-config step 0.06 / 强化新名 / gold_bless 28800"
-    },
-    {
-      "ok": true,
-      "name": "浏览器写入：fever 在道具表改名后回写 game-config（狂热幸运券 ·改；原 key 狂热幸运券 ）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器写入：game-config 顶层含 rarities，3★ accent #AA11BB（小写输入→大写）、baseWeight 80、指数 0.5"
-    },
-    {
-      "ok": true,
-      "name": "浏览器写入：改星级表 accent → catalog 全部 12 件 3★ 无遗漏同步 #AA11BB，4★/5★/6★ accent 不变"
-    },
-    {
-      "ok": true,
-      "name": "浏览器写入：catalog 物品 sub 全部取星级表派生值"
-    },
-    {
-      "ok": true,
-      "name": "浏览器写入：localization 含 custom_1（总 305 条，仍保留 304 原始词条）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器写入：key「复古游戏卡带」zh/en 与物品表一致（单一记录）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器写入：i302 名 / 强化名 key 不变，zh/en 与表一致"
-    },
-    {
-      "ok": true,
-      "name": "浏览器写入：共享 key「潮流手办」zh/en 更新（仍一个 key）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器写入：fever key 固定为 狂热幸运券 ，zh/en 随道具表更新"
-    },
-    {
-      "ok": true,
-      "name": "浏览器写入：通用文案 开始游戏 的 zh/en 保存到 localization"
-    },
-    {
-      "ok": true,
-      "name": "浏览器写入：无多余 key（临时删除词条/custom_2 未落盘；改中文不产生新 key）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：保存但不提交 → diff 保留（49）、通用 146 / 绑定 159"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：保存不产生 HEAD 变更（未提交）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：保存后本地化页仍只显示 146 条通用词条；绑定词/共享 key 仍隐藏"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：保存后未提交高亮仍在（含新增行整行高亮）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：提交后左侧栏显示「与 HEAD 一致」"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：提交后 diff 计数=0，未提交高亮/整行高亮全部清除"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：提交后 HEAD 前进"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：git commit message 与输入一致（配表更新 2026-12-26 15:30 · 浏览器冒烟提交）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：左侧栏 HEAD 短 hash 刷新为新 HEAD"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：提交只包含三份配表数据文件"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：无关已暂存/未跟踪文件仍保持原状态（未被提交）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：unrelated-staged.txt 仍在暂存区"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：unrelated-staged.txt 未进入提交"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：提交内容含 custom_1 / 共享类别新 zh+en / step 0.06 / fever 改名"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：提交的 game-config 含星级表新值（#AA11BB / 80 / 0.5，rareness 字段顺序正确）"
+      "name": "浏览器：全部提交后无变更 → 提交按钮禁用、与磁盘一致、校验通过"
     },
     {
       "ok": true,
@@ -2793,275 +2930,251 @@
     },
     {
       "ok": true,
-      "name": "浏览器：无变更时「提交到 Git」禁用"
+      "name": "浏览器：全部提交后无关 staged / untracked 仍保持原样且从未进入提交"
     },
     {
       "ok": true,
-      "name": "浏览器：提交后本地化页仍只显示 146 条通用词条（隐藏 159 保持）"
+      "name": "浏览器：清空物品名 → 校验错误；保存 / 提交按钮禁用"
     },
     {
       "ok": true,
-      "name": "浏览器：清空物品名 → 出现校验错误"
+      "name": "浏览器：清空物品名 → 校验错误映射到 owning items[0].name；无 localization 隐藏行死链"
     },
     {
       "ok": true,
-      "name": "浏览器：清空物品名 → items 表字段错误可点击（items[0].name）"
+      "name": "浏览器：点击校验错误 → 聚焦/闪烁 items[0].name（映射保留）"
     },
     {
       "ok": true,
-      "name": "浏览器：隐藏 loc 行的「中文文本不能为空」错误已映射到 items[0].name（不指向隐藏行）"
+      "name": "浏览器：放弃错误编辑重新载入 → 校验恢复通过、diff 0"
     },
     {
       "ok": true,
-      "name": "浏览器：清空物品名的全部错误链接均映射到表字段，无 localization 隐藏行死链"
+      "name": "浏览器：主流程无 pageerror / console error / 失败请求"
     },
     {
       "ok": true,
-      "name": "浏览器：点击隐藏 loc 行错误 → 聚焦/闪烁 items[0].name（非死链）"
+      "name": "增删流程：初始加载 物品 48 / 本地化 304 / 校验通过 / diff 0"
     },
     {
       "ok": true,
-      "name": "浏览器：错误跳转后仍在物品表"
+      "name": "增删流程：初始 48 个删除按钮全部可用（内置保护已取消）"
     },
     {
       "ok": true,
-      "name": "浏览器：中文重复（隐藏 loc 行）→ 错误映射到 owning items[?].name，无 localization 死链"
+      "name": "增删流程：每行有「DS 生成图标」按钮与禁用的「恢复图集」按钮（无 icon）"
     },
     {
       "ok": true,
-      "name": "浏览器：点击重复中文的错误 → 聚焦/闪烁 owning items[1].name（非死链）"
+      "name": "增删流程：保留「＋ 新增物品」按钮；说明含右键 # 行号"
     },
     {
       "ok": true,
-      "name": "浏览器：错误编辑后重新载入弹出确认框"
+      "name": "增删流程：强化表无加行按钮（工具区隐藏），说明固定 id 不可增删"
     },
     {
       "ok": true,
-      "name": "浏览器：放弃错误编辑重新载入 → 校验恢复通过"
+      "name": "增删流程：道具表无加行按钮，说明固定 id 不可增删"
     },
     {
       "ok": true,
-      "name": "浏览器：编辑物品名后侧栏 localization.zh diff 存在并标记「由表同步」"
+      "name": "增删流程：非物品表（星级表）的 # 行号右键不弹出菜单"
     },
     {
       "ok": true,
-      "name": "浏览器：点击绑定词 localization.zh 侧栏项 → 聚焦/闪烁 items[0].name（不跳隐藏行）"
+      "name": "增删流程：物品表 # 单元格右键 → 自定义菜单显示 3 项（删除该行 / 插入下一行 / 插入到最后一行）"
     },
     {
       "ok": true,
-      "name": "浏览器：绑定词侧栏跳转 toast 指出由物品表管理 / items[0].name"
+      "name": "增删流程：右键菜单显示在视口内"
     },
     {
       "ok": true,
-      "name": "浏览器：侧栏绑定 loc diff 标「由表同步」仍可点击（当前 items.name + loc.zh 共 1 条由表同步）"
+      "name": "增删流程：右键 # 行号不改变当前焦点（仍 focus items[0].name）"
     },
     {
       "ok": true,
-      "name": "浏览器：侧栏跳转测试后重新载入确认并重置"
+      "name": "增删流程：「插入下一行」→ 新行在 index=1（i313 / 3★ / basePrice=当前 3★ 最高+1=10205 / glyph cassette / 3 条 custom 本地化）"
     },
     {
       "ok": true,
-      "name": "浏览器：非法价格 → 校验错误列表显示价格带重叠"
+      "name": "增删流程：原 i302 顺延到 index=2；操作后右键菜单关闭"
     },
     {
       "ok": true,
-      "name": "浏览器：非法字段标红（is-invalid / aria-invalid）且可叠加未提交高亮"
+      "name": "增删流程：插入后 49 件 / 307 词条（绑定 162 / 通用 145）/ 校验通过 / 未保存"
     },
     {
       "ok": true,
-      "name": "浏览器：校验未通过时保存/提交按钮都禁用"
+      "name": "增删流程：插入中间行后 diff 按 id 对齐，不会把后续 47 行全部误报（实际 diff=16）"
     },
     {
       "ok": true,
-      "name": "浏览器：非法编辑后重新载入弹出确认框"
+      "name": "增删流程：插入下一行 diff = 新行 10 个基础字段 + 3 条 custom loc × zh/en = 16（按 id 对齐）"
     },
     {
       "ok": true,
-      "name": "浏览器：放弃修改重新载入 → 校验恢复通过、与磁盘一致"
+      "name": "增删流程：DOM 行号与新行删除按钮同步（新行行号 2、删除可用）"
     },
     {
       "ok": true,
-      "name": "浏览器：重新载入恢复磁盘值 basePrice=4660"
+      "name": "增删流程：清空新行 English name → 校验报错、保存禁用"
     },
     {
       "ok": true,
-      "name": "浏览器：重新载入后共享类别两行仍为 潮流手办·改（绑定同一 key）"
+      "name": "增删流程：新行中文「新物品 1」↻（清空英文后点按钮）→ deepseek-flash（mock）翻译 New Item 1 写回，toast 说明翻译完成"
     },
     {
       "ok": true,
-      "name": "浏览器：重新载入后共享类别 title 仍标注 2 处引用"
+      "name": "增删流程：新行翻译后校验恢复通过、diff 回到 16"
     },
     {
       "ok": true,
-      "name": "浏览器：重新载入后相对已提交 HEAD 仍为 0 变更"
+      "name": "增删流程：中文为空时点 ↻ → 提示先填写中文（不调用翻译）"
     },
     {
       "ok": true,
-      "name": "浏览器：提交后重新载入，星级表 accent/baseWeight/指数从磁盘恢复为 #AA11BB / 80 / 0.5"
+      "name": "增删流程：新行点「DS 生成图标」→ 按钮禁用「生成中…」+ 行内提示 deepseek-flash 正在画（约 2–4 分钟）"
     },
     {
       "ok": true,
-      "name": "浏览器：重新载入后星级表 UI 保留 accent #AA11BB / baseWeight 80 / 基础星级概率 68.966%"
+      "name": "增删流程：新行生图成功 → icon=dataUrl（384 PNG）、预览 img、toast 完成"
     },
     {
       "ok": true,
-      "name": "浏览器：重新载入后物品表基础概率列仍按已保存星级表显示 7.007%"
+      "name": "增删流程：新行 icon 生成 → diff 16→17（items.icon 变更），校验通过"
     },
     {
       "ok": true,
-      "name": "浏览器：最终重新载入后本地化页仍只显示 146 条通用词条；隐藏 159 / 共享词条保持隐藏"
+      "name": "增删流程：生图失败（mock 失败标记）→ toast 错误、保留原有 icon 与 img 预览、校验不受影响"
     },
     {
       "ok": true,
-      "name": "浏览器：最终 locStats = 总 305 / 绑定 159 / 通用 146 / 可见 146"
+      "name": "增删流程：保存摘要 物品 49 / 本地化 307 条"
     },
     {
       "ok": true,
-      "name": "浏览器：最终筛选计数 146/146 通用 · 隐藏 159"
+      "name": "增删流程：保存落盘 catalog 49 条（新行在第 2 位 i313 / 3★ / 默认 accent-sub） / localization 307 条"
     },
     {
       "ok": true,
-      "name": "浏览器：提交/重载后按共享 key「潮流手办」筛选仍 0 条并提示表内词条已隐藏"
+      "name": "增删流程：catalog.json 写入 icon 且字段顺序为 9 基础字段后第 10 位 icon（data:image/png;base64,...）"
     },
     {
       "ok": true,
-      "name": "浏览器：无 pageerror / console error / 失败请求"
+      "name": "增删流程：localization 307 条含 custom_1/2/3 绑定词条"
     },
     {
       "ok": true,
-      "name": "增删流程：初始加载 物品 48 / 星级 4 / 校验通过"
+      "name": "增删流程：保存后重新载入 → 49 / 307 / icon 保留（重载后仍 img 预览）/ diff 17（相对未提交 HEAD）/ 校验通过"
     },
     {
       "ok": true,
-      "name": "增删流程：初始 48 个删除按钮全部禁用（内置 48 id 不可删）"
+      "name": "增删流程：「恢复图集」→ icon 清空（diff 17→16），预览回到 div 图集背景"
     },
     {
       "ok": true,
-      "name": "增删流程：物品表有「＋ 新增物品」按钮"
+      "name": "增删流程：恢复图集并保存 → catalog 新行回到 9 字段（无 icon）"
     },
     {
       "ok": true,
-      "name": "增删流程：强化表无「新增」按钮（工具区隐藏）"
+      "name": "增删流程：恢复图集后重新载入 → icon 为空、图集预览（div）"
     },
     {
       "ok": true,
-      "name": "增删流程：强化表说明写明固定 id 不可增删、运行时按固定 id / 效果实现"
+      "name": "增删流程：点新增行「删除」→ 48 件 / loc 307→304（清理独占 custom_1/2/3）/ 校验通过 / diff 回到 0"
     },
     {
       "ok": true,
-      "name": "增删流程：强化表脚注写明不可新增或删除（无加行按钮）"
+      "name": "增删流程：删除后独占自定义词条已清理，toast 提示已删除物品 i313"
     },
     {
       "ok": true,
-      "name": "增删流程：道具表无「新增」按钮（工具区隐藏）"
+      "name": "增删流程：删除后保存落盘回到 48 件 / 304 条"
     },
     {
       "ok": true,
-      "name": "增删流程：道具表说明写明固定 id 不可增删、运行时按固定 id / 效果实现"
+      "name": "增删流程：删除后重新载入 → 48 件 / 页签 48"
     },
     {
       "ok": true,
-      "name": "增删流程：道具表脚注写明不可新增或删除（无加行按钮）"
+      "name": "增删流程：右键菜单按 Esc 关闭"
     },
     {
       "ok": true,
-      "name": "增删流程：点击＋新增物品 → 49 行，新行 i313 / 3★ / basePrice 10205 / glyph cassette"
+      "name": "增删流程：右键菜单点击外部关闭"
     },
     {
       "ok": true,
-      "name": "增删流程：自动新增 3 条绑定自定义本地化（custom_1/2/3）→ 307 / 表内 162 / 通用 145"
+      "name": "增删流程：右键菜单在表格滚动时关闭"
     },
     {
       "ok": true,
-      "name": "增删流程：新增后校验立即通过、状态为未保存修改"
+      "name": "增删流程：右键菜单在切页签时关闭"
     },
     {
       "ok": true,
-      "name": "增删流程：新行中文名/类别/描述显示默认值（新物品 1 / 新类别 1 / 占位描述）"
+      "name": "增删流程：右键菜单靠近视口右下角时仍被限制在视口内"
     },
     {
       "ok": true,
-      "name": "增删流程：新行 English name/category/description 非空默认值正确"
+      "name": "增删流程：右键「插入到最后一行」→ 新行追加到末尾 index=48（i313 / 3★ / 10205 / custom_1-3）"
     },
     {
       "ok": true,
-      "name": "增删流程：新增行右侧删除按钮可用"
+      "name": "增删流程：放弃插入到末尾的修改并重新载入 → 回 48 件 / diff 0"
     },
     {
       "ok": true,
-      "name": "增删流程：新物品显示基础概率 4.112%，3★ 件数 12→13，总概率 = 1"
+      "name": "增删流程：删除原内置 i301（操作列按钮）→ 47 件 / loc 304→301（清理独占 3 条）/ 校验通过 / diff 16"
     },
     {
       "ok": true,
-      "name": "增删流程：新增物 basePrice 10205→10400 → 基础概率实时刷新 4.075%、校验通过"
+      "name": "增删流程：i301 独占绑定词（复古游戏卡带 / 怀旧潮玩 / 描述）被清理；下一行 i302 顶到 index 0；toast 提示"
     },
     {
       "ok": true,
-      "name": "增删流程：新增物可编辑（中文名 / English name / glyph 在表格中更新）"
+      "name": "增删流程：删除 i301 后打开提交弹窗：仅物品表组 16 项更改，均带「删除」标记（含独占 loc 删除），不出现在本地化文本组"
     },
     {
       "ok": true,
-      "name": "增删流程：保存摘要 物品 49 / 星级 4 / 本地化 307 条"
+      "name": "增删流程：删除 i301 保存落盘 catalog 47 / localization 301"
     },
     {
       "ok": true,
-      "name": "增删流程：保存回工程 → catalog 49 条 / localization 307 条"
+      "name": "增删流程：删除 i301 后重新载入 → 47 件 / 301 条 / 校验通过 / 独占绑定词已不在 localization"
     },
     {
       "ok": true,
-      "name": "增删流程：catalog 第 49 条落盘 id/name/category/desc/basePrice/glyph 正确"
+      "name": "增删流程：弹窗提交删除 i301 → HEAD catalog 47 件 / localization 301 条（独占 loc 随 items 提交删除），config 仍基线"
     },
     {
       "ok": true,
-      "name": "增删流程：catalog 新增项 accent/sub 由星级表派生（#6FA8A0 / #3F6F68）且正好 9 字段"
+      "name": "增删流程：提交删除后侧栏「与 HEAD 一致」、diff 0、校验通过"
     },
     {
       "ok": true,
-      "name": "增删流程：localization 307 条含 custom_1/2/3 绑定词条（custom_1 同步新名），英文非空"
+      "name": "增删流程：右键「删除该行」删 i303（共享类别行）→ 46 件，localization 301→299（只删独占名称+描述），仍被 i402 引用的 潮流手办 保留；diff 14"
     },
     {
       "ok": true,
-      "name": "增删流程：落盘状态 表内绑定 162 / 通用 145 / 校验通过"
+      "name": "增删流程：被删 i303 的独占名称 海盐汽水盲盒 已清理"
     },
     {
       "ok": true,
-      "name": "增删流程：提交到 Git 的 catalog 含第 49 件 i313（accent 派生 #6FA8A0）"
+      "name": "增删流程：删除共享类别行后保存 / 重载 → 46 件 / 299 条 / 潮流手办 仍在 / 校验通过 / diff 14"
     },
     {
       "ok": true,
-      "name": "增删流程：提交后重新载入 → 49 / 307 / 绑定 162 / 通用 145 保留"
+      "name": "增删流程：继续右键删除剩余 10 件 3★ 物品 → 36 件（3★ 为 0 件）"
     },
     {
       "ok": true,
-      "name": "增删流程：重载后页签 49 / 载入摘要 物品 49 / 本地化 307（表内 162 / 通用 145）"
+      "name": "增删流程：删光 3★ 物品 → 校验错误「3★ 没有任何物品」，保存 / 提交按钮禁用（不可保存，直到加回或改星）"
     },
     {
       "ok": true,
-      "name": "增删流程：重载后新增物与编辑值保留，且删除按钮仍可用"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：点击新增行右侧删除 → 48 件 / localization 307→304 / 绑定 159 / 通用 145，校验通过"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：删除自定义物品同时清理它独占的 custom_1/2/3（304 条）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：删除后 toast 提示已删除自定义物品 i313"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：删除后只剩 48 个内置物品，删除按钮全部禁用"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：删除后保存落盘 catalog 48 / localization 304，custom_1/2/3 已清理"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：删除后重新载入 → 48 件 / 本地化 304（表内 159 / 通用 145）"
+      "name": "增删流程：放弃删空星修改并重新载入 → 恢复 46 件 / 校验通过 / diff 14"
     },
     {
       "ok": true,
@@ -3073,7 +3186,7 @@
     },
     {
       "ok": true,
-      "name": "真实 tools/config-editor/builtin-keys.json / builtin-item-ids.json / translation-memory.json 哈希与验证前一致"
+      "name": "真实 tools/config-editor/builtin-keys.json / translation-memory.json 哈希与验证前一致"
     },
     {
       "ok": true,

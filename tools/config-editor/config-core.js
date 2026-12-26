@@ -1,4 +1,4 @@
-// 亿万娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.6；浏览器与 Node 共用；零第三方依赖，不发网络请求）
+// 亿万娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.7；浏览器与 Node 共用；零第三方依赖，不发网络请求）
 // 数据模型：
 //   localization.json = { entries: [{ key, zh, en }] } —— key 稳定；zh 可编辑；en 可编辑。
 //   物品 / 强化 / 道具表不存文本，只用 *Key 绑定到 localization 条目；catalog.json / game-config.json 写盘时中文取绑定 zh。
@@ -13,11 +13,13 @@
   'use strict';
 
   var SCHEMA_VERSION = 2;
-  var ITEM_COUNT = 48; // 初始内置物品数（1–200 条合法；48 个内置 id 来自 builtin-item-ids.json）
+  var ITEM_COUNT = 48; // 初始物品数（1–200 条合法；任意物品都可删除）
   var ITEM_MIN = 1;
   var ITEM_MAX = 200;
   var RARITIES = [3, 4, 5, 6];
   var ITEM_FIELDS = ['id', 'rarity', 'name', 'category', 'basePrice', 'desc', 'glyph', 'accent', 'sub'];
+  var ICON_PREFIX = 'data:image/png;base64,';
+  var MAX_ICON_BYTES = 512 * 1024;
   var RARITY_FIELDS = ['rarity', 'accent', 'sub', 'baseWeight', 'priceWeightExponent'];
   // 旧 schema（无 rarities）加载时的默认星级表；与真实 game-config.json 默认值一致。
   var DEFAULT_RARITIES = [
@@ -46,6 +48,14 @@
   var TABLES = ['items', 'upgrades', 'consumables'];
   var TABLE_LABELS = { items: '物品表', upgrades: '强化表', consumables: '道具表', rarities: '星级表', localization: '本地化表' };
   var LOCALIZATION_LABEL = '本地化表';
+  // 提交用的逻辑表分组（侧栏与提交弹窗共用）：绑定 loc 变更归 owning 表；本地化文本只含未绑定通用词条。
+  var LOGICAL_TABLES = [
+    { id: 'items', label: '物品表', tab: 'items', note: 'items 字段 + icon + 被 items 引用的本地化变更' },
+    { id: 'upgrades', label: '强化表', tab: 'upgrades', note: 'upgrades + 其绑定的本地化变更' },
+    { id: 'consumables', label: '道具表', tab: 'consumables', note: 'consumables + 其绑定的本地化变更' },
+    { id: 'rarities', label: '星级表', tab: 'rarities', note: 'rarities（同步 catalog 同星 accent / sub）' },
+    { id: 'localization', label: '本地化文本', tab: 'localization', note: '仅未绑定通用词条的新增 / 修改 / 删除' }
+  ];
 
   // 每级效果类型的展示文案（按 id 固定；step 由表格配置）。
   var UPGRADE_EFFECTS = {
@@ -82,7 +92,7 @@
       { field: 'id', label: 'id' }, { field: 'rarity', label: '星级 rarity' }, { field: 'name', label: '中文名' },
       { field: 'nameEn', label: 'English name' }, { field: 'category', label: '类别中文' }, { field: 'categoryEn', label: 'English category' },
       { field: 'basePrice', label: '固定价值 basePrice' }, { field: 'desc', label: '中文描述' }, { field: 'descEn', label: 'English description' },
-      { field: 'glyph', label: 'glyph' }
+      { field: 'glyph', label: 'glyph' }, { field: 'icon', label: '图标 icon' }
     ],
     rarities: [
       { field: 'rarity', label: 'rarity' }, { field: 'accent', label: '主色 accent' }, { field: 'sub', label: '深色 sub' },
@@ -105,6 +115,29 @@
 
   function text(value) { return value === null || value === undefined ? '' : String(value); }
   function isBlank(value) { return text(value).trim() === ''; }
+
+  // 可选 icon：只允许 data:image/png;base64, + 合法 base64 + PNG 签名 + 解码后 ≤512KB；空串 = 无 icon。
+  function validateIconDataUrl(raw) {
+    if (raw === null || raw === undefined) return { ok: true, value: '' };
+    if (typeof raw !== 'string') return { ok: false, error: 'icon 必须为 data:image/png;base64,... 字符串' };
+    var value = raw.trim();
+    if (value === '') return { ok: true, value: '' };
+    if (value.indexOf(ICON_PREFIX) !== 0) return { ok: false, error: 'icon 必须以 data:image/png;base64, 开头' };
+    var b64 = value.slice(ICON_PREFIX.length);
+    if (!b64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64) || b64.length % 4 !== 0) return { ok: false, error: 'icon 的 base64 内容无效' };
+    var padding = b64.slice(-2) === '==' ? 2 : (b64.slice(-1) === '=' ? 1 : 0);
+    var bytesLen = (b64.length / 4) * 3 - padding;
+    if (bytesLen > MAX_ICON_BYTES) return { ok: false, error: 'icon 解码后超过 512KB' };
+    try {
+      var head = '';
+      if (typeof atob === 'function') head = atob(b64.slice(0, 16));
+      else if (typeof Buffer !== 'undefined') head = Buffer.from(b64.slice(0, 16), 'base64').toString('binary');
+      if (head.slice(0, 8) !== '\x89PNG\r\n\x1a\n') return { ok: false, error: 'icon 解码后不是合法 PNG（缺少 PNG 签名）' };
+    } catch (e) {
+      return { ok: false, error: 'icon 的 base64 内容无效' };
+    }
+    return { ok: true, value: value };
+  }
 
   function toNumber(value) {
     if (typeof value === 'number') return isFinite(value) ? value : NaN;
@@ -359,7 +392,7 @@
 
   function canonicalItemFromState(state, row) {
     var colors = itemColors(state, row.rarity);
-    return {
+    var out = {
       id: text(row.id),
       rarity: toInt(row.rarity),
       name: getZhForKey(state, row.nameKey),
@@ -370,6 +403,8 @@
       accent: colors.accent,
       sub: colors.sub
     };
+    if (text(row.icon) !== '') out.icon = text(row.icon);
+    return out;
   }
   function canonicalUpgradeFromState(state, row) {
     return {
@@ -426,6 +461,7 @@
       rarity: raw.rarity === null || raw.rarity === undefined ? '' : raw.rarity,
       basePrice: raw.basePrice === null || raw.basePrice === undefined ? '' : raw.basePrice,
       glyph: text(raw.glyph),
+      icon: text(raw.icon),
       nameKey: bind('nameKey', 'name', 'nameEn'),
       categoryKey: bind('categoryKey', 'category', 'categoryEn'),
       descKey: bind('descKey', 'desc', 'descEn')
@@ -517,24 +553,23 @@
     var consumables = (Array.isArray(config.consumables) ? config.consumables : []).map(function (raw) { return copyConsumableForEdit(raw, byKey, byZh); });
     var meta = resp.meta || {};
     var builtinKeys = Array.isArray(meta.builtinKeys) ? meta.builtinKeys.map(text) : [];
-    var builtinItemIds = Array.isArray(meta.builtinItemIds) ? meta.builtinItemIds.map(text) : null;
     return {
       items: items,
       rarities: rarities,
       upgrades: upgrades,
       consumables: consumables,
       loc: loc,
-      meta: { builtinKeys: builtinKeys, builtinItemIds: builtinItemIds, paths: meta.paths || {} },
+      meta: { builtinKeys: builtinKeys, paths: meta.paths || {} },
       glyphMap: normalizeGlyphMap(resp.glyphMap),
       translationMemory: normalizeMemory(resp.translationMemory)
     };
   }
 
   // 供测试/离线纯逻辑用：从原始 catalog/config/localization（旧或新 schema）+ builtinKeys 构造状态。
-  function hydrateRaw(catalog, config, localization, builtinKeys, glyphMap, translationMemory, builtinItemIds) {
+  function hydrateRaw(catalog, config, localization, builtinKeys, glyphMap, translationMemory) {
     return hydrateWorkspace({
       catalog: catalog, config: config, localization: localization,
-      meta: { builtinKeys: builtinKeys || [], builtinItemIds: Array.isArray(builtinItemIds) ? builtinItemIds : null },
+      meta: { builtinKeys: builtinKeys || [] },
       glyphMap: glyphMap, translationMemory: translationMemory || []
     });
   }
@@ -549,13 +584,15 @@
       catalog: {
         items: (state.items || []).map(function (row) {
           var colors = itemColors(state, row.rarity);
-          return {
+          var item = {
             id: text(row.id), rarity: toInt(row.rarity), name: zh(row.nameKey), category: zh(row.categoryKey),
             basePrice: toInt(row.basePrice), desc: zh(row.descKey), glyph: text(row.glyph),
             accent: colors.accent, sub: colors.sub,
             nameKey: row.nameKey, categoryKey: row.categoryKey, descKey: row.descKey,
             nameEn: en(row.nameKey), categoryEn: en(row.categoryKey), descEn: en(row.descKey)
           };
+          if (text(row.icon) !== '') item.icon = text(row.icon);
+          return item;
         })
       },
       config: {
@@ -581,7 +618,7 @@
   // 「未保存修改」比较：只包含可编辑内容（不含 baseline/git）。
   function stateSnapshot(state) {
     return JSON.stringify({
-      catalog: { items: (state.items || []).map(function (r) { return { id: r.id, rarity: r.rarity, basePrice: r.basePrice, glyph: r.glyph, nameKey: r.nameKey, categoryKey: r.categoryKey, descKey: r.descKey }; }) },
+      catalog: { items: (state.items || []).map(function (r) { return { id: r.id, rarity: r.rarity, basePrice: r.basePrice, glyph: r.glyph, icon: text(r.icon), nameKey: r.nameKey, categoryKey: r.categoryKey, descKey: r.descKey }; }) },
       config: {
         rarities: (state.rarities || []).map(function (r) { return { rarity: r.rarity, accent: r.accent, sub: r.sub, baseWeight: r.baseWeight, priceWeightExponent: r.priceWeightExponent }; }),
         upgrades: (state.upgrades || []).map(function (r) { return { id: r.id, tag: r.tag, maxLevel: r.maxLevel, baseCost: r.baseCost, costScale: r.costScale, step: r.step, nameKey: r.nameKey, descKey: r.descKey }; }),
@@ -662,21 +699,12 @@
     return true;
   }
 
-  // 内置物品 id（来自 builtin-item-ids.json，由服务端放进 meta.builtinItemIds）不可删除。
-  // 清单缺失（null）时保守地把所有物品视为受保护，避免误删内置 48 个 id。
-  function isBuiltinItemId(state, id) {
-    var ids = state && state.meta && state.meta.builtinItemIds;
-    if (!Array.isArray(ids)) return true;
-    return ids.indexOf(text(id).trim()) >= 0;
-  }
-
+  // 任意物品都可删除（原 48 件与新增物品一致）；删除时只清理该行独占的绑定本地化词条。
   function canDeleteItem(state, index) {
-    var row = state && state.items && state.items[index];
-    if (!row) return false;
-    return !isBuiltinItemId(state, row.id);
+    return !!(state && state.items && state.items[index]);
   }
 
-  // 下一个自动 id：3★ → i313、i314…（4★ → i413…；跳过已用 id）。i301–i312 等 48 个内置 id 不动。
+  // 下一个自动 id：3★ → i313、i314…（4★ → i413…；跳过已用 id）。原 i301–i312 等 id 与新增物品同等可删。
   function nextItemId(state, rarity) {
     var used = {};
     (state.items || []).forEach(function (it) { used[text(it && it.id).trim()] = true; });
@@ -698,10 +726,11 @@
     return 1;
   }
 
-  // 新增一件自定义物品：默认 3★、id 唯一（i313、i314…）、basePrice=当前 3★ 最大值+1、glyph=cassette；
+  // 新增一件物品：默认 3★、id 唯一（i313、i314…）、basePrice=当前 3★ 最大值+1、glyph=cassette；
   // 同时追加 3 条绑定的自定义本地化词条（名称/类别/描述，key 为 custom_N；zh 全局唯一；英文非空）。
+  // insertIndex 可省略（= 追加到末尾）；传入 0..length 时插入到该位置（右键「插入下一行」= index+1）。
   // 返回新物品在 state.items 中的索引；达到 200 条上限时返回 -1。
-  function addItem(state) {
+  function addItem(state, insertIndex) {
     if (!state) return -1;
     if (!Array.isArray(state.items)) state.items = [];
     if (!Array.isArray(state.loc)) state.loc = [];
@@ -722,15 +751,18 @@
     state.loc.push({ key: categoryKey, zh: '新类别 ' + n, en: 'New Category ' + n });
     var descKey = nextCustomKey(state);
     state.loc.push({ key: descKey, zh: '新物品 ' + n + ' 的占位描述。', en: 'Placeholder description for New Item ' + n + '.' });
-    state.items.push({
+    var pos = (insertIndex === null || insertIndex === undefined) ? state.items.length : toInt(insertIndex);
+    if (isNaN(pos) || pos < 0) pos = state.items.length;
+    if (pos > state.items.length) pos = state.items.length;
+    state.items.splice(pos, 0, {
       id: id, rarity: rarity, basePrice: maxPrice + 1, glyph: 'cassette',
       nameKey: nameKey, categoryKey: categoryKey, descKey: descKey
     });
-    return state.items.length - 1;
+    return pos;
   }
 
-  // 删除自定义物品（内置 id 拒绝）；只清理它独占的 3 条自定义本地化词条：
-  // 删除后仍被其它表行引用的共享 key、内置 key 一律保留。返回是否删除了物品。
+  // 删除任意物品（含原 48 件）；只清理它独占的绑定本地化词条（名称/类别/描述）：
+  // 删除后仍被其它表行引用的共享 key（如 潮流手办）保留；通用内置 key 也保留。返回是否删除了物品。
   function deleteItem(state, index) {
     if (!canDeleteItem(state, index)) return false;
     var row = state.items[index];
@@ -742,7 +774,7 @@
       if (raw === null || raw === undefined) return;
       var k = text(raw);
       if (k === '') return;
-      if (isBuiltinKey(state, k)) return;
+      if (isBuiltinKey(state, k)) return; // 通用内置词条不可删（正常物品不会绑定到通用词条）
       if ((usage[k] || 0) > 0) return;
       var li = findLocIndexByKey(state, k);
       if (li >= 0 && remove.indexOf(li) < 0) remove.push(li);
@@ -787,6 +819,27 @@
     }
     entry.en = text(mem[zh]);
     return { ok: true, en: entry.en, zh: zh, key: entry.key };
+  }
+
+  // 解析 English 同步目标的 localization 条目（不修改状态）：按钮 / 右键菜单共用。
+  function resolveEnTarget(state, table, index, field) {
+    if (!state) return { ok: false, reason: 'bad-target' };
+    var entry = null;
+    if (table === 'localization') {
+      if (field !== 'en') return { ok: false, reason: 'bad-target' };
+      entry = state.loc && state.loc[index] ? state.loc[index] : null;
+    } else {
+      var pairs = EN_PAIRS_BY_TABLE[table];
+      var row = state[table] && state[table][index];
+      if (!pairs || !row) return { ok: false, reason: 'bad-target' };
+      var pair = null;
+      pairs.forEach(function (p) { if (p.enField === field) pair = p; });
+      if (!pair) return { ok: false, reason: 'bad-target' };
+      var li = findLocIndexByKey(state, row[pair.keyField]);
+      entry = li >= 0 ? state.loc[li] : null;
+    }
+    if (!entry) return { ok: false, reason: 'no-entry' };
+    return { ok: true, entry: entry, key: text(entry.key), zh: text(entry.zh) };
   }
 
   // ===================== Glyph 图集 =====================
@@ -927,6 +980,8 @@
       ITEM_PAIRS.forEach(function (p) { texts[p.zhField] = checkBinding('items', i, p, raw, label); });
 
       if (isBlank(raw.glyph)) add('items', i, 'glyph', label + '：glyph 不能为空');
+      var iconCheck = validateIconDataUrl(raw.icon);
+      if (!iconCheck.ok) add('items', i, 'icon', label + '：' + iconCheck.error);
       var rarity = toInt(raw.rarity);
       var price = toInt(raw.basePrice);
       if (RARITIES.indexOf(rarity) < 0) add('items', i, 'rarity', label + '：星级必须为 3–6 的整数');
@@ -949,16 +1004,6 @@
         markBad(bad, 'items', bands[r + 1].maxIndex, 'basePrice');
       }
     });
-    // 内置 48 个物品 id（builtin-item-ids.json）不可删除；自定义物品可删。
-    var builtinItemIds = (state.meta && Array.isArray(state.meta.builtinItemIds)) ? state.meta.builtinItemIds : null;
-    if (builtinItemIds) {
-      builtinItemIds.forEach(function (bid) {
-        if (!Object.prototype.hasOwnProperty.call(seenItemIds, bid)) {
-          add('items', null, 'id', '内置物品不可删除：缺少 id=' + bid + '（builtin-item-ids.json 中的内置 id 必须保留）');
-        }
-      });
-    }
-
     // ---------- 强化表 ----------
     if (upgrades.length !== UPGRADE_IDS.length) add('upgrades', null, null, '强化表必须恰好 ' + UPGRADE_IDS.length + ' 条，当前 ' + upgrades.length + ' 条');
     var seenUpgradeIds = {};
@@ -1099,7 +1144,7 @@
       });
     }
 
-    // ----- 三张表：按行索引对比字段值 -----
+    // ----- 三张表：按稳定 id 对齐后对比字段值（插入 / 删除中间行不会把后续行误报为逐格变更） -----
     var tableDefs = [
       { table: 'items', current: state.items, baseline: bCat, pairs: ITEM_PAIRS },
       { table: 'upgrades', current: state.upgrades, baseline: bUps, pairs: UPGRADE_PAIRS },
@@ -1109,10 +1154,13 @@
       var table = def.table;
       var cur = def.current || [];
       var old = def.baseline || [];
-      var max = Math.max(cur.length, old.length);
-      for (var i = 0; i < max; i++) {
-        var curRow = cur[i] || null;
-        var oldRow = old[i] || null;
+      var oldById = {};
+      old.forEach(function (r, oi) {
+        var oid = text(r && r.id).trim();
+        if (oid && !Object.prototype.hasOwnProperty.call(oldById, oid)) oldById[oid] = oi;
+      });
+      var usedOld = {};
+      function compareRows(curRow, oldRow, curIndex) {
         var rowId = curRow ? text(curRow.id) : (oldRow ? text(oldRow.id) : '');
         var rowZh = '';
         var oldEntry = { zh: '', en: '' };
@@ -1142,13 +1190,25 @@
           if (oldVal !== newVal) {
             var kind = !oldRow ? 'added' : (!curRow ? 'deleted' : 'changed');
             addItem({
-              table: table, index: curRow ? i : null, field: field, kind: kind,
+              table: table, index: curRow ? curIndex : null, field: field, kind: kind,
               tableLabel: TABLE_LABELS[table], rowLabel: rowLabel, fieldLabel: df.label,
               oldValue: oldRow ? oldVal : null, newValue: curRow ? newVal : null
             });
           }
         });
       }
+      cur.forEach(function (curRow, i) {
+        var cid = text(curRow && curRow.id).trim();
+        var oi = null;
+        if (cid && Object.prototype.hasOwnProperty.call(oldById, cid) && !usedOld[oldById[cid]]) {
+          oi = oldById[cid];
+          usedOld[oi] = true;
+        }
+        compareRows(curRow, oi === null ? null : old[oi], i);
+      });
+      old.forEach(function (oldRow, oi) {
+        if (!usedOld[oi]) compareRows(null, oldRow, null);
+      });
     });
 
     // ----- 本地化表：按 key 对比 zh / en；新增整行高亮；删除行列出 -----
@@ -1173,29 +1233,85 @@
         result.marks.localization[i] = { zh: true, en: true };
         result.addedRowKeys.push(key);
         if (text(e.zh) !== '') {
-          addItem({ table: 'localization', index: i, field: 'zh', kind: 'added', tableLabel: LOCALIZATION_LABEL, rowLabel: 'key=' + key, fieldLabel: '中文文本 zh', oldValue: null, newValue: text(e.zh) });
+          addItem({ table: 'localization', index: i, field: 'zh', kind: 'added', tableLabel: LOCALIZATION_LABEL, key: key, rowLabel: 'key=' + key, fieldLabel: '中文文本 zh', oldValue: null, newValue: text(e.zh) });
         }
         if (text(e.en) !== '') {
-          addItem({ table: 'localization', index: i, field: 'en', kind: 'added', tableLabel: LOCALIZATION_LABEL, rowLabel: 'key=' + key, fieldLabel: 'English en', oldValue: null, newValue: text(e.en) });
+          addItem({ table: 'localization', index: i, field: 'en', kind: 'added', tableLabel: LOCALIZATION_LABEL, key: key, rowLabel: 'key=' + key, fieldLabel: 'English en', oldValue: null, newValue: text(e.en) });
         }
         return;
       }
       if (base.zh !== text(e.zh)) {
-        addItem({ table: 'localization', index: i, field: 'zh', kind: 'changed', tableLabel: LOCALIZATION_LABEL, rowLabel: 'key=' + key, fieldLabel: '中文文本 zh', oldValue: base.zh, newValue: text(e.zh) });
+        addItem({ table: 'localization', index: i, field: 'zh', kind: 'changed', tableLabel: LOCALIZATION_LABEL, key: key, rowLabel: 'key=' + key, fieldLabel: '中文文本 zh', oldValue: base.zh, newValue: text(e.zh) });
       }
       if (base.en !== text(e.en)) {
-        addItem({ table: 'localization', index: i, field: 'en', kind: 'changed', tableLabel: LOCALIZATION_LABEL, rowLabel: 'key=' + key, fieldLabel: 'English en', oldValue: base.en, newValue: text(e.en) });
+        addItem({ table: 'localization', index: i, field: 'en', kind: 'changed', tableLabel: LOCALIZATION_LABEL, key: key, rowLabel: 'key=' + key, fieldLabel: 'English en', oldValue: base.en, newValue: text(e.en) });
       }
     });
     bLoc.forEach(function (e) {
       if (curKeys[e.key]) return;
       result.deletedKeys.push(e.key);
-      addItem({ table: 'localization', index: null, field: 'zh', kind: 'deleted', tableLabel: LOCALIZATION_LABEL, rowLabel: 'key=' + e.key, fieldLabel: '中文文本 zh', oldValue: e.zh, newValue: null });
-      addItem({ table: 'localization', index: null, field: 'en', kind: 'deleted', tableLabel: LOCALIZATION_LABEL, rowLabel: 'key=' + e.key, fieldLabel: 'English en', oldValue: e.en, newValue: null });
+      addItem({ table: 'localization', index: null, field: 'zh', kind: 'deleted', tableLabel: LOCALIZATION_LABEL, key: e.key, rowLabel: 'key=' + e.key, fieldLabel: '中文文本 zh', oldValue: e.zh, newValue: null });
+      addItem({ table: 'localization', index: null, field: 'en', kind: 'deleted', tableLabel: LOCALIZATION_LABEL, key: e.key, rowLabel: 'key=' + e.key, fieldLabel: 'English en', oldValue: e.en, newValue: null });
     });
 
     result.count = result.items.length;
     return result;
+  }
+
+  // ===================== 逻辑表分组（左侧栏汇总 / 提交弹窗） =====================
+
+  function currentLocOwnerTable(state, key) {
+    var refs = locRefs(state)[key] || [];
+    return refs.length ? refs[0].table : null;
+  }
+
+  // 基线条目按 zh 回查 owning 表（删除行 / 绑定词变更时用 HEAD 归属判断）。
+  function baselineLocOwnerTable(git, key) {
+    var baseline = git && git.available && git.baseline ? git.baseline : null;
+    if (!baseline) return null;
+    var maps = baselineLocMap(baseline.localization);
+    var entry = maps.byKey[key] || null;
+    if (!entry) return null;
+    var zh = text(entry.zh);
+    if (zh === '') return null;
+    var items = (baseline.catalog && Array.isArray(baseline.catalog.items)) ? baseline.catalog.items : [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i] || {};
+      if (text(it.name) === zh || text(it.category) === zh || text(it.desc) === zh) return 'items';
+    }
+    var cfg = baseline.config || {};
+    var ups = Array.isArray(cfg.upgrades) ? cfg.upgrades : [];
+    for (var j = 0; j < ups.length; j++) {
+      if (text(ups[j] && ups[j].name) === zh || text(ups[j] && ups[j].desc) === zh) return 'upgrades';
+    }
+    var cons = Array.isArray(cfg.consumables) ? cfg.consumables : [];
+    for (var k = 0; k < cons.length; k++) {
+      if (text(cons[k] && cons[k].name) === zh || text(cons[k] && cons[k].desc) === zh) return 'consumables';
+    }
+    return null;
+  }
+
+  function groupDiff(state, git, diffArg) {
+    var d = diffArg || computeDiff(state, git);
+    var groups = LOGICAL_TABLES.map(function (meta) {
+      return { id: meta.id, label: meta.label, tab: meta.tab, note: meta.note, count: 0, items: [] };
+    });
+    var byId = {};
+    groups.forEach(function (g) { byId[g.id] = g; });
+    (d.items || []).forEach(function (it) {
+      var gid = it.table;
+      if (it.table === 'localization') {
+        var key = it.key;
+        if ((key === null || key === undefined) && it.index !== null && it.index !== undefined && state.loc[it.index]) key = state.loc[it.index].key;
+        var owner = null;
+        if (key !== null && key !== undefined) owner = currentLocOwnerTable(state, key) || baselineLocOwnerTable(git, key);
+        gid = owner || 'localization';
+      }
+      if (!byId[gid]) gid = 'localization';
+      byId[gid].items.push(it);
+      byId[gid].count += 1;
+    });
+    return { available: d.available, count: d.count, groups: groups };
   }
 
   // 供 computeDiff 使用：当前行各文本字段的 zh/en 与（若绑定缺失）空值。
@@ -1267,11 +1383,15 @@
     EN_PAIRS_BY_TABLE: EN_PAIRS_BY_TABLE,
     TABLES: TABLES,
     TABLE_LABELS: TABLE_LABELS,
+    LOGICAL_TABLES: LOGICAL_TABLES,
+    ICON_PREFIX: ICON_PREFIX,
+    MAX_ICON_BYTES: MAX_ICON_BYTES,
     UPGRADE_EFFECTS: UPGRADE_EFFECTS,
     DIFF_FIELDS: DIFF_FIELDS,
     DEFAULT_GLYPH_MAP: DEFAULT_GLYPH_MAP,
     text: text,
     isBlank: isBlank,
+    validateIconDataUrl: validateIconDataUrl,
     toNumber: toNumber,
     toInt: toInt,
     nf: nf,
@@ -1308,17 +1428,18 @@
     addLocEntry: addLocEntry,
     canDeleteLocEntry: canDeleteLocEntry,
     deleteLocEntry: deleteLocEntry,
-    isBuiltinItemId: isBuiltinItemId,
     canDeleteItem: canDeleteItem,
     nextItemId: nextItemId,
     addItem: addItem,
     deleteItem: deleteItem,
     buildMemoryMap: buildMemoryMap,
     syncEnFromMemory: syncEnFromMemory,
+    resolveEnTarget: resolveEnTarget,
     glyphIndex: glyphIndex,
     glyphInfo: glyphInfo,
     validateWorkspace: validateWorkspace,
     computeDiff: computeDiff,
+    groupDiff: groupDiff,
     serializeCatalog: serializeCatalog,
     serializeConfig: serializeConfig,
     serializeLocalization: serializeLocalization,

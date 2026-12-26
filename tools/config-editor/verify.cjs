@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 亿万娃娃屋 · 配表工坊 · 验证脚本（v0.2.6）
+// 亿万娃娃屋 · 配表工坊 · 验证脚本（v0.2.7）
 // 用法：
 //   node tools/config-editor/verify.cjs                # 全部验证（含无头浏览器冒烟，若本机可用）
 //   node tools/config-editor/verify.cjs --no-browser   # 跳过无头浏览器
@@ -32,7 +32,6 @@ const REAL = {
   localization: path.join(ROOT, DATA_RELS[2]),
   manifest: path.join(HERE, 'builtin-keys.json'),
   memory: path.join(HERE, 'translation-memory.json'),
-  itemManifest: path.join(HERE, 'builtin-item-ids.json'),
   atlas: path.join(ROOT, 'Assets', 'Resources', 'FairgroundIcons', 'Treasures.png')
 };
 const EVIDENCE_DIR = path.join(HERE, 'evidence');
@@ -118,7 +117,6 @@ function realHashes() {
   return {
     catalog: hashFile(REAL.catalog), config: hashFile(REAL.config),
     localization: hashFile(REAL.localization), manifest: hashFile(REAL.manifest), memory: hashFile(REAL.memory),
-    itemManifest: hashFile(REAL.itemManifest)
   };
 }
 function projectPaths(rootDir) {
@@ -183,9 +181,9 @@ function makeTempGitRepo(parentDir, name) {
   fs.writeFileSync(path.join(repo, 'untracked.txt'), 'untracked file, leave me alone\n', 'utf8');
   return repo;
 }
-function currentDiskState(repoDir, builtinKeys, memory, builtinItemIds) {
+function currentDiskState(repoDir, builtinKeys, memory) {
   const p = projectPaths(repoDir);
-  return Core.hydrateRaw(readJson(p.catalog), readJson(p.config), readJson(p.localization), builtinKeys, null, memory, builtinItemIds);
+  return Core.hydrateRaw(readJson(p.catalog), readJson(p.config), readJson(p.localization), builtinKeys, null, memory);
 }
 
 function runPython(cmdArgs, opts) {
@@ -231,12 +229,12 @@ async function postCommit(baseUrl, body) {
   return httpJson(baseUrl + 'api/commit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
 
-function startServer(projectRoot) {
+function startServer(projectRoot, extraEnv) {
   return new Promise(function (resolve, reject) {
     const script = path.join(HERE, 'serve.py');
     const child = spawn(PYTHON, [script, '--root', projectRoot, '--port', '0'], {
       cwd: HERE,
-      env: Object.assign({}, process.env, { PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }),
+      env: Object.assign({}, process.env, { PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1', CONFIG_EDITOR_AI_MOCK: '1', CONFIG_EDITOR_AI_MOCK_FAIL: '' }, extraEnv || {}),
       stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
     });
     let stdout = '';
@@ -289,9 +287,13 @@ async function baselineTests(realBefore, realHeadBefore) {
   const cfg = JSON.parse(cfgText);
   const loc = JSON.parse(locText);
   const man = readJson(REAL.manifest);
-  const itemMan = readJson(REAL.itemManifest);
   const mem = JSON.parse(memText);
   const N = loc.entries.length;
+  const usedTableZh = new Set();
+  cat.items.forEach(function (it) { ['name', 'category', 'desc'].forEach(function (f) { usedTableZh.add(it[f]); }); });
+  cfg.upgrades.concat(cfg.consumables).forEach(function (r) { ['name', 'desc'].forEach(function (f) { usedTableZh.add(r[f]); }); });
+  const genericKeysReal0 = loc.entries.filter(function (e) { return !usedTableZh.has(e.zh); }).map(function (e) { return e.key; });
+  const boundKeysReal0 = loc.entries.filter(function (e) { return usedTableZh.has(e.zh); }).map(function (e) { return e.key; });
 
   check(cat.items.length === 48 && cfg.upgrades.length === 6 && cfg.consumables.length === 2, '真实数据条目数：物品 48 / 强化 6 / 道具 2');
   check(Array.isArray(loc.entries) && loc.entries.length === 304, 'localization.json 为 304 条（v0.2.5 迁移后基线）', '实际 ' + loc.entries.length);
@@ -299,13 +301,13 @@ async function baselineTests(realBefore, realHeadBefore) {
   check(loc.entries.every(function (e) { return e.key === e.zh && e.key.trim() !== '' && e.en.trim() !== ''; }), '迁移基线：zh 初值等于 key（含用户改名的「狂热幸运券 」）');
   check(new Set(loc.entries.map(function (e) { return e.key; })).size === 304, '304 个稳定 key 唯一');
   check(new Set(loc.entries.map(function (e) { return e.zh; })).size === 304, '304 个 zh 唯一');
-  check(Array.isArray(man.keys) && man.keys.length === 304, 'builtin-keys.json 为 304 个稳定 key 的列表', '实际 ' + (man.keys || []).length);
-  check(JSON.stringify(man.keys) === JSON.stringify(loc.entries.map(function (e) { return e.key; })), 'builtin-keys 顺序/内容与迁移后的 key 列表一致');
-  check(man.keys.includes(FEVER_KEY) && !man.keys.includes(FEVER_OLD_ZH), 'builtin-keys 含「狂热幸运券 」、不含旧「狂热幸运券 (下15抽)」');
+  check(Array.isArray(man.keys) && man.keys.length === 145, 'builtin-keys.json 收敛为 145 个通用（未被表引用）key', '实际 ' + (man.keys || []).length);
+  check(JSON.stringify(man.keys) === JSON.stringify(genericKeysReal0), 'builtin-keys 顺序/内容 == 未被三表引用的 145 个通用 key（按 localization 顺序）');
+  check(boundKeysReal0.length === 159 && man.keys.every(function (k) { return boundKeysReal0.indexOf(k) < 0; }), '159 条表内绑定词（含 复古游戏卡带 / 巨型钛金爪 / 狂热幸运券 ）不再属于内置 key');
+  check(man.keys.includes('开始游戏') && man.keys.includes('设置') && !man.keys.includes('复古游戏卡带') && !man.keys.includes(FEVER_KEY) && !man.keys.includes(FEVER_OLD_ZH), 'builtin-keys 含通用词（开始游戏 / 设置），不含表内绑定词与旧词');
+  check(!fs.existsSync(path.join(HERE, 'builtin-item-ids.json')), 'builtin-item-ids.json 已删除（取消「48 件内置物品不可删」保护）');
 
-  // 第四轮：星级表（rarities）与内置物品 id 清单
-  check(Array.isArray(itemMan.ids) && itemMan.ids.length === 48 && new Set(itemMan.ids).size === 48, 'builtin-item-ids.json 为 48 个唯一内置物品 id 的列表', '实际 ' + (itemMan.ids || []).length);
-  check(itemMan.ids.every(function (id) { return cat.items.some(function (it) { return it.id === id; }); }), '48 个内置物品 id 全部存在于真实 catalog');
+  // 星级表（rarities）
   check(Object.keys(cfg).join(',') === 'rarities,upgrades,consumables', 'game-config.json 顶层顺序为 rarities, upgrades, consumables', Object.keys(cfg).join(','));
   check(Array.isArray(cfg.rarities) && cfg.rarities.length === 4, '真实 game-config.json 含 4 行 rarities', '实际 ' + (cfg.rarities || []).length);
   EXPECTED_RARITIES.forEach(function (exp, i) {
@@ -370,7 +372,7 @@ async function baselineTests(realBefore, realHeadBefore) {
   check(man.keys.every(function (k) { return locKeys.has(k); }), '全部内置 key 均存在于 localization');
 
   // 规范格式
-  const stReal = Core.hydrateRaw(cat, cfg, loc, man.keys, null, mem, itemMan.ids);
+  const stReal = Core.hydrateRaw(cat, cfg, loc, man.keys, null, mem);
   const v = Core.validateWorkspace(stReal);
   check(v.ok && v.errors.length === 0, '真实数据 validateWorkspace 通过（48/4/6/2/304）', JSON.stringify(v.errors.slice(0, 3)));
 
@@ -385,6 +387,8 @@ async function baselineTests(realBefore, realHeadBefore) {
     JSON.stringify({ total: locStatsReal.total, bound: locStatsReal.bound, generic: locStatsReal.generic, visible: locStatsReal.visibleIndexes.length }));
   check(boundKeysReal.length === 159 && genericKeysReal.length === 145 && genericKeysReal.length + boundKeysReal.length === 304,
     '绑定 key 159 个 + 通用 key 145 个 = 304，互斥覆盖');
+  check(JSON.stringify(man.keys) === JSON.stringify(genericKeysReal) && man.keys.every(function (k) { return boundKeysReal.indexOf(k) < 0; }),
+    'builtin-keys.json == Core.locStats 动态算出的 145 条通用 key；159 条绑定 key 均不在内置清单（可随行删除）');
   check(locStatsReal.visibleIndexes.every(function (i) { return genericKeysReal.indexOf(loc.entries[i].key) >= 0; }) && locStatsReal.visibleIndexes.every(function (i, k) { return k === 0 || i > locStatsReal.visibleIndexes[k - 1]; }),
     'visibleIndexes = state.loc 原始索引（升序、不压缩）；隐藏行只是不渲染');
   check(hiddenSampleKeys.every(function (k) { return locStatsReal.usage[k] > 0; }), '绑定示例 usage>0 → 将隐藏：复古游戏卡带 / 巨型钛金爪 / 狂热幸运券  / 潮流手办 / 物品0 desc key');
@@ -440,20 +444,23 @@ async function baselineTests(realBefore, realHeadBefore) {
   const svcCheck = await runPython([path.join(HERE, 'serve.py'), '--check']);
   check(svcCheck.code === 0 && svcCheck.stdout.includes('校验通过'), 'serve.py --check 通过（新 schema 绑定/校验）', (svcCheck.stdout + svcCheck.stderr).slice(-300));
 
-  const requiredFiles = ['index.html', 'editor.css', 'editor.js', 'config-core.js', 'serve.py', 'extract-localization.py', 'migrate-v2.py', 'builtin-keys.json', 'builtin-item-ids.json', 'translation-memory.json', '打开配表工坊.cmd', 'README.md', 'verify.cjs'];
+  const requiredFiles = ['index.html', 'editor.css', 'editor.js', 'config-core.js', 'serve.py', 'extract-localization.py', 'migrate-v2.py', 'builtin-keys.json', 'translation-memory.json', '打开配表工坊.cmd', 'README.md', 'verify.cjs', 'evidence/fixtures/ds-icon-sample.png'];
   const missingFiles = requiredFiles.filter(function (f) { return !fs.existsSync(path.join(HERE, f)); });
   check(missingFiles.length === 0, '工具文件齐全（含 migrate-v2.py / translation-memory.json）', missingFiles.join(', '));
   const html = fs.readFileSync(path.join(HERE, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(HERE, 'editor.css'), 'utf8');
   const edjs = fs.readFileSync(path.join(HERE, 'editor.js'), 'utf8');
-  const reqIds = ['git-sidebar', 'git-diff-list', 'git-change-count', 'git-branch', 'git-head', 'commit-message', 'btn-commit', 'btn-sidebar-toggle', 'en-context-menu', 'ctx-sync-en', 'unity-note', 'tab-items', 'tab-upgrades', 'tab-consumables', 'tab-rarities', 'tab-localization', 'count-rarities', 'btn-save', 'btn-reload', 'validation-list', 'table-host'];
+  const reqIds = ['git-sidebar', 'git-table-list', 'git-change-count', 'git-branch', 'git-head', 'btn-open-commit', 'commit-modal', 'commit-table-list', 'commit-message', 'btn-commit', 'btn-cancel-commit', 'btn-close-commit', 'btn-sidebar-toggle', 'en-context-menu', 'ctx-sync-en', 'row-context-menu', 'ctx-row-delete', 'ctx-row-insert-next', 'ctx-row-append', 'unity-note', 'tab-items', 'tab-upgrades', 'tab-consumables', 'tab-rarities', 'tab-localization', 'count-rarities', 'btn-save', 'btn-reload', 'validation-list', 'table-host'];
   check(reqIds.every(function (id) { return html.includes('id="' + id + '"'); }), 'index.html 含左侧栏/提交/右键菜单/Unity 提示等必需控件');
+  check(!html.includes('id="git-diff-list"'), '侧栏不再有逐格 #git-diff-list（只有逻辑表列表 #git-table-list）');
   check(html.includes('写入的是工程 JSON；回到 Unity 请先停止 Play') && html.includes('不会热更新配置'), '页面含 Unity 刷新提示文案（停止 Play / Ctrl+R / 旧 Play 不热更新）');
-  check(edjs.includes('按中文同步英文') && edjs.includes('未找到该中文对应的英文，请手动填写'), 'editor.js 含同步按钮与未找到提示文案');
+  check(edjs.includes('按中文同步英文') && edjs.includes('/api/ai/translate') && edjs.includes('deepseek-flash 翻译完成') && edjs.includes('deepseek-flash 翻译失败') && !edjs.includes('未找到该中文对应的英文，请手动填写'), 'editor.js 含同步按钮、deepseek-flash 翻译（未命中自动调用）与失败提示，旧「请手动填写」不再是唯一结果');
+  check(edjs.includes('/api/ai/icon') && edjs.includes('DS 生成图标') && edjs.includes('恢复图集') && edjs.includes('deepseek-flash 正在画') && edjs.includes('deepseek-flash 图标生成完成'), 'editor.js 含 DS 生成图标 / 恢复图集 / 等待提示');
   check(css.includes('.is-uncommitted') && css.includes('.git-sidebar') && css.includes('.glyph-preview') && css.includes('.context-menu'), 'editor.css 含未提交高亮 / 侧栏 / glyph 预览 / 右键菜单样式');
+  check(css.includes('.git-table-list') && css.includes('.modal-backdrop') && css.includes('.commit-change') && css.includes('.glyph-btn'), 'editor.css 含逻辑表侧栏 / 提交弹窗 / 具体变更 / 图标按钮样式');
   check(css.includes('.prob-value') && css.includes('.tools-note'), 'editor.css 含基础概率只读数值 / 工具区说明样式');
   check(edjs.includes('buildRaritiesTable') && edjs.includes('handleAddItem') && edjs.includes('handleDeleteItem') && edjs.includes('updateProbabilityCells'), 'editor.js 含星级表 / 新增物品 / 删除自定义物品 / 概率实时刷新');
-  check(edjs.includes('＋ 新增物品') && edjs.includes('内置物品不可删除') && edjs.includes('不可新增 / 删除') && edjs.includes('运行时按固定 id'), 'editor.js 含新增物品按钮与内置保护 / 强化道具固定说明');
+  check(edjs.includes('＋ 新增物品') && !edjs.includes('内置物品不可删除') && edjs.includes('不可新增 / 删除') && edjs.includes('运行时按固定 id') && edjs.includes('提交所选表到 Git') && edjs.includes('插入下一行') && edjs.includes('插入到最后一行'), 'editor.js 已取消内置物品保护；含新增 / 提交所选表 / 行号右键菜单文案；强化道具固定说明保留');
   check(html.indexOf('id="tab-items"') < html.indexOf('id="tab-rarities"') && html.indexOf('id="tab-rarities"') < html.indexOf('id="tab-localization"'), '页签顺序：物品表 / 强化表 / 道具表 / 星级表 / 本地化文本（星级表在本地化前）');
   check(!/(?:src|href)\s*=\s*["']https?:/i.test(html) && !/url\(\s*["']?https?:/i.test(css), '页面与样式零外部资源（无 CDN）');
   check(!html.includes('catalog-atlas.js') && !edjs.includes('catalog-atlas.js') && !html.includes('data:image/png;base64'), '未复制 catalog-atlas.js / 未内嵌图集 base64（图集由 /api/atlas.png 提供）');
@@ -465,7 +472,7 @@ async function baselineTests(realBefore, realHeadBefore) {
   }
   check(realGitHead() === realHeadBefore, '基线阶段真实仓库 HEAD 未变化');
 
-  return { cat: cat, cfg: cfg, loc: loc, man: man, itemMan: itemMan, mem: mem, N: N, oldBaseline: oldBaseline, locKeys: locKeys, locZh: locZh };
+  return { cat: cat, cfg: cfg, loc: loc, man: man, mem: mem, N: N, oldBaseline: oldBaseline, locKeys: locKeys, locZh: locZh };
 }
 
 // ======================= 2. 纯逻辑 =======================
@@ -474,10 +481,9 @@ async function pureLogicTests(ctx) {
   section('2. 纯逻辑：稳定 key 校验 / 星级表与概率 / 物品增删 / 编辑联动 / 翻译记忆 / glyph / diff');
   const N = ctx.N;
   const realCat = ctx.cat, realCfg = ctx.cfg, realLoc = ctx.loc;
-  const itemIds = ctx.itemMan.ids;
   function approx(a, b, eps) { return isFinite(a) && isFinite(b) && Math.abs(a - b) <= (eps || 1e-12); }
   function fresh() {
-    return Core.hydrateRaw(clone(realCat), clone(realCfg), clone(realLoc), ctx.man.keys, null, ctx.mem, clone(itemIds));
+    return Core.hydrateRaw(clone(realCat), clone(realCfg), clone(realLoc), ctx.man.keys, null, ctx.mem);
   }
   function keyIdx(st, key) { return Core.findLocIndexByKey(st, key); }
   function zhOfKey(st, key) { return Core.getZhForKey(st, key); }
@@ -501,7 +507,7 @@ async function pureLogicTests(ctx) {
   check(Core.validateWorkspace(base).ok, '基线状态 validateWorkspace 通过（新 key schema）');
   check(base.items[0].nameKey === '复古游戏卡带' && base.items[0].categoryKey === '怀旧潮玩' && base.items[0].descKey === '复古游戏卡带'.replace('复古游戏卡带', '八位机时代的绝版金卡，外壳磨得发亮，仍能读出像素小人的呼吸。据说这是某间午夜游戏厅最后一盘未开封的存货。'), '加载：物品 i301 的 name/category/desc 按 zh 匹配到稳定 key');
   check(base.upgrades[0].nameKey === '巨型钛金爪' && base.consumables[0].nameKey === FEVER_KEY && Core.getZhForKey(base, base.consumables[0].nameKey) === FEVER_KEY, '加载：强化/道具按 zh 绑定 key（fever = 狂热幸运券 ）');
-  check(base.loc.length === 304 && base.meta.builtinKeys.length === 304, '状态条目数正确（304 / 内置 key 304）');
+  check(base.loc.length === 304 && base.meta.builtinKeys.length === 145, '状态条目数正确（304 / 内置通用 key 145）');
   // 本地化页可见性（单一入口）：Core.locStats / locRefs
   const lsBase = Core.locStats(base);
   check(lsBase.total === 304 && lsBase.bound === 159 && lsBase.generic === 145 && lsBase.visibleIndexes.length === 145, 'locStats：总 304 / 绑定隐藏 159 / 通用可见 145');
@@ -528,11 +534,11 @@ async function pureLogicTests(ctx) {
   // ---- 星级表加载 / 默认值 / 单源派生 ----
   check(base.rarities.length === 4 && base.rarities.map(function (r) { return r.rarity; }).join(',') === '3,4,5,6', '加载：state.rarities 为 4 行（3,4,5,6★）');
   check(base.rarities.every(function (r, i) { var e = EXPECTED_RARITIES[i]; return r.rarity === e.rarity && r.accent === e.accent && r.sub === e.sub && r.baseWeight === e.baseWeight && r.priceWeightExponent === e.priceWeightExponent; }), '加载：rarities 字段值为真实默认值（accent/sub/baseWeight/priceWeightExponent）');
-  check(Array.isArray(base.meta.builtinItemIds) && base.meta.builtinItemIds.length === 48 && base.meta.builtinItemIds.includes('i301') && base.meta.builtinItemIds.includes('i612'), '加载：meta.builtinItemIds = builtin-item-ids.json 的 48 个内置 id');
+  check(!('builtinItemIds' in base.meta) && Core.canDeleteItem(base, 0) && Core.canDeleteItem(base, 47), '加载：meta 不再有 builtinItemIds；原 48 件物品全部可删');
   check(!Object.prototype.hasOwnProperty.call(base.items[0], 'accent') && !Object.prototype.hasOwnProperty.call(base.items[0], 'sub'), '物品编辑状态不再保存 accent/sub（只由星级表派生）');
   check(Core.itemColors(base, 3).accent === '#6FA8A0' && Core.itemColors(base, 3).sub === '#3F6F68' && Core.itemColors(base, '4').accent === '#9A82B8', 'itemColors：按 rarity 从星级表派生 accent/sub（rarity 字符串也识别）');
   const oldNoRarCfg = clone(realCfg); delete oldNoRarCfg.rarities;
-  const stNoRar = Core.hydrateRaw(clone(realCat), oldNoRarCfg, clone(realLoc), ctx.man.keys, null, ctx.mem, clone(itemIds));
+  const stNoRar = Core.hydrateRaw(clone(realCat), oldNoRarCfg, clone(realLoc), ctx.man.keys, null, ctx.mem);
   check(stNoRar.rarities.length === 4 && stNoRar.rarities.map(function (r) { return r.accent; }).join(',') === EXPECTED_RARITIES.map(function (r) { return r.accent; }).join(','), '旧 schema（config 无 rarities）兼容加载：使用默认 4 行星级表');
   check(Core.validateWorkspace(stNoRar).ok, '旧 schema 兼容加载后 validateWorkspace 通过');
   const stAccent = fresh();
@@ -550,7 +556,7 @@ async function pureLogicTests(ctx) {
   const ignoreItemColor = fresh();
   ignoreItemColor.items[0].accent = 'red'; ignoreItemColor.items[0].sub = '#12345';
   check(Core.validateWorkspace(ignoreItemColor).ok && Core.buildPayload(ignoreItemColor).catalog.items[0].accent === '#6FA8A0' && Core.buildPayload(ignoreItemColor).catalog.items[0].sub === '#3F6F68', '物品表输入 accent/sub 不再校验也不采用（忽略物品值，按星级表派生）');
-  const stIgnoreDisk = Core.hydrateRaw(clone(realCat), clone(realCfg), clone(realLoc), ctx.man.keys, null, ctx.mem, clone(itemIds));
+  const stIgnoreDisk = Core.hydrateRaw(clone(realCat), clone(realCfg), clone(realLoc), ctx.man.keys, null, ctx.mem);
   stIgnoreDisk.items[0].rarity = 3;
   check(Core.buildPayload(stIgnoreDisk).catalog.items[0].accent === '#6FA8A0', '加载忽略磁盘物品 accent/sub（真实 catalog 与星级表一致，派生值正确）');
 
@@ -661,7 +667,6 @@ async function pureLogicTests(ctx) {
   // ---- 物品校验 ----
   expectErr('物品：0 条 → 1–200 条', function (st) { st.items = []; }, '物品表必须为 1–200 条，当前 0 条');
   expectErr('物品：超过 200 条', function (st) { while (st.items.length <= 200) st.items.push(clone(st.items[0])); }, '物品表必须为 1–200 条，当前 201 条');
-  expectErr('物品：内置 48 个 id 不可删除（缺 i301）', function (st) { st.items.splice(0, 1); }, '内置物品不可删除：缺少 id=i301');
   expectErr('物品：id 重复', function (st) { st.items[1].id = st.items[0].id; }, 'id 重复');
   expectErr('物品：id 为空', function (st) { st.items[0].id = '   '; }, '缺少 id');
   expectErr('物品：rarity 非 3–6（2）', function (st) { st.items[0].rarity = 2; }, '星级必须为 3–6 的整数');
@@ -682,10 +687,34 @@ async function pureLogicTests(ctx) {
   expectOk('物品：数字字符串（rarity "3" / basePrice "4660"）合法', function (st) { st.items[0].rarity = '3'; st.items[0].basePrice = '4660'; });
   expectOk('物品：accent/sub 乱填不再报错（由星级表派生，payload 忽略物品值）', function (st) { st.items[0].accent = 'red'; st.items[0].sub = '#12345'; });
 
-  // ---- 新增 / 删除自定义物品（内置 48 id 保护；独占本地化清理） ----
+  // ---- v0.2.7：取消内置物品保护，任意物品可删；独占绑定本地化随行清理 ----
+  const stDel = fresh();
+  check(Core.canDeleteItem(stDel, 0) && Core.canDeleteItem(stDel, 47) && !('builtinItemIds' in stDel.meta), '任意物品都可删除（i301/i612 与新增物品一致；meta 不再有 builtinItemIds）');
+  check(Core.deleteItem(stDel, 0) === true && stDel.items.length === 47 && stDel.loc.length === 301 &&
+    !stDel.loc.some(function (e) { return e.key === '复古游戏卡带' || e.key === '怀旧潮玩' || e.key === realCat.items[0].desc; }),
+    '删除原内置物品 i301：48→47、loc 304→301（独占的名称/类别/描述 3 条绑定词一并清理）');
+  check(Core.validateWorkspace(stDel).ok, '删除 i301 后校验通过（3★ 仍有 11 件）');
+  const stDelShared = fresh();
+  check(Core.deleteItem(stDelShared, 2) === true && stDelShared.items.length === 47 && stDelShared.loc.length === 302 &&
+    stDelShared.loc.some(function (e) { return e.key === '潮流手办' && e.zh === '潮流手办'; }) &&
+    !stDelShared.loc.some(function (e) { return e.key === '海盐汽水盲盒' || e.key === realCat.items[2].desc; }),
+    '删除共享类别行 i303（3★）：仍被 i402 引用的类别 潮流手办 保留，只删独占的名称/描述（304→302）');
+  check(Core.validateWorkspace(stDelShared).ok, '删除共享类别行后校验通过');
+  const stDelSharedThenOwner = fresh();
+  Core.deleteItem(stDelSharedThenOwner, 2);
+  check(Core.deleteItem(stDelSharedThenOwner, 12) === true && stDelSharedThenOwner.items.length === 46 && stDelSharedThenOwner.loc.length === 299 &&
+    !stDelSharedThenOwner.loc.some(function (e) { return e.key === '潮流手办'; }),
+    '再删唯一引用者 i402：共享类别 潮流手办 不再被引用 → 最后一条引用删除时随行清理（302→299）');
+  check(Core.validateWorkspace(stDelSharedThenOwner).ok, '共享类别双方都删除后校验通过（4★ 仍 11 件）');
+  const stZeroStar = fresh();
+  for (let dz = 0; dz < 12; dz++) Core.deleteItem(stZeroStar, 0);
+  const zsVal = Core.validateWorkspace(stZeroStar);
+  check(stZeroStar.items.length === 36 && !zsVal.ok && zsVal.errors.some(function (e) { return e.message.includes('3★ 没有任何物品'); }),
+    '删光 3★ 的 12 件物品 → 校验报「3★ 没有任何物品」错误（不可保存），直到加回或改星',
+    JSON.stringify(zsVal.errors.slice(0, 2)));
+
+  // ---- 新增 / 删除物品（独占本地化清理） ----
   const stItem = fresh();
-  check(!Core.canDeleteItem(stItem, 0) && !Core.canDeleteItem(stItem, 47) && Core.isBuiltinItemId(stItem, 'i301') && Core.isBuiltinItemId(stItem, 'i612'), '内置 48 个物品 id 不可删除（i301 / i612 受保护）');
-  check(Core.deleteItem(stItem, 0) === false && stItem.items.length === 48 && stItem.loc.length === 304, 'deleteItem 拒绝内置物品，状态不变');
   const newIdx1 = Core.addItem(stItem);
   const newRow1 = stItem.items[newIdx1] || {};
   check(newIdx1 === 48 && newRow1.id === 'i313' && newRow1.rarity === 3 && newRow1.basePrice === 10205 && newRow1.glyph === 'cassette', '新增物品：追加到第 49 行，id=i313、rarity=3、basePrice=同星最高+1=10205、glyph=cassette', JSON.stringify(newRow1));
@@ -697,7 +726,7 @@ async function pureLogicTests(ctx) {
   check(new Set(stItem.loc.map(function (e) { return e.zh; })).size === stItem.loc.length && new Set(stItem.loc.map(function (e) { return e.key; })).size === stItem.loc.length, '新增物品：localization zh 全局唯一、key 唯一（307 条）');
   check(Core.validateWorkspace(stItem).ok, '新增物品后校验立即通过', JSON.stringify(Core.validateWorkspace(stItem).errors.slice(0, 3)));
   check(Core.locStats(stItem).total === 307 && Core.locStats(stItem).bound === 162 && Core.locStats(stItem).generic === 145, '新增物品后：localization 307 / 表内绑定 162 / 通用仍 145');
-  check(Core.canDeleteItem(stItem, 48) === true && Core.canDeleteItem(stItem, 0) === false, '新增物（第 49 行）可删除；内置仍不可删');
+  check(Core.canDeleteItem(stItem, 48) === true && Core.canDeleteItem(stItem, 0) === true, '新增物（第 49 行）可删除；原 48 件也同样可删');
   const mAdd = Core.probabilityModel(stItem);
   const add3 = stItem.items.filter(function (it) { return it.rarity === 3; });
   const sumAdd3 = add3.reduce(function (a, it) { return a + Math.pow(10205 / it.basePrice, 0.5); }, 0);
@@ -717,14 +746,14 @@ async function pureLogicTests(ctx) {
     stSharedDel.loc.some(function (e) { return e.key === 'custom_2' && e.zh === '新类别 1'; }) && !stSharedDel.loc.some(function (e) { return e.key === 'custom_1' || e.key === 'custom_3'; }),
     '删除自定义物品：被其它物品共享的自定义类别 key 不删，只删独占的 custom_1 / custom_3（loc 307→305）');
   check(Core.validateWorkspace(stSharedDel).ok, '共享自定义 key 的场景删除后校验通过');
-  // 删除只清理独占 key：内置 key / 共享内置 key 不删
+  // 删除只清理独占 key：仍被其它行引用的绑定 key（此处 复古游戏卡带 仍被 i301 引用）不删
   const stBuiltinShared = fresh();
   const builtinShareIdx = Core.addItem(stBuiltinShared);
   stBuiltinShared.items[builtinShareIdx].nameKey = '复古游戏卡带';
   check(Core.deleteItem(stBuiltinShared, builtinShareIdx) === true && stBuiltinShared.loc.length === 305 &&
     stBuiltinShared.loc.some(function (e) { return e.key === '复古游戏卡带' && e.zh === '复古游戏卡带'; }) && stBuiltinShared.loc.some(function (e) { return e.key === '潮流手办'; }),
-    '删除自定义物品：引用的内置 key（复古游戏卡带）与其它内置 key 不被误删');
-  check(Core.validateWorkspace(stBuiltinShared).ok, '内置 key 共享场景删除后校验通过');
+    '删除新增物品：引用的绑定 key（复古游戏卡带）仍被 i301 引用，不误删；潮流手办等其它词条不受影响');
+  check(Core.validateWorkspace(stBuiltinShared).ok, '绑定 key 共享场景删除后校验通过');
   // 200 上限：addItem 返回 -1 不改状态
   const stFull = fresh();
   let pad = 0;
@@ -794,8 +823,8 @@ async function pureLogicTests(ctx) {
   expectErr('本地化：中文文本为空', function (st) { st.loc.push({ key: 'custom_99', zh: '   ', en: 'X' }); }, '中文文本不能为空');
   expectErr('本地化：English 为空', function (st) { st.loc.push({ key: 'custom_99', zh: '唯一新中文C', en: '   ' }); }, 'English 不能为空');
   expectErr('本地化：中文文本重复', function (st) { st.loc.push({ key: 'custom_99', zh: '开始游戏', en: 'X' }); }, '中文文本重复');
-  expectErr('本地化：内置 key 不可删除（纯 UI 键）', function (st) { st.loc.splice(keyIdx(st, '开始游戏'), 1); }, '内置词条不可删除');
-  expectErr('本地化：内置 key 不可删除（被表引用）', function (st) { st.loc.splice(keyIdx(st, '复古游戏卡带'), 1); }, '内置词条不可删除');
+  expectErr('本地化：内置通用 key 不可删除（开始游戏）', function (st) { st.loc.splice(keyIdx(st, '开始游戏'), 1); }, '内置词条不可删除');
+  expectErr('本地化：表内绑定词（复古游戏卡带）不再受内置保护；直接删只报未绑定（应由 owning 表随行删除）', function (st) { st.loc.splice(keyIdx(st, '复古游戏卡带'), 1); }, '未绑定本地化词条');
   expectErr('本地化：删除被表引用的 key 会报未绑定', function (st) {
     // 自定义 key 被表引用：模拟绑定到 custom key 后删除
     const idx = Core.addLocEntry(st);
@@ -970,6 +999,83 @@ async function pureLogicTests(ctx) {
   const oldBaseNoRarity = makeOldSchemaBaseline(realCat, realCfg, realLoc);
   const rdOld = Core.computeDiff(fresh(), { available: true, baseline: oldBaseNoRarity });
   check(rdOld.items.some(function (x) { return x.table === 'rarities' && x.kind === 'added' && x.field === 'baseWeight'; }) && rdOld.items.filter(function (x) { return x.table === 'rarities'; }).length === 20, 'diff：基线无 rarities → 星级表 4 行按新增（20 格）列出');
+
+  // ---- v0.2.7：插入位置（右键「插入下一行」/「插入到最后一行」） ----
+  const stIns = fresh();
+  const insIdx = Core.addItem(stIns, 1);
+  check(insIdx === 1 && stIns.items.length === 49 && stIns.items[1].id === 'i313' && stIns.items[1].rarity === 3 &&
+    stIns.items[1].basePrice === 10205 && stIns.items[1].glyph === 'cassette' && stIns.items[1].nameKey === 'custom_1' &&
+    stIns.items[2].id === 'i302' && stIns.items[2].nameKey === '蓝釉招财猫' && stIns.loc.length === 307,
+    'addItem(state, 1) 插入下一行：新行在 index=1（原 i302 顺延到 index=2），i313 / 3★ / 10205 / cassette / custom_1-3');
+  check(Core.validateWorkspace(stIns).ok, '插入下一行后校验通过');
+  const appendIdx = Core.addItem(stIns, stIns.items.length);
+  check(appendIdx === 49 && stIns.items[49].id === 'i314' && stIns.items[49].nameKey === 'custom_4' && stIns.loc.length === 310, 'addItem(state, length) 追加到最后一行：i314 / custom_4-6');
+
+  // ---- v0.2.7：可选 icon 字段（data:image/png;base64,...） ----
+  const iconB64 = fs.readFileSync(path.join(HERE, 'evidence', 'fixtures', 'ds-icon-sample.png')).toString('base64');
+  const iconDataUrl = 'data:image/png;base64,' + iconB64;
+  check(Core.validateIconDataUrl(iconDataUrl).ok && Core.validateIconDataUrl('').ok && Core.validateIconDataUrl(null).ok, 'validateIconDataUrl：合法 PNG dataUrl / 空串 / null 通过（空 = 无 icon）');
+  check(!Core.validateIconDataUrl('data:image/png;base64,AAAA').ok && !Core.validateIconDataUrl('data:image/jpeg;base64,AAAA').ok &&
+    !Core.validateIconDataUrl('data:image/png;base64,' + Buffer.alloc(400 * 1024, 1).toString('base64')).ok,
+    'validateIconDataUrl：非法 base64 / 非 PNG 签名 / 超 512KB 均拒绝');
+  const stIcon = fresh();
+  stIcon.items[0].icon = iconDataUrl;
+  const vi = Core.validateWorkspace(stIcon);
+  check(vi.ok, '带合法 icon 的 state.validateWorkspace 通过', JSON.stringify(vi.errors.slice(0, 2)));
+  const pi = Core.buildPayload(stIcon);
+  check(pi.catalog.items[0].icon === iconDataUrl && !Object.prototype.hasOwnProperty.call(pi.catalog.items[1], 'icon'), 'buildPayload：仅带 icon 的物品行输出 icon（其余行不带）');
+  const serCat = Core.serializeCatalog(stIcon);
+  const serObj = JSON.parse(serCat);
+  check(Object.keys(serObj.items[0]).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub,icon' && Object.keys(serObj.items[1]).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub' && serCat.indexOf('"icon": "data:image/png;base64,') > 0,
+    'serializeCatalog：有 icon 时字段顺序 = 9 基础字段后追加 icon；无 icon 的 47 件仍恰好 9 字段');
+  const di = Core.computeDiff(stIcon, { available: true, baseline: baseObj });
+  check(di.count === 1 && di.items[0].table === 'items' && di.items[0].field === 'icon' && di.items[0].kind === 'changed' && di.items[0].oldValue === '' && di.items[0].newValue === iconDataUrl && di.marks.items[0].icon === true,
+    'diff：设置 icon 产生 items.icon 变更与未提交标记（oldValue 空 → 新 dataUrl）');
+  check(Core.stateSnapshot(stIcon) !== Core.stateSnapshot(fresh()), 'stateSnapshot 包含 icon（设置 icon 标未保存）');
+  const stBadIcon = fresh(); stBadIcon.items[0].icon = 'data:image/gif;base64,R0lGODlh';
+  check(!Core.validateWorkspace(stBadIcon).ok && Core.validateWorkspace(stBadIcon).errors.some(function (e) { return e.field === 'icon'; }), 'validateWorkspace：非法 icon 报条目的 icon 字段错误');
+  check(JSON.parse(Core.serializeCatalog(fresh())).items.every(function (it) { return it.icon === undefined && Object.keys(it).length === 9; }), '无 icon 时 serializeCatalog 默认 48 件仍 9 字段（格式不变）');
+
+  // ---- v0.2.7：逻辑表分组（绑定 loc 归 owning 表；本地化文本只留通用词条） ----
+  const stGroup = fresh();
+  stGroup.items[0].icon = iconDataUrl;
+  Core.setTableZh(stGroup, 'items', 0, 'name', '复古游戏卡带·分组');
+  Core.setTableEn(stGroup, 'upgrades', 0, 'nameEn', 'Giant Titanium Claw Grouped');
+  stGroup.rarities[0].accent = '#112233';
+  Core.setLocEn(stGroup, Core.findLocIndexByKey(stGroup, '开始游戏'), 'Start Grouped Game');
+  const gd = Core.groupDiff(stGroup, { available: true, baseline: baseObj });
+  const gById = {};
+  gd.groups.forEach(function (g) { gById[g.id] = g; });
+  check(gd.groups.map(function (g) { return g.id; }).join(',') === 'items,upgrades,consumables,rarities,localization' &&
+    gd.groups.map(function (g) { return g.label; }).join(',') === '物品表,强化表,道具表,星级表,本地化文本',
+    'groupDiff：逻辑表顺序 物品表/强化表/道具表/星级表/本地化文本');
+  check(gd.count === gd.groups.reduce(function (a, g) { return a + g.count; }, 0) && gd.count === gd.groups.reduce(function (a, g) { return a + g.items.length; }, 0),
+    'groupDiff：各逻辑表 count 之和 == diff.count（每格恰好归一组，自洽）');
+  check(gById.items.count === 3 && gById.items.items.some(function (x) { return x.table === 'items' && x.field === 'icon'; }) &&
+    gById.items.items.some(function (x) { return x.table === 'items' && x.field === 'name'; }) &&
+    gById.items.items.some(function (x) { return x.table === 'localization' && x.field === 'zh' && x.key === '复古游戏卡带'; }),
+    'groupDiff：物品表组含 items.name / items.icon / 被 items 引用的 loc.zh（复古游戏卡带）');
+  check(gById.upgrades.count === 2 && gById.upgrades.items.some(function (x) { return x.table === 'upgrades' && x.field === 'nameEn'; }) &&
+    gById.upgrades.items.some(function (x) { return x.table === 'localization' && x.field === 'en' && x.key === '巨型钛金爪'; }),
+    'groupDiff：强化表组含 upgrades.nameEn + 它绑定的 loc.en（巨型钛金爪），不重复出现在本地化文本组');
+  check(gById.rarities.count === 1 && gById.rarities.items[0].field === 'accent' && gById.consumables.count === 0, 'groupDiff：星级表组 1 项 accent；道具有 0 项不显示');
+  check(gById.localization.count === 1 && gById.localization.items[0].table === 'localization' && gById.localization.items[0].key === '开始游戏',
+    'groupDiff：本地化文本组只含未绑定通用词条（开始游戏），不含绑定的 loc 变更');
+  check(gById.rarities.note.indexOf('catalog') >= 0 && gById.rarities.note.indexOf('accent') >= 0 && gById.rarities.note.indexOf('sub') >= 0, 'groupDiff：星级表组注明同步 catalog 同星 accent / sub');
+  const stGroupDel = fresh(); Core.deleteItem(stGroupDel, 0);
+  const gdd = Core.groupDiff(stGroupDel, { available: true, baseline: baseObj });
+  const gddItems = gdd.groups.filter(function (g) { return g.id === 'items'; })[0];
+  check(gddItems.items.some(function (x) { return x.table === 'items' && x.field === 'id' && x.kind === 'deleted'; }) &&
+    gddItems.items.some(function (x) { return x.table === 'localization' && x.kind === 'deleted' && x.key === '复古游戏卡带'; }) &&
+    gdd.groups.filter(function (g) { return g.id === 'localization'; })[0].count === 0,
+    'groupDiff（删除物品）：items 的 deleted 变更 + 其独占 loc 删除都归物品表组，本地化文本组不重复显示');
+
+  // ---- v0.2.7：英文同步目标解析（表/本地化共用） ----
+  const rt1 = Core.resolveEnTarget(base, 'items', 0, 'nameEn');
+  const rt2 = Core.resolveEnTarget(base, 'localization', keyIdx(base, '开始游戏'), 'en');
+  check(rt1.ok && rt1.key === '复古游戏卡带' && rt1.zh === '复古游戏卡带' && rt1.entry === Core.getEntryByKey(base, '复古游戏卡带') &&
+    rt2.ok && rt2.key === '开始游戏' && rt2.zh === '开始游戏' && !Core.resolveEnTarget(base, 'items', 0, 'badField').ok,
+    'resolveEnTarget：items.nameEn → key 复古游戏卡带；localization.en → key 开始游戏；非法目标返回 ok=false');
 }
 
 // ======================= 3. 迁移 / 提取器夹具 =======================
@@ -1104,7 +1210,8 @@ async function fixtureTests(tmpBase) {
   const afterMo2 = readJson(locPath);
   const newEntry = afterMo2.entries.find(function (e) { return e.key === '新增代码词条'; });
   check(mo2.code === 0 && newEntry && newEntry.zh === '新增代码词条' && newEntry.en === 'New Code Entry', '--missing-only：新代码词条新增为 key=新增代码词条 的条目');
-  check(repMo2.added.length === 1 && readJson(manPath).keys.includes('新增代码词条') && readJson(manPath).keys.length === 12, '新代码词条：builtin-keys 追加其 key（11 → 12）');
+  check(repMo2.added.length === 1 && readJson(manPath).keys.includes('新增代码词条') && readJson(manPath).keys.length === 11,
+    '新代码词条：--missing-only 后 builtin-keys = 10 条通用代码词条 + 新代码词条 = 11 条（非代码的用户改名 词条不算内置）');
   const ck4 = await runPython([extractor, '--root', fx, '--check']);
   check(ck4.code === 0, '补充新代码词条后 --check 通过');
 
@@ -1170,7 +1277,7 @@ async function httpTests(tmpBase, ctx) {
     check(data.catalog.items.length === 48 && data.config.upgrades.length === 6 && data.config.consumables.length === 2 && data.localization.entries.length === N, 'GET 条目数：48 / 6 / 2 / ' + N);
     check(Array.isArray(data.config.rarities) && data.config.rarities.length === 4 && data.config.rarities.map(function (r) { return r.rarity; }).join(',') === '3,4,5,6', 'GET config.rarities：4 行（3,4,5,6★）');
     check(data.config.rarities.every(function (r, i) { return Object.keys(r).join(',') === RARITY_FIELDS && r.accent === EXPECTED_RARITIES[i].accent && r.sub === EXPECTED_RARITIES[i].sub && r.baseWeight === EXPECTED_RARITIES[i].baseWeight && r.priceWeightExponent === EXPECTED_RARITIES[i].priceWeightExponent; }), 'GET config.rarities：字段顺序/默认值正确');
-    check(Array.isArray(data.meta.builtinItemIds) && data.meta.builtinItemIds.length === 48 && data.meta.builtinItemIds.includes('i301') && data.meta.builtinItemIds.includes('i612'), 'GET meta.builtinItemIds = 48 个内置物品 id');
+    check(!('builtinItemIds' in data.meta) && Object.keys(data.meta).sort().join(',') === 'builtinKeys,loadedAt,paths', 'GET meta 不再有 builtinItemIds（仅 builtinKeys / paths / loadedAt；原 48 件物品可删）');
     check(data.catalog.items[0].accent === '#6FA8A0' && data.catalog.items[0].sub === '#3F6F68' && data.catalog.items[12].accent === '#9A82B8' && data.catalog.items[24].accent === '#D8B25C' && data.catalog.items[36].accent === '#C24C58', 'GET 物品 accent/sub 由星级表派生（3/4/5/6★ 主色）');
     check(data.localization.entries.every(function (e) { return Object.keys(e).join(',') === 'key,zh,en'; }), 'GET localization 为 key/zh/en 结构');
     check(data.catalog.items[0].nameKey === '复古游戏卡带' && data.catalog.items[0].categoryKey === '怀旧潮玩' && data.catalog.items[0].descKey === '八位机时代的绝版金卡，外壳磨得发亮，仍能读出像素小人的呼吸。据说这是某间午夜游戏厅最后一盘未开封的存货。', 'GET 物品按 zh 匹配回稳定 key（nameKey/categoryKey/descKey）');
@@ -1179,7 +1286,8 @@ async function httpTests(tmpBase, ctx) {
     check(data.config.consumables[0].nameKey === FEVER_KEY && data.config.consumables[0].name === FEVER_KEY && data.config.consumables[0].nameEn === FEVER_EN, 'GET 道具 fever：key=「狂热幸运券 」/ zh=「狂热幸运券 」/ en=Fever Ticket（用户数据保留）');
     check(Array.isArray(data.glyphMap.glyphs) && data.glyphMap.glyphs.length === 48 && data.glyphMap.columns === 8 && data.glyphMap.rows === 6 && data.glyphMap.tile === 384 && data.glyphMap.atlasUrl === '/api/atlas.png', 'GET glyphMap：48 glyph / 8×6 / tile 384 / atlasUrl');
     check(Array.isArray(data.translationMemory) && data.translationMemory.length === 305, 'GET translationMemory 305 条');
-    check(Array.isArray(data.meta.builtinKeys) && data.meta.builtinKeys.length === manifestKeys.length && data.meta.builtinKeys.includes(FEVER_KEY), 'GET meta.builtinKeys = 304 稳定 key（含 狂热幸运券 ）');
+    check(Array.isArray(data.meta.builtinKeys) && data.meta.builtinKeys.length === manifestKeys.length && data.meta.builtinKeys.length === 145 && data.meta.builtinKeys.includes('开始游戏') && !data.meta.builtinKeys.includes(FEVER_KEY) && !data.meta.builtinKeys.includes('复古游戏卡带'),
+      'GET meta.builtinKeys = 145 条通用内置 key（含 开始游戏；不含表内绑定词 狂热幸运券 / 复古游戏卡带）');
     const pathKey = function (x) { const s = String(x); try { return (fs.realpathSync.native ? fs.realpathSync.native(s) : fs.realpathSync(s)).toLowerCase(); } catch (e) { return path.resolve(s).toLowerCase(); } };
     check(pathKey(data.meta.paths.catalog) === pathKey(p.catalog) && pathKey(data.meta.paths.localization) === pathKey(p.localization), 'GET meta.paths 指向临时仓库');
     check(data.git && data.git.available === true, 'GET git.available = true（临时 Git 仓库）');
@@ -1196,7 +1304,8 @@ async function httpTests(tmpBase, ctx) {
     const gm = await httpJson(server.url + 'api/glyph-map');
     check(gm.status === 200 && gm.body.glyphs.length === 48 && gm.body.columns === 8, '/api/glyph-map 返回 48 glyph 映射');
     const health = await httpJson(server.url + 'api/health');
-    check(health.status === 200 && health.body.version === 2 && health.body.atlasAvailable === true && health.body.memoryCount === 305 && health.body.builtinItemCount === 48, '/api/health：version 2 / atlasAvailable / memoryCount / builtinItemCount 48');
+    check(health.status === 200 && health.body.version === 2 && health.body.atlasAvailable === true && health.body.memoryCount === 305 && health.body.builtinCount === 145 && !('builtinItemCount' in health.body) && health.body.aiModel === 'deepseek-flash' && health.body.aiMock === true,
+      '/api/health：version 2 / atlasAvailable / memoryCount 305 / builtinCount 145（无 builtinItemCount）/ aiModel deepseek-flash / aiMock');
     // 图集
     const atlasRes = await fetch(server.url + 'api/atlas.png');
     const atlasBuf = Buffer.from(await atlasRes.arrayBuffer());
@@ -1328,7 +1437,7 @@ async function httpTests(tmpBase, ctx) {
     check(r.status === 200 && sameHashes({ catalog: before.catalog, config: before.config, localization: 'x' }, { catalog: after.catalog, config: after.config, localization: 'x' }), 'D2. 新增自定义词条：catalog/config 字节不变，保存成功');
     shot = await getData(server.url);
     check(shot.body.localization.entries.length === N + 1 && shot.body.localization.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '测试自定义词条' && e.en === 'Custom Test Entry'; }), 'D2. 新增自定义词条落盘并可 GET 回读（custom_1，' + (N + 1) + ' 条）');
-    check(shot.body.meta.builtinKeys.length === 304 && !shot.body.meta.builtinKeys.includes('custom_1'), 'D2. 自定义 key 不进入 builtinKeys');
+    check(shot.body.meta.builtinKeys.length === 145 && !shot.body.meta.builtinKeys.includes('custom_1'), 'D2. 自定义 key 不进入 builtinKeys（仍 145 条通用内置）');
 
     st = await freshState();
     const delIdx = Core.findLocIndexByKey(st, 'custom_1');
@@ -1438,7 +1547,6 @@ async function httpTests(tmpBase, ctx) {
     function locEntry(pl, key) { return pl.localization.entries.find(function (e) { return e.key === key; }); }
 
     await expect400('H1. 物品 0 条 → 400 不写盘（1–200 条）', function (pl) { pl.catalog.items = []; }, '物品表必须为 1–200 条，当前 0 条');
-    await expect400('H1b. 删除内置物品 i301 → 400（内置 48 个 id 不可删）', function (pl) { pl.catalog.items.splice(0, 1); }, '内置物品不可删除：缺少 id=i301');
     await expect400('H2. 物品星级 9 → 400', function (pl) { pl.catalog.items[0].rarity = 9; }, '星级必须为 3–6 的整数');
     await expect400('H3. 物品价格带重叠 → 400', function (pl) { pl.catalog.items[0].basePrice = 25250; }, '价格带重叠');
     await expect400('H4. 星级表 accent 非法 → 400', function (pl) { pl.config.rarities[0].accent = 'red'; }, 'accent 必须为 #RRGGBB 颜色');
@@ -1458,14 +1566,14 @@ async function httpTests(tmpBase, ctx) {
     await expect400('H18. 本地化 key 为空 → 400', function (pl) { pl.localization.entries.push({ key: '', zh: '唯一新中文B', en: 'X' }); }, 'key 不能为空');
     await expect400('H19. 本地化 zh 重复 → 400', function (pl) { pl.localization.entries.push({ key: 'custom_99', zh: locEntry(pl, '开始游戏').zh, en: 'X' }); }, '中文文本重复');
     await expect400('H20. 本地化 en 为空 → 400', function (pl) { locEntry(pl, '设置').en = '   '; }, 'English 不能为空');
-    await expect400('H21. 删除纯 UI 内置 key → 400', function (pl) {
+    await expect400('H21. 删除通用内置 key（开始游戏）→ 400', function (pl) {
       const i = pl.localization.entries.findIndex(function (e) { return e.key === '开始游戏'; });
       pl.localization.entries.splice(i, 1);
-    }, '内置词条不可删除');
-    await expect400('H22. 删除被表引用的内置 key → 400', function (pl) {
+    }, '内置通用词条不可删除');
+    await expect400('H22. 删除被表引用的绑定 key（不再受内置保护）→ 400 未绑定本地化词条', function (pl) {
       const i = pl.localization.entries.findIndex(function (e) { return e.key === pl.catalog.items[2].nameKey; });
       pl.localization.entries.splice(i, 1);
-    }, '内置词条不可删除');
+    }, '未绑定本地化词条');
     await expect400('H23. 同一中文两条 zh（不同 en）→ 400', function (pl) {
       pl.localization.entries.push({ key: 'custom_99', zh: locEntry(pl, '巨型钛金爪').zh, en: 'Other English' });
     }, '中文文本重复');
@@ -1530,9 +1638,9 @@ async function httpTests(tmpBase, ctx) {
     catDisk = readJson(p.catalog);
     check(catDisk.items[0].accent === '#6FA8A0' && catDisk.items.every(function (it) { return it.accent === EXPECTED_RARITIES[it.rarity - 3].accent; }), 'R. 恢复默认 accent 后 catalog 3★ accent 全部回到 #6FA8A0');
 
-    // ============ I. 物品新增 / 保存 / 重载 / 删除自定义 / 内置不可删 ============
+    // ============ I. 物品新增 / 保存 / 重载 / 删除 / icon 落盘 / 任意物品可删 ============
     st = await freshState();
-    check(Core.canDeleteItem(st, 0) === false && Core.canDeleteItem(st, 47) === false, 'I. 内置 48 个物品在 HTTP 状态中不可删');
+    check(Core.canDeleteItem(st, 0) === true && Core.canDeleteItem(st, 47) === true, 'I. HTTP 状态中任意物品都可删（含原 48 件）');
     const addIdx = Core.addItem(st);
     check(addIdx === 48 && st.items[48].id === 'i313' && st.items[48].basePrice === 10205, 'I. 新增物品：第 49 行 i313 / 3★ / basePrice 10205');
     check(st.loc.length === N + 3 && Core.locStats(st).total === 307 && Core.locStats(st).bound === 162 && Core.locStats(st).generic === 145, 'I. 新增后 localization 307 / 表内绑定 162 / 通用 145');
@@ -1554,7 +1662,7 @@ async function httpTests(tmpBase, ctx) {
     shot = await getData(server.url);
     let stNew = Core.hydrateWorkspace(shot.body);
     check(shot.body.catalog.items.length === 49 && shot.body.localization.entries.length === 307 && Core.validateWorkspace(stNew).ok, 'I. 重新 GET：49 件 / 307 词条 / 校验通过');
-    check(Core.canDeleteItem(stNew, 48) === true && Core.canDeleteItem(stNew, 0) === false && Core.locStats(stNew).bound === 162 && Core.locStats(stNew).generic === 145, 'I. 重新 GET 后新增物仍可删（内置不可删）、绑定 162 / 通用 145');
+    check(Core.canDeleteItem(stNew, 48) === true && Core.canDeleteItem(stNew, 0) === true && Core.locStats(stNew).bound === 162 && Core.locStats(stNew).generic === 145, 'I. 重新 GET 后新增物可删、原 48 件同样可删；绑定 162 / 通用 145');
     check(Core.probabilityModel(stNew).rarities[3].count === 13 && Core.probabilityModel(stNew).items[48].valid && Core.formatProbability(Core.probabilityModel(stNew).items[48].probability) !== '—', 'I. 重新 GET：3★ 件数 13、新增物基础概率有效');
     // 编辑新增物：改中文 / 英文 / 价格 / glyph
     Core.setTableZh(stNew, 'items', 48, 'name', '新物品 1·改');
@@ -1566,12 +1674,28 @@ async function httpTests(tmpBase, ctx) {
     check(r.status === 200 && r.body.ok === true, 'I. 编辑新增物后保存成功');
     catDisk = readJson(p.catalog); locDisk = readJson(p.localization);
     check(catDisk.items[48].name === '新物品 1·改' && catDisk.items[48].basePrice === 10400 && catDisk.items[48].glyph === 'cat' && locDisk.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '新物品 1·改' && e.en === 'New Item One Custom'; }), 'I. 编辑新增物落盘：catalog 新名/新价/cat；custom_1 zh/en 同步');
-    // 尝试删除内置 → 400 不写盘
+    // 可选 icon：非法 dataUrl → 400 不写盘；合法 PNG dataUrl → 保存为第 10 字段并回读；清空 → 省略 icon 回 9 字段
     before = projectHashes(repo);
-    let plBadDel = Core.buildPayload(stNew);
-    plBadDel.catalog.items.splice(0, 1);
-    r = await postPayload(server.url, plBadDel);
-    check(r.status === 400 && Array.isArray(r.body.errors) && r.body.errors.some(function (e) { return String(e.message).includes('内置物品不可删除：缺少 id=i301'); }) && sameHashes(before, projectHashes(repo)), 'I. 删除内置 i301 的 payload → 400「内置物品不可删除」，不写盘');
+    let plBadIcon = Core.buildPayload(stNew);
+    plBadIcon.catalog.items[48].icon = 'data:image/png;base64,AAAA';
+    r = await postPayload(server.url, plBadIcon);
+    check(r.status === 400 && Array.isArray(r.body.errors) && r.body.errors.some(function (e) { return e.field === 'icon'; }) && sameHashes(before, projectHashes(repo)), 'I. 非法 icon（非 PNG 签名）→ 400 错误 field=icon，不写盘', r.status + ' ' + JSON.stringify(r.body && r.body.errors && r.body.errors.slice(0, 2)));
+    const pngBytes = fs.readFileSync(path.join(HERE, 'evidence', 'fixtures', 'ds-icon-sample.png'));
+    const pngDataUrl = 'data:image/png;base64,' + pngBytes.toString('base64');
+    let plGoodIcon = Core.buildPayload(stNew);
+    plGoodIcon.catalog.items[48].icon = pngDataUrl;
+    r = await postPayload(server.url, plGoodIcon);
+    catDisk = readJson(p.catalog);
+    check(r.status === 200 && r.body.ok === true && catDisk.items[48].icon === pngDataUrl && Object.keys(catDisk.items[48]).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub,icon',
+      'I. 合法 icon 保存成功：catalog 写入 icon（第 10 字段，data:image/png;base64,...）', r.status + ' ' + JSON.stringify(r.body && r.body.error));
+    shot = await getData(server.url);
+    check(shot.body.catalog.items[48].icon === pngDataUrl && shot.body.catalog.items[0].icon === '', 'I. GET /api/data 返回 items[].icon（带 icon 行返回 dataUrl，无 icon 行返回空串）');
+    let stIconLoaded = Core.hydrateWorkspace(shot.body);
+    check(stIconLoaded.items[48].icon === pngDataUrl && Core.validateWorkspace(stIconLoaded).ok, 'I. 重新载入后 icon 保留且校验通过');
+    stIconLoaded.items[48].icon = '';
+    r = await postPayload(server.url, Core.buildPayload(stIconLoaded));
+    catDisk = readJson(p.catalog);
+    check(r.status === 200 && catDisk.items[48].icon === undefined && Object.keys(catDisk.items[48]).length === 9, 'I. 清除 icon 保存 → catalog 新增项回到 9 字段（icon 省略）；恢复图集等价操作');
     // 重载 → 删除自定义 → 回 48 / 304
     shot = await getData(server.url);
     stNew = Core.hydrateWorkspace(shot.body);
@@ -1583,6 +1707,33 @@ async function httpTests(tmpBase, ctx) {
     catDisk = readJson(p.catalog); locDisk = readJson(p.localization);
     check(r.status === 200 && r.body.ok === true && catDisk.items.length === 48 && locDisk.entries.length === 304 && shot.body.catalog.items.length === 48 && shot.body.localization.entries.length === 304, 'I. 删除后保存成功：catalog 回 48 条 / localization 回 304 条，GET 回读一致');
     check(!locDisk.entries.some(function (e) { return e.key === 'custom_1' || e.key === 'custom_2' || e.key === 'custom_3'; }), 'I. 删除自定义物品后其独占 3 条自定义本地化词条已从落盘 localization 清理');
+
+    // ---- I2. 删除原 48 件之一（i301）→ 47 / 301，保存 / 重载通过 ----
+    shot = await getData(server.url);
+    stNew = Core.hydrateWorkspace(shot.body);
+    check(Core.canDeleteItem(stNew, 0) && Core.deleteItem(stNew, 0) === true && stNew.items.length === 47 && stNew.loc.length === 301 &&
+      stNew.items[0].id === 'i302' && !stNew.loc.some(function (e) { return e.key === '复古游戏卡带' || e.key === '怀旧潮玩' || e.key === ctx.cat.items[0].desc; }),
+      'I2. 删除原 48 件之一 i301：47 件 / localization 301 条（清理独占 3 条绑定词），下一行 i302 顺延为 index 0');
+    check(Core.validateWorkspace(stNew).ok, 'I2. 删除 i301 后校验通过');
+    r = await postPayload(server.url, Core.buildPayload(stNew));
+    shot = await getData(server.url);
+    check(r.status === 200 && r.body.ok === true && r.body.summary.items === 47 && r.body.summary.localizationEntries === 301 &&
+      shot.body.catalog.items.length === 47 && shot.body.localization.entries.length === 301 && !shot.body.localization.entries.some(function (e) { return e.key === '复古游戏卡带'; }),
+      'I2. 删除 i301 后 POST 保存成功 → GET 回读 47 件 / 301 条，绑定词 复古游戏卡带 不再在 localization');
+    // ---- I3. 删除共享类别行 i303（现 index 1）→ 保留仍被 i402 引用的 潮流手办 ----
+    const stSharedHttp = Core.hydrateWorkspace(shot.body);
+    const row303 = stSharedHttp.items.findIndex(function (it) { return it.id === 'i303'; });
+    check(row303 === 1 && Core.deleteItem(stSharedHttp, row303) === true && stSharedHttp.items.length === 46 && stSharedHttp.loc.length === 299 &&
+      stSharedHttp.loc.some(function (e) { return e.key === '潮流手办' && e.zh === '潮流手办'; }) &&
+      !stSharedHttp.loc.some(function (e) { return e.key === '海盐汽水盲盒' || e.key === ctx.cat.items[2].desc; }),
+      'I3. 删除共享类别行 i303：只删独占的名称/描述（301→299），仍被 i402 引用的 潮流手办 保留');
+    check(Core.validateWorkspace(stSharedHttp).ok, 'I3. 删除共享类别行后校验通过');
+    r = await postPayload(server.url, Core.buildPayload(stSharedHttp));
+    shot = await getData(server.url);
+    const row402 = shot.body.catalog.items.filter(function (it) { return it.id === 'i402'; })[0] || {};
+    check(r.status === 200 && shot.body.catalog.items.length === 46 && row402.category === '潮流手办' && row402.categoryKey === '潮流手办' &&
+      shot.body.localization.entries.some(function (e) { return e.key === '潮流手办' && e.zh === '潮流手办'; }),
+      'I3. 保存后 GET：46 件，i402 仍绑定共享类别 潮流手办（category 字段与 binding 均保留）');
   } finally {
     await stopServer(server);
   }
@@ -1593,7 +1744,7 @@ async function httpTests(tmpBase, ctx) {
   try {
     s2 = await startServer(plain);
     const g1 = await getData(s2.url);
-    check(g1.status === 200 && g1.body.ok === true && g1.body.catalog.items.length === 48 && g1.body.config.rarities.length === 4 && g1.body.meta.builtinItemIds.length === 48, '无 Git 目录：GET /api/data 仍正常（48 件 / rarities 4 / 内置物品 id 48）');
+    check(g1.status === 200 && g1.body.ok === true && g1.body.catalog.items.length === 48 && g1.body.config.rarities.length === 4 && g1.body.meta.builtinKeys.length === 145 && !('builtinItemIds' in g1.body.meta), '无 Git 目录：GET /api/data 仍正常（48 件 / rarities 4 / 通用内置 key 145）');
     check(g1.body.git && g1.body.git.available === false && g1.body.git.baseline === null && !!g1.body.git.reason, '无 Git 目录：git.available=false / baseline=null / reason 非空');
     const gs2 = await httpJson(s2.url + 'api/git/status');
     check(gs2.status === 200 && gs2.body.git.available === false, '无 Git 目录：/api/git/status 返回 200 + available=false（不崩溃）');
@@ -1635,6 +1786,350 @@ async function httpTests(tmpBase, ctx) {
   notes.push('HTTP 验证临时仓库：' + repo + '（如 --keep-temp 保留）');
 }
 
+// ======================= 4b. deepseek-flash AI 接口（全程 mock） =======================
+
+async function aiHttpTests(tmpBase, ctx) {
+  section('4b. AI 接口（CONFIG_EDITOR_AI_MOCK=1，不触真实网关、不调用其它模型）：翻译 / 图标 / 失败路径 / SVG 安全与本地渲染');
+  const repo = makeTempProject(tmpBase, 'ai-mock-repo');
+  let server = null;
+  const memHash = hashFile(path.join(HERE, 'translation-memory.json'));
+  const fixture = fs.readFileSync(path.join(HERE, 'evidence', 'fixtures', 'ds-icon-sample.png'));
+  const post = function (pathName, body) {
+    return httpJson(server.url + pathName, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  };
+  try {
+    server = await startServer(repo);
+    let r = await post('api/ai/translate', { text: '新物品 1' });
+    check(r.status === 200 && r.body.ok === true && r.body.en === 'New Item 1' && r.body.model === 'deepseek-flash' && r.body.mock === true,
+      'AI mock：/api/ai/translate「新物品 1」→ New Item 1（deepseek-flash 名义、确定性、mock 标记）', JSON.stringify(r.body));
+    r = await post('api/ai/translate', { text: '新物品 12 的占位描述。' });
+    check(r.status === 200 && r.body.en === 'Placeholder description for New Item 12.', 'AI mock：占位描述确定性翻译（新物品 12 的占位描述。 → Placeholder description for New Item 12.）');
+    r = await post('api/ai/translate', { text: '没有记忆的中文' });
+    check(r.status === 200 && r.body.en === '[EN] 没有记忆的中文', 'AI mock：未在占位映射中的中文 → 确定性 [EN] 前缀');
+    r = await post('api/ai/translate', { text: '   ' });
+    check(r.status === 400 && r.body.ok === false && /中文不能为空/.test(r.body.error || ''), 'AI：空中文 translate → 400（前端会先提示先填中文）');
+    r = await post('api/ai/translate', { text: '__AI_FAIL__ 测试失败' });
+    check(r.status === 502 && r.body.ok === false && !!r.body.error && r.body.en === undefined, 'AI mock：失败标记 __AI_FAIL__ → 502 明确错误且不返回译文');
+    check(hashFile(path.join(HERE, 'translation-memory.json')) === memHash, 'AI：/api/ai/translate 不写 translation-memory.json（哈希不变）');
+
+    const iconReq = { name: '草莓星云水晶球', category: '梦幻摆件', desc: '一颗盛着草莓星云的玻璃水晶球，轻轻摇晃会落下粉色星屑。', rarity: 6, glyph: 'orb', accent: '#C24C58', sub: '#7E2A34' };
+    r = await post('api/ai/icon', iconReq);
+    const iconBody = r.body || {};
+    const b64 = typeof iconBody.dataUrl === 'string' ? iconBody.dataUrl.slice('data:image/png;base64,'.length) : '';
+    let iconBuf = null;
+    try { iconBuf = Buffer.from(b64, 'base64'); } catch (e) { /* ignore */ }
+    check(r.status === 200 && iconBody.ok === true && iconBody.model === 'deepseek-flash' && iconBody.kind === 'svg' && iconBody.width === 384 && iconBody.height === 384 && iconBody.mock === true,
+      'AI mock：/api/ai/icon 返回 {ok, model: deepseek-flash, kind: svg, width/height 384, bytes}', JSON.stringify(Object.assign({}, iconBody, { dataUrl: iconBody.dataUrl ? iconBody.dataUrl.slice(0, 30) : '' })));
+    check(typeof iconBody.dataUrl === 'string' && iconBody.dataUrl.indexOf('data:image/png;base64,') === 0 && iconBuf && iconBuf.equals(fixture) && iconBuf.slice(0, 8).toString('hex') === '89504e470d0a1a0a' &&
+      iconBuf.readUInt32BE(16) === 384 && iconBuf.readUInt32BE(20) === 384 && iconBody.bytes === fixture.length,
+      'AI mock：icon dataUrl 为确定性 fixture → 合法 384×384 PNG（PNG 签名 / IHDR 宽高 / bytes=' + fixture.length + '）');
+    r = await post('api/ai/icon', Object.assign({}, iconReq, { name: '__AI_FAIL__ 测试失败' }));
+    check(r.status === 502 && r.body.ok === false && /deepseek-flash/.test(r.body.error || '') && r.body.dataUrl === undefined, 'AI mock：图标失败标记 → 502 明确错误（deepseek-flash 图标生成失败）且无 dataUrl');
+    r = await post('api/ai/icon', { name: '缺字段' });
+    check(r.status === 400 && r.body.ok === false && /缺少必要字段/.test(r.body.error || ''), 'AI：/api/ai/icon 缺字段 → 400');
+    r = await post('api/ai/icon', { name: '缺字段', category: '类别', desc: '描述', rarity: 3, glyph: 'cat', accent: '#6FA8A0', sub: '#3F6F68', mockFail: true });
+    check(r.status === 200 && r.body.ok === true, 'AI mock：未知额外字段被忽略（仍成功）');
+    check(hashFile(path.join(HERE, 'translation-memory.json')) === memHash, 'AI：/api/ai/icon 不写 translation-memory.json（哈希不变）');
+    const all = JSON.stringify(server.getOut()) + JSON.stringify(server.getErr());
+    check(all.indexOf('sk-') < 0, 'AI：服务端 stdout/stderr 未打印 API key 片段（mock 无 key 读取）');
+  } finally {
+    await stopServer(server);
+  }
+
+  // 关闭 mock + 指向坏地址：验证翻译/图标都能给出明确失败（不触真实网关：dummy key + 127.0.0.1 未监听端口）
+  const dead = await new Promise(function (resolve) {
+    const net = require('net');
+    const s = net.createServer();
+    s.listen(0, '127.0.0.1', function () { const port = s.address().port; s.close(function () { resolve(port); }); });
+  });
+  let badServer = null;
+  try {
+    badServer = await startServer(repo, { CONFIG_EDITOR_AI_MOCK: '', DEEPSEEK_API_KEY: 'dummy-not-a-real-key', DS_GATEWAY_URL: 'http://127.0.0.1:' + dead });
+    const tr = await httpJson(badServer.url + 'api/ai/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '坏地址翻译测试' }) });
+    check(tr.status >= 500 && tr.body && tr.body.ok === false && /翻译|网关|超时|连接/.test(tr.body.error || '') && tr.body.en === undefined,
+      'AI 失败路径：关闭 mock + DS_GATEWAY_URL 指向坏地址 → translate 返回 5xx 明确错误，不返回译文', 'status=' + tr.status + ' ' + JSON.stringify(tr.body));
+    const ic = await httpJson(badServer.url + 'api/ai/icon', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: '坏地址图标测试', category: '测试', desc: '测试', rarity: 3, glyph: 'cat', accent: '#6FA8A0', sub: '#3F6F68' }) });
+    check(ic.status >= 500 && ic.body && ic.body.ok === false && /deepseek-flash|网关|连接|超时/.test(ic.body.error || '') && ic.body.dataUrl === undefined,
+      'AI 失败路径：关闭 mock + 坏地址 → icon 返回 5xx 明确错误，无 dataUrl', 'status=' + ic.status + ' ' + JSON.stringify(ic.body));
+  } finally {
+    await stopServer(badServer);
+  }
+
+  // SVG 安全清理 / viewBox 归一 / 本地 Chrome 渲染（直接 import serve.py 的纯函数，不调用任何模型）
+  const pyCode = [
+    'import importlib.util',
+    'spec = importlib.util.spec_from_file_location("config_editor_serve", r"' + path.join(HERE, 'serve.py') + '")',
+    'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
+    'good = \'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g"><stop stop-color="#ffd9e2"/><stop offset="1" stop-color="#fff3b0"/></linearGradient></defs><rect width="512" height="512" fill="url(#g)"/><circle cx="256" cy="256" r="140" fill="#f7a8b8" stroke="#7a5140" stroke-width="8"/></svg>\'',
+    'out = m.extract_svg("说明文字 ```svg\\n" + good + "\\n``` 后记")',
+    'assert out.startswith("<svg") and \'viewBox="0 0 512 512"\' in out',
+    'out2 = m.extract_svg(good.replace("0 0 512 512", "0 0 256 256"))',
+    'assert \'viewBox="0 0 512 512"\' in out2',
+    'bad_list = [good.replace("</svg>", "<script>alert(1)</script></svg>"), good.replace("</svg>", "<foreignObject></foreignObject></svg>"), good.replace("</svg>", "<image href=\\"https://x\\"/></svg>"), good.replace("</svg>", "<g onload=\\"x()\\"></g></svg>"), good.replace("</svg>", "<a href=\\"javascript:x\\">x</a></svg>"), good.replace("</svg>", "<a href=\\"https://x\\">x</a></svg>"), good.replace("url(#g)", "url(http://x)")]',
+    'for bad in bad_list:',
+    '    try:',
+    '        m.extract_svg(bad); raise AssertionError("security check missed: " + bad[:80])',
+    '    except m.AiError: pass',
+    'try:',
+    '    m.extract_svg("no svg here"); raise AssertionError("missing svg accepted")',
+    'except m.AiError: pass',
+    'png = m.render_svg_to_png(out)',
+    'assert png[:8] == b"\\x89PNG\\r\\n\\x1a\\n"',
+    'assert int.from_bytes(png[16:20], "big") == 384 and int.from_bytes(png[20:24], "big") == 384',
+    'print("AI_SVG_OK", len(png), len(out))',
+  ].join('\n');
+  const svgPy = await runPython(['-X', 'utf8', '-c', pyCode], { cwd: HERE });
+  check(svgPy.code === 0 && svgPy.stdout.includes('AI_SVG_OK'), 'SVG：extract_svg 解析 ```svg 包裹 / 0 0 512 512 或可归一；script / foreignObject / image / on* / javascript: / 外链 href / url(http 均拒绝；无 svg 报错',
+    (svgPy.stdout + svgPy.stderr).slice(-700));
+  check(svgPy.code === 0 && /AI_SVG_OK \d+ \d+/.test(svgPy.stdout), 'SVG：render_svg_to_png 用本地无头 Chrome/Edge 实跑 → 384×384 PNG（非 PyMuPDF）', (svgPy.stdout + svgPy.stderr).slice(-300));
+}
+
+// ======================= 4c. 按逻辑表部分提交 =======================
+
+function makeCurrentSchemaGitRepo(parentDir, name) {
+  const repo = path.join(parentDir, name);
+  fs.mkdirSync(repo, { recursive: true });
+  const keys = ['catalog', 'config', 'localization'];
+  for (let i = 0; i < DATA_RELS.length; i++) {
+    const dst = path.join(repo, DATA_RELS[i]);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(REAL[keys[i]], dst);
+  }
+  fs.writeFileSync(path.join(repo, 'notes.txt'), 'baseline notes\n', 'utf8');
+  runGitText(repo, ['init', '-q']);
+  runGitText(repo, ['config', 'user.name', 'Config Editor Verify']);
+  runGitText(repo, ['config', 'user.email', 'verify@example.invalid']);
+  runGitText(repo, ['config', 'core.autocrlf', 'false']);
+  runGitText(repo, ['add', '-A']);
+  const c = runGitText(repo, ['commit', '-qm', 'baseline']);
+  if (c.code !== 0) throw new Error('新 schema 临时仓库初始提交失败：' + c.stderr);
+  fs.writeFileSync(path.join(repo, 'unrelated-staged.txt'), 'should stay staged and never be committed\n', 'utf8');
+  runGitText(repo, ['add', 'unrelated-staged.txt']);
+  fs.writeFileSync(path.join(repo, 'untracked.txt'), 'untracked file, leave me alone\n', 'utf8');
+  return repo;
+}
+function gitShowJson(repo, rel) { return JSON.parse(runGitText(repo, ['show', 'HEAD:' + rel]).stdout); }
+function locEntryOf(loc, key) { return loc.entries.filter(function (e) { return e.key === key; })[0] || null; }
+
+async function partialCommitTests(tmpBase, ctx) {
+  section('4c. 按逻辑表部分提交（HEAD=当前新 schema 数据）：只提交所选表 / 其余保留 / 不经 git add / 失败恢复 / 不 push');
+  const iconDataUrl = 'data:image/png;base64,' + fs.readFileSync(path.join(HERE, 'evidence', 'fixtures', 'ds-icon-sample.png')).toString('base64');
+  const baseCat = readJson(REAL.catalog), baseCfg = readJson(REAL.config), baseLoc = readJson(REAL.localization);
+
+  // ---------- A. 只选 items + rarities → upgrades / 通用 loc 保留为未提交，再提交剩余 ----------
+  let repoA = makeCurrentSchemaGitRepo(tmpBase, 'partial-a');
+  let srv = null;
+  try {
+    srv = await startServer(repoA);
+    const headA0 = runGitText(repoA, ['rev-parse', 'HEAD']).stdout;
+    let g = await getData(srv.url);
+    let st = Core.hydrateWorkspace(g.body);
+    check(g.body.git.available === true && g.body.git.head.hash === headA0, 'P-A0. 新 schema 临时仓库 HEAD 可用（当前真实 48/304 数据）');
+    Core.setTableZh(st, 'items', 0, 'name', '复古游戏卡带·部分提交');
+    Core.setTableEn(st, 'items', 0, 'nameEn', 'Retro Partial');
+    st.items[0].icon = iconDataUrl;
+    Core.setTableZh(st, 'upgrades', 0, 'name', '巨型钛金爪·未选');
+    Core.setTableEn(st, 'upgrades', 0, 'nameEn', 'Giant Claw Unselected');
+    st.rarities[0].accent = '#112233';
+    Core.setLocEn(st, Core.findLocIndexByKey(st, '开始游戏'), 'Start Game Unsubmitted');
+    check(Core.validateWorkspace(st).ok, 'P-A1. 同时改 物品表 / 强化表 / 星级表 / 本地化通用词条 后完整工作区校验通过');
+    let rc = await postCommit(srv.url, { message: '配表更新 · 部分提交 A（物品+星级）', tables: ['items', 'rarities'], workspace: Core.buildPayload(st) });
+    const cA = (rc.body && rc.body.commit) || {};
+    const headA1 = runGitText(repoA, ['rev-parse', 'HEAD']).stdout;
+    check(rc.status === 200 && rc.body.ok === true && cA.hash === headA1 && cA.hash !== headA0 && cA.short === headA1.slice(0, 7) && cA.message === '配表更新 · 部分提交 A（物品+星级）' && cA.pushed === false,
+      'P-A2. 只选 items+rarities 部分提交成功：HEAD 前进、commit.hash/short/message 正确、pushed=false', rc.status + ' ' + JSON.stringify(rc.body && (rc.body.error || rc.body.errors || '')).slice(0, 400));
+    check(JSON.stringify(cA.tables) === JSON.stringify(['items', 'rarities']) && JSON.stringify(cA.files.slice().sort()) === JSON.stringify(DATA_RELS.slice().sort()),
+      'P-A3. commit.tables = [items, rarities]；本次实际变化三文件（catalog/config/localization）都在 commit.files', JSON.stringify({ tables: cA.tables, files: cA.files }));
+    const hCatA = gitShowJson(repoA, DATA_RELS[0]), hCfgA = gitShowJson(repoA, DATA_RELS[1]), hLocA = gitShowJson(repoA, DATA_RELS[2]);
+    check(hCatA.items.length === 48 && hCatA.items[0].name === '复古游戏卡带·部分提交' && hCatA.items[0].icon === iconDataUrl &&
+      hCatA.items.filter(function (it) { return it.rarity === 3; }).every(function (it) { return it.accent === '#112233'; }) &&
+      hCatA.items.filter(function (it) { return it.rarity !== 3; })[0].accent === '#9A82B8',
+      'P-A4. git show HEAD catalog：选中物品的新 name / icon 已提交；全部 3★ accent 随星级变 #112233，异星不变');
+    check(hCfgA.rarities[0].accent === '#112233' && hCfgA.upgrades[0].name === baseCfg.upgrades[0].name && hCfgA.upgrades[0].step === baseCfg.upgrades[0].step &&
+      JSON.stringify(hCfgA.consumables) === JSON.stringify(baseCfg.consumables),
+      'P-A5. git show HEAD config：rarities 新 accent 已提交；未选强化表（巨型钛金爪·未选）与道具表保持基线', JSON.stringify(hCfgA.upgrades[0]));
+    check(hLocA.entries.length === 304 && locEntryOf(hLocA, '复古游戏卡带').zh === '复古游戏卡带·部分提交' && locEntryOf(hLocA, '复古游戏卡带').en === 'Retro Partial' &&
+      locEntryOf(hLocA, '巨型钛金爪').zh === baseLoc.entries.filter(function (e) { return e.key === '巨型钛金爪'; })[0].zh &&
+      locEntryOf(hLocA, '巨型钛金爪').en === 'Giant Titanium Claw' && locEntryOf(hLocA, '开始游戏').en === 'Start Game',
+      'P-A6. git show HEAD localization：items 独占绑定词随 items 提交新 zh/en；未选强化绑定词与通用词条保持基线');
+    const statusAfterA = runGitText(repoA, ['status', '--porcelain']).stdout.split(/\r?\n/).filter(Boolean);
+    check(statusAfterA.some(function (l) { return l.trim() === 'M ' + DATA_RELS[1]; }) && statusAfterA.some(function (l) { return l.trim() === 'M ' + DATA_RELS[2]; }) &&
+      !statusAfterA.some(function (l) { return l.indexOf('catalog.json') >= 0; }),
+      'P-A7. 提交后 git status：只余未选表涉及的 game-config.json / localization.json 未提交修改；catalog.json 干净', JSON.stringify(statusAfterA));
+    check(statusAfterA.indexOf('A  unrelated-staged.txt') >= 0 && statusAfterA.indexOf('?? untracked.txt') >= 0 &&
+      runGitText(repoA, ['diff', '--cached', '--name-only']).stdout === 'unrelated-staged.txt' &&
+      runGitText(repoA, ['cat-file', '-e', 'HEAD:unrelated-staged.txt']).code !== 0,
+      'P-A8. 无关 staged / untracked 文件保持原样且未进入提交（未使用 git add 把未选内容入库）');
+    const diskA = { catalog: readJson(projectPaths(repoA).catalog), config: readJson(projectPaths(repoA).config), localization: readJson(projectPaths(repoA).localization) };
+    check(diskA.config.upgrades[0].name === '巨型钛金爪·未选' && locEntryOf(diskA.localization, '巨型钛金爪').en === 'Giant Claw Unselected' &&
+      locEntryOf(diskA.localization, '开始游戏').en === 'Start Game Unsubmitted' && diskA.catalog.items[0].name === '复古游戏卡带·部分提交' && diskA.catalog.items[0].icon === iconDataUrl,
+      'P-A9. 提交后磁盘恢复为完整的当前工作区（选中的物品新值 + 未选的强化 / 通用 loc 修改都还在，不丢用户编辑）');
+    let g2 = await getData(srv.url);
+    let st2 = Core.hydrateWorkspace(g2.body);
+    let d2 = Core.computeDiff(st2, g2.body.git);
+    let gr2 = Core.groupDiff(st2, g2.body.git, d2);
+    const cnt2 = {}; gr2.groups.forEach(function (x) { cnt2[x.id] = x.count; });
+    check(d2.count === 5 && cnt2.upgrades === 4 && cnt2.localization === 1 && cnt2.items === 0 && cnt2.rarities === 0 && cnt2.consumables === 0,
+      'P-A10. /api/data 的 diff 基于新 HEAD：只剩未选表（强化表 4 格 + 本地化文本通用 1 格 = 5），选中表 diff 归零', JSON.stringify(cnt2));
+    const payloadRemain = Core.buildPayload(st2);
+    rc = await postCommit(srv.url, { message: '配表更新 · 提交剩余强化与通用词条', tables: ['upgrades', 'localization'], workspace: payloadRemain });
+    const cA2 = (rc.body && rc.body.commit) || {};
+    check(rc.status === 200 && rc.body.ok === true && cA2.hash !== headA1 && JSON.stringify(cA2.tables) === JSON.stringify(['upgrades', 'localization']) &&
+      JSON.stringify(cA2.files) === JSON.stringify([DATA_RELS[1], DATA_RELS[2]]),
+      'P-A11. 再提交剩余 upgrades + localization 成功：只含 config / localization 两文件（catalog 与新 HEAD 一致不再带上）', JSON.stringify(cA2.files));
+    const hCatA2 = gitShowJson(repoA, DATA_RELS[0]), hCfgA2 = gitShowJson(repoA, DATA_RELS[1]), hLocA2 = gitShowJson(repoA, DATA_RELS[2]);
+    check(hCfgA2.upgrades[0].name === '巨型钛金爪·未选' && hLocA2.entries.some(function (e) { return e.key === '巨型钛金爪' && e.en === 'Giant Claw Unselected'; }) &&
+      locEntryOf(hLocA2, '开始游戏').en === 'Start Game Unsubmitted' && hCatA2.items[0].name === '复古游戏卡带·部分提交' && hCatA2.items[0].icon === iconDataUrl,
+      'P-A12. 第二次提交后 HEAD：强化 / 通用词条 / 物品新值 / icon 全部落库，值一致');
+    const g3 = await getData(srv.url); const st3 = Core.hydrateWorkspace(g3.body);
+    check(Core.computeDiff(st3, g3.body.git).count === 0 && runGitText(repoA, ['status', '--porcelain']).stdout.split(/\r?\n/).filter(Boolean).filter(function (l) { return l.indexOf('unrelated-staged.txt') < 0 && l.indexOf('untracked.txt') < 0; }).length === 0,
+      'P-A13. 全部提交后：diff=0，配表工作区干净；无关 staged / untracked 仍保留');
+  } finally { await stopServer(srv); }
+
+  // ---------- B. 只选 rarities（不改 items）：catalog 仅 accent/sub 随星级变，不把 items 名字带进 commit ----------
+  const repoB = makeCurrentSchemaGitRepo(tmpBase, 'partial-b');
+  srv = null;
+  try {
+    srv = await startServer(repoB);
+    let g = await getData(srv.url); let st = Core.hydrateWorkspace(g.body);
+    st.rarities[0].accent = '#445566';
+    Core.setTableZh(st, 'items', 0, 'name', '未选物品改名');
+    st.items[0].basePrice = 4670;
+    check(Core.validateWorkspace(st).ok, 'P-B1. 改星级 accent + 未选物品名称/价格 后校验通过');
+    const rc = await postCommit(srv.url, { message: '配表更新 · 只提交星级表', tables: ['rarities'], workspace: Core.buildPayload(st) });
+    const cB = (rc.body && rc.body.commit) || {};
+    check(rc.status === 200 && rc.body.ok === true && JSON.stringify(cB.tables) === JSON.stringify(['rarities']) &&
+      JSON.stringify(cB.files.slice().sort()) === JSON.stringify([DATA_RELS[0], DATA_RELS[1]].sort()),
+      'P-B2. 只选 rarities 提交成功：commit.files 仅 catalog + config（localization 与基线一致不带）', JSON.stringify(cB.files));
+    const hCatB = gitShowJson(repoB, DATA_RELS[0]), hCfgB = gitShowJson(repoB, DATA_RELS[1]), hLocB = gitShowJson(repoB, DATA_RELS[2]);
+    check(hCatB.items.length === 48 && hCatB.items[0].name === '复古游戏卡带' && hCatB.items[0].basePrice === 4660 && !('icon' in hCatB.items[0]),
+      'P-B3. 未选 items：HEAD catalog 中物品名字 / 价格仍为基线（未把「未选物品改名」带进 commit）');
+    let onlyColorDiff = true;
+    hCatB.items.forEach(function (it, i) {
+      Object.keys(baseCat.items[i]).forEach(function (k) {
+        if (k === 'accent' || k === 'sub') return;
+        if (it[k] !== baseCat.items[i][k]) onlyColorDiff = false;
+      });
+      if (it.rarity === 3) { if (it.accent !== '#445566' || it.sub !== baseCat.items[i].sub) onlyColorDiff = false; }
+      else if (it.accent !== baseCat.items[i].accent || it.sub !== baseCat.items[i].sub) onlyColorDiff = false;
+    });
+    check(onlyColorDiff, 'P-B4. 未选 items 时 catalog 只有 3★ 物品 accent 随星级变 #445566，其余字段（名字/价格/glyph/desc）与基线和异星完全一致');
+    check(hCfgB.rarities[0].accent === '#445566' && hCfgB.rarities[0].sub === baseCfg.rarities[0].sub && JSON.stringify(hCfgB.upgrades) === JSON.stringify(baseCfg.upgrades) &&
+      JSON.stringify(hCfgB.consumables) === JSON.stringify(baseCfg.consumables), 'P-B5. HEAD config：rarities 新 accent 提交，其余星级字段 / 强化 / 道具同基线');
+    check(JSON.stringify(hLocB) === JSON.stringify(baseLoc), 'P-B6. HEAD localization 与基线完全相同（未选 items 改名的绑定 loc / 未选通用词条不得进 commit）');
+    const gB = await getData(srv.url); const stB = Core.hydrateWorkspace(gB.body); const dB = Core.computeDiff(stB, gB.body.git); const grB = Core.groupDiff(stB, gB.body.git, dB);
+    const cntB = {}; grB.groups.forEach(function (x) { cntB[x.id] = x.count; });
+    check(dB.count === 3 && cntB.items === 3 && cntB.rarities === 0 && cntB.localization === 0 && readJson(projectPaths(repoB).catalog).items[0].name === '未选物品改名',
+      'P-B7. 提交后 /api/data：rarities 归零；未选 items 修改（name / basePrice / 绑定 loc.zh = 3 格）仍保留在本地', JSON.stringify(cntB));
+  } finally { await stopServer(srv); }
+
+  // ---------- C. 删除物品：独占 loc 随 items 删除，共享类别保留 ----------
+  const repoC = makeCurrentSchemaGitRepo(tmpBase, 'partial-c');
+  srv = null;
+  try {
+    srv = await startServer(repoC);
+    let g = await getData(srv.url); let st = Core.hydrateWorkspace(g.body);
+    check(Core.deleteItem(st, 0) === true, 'P-C1. 删除 i301（独占 3 条绑定的名称/类别/描述）');
+    const idx303 = st.items.findIndex(function (it) { return it.id === 'i303'; });
+    check(idx303 === 1 && Core.deleteItem(st, idx303) === true && st.items.length === 46 && st.loc.length === 299,
+      'P-C2. 再删除共享类别行 i303：46 件 / localization 299 条（只删独占 2 条，共享类别 潮流手办 保留）');
+    check(Core.validateWorkspace(st).ok && st.loc.some(function (e) { return e.key === '潮流手办' && e.zh === '潮流手办'; }), 'P-C3. 删除后校验通过、潮流手办 仍在');
+    const rc = await postCommit(srv.url, { message: '配表更新 · 删除物品（含绑定 loc）', tables: ['items'], workspace: Core.buildPayload(st) });
+    const cC = (rc.body && rc.body.commit) || {};
+    check(rc.status === 200 && rc.body.ok === true && JSON.stringify(cC.tables) === JSON.stringify(['items']) &&
+      JSON.stringify(cC.files) === JSON.stringify([DATA_RELS[0], DATA_RELS[2]]),
+      'P-C4. 选 items 删除提交成功：commit.files = catalog + localization（config 无变化）', JSON.stringify(cC.files));
+    const hCatC = gitShowJson(repoC, DATA_RELS[0]), hLocC = gitShowJson(repoC, DATA_RELS[2]), hCfgC = gitShowJson(repoC, DATA_RELS[1]);
+    check(hCatC.items.length === 46 && !hCatC.items.some(function (it) { return it.id === 'i301' || it.id === 'i303'; }) &&
+      hCatC.items.filter(function (it) { return it.id === 'i402'; })[0].category === '潮流手办',
+      'P-C5. HEAD catalog：46 件（i301/i303 已删），i402 的共享类别 潮流手办 保持不变');
+    check(hLocC.entries.length === 299 && !hLocC.entries.some(function (e) { return e.key === '复古游戏卡带' || e.key === '海盐汽水盲盒' || e.key === baseCat.items[0].desc || e.key === baseCat.items[2].desc; }) &&
+      hLocC.entries.some(function (e) { return e.key === '潮流手办' && e.zh === '潮流手办'; }),
+      'P-C6. HEAD localization：独占绑定词（名称/类别/描述）随行删除（304→299），仍被 i402 引用的 潮流手办 保留');
+    check(JSON.stringify(hCfgC) === JSON.stringify(baseCfg), 'P-C7. HEAD game-config 保持基线（只选 items，不夹带别的表）');
+    const gC = await getData(srv.url); const stC = Core.hydrateWorkspace(gC.body);
+    check(Core.computeDiff(stC, gC.body.git).count === 0 && Core.validateWorkspace(stC).ok && stC.loc.some(function (e) { return e.key === '潮流手办'; }),
+      'P-C8. 提交后 /api/data：diff=0、校验通过、共享类别保留（重载一致）');
+  } finally { await stopServer(srv); }
+
+  // ---------- D. 错误输入：空选表 / 无实际差异 / 最终组合校验失败 / 空消息 / 校验失败 → 均不提交 ----------
+  const repoD = makeCurrentSchemaGitRepo(tmpBase, 'partial-d');
+  srv = null;
+  try {
+    srv = await startServer(repoD);
+    const hD0 = runGitText(repoD, ['rev-parse', 'HEAD']).stdout;
+    let g = await getData(srv.url); let st = Core.hydrateWorkspace(g.body);
+    let before = projectHashes(repoD);
+    let rc = await postCommit(srv.url, { message: '空选表', tables: [], workspace: Core.buildPayload(st) });
+    check(rc.status === 400 && rc.body.ok === false && /至少选择一张/.test(rc.body.error || '') && sameHashes(before, projectHashes(repoD)) && runGitText(repoD, ['rev-parse', 'HEAD']).stdout === hD0,
+      'P-D1. tables=[] 空选表 → 400「至少选择一张要提交的逻辑表」，不写盘不提交');
+    rc = await postCommit(srv.url, { message: '未知表', tables: ['no_such_table'] });
+    check(rc.status === 400 && /未知的逻辑表/.test(rc.body.error || '') && runGitText(repoD, ['rev-parse', 'HEAD']).stdout === hD0, 'P-D2. tables 含未知逻辑表 → 400，不提交');
+    rc = await postCommit(srv.url, { message: '   ', tables: ['items'], workspace: Core.buildPayload(st) });
+    check(rc.status === 400 && /提交说明不能为空/.test(rc.body.error || '') && sameHashes(before, projectHashes(repoD)) && runGitText(repoD, ['rev-parse', 'HEAD']).stdout === hD0,
+      'P-D3. 空消息 + tables → 400，不写盘不提交');
+    const stBad = Core.hydrateWorkspace(g.body); stBad.upgrades[0].step = 0;
+    rc = await postCommit(srv.url, { message: '校验失败', tables: ['items'], workspace: Core.buildPayload(stBad) });
+    check(rc.status === 400 && Array.isArray(rc.body.errors) && rc.body.errors.some(function (e) { return /step/.test(e.message); }) &&
+      sameHashes(before, projectHashes(repoD)) && runGitText(repoD, ['rev-parse', 'HEAD']).stdout === hD0,
+      'P-D4. workspace 校验失败（step=0）+ tables → 400 错误列表，不写盘不提交');
+    // 无实际差异：只改通用 loc，却选 rarities（rarities 未改）
+    st = Core.hydrateWorkspace(g.body);
+    Core.setLocEn(st, Core.findLocIndexByKey(st, '开始游戏'), 'Only Unselected');
+    rc = await postCommit(srv.url, { message: '所选表无变化', tables: ['rarities'], workspace: Core.buildPayload(st) });
+    check(rc.status === 409 && rc.body.ok === false && /所选表没有实际可提交的变更/.test(rc.body.error || '') && runGitText(repoD, ['rev-parse', 'HEAD']).stdout === hD0,
+      'P-D5. 所选 rarities 没有实际差异（仅未选通用词条有改动）→ 409 明确报错，HEAD 不变');
+    const gD = await getData(srv.url);
+    check(readJson(projectPaths(repoD).localization).entries.some(function (e) { return e.key === '开始游戏' && e.en === 'Only Unselected'; }) &&
+      Core.hydrateWorkspace(gD.body).loc.some(function (e) { return e.key === '开始游戏' && e.en === 'Only Unselected'; }),
+      'P-D6. 无实际差异报错时，完整工作区已按现有流程保存（未选修改保留为本地未提交，不丢）');
+    // 最终组合校验失败：当前工作区合法，但 items-only 与基线通用词条组合后中文重复
+    st = Core.hydrateWorkspace(gD.body);
+    Core.setLocZh(st, Core.findLocIndexByKey(st, '开始游戏'), '新游戏词条别名');
+    Core.setTableZh(st, 'items', 0, 'name', '开始游戏');
+    check(Core.validateWorkspace(st).ok, 'P-D7. 组合前：当前完整工作区校验通过（开始游戏 通用词条改名 + 物品改名 开始游戏）');
+    rc = await postCommit(srv.url, { message: '最终组合校验失败', tables: ['items'], workspace: Core.buildPayload(st) });
+    check(rc.status === 400 && Array.isArray(rc.body.errors) && rc.body.errors.some(function (e) { return /中文文本重复/.test(e.message); }) &&
+      runGitText(repoD, ['rev-parse', 'HEAD']).stdout === hD0,
+      'P-D8. 只选 items 时最终组合同基线通用词条中文重复 → 400 校验错误、不提交（HEAD 不变）', rc.status + ' ' + JSON.stringify(rc.body && rc.body.error));
+  } finally { await stopServer(srv); }
+
+  // ---------- E. git commit 失败 → finally 恢复完整当前工作区（含未选修改）；修好后重试成功 ----------
+  const repoE = makeCurrentSchemaGitRepo(tmpBase, 'partial-e');
+  srv = null;
+  try {
+    srv = await startServer(repoE);
+    let g = await getData(srv.url); let st = Core.hydrateWorkspace(g.body);
+    Core.setTableZh(st, 'items', 0, 'name', '回滚验证物品');
+    Core.setTableZh(st, 'upgrades', 0, 'name', '回滚验证强化');
+    st.rarities[0].accent = '#778899';
+    Core.setLocEn(st, Core.findLocIndexByKey(st, '开始游戏'), 'Rollback Generic');
+    const payloadE = Core.buildPayload(st);
+    const hE0 = runGitText(repoE, ['rev-parse', 'HEAD']).stdout;
+    const hooksDir = path.join(repoE, '.git', 'hooks');
+    fs.mkdirSync(hooksDir, { recursive: true });
+    const hook = path.join(hooksDir, 'pre-commit');
+    fs.writeFileSync(hook, '#!/bin/sh\necho hook-reject >&2\nexit 1\n', 'utf8');
+    try { fs.chmodSync(hook, 0o755); } catch (e) { /* Windows 可忽略 */ }
+    let rc = await postCommit(srv.url, { message: '应被 pre-commit 拒绝', tables: ['items', 'rarities'], workspace: payloadE });
+    check(rc.status === 500 && rc.body.ok === false && /git commit 失败/.test(rc.body.error || '') && rc.body.saved === true && runGitText(repoE, ['rev-parse', 'HEAD']).stdout === hE0,
+      'P-E1. git commit 被 hook 拒绝（模拟提交失败）→ 500 明确错误、HEAD 不变、saved=true', rc.status + ' ' + JSON.stringify(rc.body && rc.body.error));
+    const diskE = { catalog: readJson(projectPaths(repoE).catalog), config: readJson(projectPaths(repoE).config), localization: readJson(projectPaths(repoE).localization) };
+    check(diskE.catalog.items[0].name === '回滚验证物品' && diskE.config.upgrades[0].name === '回滚验证强化' && diskE.config.rarities[0].accent === '#778899' &&
+      locEntryOf(diskE.localization, '巨型钛金爪').zh === '回滚验证强化' && locEntryOf(diskE.localization, '开始游戏').en === 'Rollback Generic',
+      'P-E2. 提交失败后 finally 恢复的是「全部当前修改」三文件（选中 + 未选的强化名 / 通用词条都在，不是只含所选表的半成品）');
+    const stE = Core.hydrateWorkspace((await getData(srv.url)).body);
+    check(Core.validateWorkspace(stE).ok && Core.getZhForKey(stE, stE.items[0].nameKey) === '回滚验证物品' && Core.getZhForKey(stE, stE.upgrades[0].nameKey) === '回滚验证强化',
+      'P-E3. 失败恢复后 /api/data 校验通过、当前编辑值完整', JSON.stringify(Core.validateWorkspace(stE).errors.slice(0, 2)));
+    fs.unlinkSync(hook);
+    rc = await postCommit(srv.url, { message: '重试：修复后提交所选表', tables: ['items', 'rarities'] });
+    check(rc.status === 200 && rc.body.ok === true && rc.body.commit && rc.body.commit.hash !== hE0, 'P-E4. 移除 hook 后重试（不带 workspace，提交已保存的当前工作区）→ 成功');
+    check(rc.body.commit && rc.body.commit.message === '重试：修复后提交所选表' && rc.body.commit.pushed === false && rc.body.commit.files.length >= 2,
+      'P-E5. 重试成功 commit：message 正确 / pushed=false / files 非空（' + (rc.body.commit && rc.body.commit.files.join(',')) + '）');
+  } finally { await stopServer(srv); }
+  notes.push('部分提交验证临时仓库：partial-a / partial-b / partial-c / partial-d / partial-e（如 --keep-temp 保留）');
+}
+
 // ======================= 5. 无头浏览器冒烟 =======================
 
 function loadPuppeteer() {
@@ -1665,22 +2160,15 @@ function findChrome() {
 }
 
 async function browserSmoke(tmpBase, ctx) {
-  section('5. 无头浏览器冒烟：本地化页仅显示通用词条（145 可见 / 159 隐藏）/ 单一入口 / 共享 key / glyph / 同步 / 侧栏 / 提交 / 错误跳转');
-  if (NO_BROWSER) { skip('无头浏览器冒烟', '命令行指定 --no-browser'); return; }
+  section('5. 无头浏览器主流程（mock AI）：逻辑表侧栏 / 提交弹窗（按表部分提交）/ deepseek-flash 翻译与图标 / 保存 / 重载 / 错误映射');
+  if (NO_BROWSER) { skip('无头浏览器主流程', '命令行指定 --no-browser'); return; }
   const puppeteer = loadPuppeteer();
-  if (!puppeteer) { skip('无头浏览器冒烟', '找不到 puppeteer（可设置 PUPPETEER_MODULE；或只跑静态+HTTP 验证）'); return; }
+  if (!puppeteer) { skip('无头浏览器主流程', '找不到 puppeteer（可设置 PUPPETEER_MODULE；或只跑静态+HTTP 验证）'); return; }
   const chromePath = findChrome();
-  if (!chromePath) { skip('无头浏览器冒烟', '找不到 Chrome/Edge（可设置 CHROME_PATH）'); return; }
+  if (!chromePath) { skip('无头浏览器主流程', '找不到 Chrome/Edge（可设置 CHROME_PATH）'); return; }
 
   const N = ctx.N;
-  const realState = Core.hydrateRaw(clone(ctx.cat), clone(ctx.cfg), clone(ctx.loc), ctx.man.keys, null, ctx.mem, clone(ctx.itemMan.ids));
-  const stats0 = Core.locStats(realState);
-  const G = stats0.generic; // 145
-  const B = stats0.bound;   // 159
-  const genericKeys = stats0.visibleIndexes.map(function (i) { return ctx.loc.entries[i].key; });
-  const hiddenKeys = ['复古游戏卡带', '巨型钛金爪', FEVER_KEY, '潮流手办', ctx.cat.items[0].desc];
-  if (G !== 145 || B !== 159) throw new Error('测试前置期望不符：generic=' + G + ' bound=' + B + '（期望 145 / 159）');
-  const repo = makeTempGitRepo(tmpBase, 'browser-repo');
+  const repo = makeCurrentSchemaGitRepo(tmpBase, 'browser-main-repo');
   const p = projectPaths(repo);
   let server = null;
   let browser = null;
@@ -1692,7 +2180,13 @@ async function browserSmoke(tmpBase, ctx) {
     const pageErrors = [];
     const dialogMessages = [];
     page.on('pageerror', function (e) { pageErrors.push('pageerror: ' + String(e && e.message ? e.message : e)); });
-    page.on('console', function (msg) { if (msg.type() === 'error') pageErrors.push('console: ' + msg.text()); });
+    page.on('console', function (msg) {
+      if (msg.type() === 'error') {
+        const tx = msg.text();
+        if (tx.indexOf('Failed to load resource') >= 0 && tx.indexOf('502') >= 0) return; // 故意触发的 mock 生图失败 502
+        pageErrors.push('console: ' + tx);
+      }
+    });
     page.on('requestfailed', function (req) { pageErrors.push('requestfailed: ' + req.url() + ' ' + (req.failure() ? req.failure().errorText : '')); });
     page.on('dialog', async function (dialog) { dialogMessages.push(dialog.message()); try { await dialog.accept(); } catch (e) { /* ignore */ } });
 
@@ -1703,7 +2197,7 @@ async function browserSmoke(tmpBase, ctx) {
         el.focus(); el.value = v;
         for (const type of evs) el.dispatchEvent(new Event(type, { bubbles: true }));
       }, value, events || ['input']);
-      await sleep(170);
+      await sleep(180);
     };
     const clickTab = async function (tab, rows) {
       await page.click('#tab-' + tab);
@@ -1712,20 +2206,28 @@ async function browserSmoke(tmpBase, ctx) {
       }, { timeout: 8000 }, rows);
       await sleep(150);
     };
-    const waitState = async function (fn, arg) {
-      await page.waitForFunction(fn, { timeout: 15000 }, arg);
-      await sleep(150);
+    const waitFn = async function (fn, arg, timeout) {
+      await page.waitForFunction(fn, { timeout: timeout || 15000 }, arg);
+      await sleep(140);
     };
     const stateInfo = async function () {
       return page.evaluate(function () {
         const s = window.__configEditor.getState();
         const d = window.__configEditor.getDiff();
         const ls = window.ConfigCore.locStats(s);
-        return { count: d.count, locLen: s.loc.length, total: ls.total, bound: ls.bound, generic: ls.generic, dirty: window.__configEditor.isDirty(), valOk: window.__configEditor.getValidation().ok, git: window.__configEditor.getGit() };
+        const gc = window.__configEditor.getLogicalGroups().groups;
+        const counts = {}; gc.forEach(function (g) { counts[g.id] = g.count; });
+        return { count: d.count, locLen: s.loc.length, total: ls.total, bound: ls.bound, generic: ls.generic, dirty: window.__configEditor.isDirty(), valOk: window.__configEditor.getValidation().ok, counts: counts };
       });
     };
-    const renderedLocKeys = async function () { return page.$$eval('#table-host input.loc-key-input', function (els) { return els.map(function (e) { return e.value; }); }); };
-    const locRowCount = async function () { return page.$$eval('#table-host tr[data-loc-row]', function (els) { return els.length; }); };
+    const groupCounts = async function () {
+      return page.evaluate(function () {
+        const gc = window.__configEditor.getLogicalGroups().groups;
+        const counts = {}; gc.forEach(function (g) { counts[g.id] = g.count; });
+        return counts;
+      });
+    };
+    const sidebarTables = async function () { return page.$$eval('#git-table-list .git-table-btn', function (els) { return els.map(function (e) { return e.dataset.gitTable; }); }); };
     const activeInfo = async function () {
       return page.evaluate(function () {
         const a = document.activeElement;
@@ -1744,585 +2246,410 @@ async function browserSmoke(tmpBase, ctx) {
     const reloadClean = async function () {
       const before = dialogMessages.length;
       await page.click('#btn-reload');
-      await waitState(function () { return !window.__configEditor.isDirty(); }, null);
+      await waitFn(function () { return !window.__configEditor.isDirty(); }, null, 15000);
       await sleep(200);
       return dialogMessages.length - before;
+    };
+    const installFetchDelay = async function (pathPart, ms) {
+      await page.evaluate(function (part, delay) {
+        const orig = window.fetch.bind(window);
+        window.__verifyOrigFetch = orig;
+        window.fetch = function (url, opts) {
+          if (String(url).indexOf(part) >= 0) {
+            return new Promise(function (resolve) { setTimeout(function () { resolve(orig(url, opts)); }, delay); });
+          }
+          return orig(url, opts);
+        };
+      }, pathPart, ms);
+    };
+    const restoreFetch = async function () {
+      await page.evaluate(function () { if (window.__verifyOrigFetch) window.fetch = window.__verifyOrigFetch; });
     };
 
     await page.goto(server.url, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await page.waitForSelector('body[data-ready="true"]', { timeout: 20000 });
     await sleep(300);
 
-    // ===================== 初始状态 / 计数 / 左侧栏 =====================
-    check((await evalText('#mode-badge')).includes('本地服务器') && (await evalText('#validation-count')) === '通过', '浏览器：加载状态/模式/校验通过');
-    const initLoadState = await evalText('#load-state');
-    check(initLoadState.includes('本地化 304（表内 159 / 通用 145）') && initLoadState.includes('星级 4'), '浏览器：顶部载入摘要区分 本地化 304（表内 159 / 通用 145）并含 星级 4：' + initLoadState);
-    check((await evalText('#count-items')) === '48' && (await evalText('#count-rarities')) === '4' && (await evalText('#count-upgrades')) === '6' && (await evalText('#count-consumables')) === '2' && (await evalText('#count-localization')) === String(G), '浏览器：页签计数 48 / 4（星级）/ 6 / 2 / 本地化页 145（只计通用可见）');
-    check((await evalText('#tab-localization')).includes(String(G)), '浏览器：本地化页签徽标显示 145（本地化文本 145）');
-    check((await evalText('#dirty-state')).includes('与磁盘一致'), '浏览器：初始与磁盘一致');
+    // ===================== 初始状态（新 schema HEAD=当前真实数据，diff=0） =====================
+    check((await evalText('#mode-badge')).includes('本地服务器') && (await evalText('#validation-count')) === '通过', '浏览器：初始加载状态 / 本地服务器 / 校验通过');
+    check((await evalText('#load-state')).includes('本地化 304（表内 159 / 通用 145）') && (await evalText('#load-state')).includes('星级 4'), '浏览器：顶部载入摘要：本地化 304（表内 159 / 通用 145）、星级 4');
+    check((await evalText('#count-items')) === '48' && (await evalText('#count-rarities')) === '4' && (await evalText('#count-upgrades')) === '6' && (await evalText('#count-consumables')) === '2' && (await evalText('#count-localization')) === '145', '浏览器：页签计数 48 / 4（星级）/ 6 / 2 / 本地化页 145（只计通用可见）');
     const initInfo = await stateInfo();
-    check(initInfo.count === 26 && initInfo.total === 304 && initInfo.bound === 159 && initInfo.generic === 145, '浏览器：初始 diff=26（旧 schema 6 项 + 星级表新增 20 格）；state 统计 304 / 绑定 159 / 通用 145');
-    check((await count('#git-diff-list li')) === 26 && (await evalText('#git-change-count')) === '26' && (await evalText('#top-change-count')) === '26', '浏览器：左侧栏 26 条逐格变更，计数徽标同步');
-    check((await evalText('#git-diff-list')).includes('星级表') && (await evalText('#git-diff-list')).includes('基础权重 baseWeight'), '浏览器：左侧栏列出星级表新增（4 行 / baseWeight 等）');
-    check((await evalText('#git-sidebar')).includes('狂热幸运券'), '浏览器：左侧栏显示 fever 改名（狂热幸运券）');
-    check((await count('#git-diff-list .diff-sync-tag')) >= 2 && (await count('#git-diff-list .diff-item[data-diff-bound="1"]')) >= 2, '浏览器：左侧栏绑定词的 localization diff 标「由表同步」（初始 fever 新增行 2 条）');
-    const branchExpected = runGitText(repo, ['rev-parse', '--abbrev-ref', 'HEAD']).stdout;
-    check((await evalText('#git-branch')) === branchExpected && (await evalText('#git-head')).indexOf('@') === 0, '浏览器：显示分支与 HEAD 短 hash（' + branchExpected + ' / ' + (await evalText('#git-head')) + '）');
-    check((await page.$eval('#git-notice', (el) => el.hidden)) === true, '浏览器：Git 可用时无未连接提示');
-    const defaultMsg = await page.$eval('#commit-message', (el) => el.value);
-    check(/^配表更新 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(defaultMsg), '浏览器：提交说明默认自动填「配表更新 YYYY-MM-DD HH:mm」', defaultMsg);
-    check((await page.$eval('#btn-commit', (el) => el.disabled)) === false, '浏览器：有变更时「提交到 Git」可用');
-    const unityNote = await evalText('#unity-note');
-    check(unityNote.includes('停止 Play') && unityNote.includes('Ctrl+R') && unityNote.includes('不会热更新配置'), '浏览器：左侧栏含 Unity 刷新提示');
-    check((await page.evaluate(function () { const m = window.__configEditor.getDiff().marks; return !!(m.consumables && m.consumables[0] && m.consumables[0].name && m.consumables[0].nameEn); })) === true, '浏览器：未提交标记：fever_charm 中文名/English name 相对 HEAD 变更');
-    check((await count('#table-host tbody tr')) === 48 && (await count('#table-host .sync-btn')) === 144 && (await count('#table-host .glyph-preview')) === 48, '浏览器：物品表 48 行 / 144 个英文同步按钮 / 48 个 glyph 预览');
-    check((await page.$eval('[data-table="items"][data-index="2"][data-field="category"]', (el) => el.title)).includes('同 key 共 2 处引用') && (await page.$eval('[data-table="items"][data-index="2"][data-field="category"]', (el) => el.title)).includes('items[2].category / items[13].category'), '浏览器：共享类别 input title =「同 key 共 2 处引用，如 items[2].category / items[13].category」');
-    check((await page.$eval('[data-table="items"][data-index="2"][data-field="category"]', (el) => el.getAttribute('data-shared-count'))) === '2' && (await page.$eval('[data-table="items"][data-index="13"][data-field="category"]', (el) => el.getAttribute('data-shared-count'))) === '2', '浏览器：共享类别两行均标 data-shared-count=2');
-    check((await evalText('#table-footnote')).includes('共享 key：潮流手办') && (await evalText('#table-footnote')).includes('items[2].category / items[13].category') && (await evalText('#table-footnote')).includes('改一处会同步所有引用行'), '浏览器：物品表脚注标出共享 key 潮流手办及 owning 位置');
-    check((await evalText('#table-hint')).includes('本地化唯一入口') && (await evalText('#table-hint')).includes('本地化页不再显示表内词条'), '浏览器：物品表说明强调本地化唯一入口（表内词条不在本地化页）');
-    check((await page.$eval('[data-table="items"][data-index="0"][data-field="name"]', (el) => el.classList.contains('is-uncommitted'))) === false, '浏览器：未修改的 items 名称不带 is-uncommitted');
-
-    // 初始：点击绑定词（fever 新增行）的 localization 侧栏项 → 映射到道具表 fever_charm.name（不跳隐藏行）
-    const initSidebarClick = await page.evaluate(function () {
-      const items = Array.from(document.querySelectorAll('.diff-item[data-diff-table="localization"][data-diff-bound="1"]'));
-      const target = items.find(function (x) { return x.textContent.includes('狂热幸运券'); });
-      if (!target) return null;
-      target.click();
-      return target.getAttribute('data-diff-field');
-    });
-    await sleep(350);
-    check(initSidebarClick === 'zh', '浏览器：初始侧栏存在绑定词 localization diff（由表同步）可点击');
-    check((await page.$eval('#tab-consumables', (el) => el.classList.contains('is-active'))) === true, '浏览器：点击绑定词 localization 侧栏项 → 切到 owning 道具表（不是隐藏行）');
-    const initAct = await activeInfo();
-    check(initAct && initAct.table === 'consumables' && initAct.index === '0' && initAct.field === 'name' && initAct.flash === true, '浏览器：侧栏绑定词 localization 项 → 聚焦/闪烁 consumables[0].name', JSON.stringify(initAct));
-    check((await evalText('#toast')).includes('由道具表管理') && (await evalText('#toast')).includes('consumables[0].name'), '浏览器：侧栏映射跳转 toast 提示由道具表管理 + owning 位置');
-    await clickTab('items', 48);
-
-    // ===================== 物品表：只读基础概率 / 无 accent-sub 输入 / 内置删除保护 =====================
+    check(initInfo.count === 0 && initInfo.total === 304 && initInfo.bound === 159 && initInfo.generic === 145 && initInfo.dirty === false && initInfo.valOk === true, '浏览器：初始 diff=0（HEAD 与当前真实数据一致）、state 304 / 159 / 145、未修改、校验通过');
+    check((await count('#git-table-list li')) === 0 && (await count('#git-diff-list')) === 0 && (await count('.diff-item')) === 0, '浏览器：无修改时侧栏无逐格 diff 列表（旧 #git-diff-list / .diff-item 已移除）');
+    check((await page.$eval('#git-empty', function (el) { return el.hidden; })) === false && (await evalText('#git-empty')).includes('与 HEAD 一致'), '浏览器：无修改时侧栏显示「与 HEAD 一致」');
+    check((await evalText('#git-change-count')) === '0' && (await evalText('#top-change-count')) === '0' && (await page.$eval('#btn-open-commit', function (el) { return el.disabled; })) === true, '浏览器：变更计数 0；无变更时「提交到 Git…」按钮禁用');
+    check(/^配表更新 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(await page.$eval('#commit-message', function (el) { return el.value; })), '浏览器：提交说明默认值为「配表更新 YYYY-MM-DD HH:mm」（#commit-message 在弹窗内）');
+    check((await evalText('#unity-note')).includes('停止 Play') && (await evalText('#unity-note')).includes('Ctrl+R') && (await evalText('#unity-note')).includes('不会热更新配置') && (await evalText('#unity-note')).includes('不会热更新配置'), '浏览器：左侧栏保留 Unity 刷新提示短句');
+    check((await evalText('#git-sidebar')).includes('不自动 push') && (await evalText('#git-sidebar')).includes('提交到 Git…'), '浏览器：侧栏底部为「提交到 Git…」按钮 + 仅本地 commit / 不自动 push 提示（旧提交说明输入框已移入弹窗）');
     const tabOrder = await page.$$eval('.tabs .tab', function (els) { return els.map(function (e) { return e.dataset.tab; }); });
-    check(tabOrder.join(',') === 'items,upgrades,consumables,rarities,localization', '浏览器：5 个页签顺序 物品/强化/道具/星级/本地化', tabOrder.join(','));
+    check(tabOrder.join(',') === 'items,upgrades,consumables,rarities,localization', '浏览器：5 个页签顺序 物品/强化/道具/星级/本地化');
     const itemHeads = await page.$$eval('#table-host thead th', function (ths) { return ths.map(function (t) { return t.textContent.trim(); }); });
-    check(itemHeads.length === 13 && itemHeads.indexOf('基础概率') >= 0 && itemHeads.indexOf('操作') >= 0 && itemHeads.every(function (h) { return h !== 'accent' && h !== 'sub'; }), '浏览器：物品表 13 列：含只读「基础概率」与「操作」列，已无 accent / sub 可编辑列', JSON.stringify(itemHeads));
+    check(itemHeads.length === 13 && itemHeads.indexOf('基础概率') >= 0 && itemHeads.indexOf('操作') >= 0 && itemHeads.every(function (h) { return h !== 'accent' && h !== 'sub'; }), '浏览器：物品表 13 列：含只读「基础概率」与「操作」列，无 accent / sub 可编辑列');
     check((await count('[data-table="items"][data-field="accent"], [data-table="items"][data-field="sub"]')) === 0, '浏览器：物品表不存在 accent/sub 输入控件（由星级表派生）');
     check((await evalText('[data-item-prob="0"]')) === '6.502%' && (await evalText('[data-item-prob="47"]')) === '0.136%', '浏览器：物品表基础概率初始显示 3 位小数（i301 6.502% / i612 0.136%）');
-    const itemProbTitle = await page.$eval('[data-item-prob="0"]', function (el) { return el.title; });
-    check(itemProbTitle.includes('基础概率') && itemProbTitle.includes('幸运') && itemProbTitle.includes('形态') && itemProbTitle.includes('保底'), '浏览器：基础概率 tooltip 说明是基础概率，实际还受幸运、形态下限、5★/6★ 保底影响');
-    check((await count('[data-action="delete-item"]')) === 48 && (await page.$$eval('[data-action="delete-item"]', function (els) { return els.every(function (e) { return e.disabled; }); })) === true, '浏览器：物品表 48 行均有删除按钮，且内置 48 个全部禁用（不可删）');
+    check((await count('#table-host tbody tr')) === 48 && (await count('#table-host .sync-btn')) === 144 && (await count('#table-host .glyph-preview')) === 48, '浏览器：物品表 48 行 / 144 个英文同步按钮 / 48 个 glyph 预览');
+    check((await count('[data-action="delete-item"]')) === 48 && (await page.$$eval('[data-action="delete-item"]', function (els) { return els.every(function (e) { return !e.disabled; }); })) === true, '浏览器：物品表 48 行（含原 48 件）删除按钮全部可用；取消内置保护');
     check((await page.$eval('#btn-add-item', function (el) { return el.disabled; })) === false && (await evalText('#btn-add-item')).includes('新增物品'), '浏览器：物品表工具区有「＋ 新增物品」按钮（可用）');
-    check((await evalText('#table-footnote')).includes('1–200 条') && (await evalText('#table-footnote')).includes('内置 48 个 id') && (await evalText('#table-footnote')).includes('accent / sub 取星级表对应值'), '浏览器：物品表脚注说明 1–200 条 / 内置保护 / accent-sub 派生');
+    check((await evalText('#table-hint')).includes('DS 生成图标') && (await evalText('#table-hint')).includes('右键 # 行号') && (await evalText('#table-footnote')).includes('任意物品都可删除'), '浏览器：物品表说明含 DS 生成图标 / 右键 # 行号 / 任意物品可删（不再说内置不可删）');
+    check((await page.$eval('[data-table="items"][data-index="2"][data-field="category"]', function (el) { return el.title; })).includes('同 key 共 2 处引用') && (await page.$eval('[data-table="items"][data-index="2"][data-field="category"]', function (el) { return el.getAttribute('data-shared-count'); })) === '2', '浏览器：共享类别 input title =「同 key 共 2 处引用…」且 data-shared-count=2');
+    check((await evalText('#table-footnote')).includes('共享 key：潮流手办') && (await evalText('#table-footnote')).includes('items[2].category / items[13].category'), '浏览器：物品表脚注标出共享 key 潮流手办及 owning 位置');
 
-    // ===================== 星级表：4 行 / 只读概率 / 实时刷新 / accent 派生 =====================
-    await clickTab('rarities', 4);
-    const rarityHeads = await page.$$eval('#table-host thead th', function (ths) { return ths.map(function (t) { return t.textContent.trim(); }); });
-    check(rarityHeads.length === 8 && rarityHeads.indexOf('基础星级概率') >= 0 && rarityHeads.indexOf('件数') >= 0 && rarityHeads.some(function (h) { return h.includes('accent'); }) && rarityHeads.some(function (h) { return h.includes('sub'); }) && rarityHeads.some(function (h) { return h.includes('baseWeight'); }) && rarityHeads.some(function (h) { return h.includes('priceWeightExponent'); }), '浏览器：星级表 8 列（# / rarity / accent / sub / baseWeight / priceWeightExponent / 基础星级概率 / 件数）', JSON.stringify(rarityHeads));
-    check((await count('#table-host tbody tr')) === 4 && (await count('[data-table="rarities"][data-field="rarity"]')) === 4 && (await page.$$eval('[data-table="rarities"][data-field="rarity"]', function (els) { return els.every(function (e) { return e.readOnly; }); })) === true, '浏览器：星级表恰好 4 行，rarity 只读');
-    check((await page.$$eval('[data-table="rarities"]', function (els) { return els.map(function (e) { return e.dataset.field; }).filter(function (f) { return f !== 'rarity'; }); })).join(',') === 'accent,sub,baseWeight,priceWeightExponent,accent,sub,baseWeight,priceWeightExponent,accent,sub,baseWeight,priceWeightExponent,accent,sub,baseWeight,priceWeightExponent', '浏览器：星级表可编辑列 = accent / sub / baseWeight / priceWeightExponent');
-    const starProbTexts = await page.$$eval('[data-rarity-prob]', function (els) { return els.map(function (e) { return e.textContent; }); });
-    const starCountTexts = await page.$$eval('[data-rarity-count]', function (els) { return els.map(function (e) { return e.textContent; }); });
-    check(starProbTexts.join(' ') === '64.000% 25.000% 9.000% 2.000%' && starCountTexts.join(',') === '12,12,12,12', '浏览器：初始基础星级概率 64.000% / 25.000% / 9.000% / 2.000%，件数均为 12', starProbTexts.join(' ') + ' | ' + starCountTexts.join(','));
-    const starProbTitle = await page.$eval('[data-rarity-prob="0"]', function (el) { return el.title; });
-    check(starProbTitle.includes('基础星级概率') && starProbTitle.includes('baseWeight') && starProbTitle.includes('保底') && (await evalText('#table-hint')).includes('程序化备用图标') && (await evalText('#table-hint')).includes('不改变卡面'), '浏览器：星级表说明 / tooltip 说明备用图标配色与基础概率口径（含保底）');
-    check((await evalText('#table-footnote')).includes('priceWeightExponent') && (await evalText('#table-footnote')).includes('0=同星等概率') && (await evalText('#table-footnote')).includes('实际还受幸运、形态下限、保底影响'), '浏览器：星级表脚注写清指数 0/0.5/1 含义与幸运/形态/保底影响');
-    await snap('browser-rarity-table.png');
-
-    // baseWeight 实时变化：基础星级概率 + 物品表概率都不重建表直接刷新
-    await setVal('[data-table="rarities"][data-index="0"][data-field="baseWeight"]', '80', ['input']);
-    await sleep(220);
-    const probAfterWeight = await page.evaluate(function () {
-      const Core = window.ConfigCore;
-      const s = window.__configEditor.getState();
-      const pm = Core.probabilityModel(s);
-      return { star: Core.formatProbability(pm.rarities[3].probability), item0: Core.formatProbability(pm.items[0].probability), ok: window.__configEditor.getValidation().ok };
-    });
-    check(probAfterWeight.star === '68.966%' && probAfterWeight.item0 === '7.007%' && probAfterWeight.ok === true && (await evalText('[data-rarity-prob="0"]')) === '68.966%', '浏览器：3★ baseWeight 64→80 → 基础星级概率实时 68.966%，物品概率随之刷新（i301 7.007%）、校验通过', JSON.stringify(probAfterWeight));
-    // 指数 0 → 同星等概率；指数 1 → 严格反比；最终回到 0.5
-    await setVal('[data-table="rarities"][data-index="0"][data-field="priceWeightExponent"]', '0', ['input']);
-    await sleep(200);
-    const exp0Info = await page.evaluate(function () {
-      const Core = window.ConfigCore; const s = window.__configEditor.getState(); const pm = Core.probabilityModel(s);
-      const idx = []; s.items.forEach(function (it, i) { if (it.rarity === 3) idx.push(i); });
-      return { allEqual: idx.every(function (i) { return Math.abs(pm.items[i].conditional - 1 / 12) < 1e-12; }), ok: window.__configEditor.getValidation().ok };
-    });
-    check(exp0Info.allEqual && exp0Info.ok, '浏览器：3★ 指数改 0 → 同星 12 件条件概率实时变为相等（1/12），校验通过');
-    await setVal('[data-table="rarities"][data-index="0"][data-field="priceWeightExponent"]', '1', ['input']);
-    await sleep(200);
-    const exp1Info = await page.evaluate(function () {
-      const Core = window.ConfigCore; const s = window.__configEditor.getState(); const pm = Core.probabilityModel(s);
-      const idx = []; s.items.forEach(function (it, i) { if (it.rarity === 3) idx.push(i); });
-      const inv = idx.map(function (i) { return 1 / s.items[i].basePrice; });
-      const sum = inv.reduce(function (a, b) { return a + b; }, 0);
-      return { strictInverse: idx.every(function (i, k) { return Math.abs(pm.items[i].conditional - inv[k] / sum) < 1e-12; }), probSameStar: Core.formatProbability(pm.rarities[3].probability), ok: window.__configEditor.getValidation().ok };
-    });
-    check(exp1Info.strictInverse && exp1Info.ok && exp1Info.probSameStar === '68.966%', '浏览器：3★ 指数改 1 → 严格 1/价格（实时），星概率仍 68.966%、校验通过');
-    await setVal('[data-table="rarities"][data-index="0"][data-field="priceWeightExponent"]', '0.5', ['input']);
-    await sleep(200);
-    await setVal('[data-table="rarities"][data-index="0"][data-field="accent"]', '#aa11bb', ['input']);
-    await sleep(220);
-    const accentInfo = await page.evaluate(function () {
-      const Core = window.ConfigCore; const s = window.__configEditor.getState(); const p = Core.buildPayload(s);
-      const all3 = p.catalog.items.filter(function (it) { return it.rarity === 3; });
-      const others = p.catalog.items.filter(function (it) { return it.rarity !== 3; });
-      const d = window.__configEditor.getDiff();
-      return {
-        n3: all3.length, all3New: all3.every(function (it) { return it.accent === '#AA11BB'; }),
-        othersSame: others.every(function (it) { return it.accent === ({ 4: '#9A82B8', 5: '#D8B25C', 6: '#C24C58' })[it.rarity]; }),
-        stateAccent: s.rarities[0].accent, marked: !!(d.marks.rarities && d.marks.rarities[0] && d.marks.rarities[0].accent), ok: window.__configEditor.getValidation().ok
-      };
-    });
-    check(accentInfo.n3 === 12 && accentInfo.all3New && accentInfo.othersSame && accentInfo.stateAccent === '#aa11bb' && accentInfo.ok, '浏览器：星级表 3★ accent 改 #aa11bb → payload 全部 12 件 3★ accent 派生为 #AA11BB，异星不变', JSON.stringify(accentInfo));
-    check(accentInfo.marked && (await page.$eval('[data-table="rarities"][data-index="0"][data-field="accent"]', function (el) { return el.classList.contains('is-uncommitted'); })) === true, '浏览器：改星级表 accent → 该单元格未提交高亮（diff marks.rarities）');
-    // 回物品表：概率列实时与公式一致；改 basePrice 实时刷新再还原
-    await clickTab('items', 48);
-    const probAfterWeight2 = await page.evaluate(function () {
-      const Core = window.ConfigCore; const pm = Core.probabilityModel(window.__configEditor.getState());
-      return Core.formatProbability(pm.items[0].probability);
-    });
-    check((await evalText('[data-item-prob="0"]')) === probAfterWeight2 && probAfterWeight2 !== '6.502%', '浏览器：切回物品表，基础概率列随 3★ baseWeight=80 的新值显示（' + probAfterWeight2 + '，不再 6.502%）');
-    await setVal('[data-table="items"][data-index="0"][data-field="basePrice"]', '5000', ['input']);
-    await sleep(220);
-    const probAfterPrice = await page.evaluate(function () {
-      const Core = window.ConfigCore; const pm = Core.probabilityModel(window.__configEditor.getState());
-      return { text: Core.formatProbability(pm.items[0].probability), ok: window.__configEditor.getValidation().ok };
-    });
-    check((await evalText('[data-item-prob="0"]')) === probAfterPrice.text && probAfterPrice.text !== probAfterWeight2 && probAfterPrice.ok, '浏览器：改 i301 basePrice 4660→5000 → 基础概率列实时刷新为 ' + probAfterPrice.text + '（与公式一致，校验通过）');
-    const probOtherAfterPrice = await page.evaluate(function () {
-      const Core = window.ConfigCore; const pm = Core.probabilityModel(window.__configEditor.getState());
-      return Core.formatProbability(pm.items[1].probability);
-    });
-    check((await evalText('[data-item-prob="1"]')) === probOtherAfterPrice, '浏览器：改一个物品价格 → 同星其它物品概率也实时刷新（i302 ' + probOtherAfterPrice + '）');
-    await setVal('[data-table="items"][data-index="0"][data-field="basePrice"]', '4660', ['input']);
-    await sleep(220);
-    check((await evalText('[data-item-prob="0"]')) === probAfterWeight2, '浏览器：basePrice 还原 4660 → 基础概率回到 ' + probAfterWeight2);
-    // 立即保存星级表改动：后续既有流程里的「重新载入（确认放弃）」不得丢掉这些已保存的 rarities 变更
-    await page.click('#btn-save');
-    await page.waitForFunction(function () {
-      const el = document.getElementById('save-summary');
-      return el && el.textContent.includes('已保存') && !window.__configEditor.isDirty();
-    }, { timeout: 20000 });
-    await sleep(250);
-    check((await page.evaluate(function () { const r = window.__configEditor.getState().rarities[0]; return r.accent === '#AA11BB' && r.baseWeight === 80 && r.priceWeightExponent === 0.5; })) === true,
-      '浏览器：星级表改动（accent #AA11BB / baseWeight 80 / 指数 0.5）提前保存回工程，后续重新载入保留');
-
-    // ===================== Glyph 预览 =====================
-    const glyphInfo = await page.evaluate(async function () {
-      const el = document.querySelector('.glyph-preview[data-index="0"]');
-      const cs = getComputedStyle(el);
-      const r = el.getBoundingClientRect();
-      const img = new Image();
-      img.src = '/api/atlas.png';
-      const decoded = await img.decode().then(function () { return true; }, function () { return false; });
-      return { bg: cs.backgroundImage, pos: cs.backgroundPosition, size: cs.backgroundSize, w: r.width, h: r.height, nw: img.naturalWidth, nh: img.naturalHeight, decoded: decoded };
-    });
-    check(glyphInfo.w >= 36 && glyphInfo.w <= 48 && glyphInfo.h === glyphInfo.w, '浏览器：glyph 预览方块 40×40（36–48px 范围）', JSON.stringify({ w: glyphInfo.w, h: glyphInfo.h }));
-    check(glyphInfo.bg.indexOf('/api/atlas.png') >= 0 && glyphInfo.decoded === true && glyphInfo.nw === 3072 && glyphInfo.nh === 2304, '浏览器：glyph 图标背景来自 /api/atlas.png 且图片已解码（3072×2304）');
-    check(glyphInfo.pos === '0px 0px' && glyphInfo.size === '320px 240px', '浏览器：cassette 裁切位置正确（0,0 / 8×6×40px）');
-    await setVal('[data-table="items"][data-index="0"][data-field="glyph"]', 'cat', ['input']);
-    check((await page.$eval('.glyph-preview[data-index="0"]', (el) => el.style.backgroundPosition)) === '-40px 0px', '浏览器：改 glyph 文本 → 图标实时切换（cat → -40px 0px）');
+    // glyph 图集预览（无 icon 时）仍正常：未知 glyph → 占位；改回 → 恢复
     await setVal('[data-table="items"][data-index="0"][data-field="glyph"]', 'no_such_glyph', ['input']);
-    check((await page.$eval('.glyph-preview[data-index="0"]', (el) => el.classList.contains('is-unknown'))) === true && (await page.$eval('.glyph-preview[data-index="0"]', (el) => getComputedStyle(el).backgroundImage)) === 'none', '浏览器：未知 glyph 显示占位（is-unknown，无背景图）');
+    check((await page.$eval('.glyph-preview[data-index="0"]', function (el) { return el.classList.contains('is-unknown'); })) === true && (await page.$eval('.glyph-preview[data-index="0"]', function (el) { return getComputedStyle(el).backgroundImage; })) === 'none', '浏览器：未知 glyph 显示占位（is-unknown，无背景图）');
     await setVal('[data-table="items"][data-index="0"][data-field="glyph"]', 'cassette', ['input']);
-    check((await page.$eval('.glyph-preview[data-index="0"]', (el) => el.classList.contains('is-unknown'))) === false, '浏览器：glyph 恢复 cassette → 图标恢复');
+    check((await page.$eval('.glyph-preview[data-index="0"]', function (el) { return el.classList.contains('is-unknown'); })) === false && (await page.$eval('.glyph-preview[data-index="0"]', function (el) { return el.style.backgroundPosition; })) === '0px 0px', '浏览器：glyph 改回 cassette → 图集预览恢复（0px 0px）');
+    check((await stateInfo()).count === 0, '浏览器：glyph 来回改回原值 → diff 仍为 0');
 
-    // ===================== 同步按钮 / 旧记忆 / 右键菜单（通用文案） =====================
-    check((await count('#table-host .sync-btn[title="按中文同步英文"]')) === 144, '浏览器：物品表所有英文单元格都有 title=「按中文同步英文」的同步按钮');
-    await setVal('[data-table="items"][data-index="0"][data-field="name"]', '未在记忆中的中文', ['change']);
-    await sleep(200);
-    check((await page.evaluate(function () { const s = window.__configEditor.getState(); return s.loc.find(function (e) { return e.key === '复古游戏卡带'; }).zh; })) === '未在记忆中的中文', '浏览器：改表格中文 → 更新绑定 key 的 localization.zh（key 仍 复古游戏卡带）');
-    check((await evalText('#dirty-state')).includes('有未保存修改'), '浏览器：编辑后出现「有未保存修改」');
-    await page.click('[data-action="sync-en"][data-sync-table="items"][data-sync-index="0"][data-sync-field="nameEn"]');
-    await sleep(300);
-    check((await evalText('#toast')).includes('未找到该中文对应的英文，请手动填写'), '浏览器：同步按钮找不到中文 → toast「未找到该中文对应的英文，请手动填写」');
-    check((await page.$eval('[data-table="items"][data-index="0"][data-field="nameEn"]', (el) => el.value)) === 'Retro Game Cartridge', '浏览器：未找到时不清空英文');
-    await setVal('[data-table="items"][data-index="0"][data-field="name"]', FEVER_OLD_ZH, ['change']);
-    await sleep(220);
-    await page.click('[data-action="sync-en"][data-sync-table="items"][data-sync-index="0"][data-sync-field="nameEn"]');
-    await sleep(320);
-    check((await page.$eval('[data-table="items"][data-index="0"][data-field="nameEn"]', (el) => el.value)) === FEVER_OLD_EN, '浏览器：按中文同步（旧记忆）→「狂热幸运券 (下15抽)」写入 Fever Ticket (15 pulls)');
-    check((await page.evaluate(function () { const s = window.__configEditor.getState(); return s.loc.find(function (e) { return e.key === '复古游戏卡带'; }).en; })) === FEVER_OLD_EN, '浏览器：同步写入同 key 的 localization.en');
-    check((await evalText('#validation-count')) === '通过', '浏览器：同步旧词条后校验仍通过');
-
-    // 切到本地化页：只显示 145 条通用词条（前面改了物品名绑定的 zh，仍隐藏）
-    await clickTab('localization', G);
-    const rk0 = await renderedLocKeys();
-    check(rk0.length === G && (await locRowCount()) === G, '浏览器：本地化页只渲染 145 行通用词条（绑定词条不渲染，不是置灰）', '实际 ' + rk0.length + ' 行');
-    // 精确集合对比用 state.loc 原始索引（含换行/引号的通用 key 在只读 input 的 value 里会被 HTML 规范化，故以行索引为准）
-    const rk0Indices = await page.$$eval('#table-host tr[data-loc-row]', function (els) { return els.map(function (e) { return Number(e.dataset.locRow); }); });
-    check(JSON.stringify(rk0Indices) === JSON.stringify(stats0.visibleIndexes), '浏览器：本地化页渲染的行索引 == 145 个通用词条的 state.loc 原始索引（稀疏、精确一致）', JSON.stringify({ got: rk0Indices.slice(0, 6), want: stats0.visibleIndexes.slice(0, 6), len: rk0Indices.length }));
-    // 通用 key 中有 1 个含换行/引号的提示文案（「重新开始会清空资金…」）；input type=text 的值净化会去掉换行，这里按去换行后比较。
-    const normKey = function (k) { return k.replace(/[\r\n]/g, ''); };
-    check(rk0.every(function (k) { return genericKeys.indexOf(k) >= 0 || genericKeys.some(function (g) { return normKey(g) === k; }); }), '浏览器：本地化页展示的 key 均来自 145 个通用 key（含换行 key 的 input 值已按 HTML 规范去换行，行索引已精确验证）');
-    check(hiddenKeys.every(function (k) { return rk0.indexOf(k) < 0; }), '浏览器：DOM 中不存在绑定 key（复古游戏卡带 / 巨型钛金爪 / 狂热幸运券  / 潮流手办 / 物品0 desc）');
-    check((await count('#table-host .sync-btn')) === G, '浏览器：本地化页同步按钮数 = 可见通用条数 145（不是 304）');
-    check((await evalText('#count-localization')) === String(G) && (await evalText('#load-state')).includes('本地化 304（表内 159 / 通用 145）'), '浏览器：本地化页签计数 145、载入摘要仍区分 304/159/145（绑定状态未变）');
-    const locHint0 = await evalText('#table-hint');
-    check(locHint0.includes('仅显示未绑定到三张表') && locHint0.includes('145') && locHint0.includes('159') && locHint0.includes('已隐藏') && locHint0.includes('不需要两边都改'), '浏览器：本地化页说明（145 通用 / 159 已隐藏 / 同一份记录，不需要两边都改）', locHint0);
-    check((await evalText('#loc-filter-count')).includes('145 / 145') && (await evalText('#loc-filter-count')).includes('表内已隐藏 159'), '浏览器：筛选计数初始 = 显示 145 / 145 通用 · 表内已隐藏 159');
-    check((await count('#table-host thead th')) === 4 && (await page.$$eval('#table-host thead th', (ths) => ths.map((t) => t.textContent.trim()))).join('|').indexOf('key（只读 · 稳定）') === 0, '浏览器：本地化表恰好 4 列（key 只读 / 中文文本 / English / 操作）');
+    // ===================== 本地化页：只显示 145 通用词条 / 筛选 / 绑定词隐藏 =====================
+    await clickTab('localization', 145);
+    const locRows = async function () { return page.$$eval('#table-host tr[data-loc-row]', function (els) { return els.length; }); };
+    const rk0 = await page.$$eval('#table-host input.loc-key-input', function (els) { return els.map(function (e) { return e.value; }); });
+    check(rk0.length === 145 && (await locRows()) === 145 && (await count('#table-host .sync-btn')) === 145, '浏览器：本地化页只渲染 145 行通用词条（绑定词条不渲染，不是置灰）');
+    check(rk0.indexOf('开始游戏') >= 0 && rk0.indexOf('复古游戏卡带') < 0 && rk0.indexOf('巨型钛金爪') < 0 && rk0.indexOf(FEVER_KEY) < 0 && rk0.indexOf('潮流手办') < 0, '浏览器：本地化页显示 开始游戏 等通用词，不显示绑定的 复古游戏卡带 / 巨型钛金爪 / 狂热幸运券 / 潮流手办');
+    check((await evalText('#table-hint')).includes('145') && (await evalText('#table-hint')).includes('159') && (await evalText('#table-hint')).includes('已隐藏') && (await evalText('#loc-filter-count')).includes('145 / 145') && (await evalText('#loc-filter-count')).includes('表内已隐藏 159'), '浏览器：本地化页说明 / 筛选计数 145 通用、159 隐藏');
+    await setVal('#loc-filter', '开始游戏', ['input']);
+    check((await locRows()) === 1 && (await evalText('#loc-filter-count')).includes('1 / 145'), '浏览器：筛选「开始游戏」→ 1 条通用词条');
+    await setVal('#loc-filter', '复古游戏卡带', ['input']);
+    check((await locRows()) === 0 && (await evalText('#table-host .loc-empty-row')).includes('已隐藏') && (await evalText('#loc-filter-count')).includes('0 / 145'), '浏览器：按绑定词「复古游戏卡带」筛选 → 0 条 + 空状态说明表内词条已隐藏');
+    await setVal('#loc-filter', '', ['input']);
+    check((await locRows()) === 145, '浏览器：清空筛选恢复 145 条通用词条');
     await snap('browser-localization.png');
 
-    // 筛选：只过滤当前可见通用词条；按绑定词搜索必须 0 条并给出隐藏说明
-    await page.type('#loc-filter', '开始游戏');
-    await sleep(300);
-    check((await locRowCount()) === 1 && (await count('#table-host tr[data-loc-row] .sync-btn')) === 1, '浏览器：筛选「开始游戏」→ 1 条通用词条（同步按钮 1 个）');
-    check((await evalText('#loc-filter-count')).includes('1 / 145') && (await evalText('#loc-filter-count')).includes('表内已隐藏 159'), '浏览器：筛选计数 = 1 / 145 通用（隐藏 159）');
-    for (const kw of ['复古游戏卡带', '巨型钛金爪', '狂热幸运券 ', '潮流手办']) {
-      await setVal('#loc-filter', kw, ['input']);
-      await sleep(240);
-      const rc = await locRowCount();
-      const emptyText = await evalText('#table-host .loc-empty-row');
-      const fcount = await evalText('#loc-filter-count');
-      check(rc === 0 && (await count('#table-host .sync-btn')) === 0 && emptyText.includes('没有匹配的通用文案') && emptyText.includes('已隐藏') && emptyText.includes('对应表修改') && fcount.includes('0 / 145') && fcount.includes('159'),
-        '浏览器：按绑定词「' + kw + '」筛选 → 0 条 + 空状态说明表内词条已隐藏 + 计数 0/145', JSON.stringify({ rc: rc, empty: emptyText.slice(0, 60), fcount: fcount }));
-    }
-    await setVal('#loc-filter', '', ['input']);
-    await sleep(240);
-    check((await locRowCount()) === G && (await count('#table-host .sync-btn')) === G, '浏览器：清空筛选恢复 145 条通用词条 / 145 个同步按钮');
+    // ===================== 星级表基础（保留旧功能） =====================
+    await clickTab('rarities', 4);
+    const rarityHeads = await page.$$eval('#table-host thead th', function (ths) { return ths.map(function (t) { return t.textContent.trim(); }); });
+    check(rarityHeads.length === 8 && rarityHeads.indexOf('基础星级概率') >= 0 && rarityHeads.indexOf('件数') >= 0 && rarityHeads.some(function (h) { return h.includes('accent'); }) && rarityHeads.some(function (h) { return h.includes('baseWeight'); }) && rarityHeads.some(function (h) { return h.includes('priceWeightExponent'); }), '浏览器：星级表 8 列（# / rarity / accent / sub / baseWeight / priceWeightExponent / 基础星级概率 / 件数）');
+    const starProbTexts0 = await page.$$eval('[data-rarity-prob]', function (els) { return els.map(function (e) { return e.textContent; }); });
+    const starCountTexts0 = await page.$$eval('[data-rarity-count]', function (els) { return els.map(function (e) { return e.textContent; }); });
+    check(starProbTexts0.join(' ') === '64.000% 25.000% 9.000% 2.000%' && starCountTexts0.join(',') === '12,12,12,12', '浏览器：星级表基础概率 64/25/9/2%、件数均为 12');
+    check((await page.$$eval('[data-table="rarities"][data-field="rarity"]', function (els) { return els.every(function (e) { return e.readOnly; }); })) === true, '浏览器：星级表 rarity 只读');
+    await snap('browser-rarity-table.png');
 
-    // 右键菜单 + 通用文案同步（开始游戏）
-    const startIdx = await page.evaluate(function () { return window.__configEditor.getState().loc.findIndex(function (e) { return e.key === '开始游戏'; }); });
-    check(startIdx >= 0 && (await page.$eval('tr[data-loc-row="' + startIdx + '"] input.loc-key-input', (el) => el.readOnly)) === true, '浏览器：本地化表含通用 key「开始游戏」；key 输入只读（原始索引 ' + startIdx + '）');
-    await page.$eval('[data-table="localization"][data-index="' + startIdx + '"][data-field="zh"]', function (el) { el.scrollIntoView({ block: 'center' }); });
-    await sleep(200);
-    check((await page.$eval('[data-table="localization"][data-index="' + startIdx + '"][data-field="zh"]', (el) => el.readOnly)) === false, '浏览器：本地化表中文文本可编辑（通用内置 key 也可编辑）');
-    check((await page.$eval('tr[data-loc-row="' + startIdx + '"] [data-action="delete-loc"]', (el) => el.disabled)) === true, '浏览器：内置 key 的删除按钮禁用');
-    await setVal('[data-table="localization"][data-index="' + startIdx + '"][data-field="en"]', 'WRONG EN', ['input']);
-    await page.click('[data-table="localization"][data-index="' + startIdx + '"][data-field="en"]', { button: 'right' });
-    await sleep(200);
-    check((await page.$eval('#en-context-menu', (el) => el.hidden)) === false && (await evalText('#ctx-sync-en')).includes('按中文同步英文'), '浏览器：通用文案 English 单元格右键出现菜单「按中文同步英文」');
-    await snap('browser-context-menu.png');
-    await page.click('#ctx-sync-en');
-    await sleep(350);
-    check((await page.$eval('[data-table="localization"][data-index="' + startIdx + '"][data-field="en"]', (el) => el.value)) === 'Start Game' && (await evalText('#validation-count')) === '通过', '浏览器：右键「按中文同步英文」→ 开始游戏 → Start Game');
-    check((await page.$eval('#en-context-menu', (el) => el.hidden)) === true, '浏览器：点击菜单项后右键菜单关闭');
-    check((await locRowCount()) === G && hiddenKeys.every(async function (k) { return (await renderedLocKeys()).indexOf(k) < 0; }) === true, '浏览器：同步/右键后本地化页仍只显示 145 条通用词条');
+    // ===================== 翻译记忆命中（强化 nameEn，不修改值） =====================
+    await clickTab('upgrades', 6);
+    check((await evalText('#table-hint')).includes('本地化唯一入口') && (await count('#table-host .sync-btn')) === 12, '浏览器：强化表说明强调本地化唯一入口；12 个英文同步按钮');
+    await page.click('[data-action="sync-en"][data-sync-table="upgrades"][data-sync-index="0"][data-sync-field="nameEn"]');
+    await sleep(320);
+    check((await evalText('#toast')).includes('已按翻译记忆同步英文：Giant Titanium Claw') && (await page.$eval('[data-table="upgrades"][data-index="0"][data-field="nameEn"]', function (el) { return el.value; })) === 'Giant Titanium Claw', '浏览器：翻译记忆命中 → 同旧行为（按中文同步 Giant Titanium Claw，toast 说明翻译记忆）');
+    check((await stateInfo()).dirty === false, '浏览器：记忆命中且值相同 → 未产生未保存修改');
 
-    // 重新载入（确认框）重置；重载后绑定词仍隐藏
-    const dlg0 = await reloadClean();
-    check(dlg0 === 1, '浏览器：有未保存修改时「重新载入」弹出确认框');
-    check((await evalText('#dirty-state')).includes('与磁盘一致') && (await evalText('#validation-count')) === '通过', '浏览器：放弃修改并重新载入后恢复与磁盘一致');
-    await clickTab('localization', G);
-    const rkReload = await renderedLocKeys();
-    check(rkReload.length === G && hiddenKeys.every(function (k) { return rkReload.indexOf(k) < 0; }) && (await evalText('#count-localization')) === String(G), '浏览器：重新载入后绑定词仍不出现在本地化页（145 行 / 无隐藏 key）');
-
-    // ===================== 主编辑流程：三表是唯一入口 =====================
+    // ===================== 未命中：deepseek-flash 翻译（等待状态 / 成功 / 失败保留原值） =====================
     await clickTab('items', 48);
-    // 物品：改中文名（key 不变）、英文名、glyph；i302 中文名；共享类别（两行同步）
-    await setVal('[data-table="items"][data-index="0"][data-field="name"]', '复古游戏卡带·改', ['change']);
-    await sleep(240);
-    check((await page.evaluate(function () { const s = window.__configEditor.getState(); return s.items[0].nameKey + '|' + s.loc.find(function (e) { return e.key === '复古游戏卡带'; }).zh; })) === '复古游戏卡带|复古游戏卡带·改', '浏览器：物品表改中文名 → 同一 loc 条目 zh 更新（key 仍 复古游戏卡带）');
-    await setVal('[data-table="items"][data-index="0"][data-field="nameEn"]', 'Retro Game Cartridge UI', ['input']);
-    check((await evalText('#dirty-state')).includes('有未保存修改'), '浏览器：改物品 English → 未保存修改提示');
-    check((await page.evaluate(function () { const s = window.__configEditor.getState(); return s.loc.find(function (e) { return e.key === '复古游戏卡带'; }).en; })) === 'Retro Game Cartridge UI', '浏览器：物品表改 English → 同一 loc 条目 en 更新');
-    await setVal('[data-table="items"][data-index="0"][data-field="glyph"]', 'cat', ['input']);
-    await setVal('[data-table="items"][data-index="1"][data-field="name"]', '蓝釉招财猫·改', ['change']);
-    await sleep(240);
-    check((await page.evaluate(function () { const s = window.__configEditor.getState(); const i = s.loc.findIndex(function (e) { return e.key === '蓝釉招财猫'; }); return s.loc[i].zh + '|' + s.items[1].nameKey; })) === '蓝釉招财猫·改|蓝釉招财猫', '浏览器：物品 i302 改中文名 → loc 同 key zh 更新，key 不变');
-    // 共享 key 潮流手办：items[2].category 改中文 → items[13] 同步；改 English 两行同步
+    await setVal('[data-table="items"][data-index="0"][data-field="name"]', '星尘游园纪念币', ['change']);
+    await setVal('[data-table="items"][data-index="0"][data-field="nameEn"]', '', ['input']);
+    await installFetchDelay('/api/ai/translate', 700);
+    await page.click('[data-action="sync-en"][data-sync-table="items"][data-sync-index="0"][data-sync-field="nameEn"]');
+    await sleep(140);
+    const busyTr = await page.$eval('[data-action="sync-en"][data-sync-table="items"][data-sync-index="0"][data-sync-field="nameEn"]', function (el) { return { disabled: el.disabled, text: el.textContent.trim(), busy: el.classList.contains('is-busy') }; });
+    check(busyTr.disabled === true && busyTr.text.includes('翻译中') && busyTr.busy === true, '浏览器：翻译记忆未命中 → 请求 /api/ai/translate 期间按钮禁用并显示「翻译中…」（避免重复点击）', JSON.stringify(busyTr));
+    await waitFn(function () { var b = document.querySelector('[data-action="sync-en"][data-sync-table="items"][data-sync-index="0"][data-sync-field="nameEn"]'); return b && !b.classList.contains('is-busy') && b.textContent.trim() === '↻'; }, null, 10000);
+    await restoreFetch();
+    const trInfo = await page.evaluate(function () {
+      const s = window.__configEditor.getState();
+      const e = window.ConfigCore.getEntryByKey(s, '复古游戏卡带');
+      return { en: e.en, shown: document.querySelector('[data-table="items"][data-index="0"][data-field="nameEn"]').value, toast: document.getElementById('toast').textContent, ok: window.__configEditor.getValidation().ok, dirty: window.__configEditor.isDirty(), count: window.__configEditor.getDiff().count };
+    });
+    check(trInfo.en === '[EN] 星尘游园纪念币' && trInfo.shown === trInfo.en && trInfo.toast.includes('deepseek-flash 翻译完成') && trInfo.ok === true && trInfo.dirty === true, '浏览器：未命中 → deepseek-flash（mock）翻译写入绑定 key 的 localization.en 并联动该格；toast「deepseek-flash 翻译完成」；标未保存', JSON.stringify(trInfo));
+    await snap('browser-ai-translate.png');
+    await setVal('[data-table="items"][data-index="0"][data-field="name"]', '翻译失败测试__AI_FAIL__', ['change']);
+    const enBeforeFail = await page.$eval('[data-table="items"][data-index="0"][data-field="nameEn"]', function (el) { return el.value; });
+    await page.click('[data-action="sync-en"][data-sync-table="items"][data-sync-index="0"][data-sync-field="nameEn"]');
+    await waitFn(function () { return document.getElementById('toast').textContent.indexOf('deepseek-flash 翻译失败') >= 0; }, null, 10000);
+    const trFail = await page.evaluate(function () {
+      const s = window.__configEditor.getState();
+      return { en: window.ConfigCore.getEntryByKey(s, '复古游戏卡带').en, shown: document.querySelector('[data-table="items"][data-index="0"][data-field="nameEn"]').value, toast: document.getElementById('toast').textContent, ok: window.__configEditor.getValidation().ok };
+    });
+    check(trFail.en === enBeforeFail && trFail.shown === enBeforeFail && trFail.toast.includes('未修改，可手动填写') && trFail.ok === true, '浏览器：deepseek-flash 翻译失败 → toast「deepseek-flash 翻译失败：…（未修改，可手动填写）」，保留原英文，不破坏校验', JSON.stringify(trFail));
+    check((await evalText('#toast')).indexOf('未找到该中文对应的英文，请手动填写') < 0, '浏览器：失败提示不再以「未找到…手动填写」作为唯一结果');
+
+    // 恢复干净状态 → 共享类别编辑（中文联动两行 / 同一 key）→ 重载
+    let dlg = await reloadClean();
+    check(dlg === 1 && (await evalText('#validation-count')) === '通过' && (await stateInfo()).count === 0, '浏览器：有未保存修改时重新载入 → 确认框 → 清理回到与 HEAD 一致');
     await setVal('[data-table="items"][data-index="2"][data-field="category"]', '潮流手办·改', ['change']);
     await sleep(300);
-    check((await page.$eval('[data-table="items"][data-index="13"][data-field="category"]', (el) => el.value)) === '潮流手办·改', '浏览器：共享 key 改中文（items[2].category）→ items[13].category 同步显示「潮流手办·改」');
-    check((await page.evaluate(function () { const s = window.__configEditor.getState(); const i = s.loc.findIndex(function (e) { return e.key === '潮流手办'; }); return s.loc[i].zh + '|' + s.items[2].categoryKey + '|' + s.items[13].categoryKey; })) === '潮流手办·改|潮流手办|潮流手办', '浏览器：共享类别 loc key 仍为 潮流手办，zh 更新；两行绑定同一 key');
-    await setVal('[data-table="items"][data-index="13"][data-field="categoryEn"]', 'Designer Toys v2', ['input']);
-    check((await page.$eval('[data-table="items"][data-index="2"][data-field="categoryEn"]', (el) => el.value)) === 'Designer Toys v2' && (await page.evaluate(function () { return window.__configEditor.getState().loc.find(function (e) { return e.key === '潮流手办'; }).en; })) === 'Designer Toys v2', '浏览器：共享类别改 English（items[13].categoryEn）→ items[2].categoryEn 与 loc.en 同步为 Designer Toys v2');
-    // 点击绑定词的 localization 侧栏项 → 映射到 owning 表单元格（共享类别 → items[2].category）
-    const sharedBoundIdx = await page.evaluate(function () { return window.__configEditor.getState().loc.findIndex(function (e) { return e.key === '潮流手办'; }); });
-    check((await count('#git-diff-list .diff-sync-tag')) >= 2, '浏览器：编辑绑定词后侧栏 localization diff 标「由表同步」');
-    const clickedSharedDiff = await page.evaluate(function (idx) {
-      const sel = '.diff-item[data-diff-table="localization"][data-diff-index="' + idx + '"][data-diff-field="zh"]';
-      const el = document.querySelector(sel);
-      if (!el) return null;
-      el.click();
-      return el.getAttribute('data-diff-bound');
-    }, sharedBoundIdx);
-    await sleep(350);
-    check(clickedSharedDiff === '1', '浏览器：侧栏存在共享类别 localization.zh diff（由表同步）');
-    const sharedAct = await activeInfo();
-    check(sharedAct && sharedAct.table === 'items' && sharedAct.index === '2' && sharedAct.field === 'category' && sharedAct.flash === true, '浏览器：点击共享类别 localization.zh 侧栏项 → 聚焦/闪烁 items[2].category（不跳隐藏行）', JSON.stringify(sharedAct));
-    check((await evalText('#toast')).includes('由物品表管理') && (await evalText('#toast')).includes('items[2].category'), '浏览器：共享类别侧栏跳转 toast 指出 owning 位置 items[2].category');
-    check((await page.$eval('#table-scroll', (el) => el.scrollLeft)) >= 0, '浏览器：共享类别跳转后仍在物品表');
-    // 截图：共享类别（滚动到 category 列）
-    await page.$eval('#table-scroll', function (el) { el.scrollLeft = 430; el.scrollTop = 0; });
-    await sleep(260);
-    await snap('browser-shared-category.png');
-    await page.$eval('#table-scroll', function (el) { el.scrollLeft = 0; el.scrollTop = 0; });
-    await sleep(160);
+    check((await page.$eval('[data-table="items"][data-index="13"][data-field="category"]', function (el) { return el.value; })) === '潮流手办·改' && (await page.$eval('[data-table="items"][data-index="2"][data-field="category"]', function (el) { return el.value; })) === '潮流手办·改', '浏览器：共享 key 改中文（items[2].category）→ items[13].category 同步显示');
+    check((await page.evaluate(function () { const s = window.__configEditor.getState(); const e = window.ConfigCore.getEntryByKey(s, '潮流手办'); return e.zh + '|' + s.items[2].categoryKey + '|' + s.items[13].categoryKey; })) === '潮流手办·改|潮流手办|潮流手办', '浏览器：共享类别 loc key 仍为 潮流手办，zh 更新；两行绑定同一 key');
+    check((await stateInfo()).count === 3, '浏览器：共享类别改中文 → diff 3 格（两行 category + loc.zh）；diff 按 id 对齐无额外噪声');
+    dlg = await reloadClean();
+    check(dlg === 1 && (await stateInfo()).count === 0, '浏览器：共享类别编辑后重新载入恢复干净基线');
+    await clickTab('items', 48);
 
-    // 强化表：改中文名 + 英文名 + step；确认 loc 同步
+    // ===================== 主编辑流程：物品 / 强化 / 星级 / 通用词条 + DS 生成图标 =====================
+    await setVal('[data-table="items"][data-index="0"][data-field="name"]', '复古游戏卡带·改', ['change']);
+    await sleep(220);
+    await setVal('[data-table="items"][data-index="0"][data-field="nameEn"]', 'Retro Game Cartridge Custom', ['input']);
+    const longDesc = '这是一段用于验证提交弹窗长文本截断与 title 全量的描述，'.repeat(5) + '星尘闪烁。';
+    check(longDesc.length > 120, '测试前置：长描述 > 120 字符（' + longDesc.length + '）');
+    await setVal('[data-table="items"][data-index="0"][data-field="desc"]', longDesc, ['change']);
+    await sleep(220);
+    await setVal('[data-table="items"][data-index="0"][data-field="glyph"]', 'cat', ['input']);
+    check((await page.$eval('.glyph-preview[data-index="0"]', function (el) { return el.style.backgroundPosition; })) === '-40px 0px', '浏览器：改 glyph 文本 → 图集预览实时切换（cat → -40px 0px）');
     await clickTab('upgrades', 6);
-    check((await evalText('#table-hint')).includes('本地化唯一入口'), '浏览器：强化表说明强调本地化唯一入口');
-    check((await count('#table-host .sync-btn')) === 12, '浏览器：强化表 12 个英文同步按钮（6×2）');
     await setVal('[data-table="upgrades"][data-index="0"][data-field="name"]', '巨型钛金爪·改', ['change']);
-    await sleep(240);
-    await setVal('[data-table="upgrades"][data-index="0"][data-field="nameEn"]', 'Giant Titanium Claw Mk II', ['input']);
-    check((await page.evaluate(function () { const s = window.__configEditor.getState(); const e = s.loc.find(function (x) { return x.key === '巨型钛金爪'; }); return e.zh + '|' + e.en + '|' + s.upgrades[0].nameKey; })) === '巨型钛金爪·改|Giant Titanium Claw Mk II|巨型钛金爪', '浏览器：强化表改中文/英文 → loc 同 key（巨型钛金爪）zh/en 同步，key 不变');
+    await sleep(220);
     await setVal('[data-table="upgrades"][data-index="0"][data-field="step"]', '0.06', ['input']);
     check((await evalText('[data-effect-index="0"]')).includes('爪径 +0.06/级'), '浏览器：强化 step 0.06 → 每级效果实时更新');
-
-    // 道具表：fever 用户改名可编辑并回写 loc；gold_bless baseCost
-    await clickTab('consumables', 2);
-    check((await evalText('#table-hint')).includes('本地化唯一入口'), '浏览器：道具表说明强调本地化唯一入口');
-    check((await count('#table-host .sync-btn')) === 4, '浏览器：道具表 4 个英文同步按钮（2×2）');
-    check((await page.$eval('[data-table="consumables"][data-index="0"][data-field="name"]', (el) => el.value)) === FEVER_KEY && (await page.$eval('[data-table="consumables"][data-index="0"][data-field="nameEn"]', (el) => el.value)) === FEVER_EN, '浏览器：消耗品表加载用户改名：狂热幸运券  / Fever Ticket');
-    await setVal('[data-table="consumables"][data-index="0"][data-field="name"]', '狂热幸运券 ·改', ['change']);
-    await sleep(240);
-    await setVal('[data-table="consumables"][data-index="0"][data-field="nameEn"]', 'Fever Ticket Deluxe', ['input']);
-    check((await page.evaluate(function () { const s = window.__configEditor.getState(); const e = s.loc.find(function (x) { return x.key === '狂热幸运券 '; }); return e.key + '|' + e.zh + '|' + e.en + '|' + s.consumables[0].nameKey; })) === '狂热幸运券 |狂热幸运券 ·改|Fever Ticket Deluxe|狂热幸运券 ', '浏览器：fever 在道具表改中文/英文 → loc 同 key（狂热幸运券 ）回写；key 仍固定含末尾空格');
-    await setVal('[data-table="consumables"][data-index="1"][data-field="baseCost"]', '28800', ['input']);
-    check((await evalText('#validation-count')) === '通过', '浏览器：三表编辑后校验通过');
-
-    // 回到本地化页：仍只有 145 条通用词条（表内绑定仍隐藏；fever/潮流手办/各表名称都不出现）
-    await clickTab('localization', G);
-    const rkAfterEdits = await renderedLocKeys();
-    check(rkAfterEdits.length === G && hiddenKeys.every(function (k) { return rkAfterEdits.indexOf(k) < 0; }) && rkAfterEdits.indexOf('狂热幸运券 ·改') < 0 && rkAfterEdits.indexOf('蓝釉招财猫·改') < 0, '浏览器：三表编辑后本地化页仍只有 145 条通用词条（绑定词/新中文都不出现）');
-    check((await evalText('#count-localization')) === String(G) && (await evalText('#loc-filter-count')).includes('145 / 145') && (await evalText('#loc-filter-count')).includes('表内已隐藏 159'), '浏览器：三表编辑后页签/筛选计数仍 145、隐藏 159');
-
-    // 通用文案 开始游戏：改 zh/en 并保存
-    await setVal('[data-table="localization"][data-index="' + startIdx + '"][data-field="zh"]', '开始游戏！', ['change']);
-    await sleep(280);
-    await setVal('[data-table="localization"][data-index="' + startIdx + '"][data-field="en"]', 'Start Game Now', ['input']);
-    check((await page.evaluate(function (i) { const e = window.__configEditor.getState().loc[i]; return e.key + '|' + e.zh + '|' + e.en; }, startIdx)) === '开始游戏|开始游戏！|Start Game Now', '浏览器：通用文案「开始游戏」zh/en 可编辑（key 仍 开始游戏）');
-    check((await locRowCount()) === G, '浏览器：改通用文案后仍在可见页（145 行）');
-
-    // 新增 custom 词条：145 → 146；删除后再回 145
-    await page.click('#btn-add-loc');
-    await sleep(320);
-    check((await page.evaluate(function () { const s = window.__configEditor.getState(); return s.loc.length + '|' + s.loc[s.loc.length - 1].key; })) === (N + 1) + '|custom_1', '浏览器：新增自定义行 → custom_1（state.loc 305 条）');
-    check((await locRowCount()) === G + 1 && (await evalText('#count-localization')) === String(G + 1) && (await evalText('#load-state')).includes('本地化 305（表内 159 / 通用 146）') && (await evalText('#loc-filter-count')).includes('146 / 146'), '浏览器：新增后本地化页 146 行；页签 146；载入摘要 305（表内 159 / 通用 146）');
-    await setVal('[data-table="localization"][data-index="' + N + '"][data-field="zh"]', '界面测试词条', ['change']);
-    await sleep(300);
-    await setVal('[data-table="localization"][data-index="' + N + '"][data-field="en"]', 'UI Test Entry', ['input']);
-    check((await page.evaluate(function (i) { const e = window.__configEditor.getState().loc[i]; return e.key + '|' + e.zh + '|' + e.en; }, N)) === 'custom_1|界面测试词条|UI Test Entry', '浏览器：新增自定义词条可编辑 zh/en（原始索引 304）');
-    check((await page.$eval('tr[data-loc-row="' + N + '"]', (el) => el.classList.contains('is-uncommitted-row'))) === true, '浏览器：新增本地化行整行高亮（is-uncommitted-row）');
-    await page.$eval('tr[data-loc-row="' + N + '"]', function (el) { el.scrollIntoView({ block: 'center' }); });
-    await sleep(250);
-    await snap('browser-localization-custom.png');
-    await page.click('#btn-add-loc');
-    await sleep(280);
-    await setVal('[data-table="localization"][data-index="' + (N + 1) + '"][data-field="zh"]', '临时删除词条', ['change']);
-    await sleep(300);
-    check((await page.$eval('[data-action="delete-loc"][data-index="' + (N + 1) + '"]', (el) => el.disabled)) === false, '浏览器：未被表引用的自定义行删除按钮可用');
-    await page.click('[data-action="delete-loc"][data-index="' + (N + 1) + '"]');
-    await page.waitForFunction(function (expected) { return document.querySelectorAll('#table-host tr[data-loc-row]').length === expected; }, { timeout: 6000 }, G + 1);
-    await sleep(220);
-    check((await page.evaluate(function () { return window.__configEditor.getState().loc.some(function (e) { return e.zh === '临时删除词条'; }); })) === false && (await page.evaluate(function () { return window.__configEditor.getState().loc.length; })) === N + 1, '浏览器：删除新增行生效（state.loc 305，页内 146 行）');
-    check((await locRowCount()) === G + 1 && (await evalText('#count-localization')) === String(G + 1) && (await evalText('#load-state')).includes('通用 146'), '浏览器：删除后本地化页 146 行 / 页签 146 / 通用 146');
-    check((await evalText('#validation-count')) === '通过', '浏览器：删除新增行后校验通过');
-
-    // 截图：物品表（glyph + 侧栏；未提交高亮）
-    await clickTab('items', 48);
-    check((await page.$eval('[data-table="items"][data-index="1"][data-field="name"]', (el) => el.value)) === '蓝釉招财猫·改', '浏览器：物品表 i302 中文名（表内编辑）为 蓝釉招财猫·改');
-    check((await page.$eval('[data-table="items"][data-index="1"][data-field="name"]', (el) => el.classList.contains('is-uncommitted'))) === true && (await page.$eval('[data-table="items"][data-index="0"][data-field="nameEn"]', (el) => el.classList.contains('is-uncommitted'))) === true, '浏览器：物品表修改单元格带未提交高亮（i302 中文 / i301 English）');
-    check((await page.$eval('[data-table="items"][data-index="2"][data-field="category"]', (el) => el.value)) === '潮流手办·改' && (await page.$eval('[data-table="items"][data-index="13"][data-field="category"]', (el) => el.value)) === '潮流手办·改', '浏览器：共享类别两行最终显示同一新中文 潮流手办·改');
-    const beforeSaveInfo = await stateInfo();
-    check(beforeSaveInfo.count > 6 && beforeSaveInfo.valOk === true && beforeSaveInfo.generic === 146 && beforeSaveInfo.bound === 159, '浏览器：保存前 diff 增长（' + beforeSaveInfo.count + ' 项）、校验通过、通用 146 / 绑定 159');
-    check((await evalText('#git-change-count')) === String(beforeSaveInfo.count), '浏览器：左侧栏计数与 diff 实时一致');
-    await page.$eval('#table-scroll', function (el) { el.scrollLeft = 1300; el.scrollTop = 0; });
-    await sleep(260);
-    await snap('browser-glyph-sidebar.png');
-    await page.$eval('#table-scroll', function (el) { el.scrollLeft = 0; el.scrollTop = 0; });
-    await sleep(160);
-    await snap('browser-items-sidebar.png');
-
-    // ===================== 保存回工程（不提交）：数据落盘、高亮/隐藏保持 =====================
-    const catBeforeSave = hashFile(p.catalog);
-    await page.click('#btn-save');
-    await page.waitForFunction(function () {
-      const el = document.getElementById('save-summary');
-      return el && el.textContent.includes('已保存') && !window.__configEditor.isDirty();
-    }, { timeout: 20000 });
-    await sleep(320);
-    const saveSum = await evalText('#save-summary');
-    check(saveSum.includes('物品 48') && saveSum.includes('星级 4') && saveSum.includes('强化 6') && saveSum.includes('道具 2') && saveSum.includes('本地化 ' + (N + 1) + ' 条') && saveSum.includes('字节'), '浏览器：保存摘要：星级 4 / 本地化总 ' + (N + 1) + ' 条 / 字节 / 时间', saveSum);
-    check((await evalText('#dirty-state')).includes('与磁盘一致'), '浏览器：保存后未保存提示清除');
-    check(hashFile(p.catalog) !== catBeforeSave, '浏览器：保存改变了 catalog.json');
-    const bCat = readJson(p.catalog), bCfg = readJson(p.config), bLoc = readJson(p.localization);
-    const bLocMap = {};
-    bLoc.entries.forEach(function (e) { bLocMap[e.key] = e; });
-    check(bCat.items[0].glyph === 'cat' && bCat.items[0].name === '复古游戏卡带·改' && bCat.items[1].name === '蓝釉招财猫·改', '浏览器写入：catalog i301 name/glyph、i302 name 正确');
-    check(bCat.items[2].category === '潮流手办·改' && bCat.items[13].category === '潮流手办·改', '浏览器写入：共享类别 catalog 两行 category 均为 潮流手办·改');
-    check(Object.keys(bCat.items[2]).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub' && Object.keys(bCat.items[2]).indexOf('categoryKey') < 0, '浏览器写入：catalog 仍只有 9 字段（无 key / English）');
-    check(bCfg.upgrades[0].step === 0.06 && bCfg.upgrades[0].name === '巨型钛金爪·改' && bCfg.consumables[1].baseCost === 28800, '浏览器写入：game-config step 0.06 / 强化新名 / gold_bless 28800');
-    check(bCfg.consumables[0].name === '狂热幸运券 ·改' && bCfg.consumables[0].baseCost === 8000 && bCfg.consumables[0].tag === 'FEVER', '浏览器写入：fever 在道具表改名后回写 game-config（狂热幸运券 ·改；原 key 狂热幸运券 ）');
-    check(Object.keys(bCfg).join(',') === 'rarities,upgrades,consumables' && bCfg.rarities.length === 4 && bCfg.rarities[0].accent === '#AA11BB' && bCfg.rarities[0].sub === '#3F6F68' && bCfg.rarities[0].baseWeight === 80 && bCfg.rarities[0].priceWeightExponent === 0.5, '浏览器写入：game-config 顶层含 rarities，3★ accent #AA11BB（小写输入→大写）、baseWeight 80、指数 0.5', JSON.stringify(bCfg.rarities && bCfg.rarities[0]));
-    check(bCat.items.filter(function (it) { return it.rarity === 3; }).every(function (it) { return it.accent === '#AA11BB' && it.sub === '#3F6F68'; }) && bCat.items.filter(function (it) { return it.rarity !== 3; }).every(function (it) { return it.accent === EXPECTED_RARITIES[it.rarity - 3].accent; }), '浏览器写入：改星级表 accent → catalog 全部 12 件 3★ 无遗漏同步 #AA11BB，4★/5★/6★ accent 不变');
-    check(bCat.items.every(function (it, i) { var e = EXPECTED_RARITIES[it.rarity - 3]; return it.sub === (it.rarity === 3 ? '#3F6F68' : e.sub); }), '浏览器写入：catalog 物品 sub 全部取星级表派生值');
-    check(bLoc.entries.length === N + 1 && bLocMap['custom_1'] && bLocMap['custom_1'].zh === '界面测试词条' && bLocMap['custom_1'].en === 'UI Test Entry', '浏览器写入：localization 含 custom_1（总 ' + (N + 1) + ' 条，仍保留 304 原始词条）');
-    check(bLocMap['复古游戏卡带'].zh === '复古游戏卡带·改' && bLocMap['复古游戏卡带'].en === 'Retro Game Cartridge UI', '浏览器写入：key「复古游戏卡带」zh/en 与物品表一致（单一记录）');
-    check(bLocMap['蓝釉招财猫'].zh === '蓝釉招财猫·改' && bLocMap['巨型钛金爪'].zh === '巨型钛金爪·改' && bLocMap['巨型钛金爪'].en === 'Giant Titanium Claw Mk II', '浏览器写入：i302 名 / 强化名 key 不变，zh/en 与表一致');
-    check(bLocMap['潮流手办'].zh === '潮流手办·改' && bLocMap['潮流手办'].en === 'Designer Toys v2', '浏览器写入：共享 key「潮流手办」zh/en 更新（仍一个 key）');
-    check(bLocMap['狂热幸运券 '].zh === '狂热幸运券 ·改' && bLocMap['狂热幸运券 '].en === 'Fever Ticket Deluxe', '浏览器写入：fever key 固定为 狂热幸运券 ，zh/en 随道具表更新');
-    check(bLocMap['开始游戏'].zh === '开始游戏！' && bLocMap['开始游戏'].en === 'Start Game Now', '浏览器写入：通用文案 开始游戏 的 zh/en 保存到 localization');
-    check(!bLocMap['临时删除词条'] && !bLocMap['custom_2'] && !bLocMap['潮流手办·改'] && !bLocMap['复古游戏卡带·改'], '浏览器写入：无多余 key（临时删除词条/custom_2 未落盘；改中文不产生新 key）');
-    const afterSaveInfo = await stateInfo();
-    check(afterSaveInfo.count > 6 && afterSaveInfo.count === beforeSaveInfo.count && afterSaveInfo.generic === 146 && afterSaveInfo.bound === 159, '浏览器：保存但不提交 → diff 保留（' + afterSaveInfo.count + '）、通用 146 / 绑定 159');
-    check(runGitText(repo, ['rev-parse', 'HEAD']).stdout === initInfo.git.head.value || runGitText(repo, ['rev-parse', 'HEAD']).stdout === initInfo.git.head.hash, '浏览器：保存不产生 HEAD 变更（未提交）');
-    // 保存后回到本地化页：仍只渲染 146 条通用（隐藏集合保持）
-    await clickTab('localization', G + 1);
-    const rkAfterSave = await renderedLocKeys();
-    check(rkAfterSave.length === G + 1 && hiddenKeys.every(function (k) { return rkAfterSave.indexOf(k) < 0; }) && rkAfterSave.indexOf('狂热幸运券 ·改') < 0 && rkAfterSave.indexOf('潮流手办') < 0 && rkAfterSave.indexOf('巨型钛金爪·改') < 0, '浏览器：保存后本地化页仍只显示 146 条通用词条；绑定词/共享 key 仍隐藏');
-    check((await count('.is-uncommitted')) > 0 && (await page.$eval('tr[data-loc-row="' + N + '"]', (el) => el.classList.contains('is-uncommitted-row'))) === true, '浏览器：保存后未提交高亮仍在（含新增行整行高亮）');
-    await snap('browser-after-save.png');
-
-    // ===================== 提交到 Git =====================
-    const preHead = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
-    const msg = '配表更新 2026-12-26 15:30 · 浏览器冒烟提交';
-    await setVal('#commit-message', msg, ['input']);
-    await page.click('#btn-commit');
-    await waitState(function () {
-      const d = window.__configEditor.getDiff();
-      return d.count === 0 && !window.__configEditor.isDirty() && window.__configEditor.getGit().head !== null;
-    }, null);
-    await sleep(350);
-    check((await evalText('#git-empty')).includes('与 HEAD 一致') && (await page.$eval('#git-empty', (el) => el.hidden)) === false, '浏览器：提交后左侧栏显示「与 HEAD 一致」');
-    check((await evalText('#git-change-count')) === '0' && (await count('#git-diff-list li')) === 0 && (await count('.is-uncommitted')) === 0 && (await count('.is-uncommitted-row')) === 0, '浏览器：提交后 diff 计数=0，未提交高亮/整行高亮全部清除');
-    const postHead = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
-    check(postHead !== preHead, '浏览器：提交后 HEAD 前进');
-    const gitMsg = runGitText(repo, ['log', '-1', '--format=%s', 'HEAD']).stdout;
-    check(gitMsg === msg, '浏览器：git commit message 与输入一致（' + gitMsg + '）');
-    check((await evalText('#git-head')).indexOf('@' + postHead.slice(0, 7)) === 0, '浏览器：左侧栏 HEAD 短 hash 刷新为新 HEAD');
-    const showFiles = runGitText(repo, ['show', '--name-only', '--format=', 'HEAD']).stdout.split(/\r?\n/).filter(Boolean);
-    check(JSON.stringify(showFiles.slice().sort()) === JSON.stringify(DATA_RELS.slice().sort()), '浏览器：提交只包含三份配表数据文件', JSON.stringify(showFiles));
-    const stAfter = runGitText(repo, ['status', '--porcelain']).stdout.split(/\r?\n/).filter(Boolean);
-    check(stAfter.indexOf('A  unrelated-staged.txt') >= 0 && stAfter.indexOf('?? untracked.txt') >= 0, '浏览器：无关已暂存/未跟踪文件仍保持原状态（未被提交）', JSON.stringify(stAfter));
-    check(runGitText(repo, ['diff', '--cached', '--name-only']).stdout === 'unrelated-staged.txt', '浏览器：unrelated-staged.txt 仍在暂存区');
-    check(runGitText(repo, ['cat-file', '-e', 'HEAD:unrelated-staged.txt']).code !== 0, '浏览器：unrelated-staged.txt 未进入提交');
-    const committedLoc = JSON.parse(execFileSync('git', ['-C', repo, 'show', 'HEAD:' + DATA_RELS[2]]).toString('utf8'));
-    const committedCfg = JSON.parse(execFileSync('git', ['-C', repo, 'show', 'HEAD:' + DATA_RELS[1]]).toString('utf8'));
-    const committedLocMap = {};
-    committedLoc.entries.forEach(function (e) { committedLocMap[e.key] = e; });
-    check(committedLoc.entries.length === N + 1 && committedLocMap['custom_1'] && committedLocMap['custom_1'].zh === '界面测试词条' && committedLocMap['潮流手办'].zh === '潮流手办·改' && committedLocMap['潮流手办'].en === 'Designer Toys v2' && committedCfg.upgrades[0].step === 0.06 && committedCfg.consumables[0].name === '狂热幸运券 ·改', '浏览器：提交内容含 custom_1 / 共享类别新 zh+en / step 0.06 / fever 改名');
-    check(committedCfg.rarities[0].accent === '#AA11BB' && committedCfg.rarities[0].baseWeight === 80 && committedCfg.rarities[0].priceWeightExponent === 0.5 && Object.keys(committedCfg.rarities[0]).join(',') === RARITY_FIELDS, '浏览器：提交的 game-config 含星级表新值（#AA11BB / 80 / 0.5，rareness 字段顺序正确）');
-    const msgAfter = await page.$eval('#commit-message', (el) => el.value);
-    check(/^配表更新 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(msgAfter) && msgAfter !== msg, '浏览器：提交成功后提交说明重置为新的默认「配表更新 …」', msgAfter);
-    check((await page.$eval('#btn-commit', (el) => el.disabled)) === true, '浏览器：无变更时「提交到 Git」禁用');
-    // 提交后隐藏集合仍保持（仍在本地化页）
-    const rkAfterCommit = await renderedLocKeys();
-    check(rkAfterCommit.length === G + 1 && hiddenKeys.every(function (k) { return rkAfterCommit.indexOf(k) < 0; }) && (await evalText('#count-localization')) === String(G + 1) && (await evalText('#load-state')).includes('本地化 305（表内 159 / 通用 146）'), '浏览器：提交后本地化页仍只显示 146 条通用词条（隐藏 159 保持）');
-    await snap('browser-committed.png');
-
-    // ===================== 校验错误跳转：隐藏绑定词的错误 → owning 表单元格 =====================
-    await clickTab('items', 48);
-    // 1) 清空物品名：localization 隐藏行的「中文文本不能为空」错误必须映射到 items[0].name
-    await setVal('[data-table="items"][data-index="0"][data-field="name"]', '', ['change']);
-    await sleep(280);
-    check((await evalText('#validation-count')).includes('项错误'), '浏览器：清空物品名 → 出现校验错误');
-    const errTargets1 = await page.evaluate(function () {
-      return Array.from(document.querySelectorAll('.validation-link')).map(function (b) {
-        return { table: b.dataset.errTable, index: b.dataset.errIndex, field: b.dataset.errField, text: b.textContent };
-      });
-    });
-    check(errTargets1.some(function (t) { return t.table === 'items' && t.index === '0' && t.field === 'name' && t.text.indexOf('中文名不能为空') >= 0; }), '浏览器：清空物品名 → items 表字段错误可点击（items[0].name）');
-    check(errTargets1.some(function (t) { return t.table === 'items' && t.index === '0' && t.field === 'name' && t.text.indexOf('本地化表') >= 0; }), '浏览器：隐藏 loc 行的「中文文本不能为空」错误已映射到 items[0].name（不指向隐藏行）');
-    check(!errTargets1.some(function (t) { return t.table === 'localization'; }), '浏览器：清空物品名的全部错误链接均映射到表字段，无 localization 隐藏行死链');
-    const clickedErr1 = await page.evaluate(function () {
-      const b = Array.from(document.querySelectorAll('.validation-link')).find(function (x) { return x.textContent.indexOf('本地化表') >= 0 && x.textContent.indexOf('中文文本不能为空') >= 0; });
-      if (!b) return false;
-      b.click(); return true;
-    });
-    await sleep(300);
-    const actErr1 = await activeInfo();
-    check(clickedErr1 && actErr1 && actErr1.table === 'items' && actErr1.index === '0' && actErr1.field === 'name' && actErr1.flash === true, '浏览器：点击隐藏 loc 行错误 → 聚焦/闪烁 items[0].name（非死链）', JSON.stringify(actErr1));
-    check((await page.$eval('#tab-items', (el) => el.classList.contains('is-active'))) === true, '浏览器：错误跳转后仍在物品表');
-
-    // 2) 中文重复：隐藏行两条 duplicate 错误都映射到 owning 表单元格
-    const dupZh = await page.$eval('[data-table="items"][data-index="1"][data-field="name"]', (el) => el.value);
-    await setVal('[data-table="items"][data-index="0"][data-field="name"]', dupZh, ['change']);
-    await sleep(300);
-    const errTargets2 = await page.evaluate(function () {
-      return Array.from(document.querySelectorAll('.validation-link')).filter(function (b) { return b.textContent.indexOf('中文文本重复') >= 0; }).map(function (b) {
-        return { table: b.dataset.errTable, index: b.dataset.errIndex, field: b.dataset.errField, text: b.textContent };
-      });
-    });
-    // 校验器的“中文文本重复”报在后出现的那一行（这里为蓝釉招财猫）；隐藏行错误必须映射到 owning 表单元格（items[?].name）
-    check(errTargets2.length >= 1 && errTargets2.every(function (t) { return t.table === 'items' && t.field === 'name' && (t.index === '0' || t.index === '1'); }) && !errTargets2.some(function (t) { return t.table === 'localization'; }),
-      '浏览器：中文重复（隐藏 loc 行）→ 错误映射到 owning items[?].name，无 localization 死链', JSON.stringify(errTargets2.map(function (t) { return t.table + '[' + t.index + '].' + t.field; })));
-    const err2Target = errTargets2[0] || { table: '', index: '' };
-    const clickedErr2 = await page.evaluate(function (idx) {
-      const b = Array.from(document.querySelectorAll('.validation-link')).find(function (x) { return x.textContent.indexOf('中文文本重复') >= 0 && x.dataset.errTable === 'items' && x.dataset.errIndex === idx; });
-      if (!b) return false;
-      b.click(); return true;
-    }, err2Target.index);
-    await sleep(300);
-    const actErr2 = await activeInfo();
-    check(clickedErr2 && actErr2 && actErr2.table === 'items' && actErr2.index === err2Target.index && actErr2.field === 'name' && actErr2.flash === true, '浏览器：点击重复中文的错误 → 聚焦/闪烁 owning items[' + err2Target.index + '].name（非死链）', JSON.stringify(actErr2));
-    const dlgAfterErr = await reloadClean();
-    check(dlgAfterErr === 1, '浏览器：错误编辑后重新载入弹出确认框');
-    check((await evalText('#validation-count')) === '通过', '浏览器：放弃错误编辑重新载入 → 校验恢复通过');
-
-    // 3) 校验通过后：编辑物品名 → 点击侧栏 localization.zh（绑定词）→ 映射到 items[0].name；不跳隐藏行
-    await setVal('[data-table="items"][data-index="0"][data-field="name"]', '复古游戏卡带·改2', ['change']);
-    await sleep(320);
-    const boundRefIdx = await page.evaluate(function () { return window.__configEditor.getState().loc.findIndex(function (e) { return e.key === '复古游戏卡带'; }); });
-    const clickRes = await page.evaluate(function (idx) {
-      const sel = '.diff-item[data-diff-table="localization"][data-diff-index="' + idx + '"][data-diff-field="zh"]';
-      const el = document.querySelector(sel);
-      if (!el) return null;
-      const bound = el.getAttribute('data-diff-bound');
-      el.click();
-      return bound;
-    }, boundRefIdx);
-    await sleep(350);
-    check(clickRes === '1', '浏览器：编辑物品名后侧栏 localization.zh diff 存在并标记「由表同步」');
-    const actSide = await activeInfo();
-    check(actSide && actSide.table === 'items' && actSide.index === '0' && actSide.field === 'name' && actSide.flash === true, '浏览器：点击绑定词 localization.zh 侧栏项 → 聚焦/闪烁 items[0].name（不跳隐藏行）', JSON.stringify(actSide));
-    check((await evalText('#toast')).includes('由物品表管理') && (await evalText('#toast')).includes('items[0].name'), '浏览器：绑定词侧栏跳转 toast 指出由物品表管理 / items[0].name');
-    check((await count('#git-diff-list .diff-sync-tag')) >= 1 && (await count('#git-diff-list .diff-item[data-diff-bound="1"]')) >= 1 && (await count('#git-diff-list .diff-sync-tag')) === (await count('#git-diff-list .diff-item[data-diff-bound="1"]')), '浏览器：侧栏绑定 loc diff 标「由表同步」仍可点击（当前 items.name + loc.zh 共 1 条由表同步）');
-    const dlgSide = await reloadClean();
-    check(dlgSide === 1, '浏览器：侧栏跳转测试后重新载入确认并重置');
-
-    // 4) 价格错误（非隐藏行）+ 重载确认 + 隐藏集合保持
-    await setVal('[data-table="items"][data-index="0"][data-field="basePrice"]', '99999999', ['input']);
-    await sleep(260);
-    check((await evalText('#validation-list')).includes('价格带重叠') && (await evalText('#validation-count')).includes('项错误'), '浏览器：非法价格 → 校验错误列表显示价格带重叠');
-    check((await page.$eval('[data-table="items"][data-index="0"][data-field="basePrice"]', (el) => el.classList.contains('is-invalid') && el.getAttribute('aria-invalid') === 'true' && el.classList.contains('is-uncommitted'))) === true, '浏览器：非法字段标红（is-invalid / aria-invalid）且可叠加未提交高亮');
-    check((await page.$eval('#btn-save', (el) => el.disabled)) === true && (await page.$eval('#btn-commit', (el) => el.disabled)) === true, '浏览器：校验未通过时保存/提交按钮都禁用');
-    const dlgBefore2 = dialogMessages.length;
-    await page.click('#btn-reload');
-    await waitState(function () {
-      const s = window.__configEditor.getState();
-      return s && String(s.items[0].basePrice) === '4660' && !window.__configEditor.isDirty();
-    }, null);
-    check(dialogMessages.length === dlgBefore2 + 1 && dialogMessages[dialogMessages.length - 1].includes('未保存'), '浏览器：非法编辑后重新载入弹出确认框');
-    check((await evalText('#validation-count')) === '通过' && (await evalText('#dirty-state')).includes('与磁盘一致'), '浏览器：放弃修改重新载入 → 校验恢复通过、与磁盘一致');
-    await clickTab('items', 48);
-    check((await page.$eval('[data-table="items"][data-index="0"][data-field="basePrice"]', (el) => el.value)) === '4660', '浏览器：重新载入恢复磁盘值 basePrice=4660');
-    check((await page.$eval('[data-table="items"][data-index="2"][data-field="category"]', (el) => el.value)) === '潮流手办·改' && (await page.$eval('[data-table="items"][data-index="13"][data-field="category"]', (el) => el.value)) === '潮流手办·改', '浏览器：重新载入后共享类别两行仍为 潮流手办·改（绑定同一 key）');
-    check((await page.$eval('[data-table="items"][data-index="2"][data-field="category"]', (el) => el.title)).includes('同 key 共 2 处引用'), '浏览器：重新载入后共享类别 title 仍标注 2 处引用');
-    check((await evalText('#git-change-count')) === '0' && (await evalText('#git-empty')).includes('与 HEAD 一致'), '浏览器：重新载入后相对已提交 HEAD 仍为 0 变更');
-    const finalRarity = await page.evaluate(function () { const s = window.__configEditor.getState(); return s.rarities[0].accent + '|' + s.rarities[0].baseWeight + '|' + s.rarities[0].priceWeightExponent; });
-    check(finalRarity === '#AA11BB|80|0.5', '浏览器：提交后重新载入，星级表 accent/baseWeight/指数从磁盘恢复为 #AA11BB / 80 / 0.5', finalRarity);
+    await setVal('[data-table="upgrades"][data-index="0"][data-field="nameEn"]', 'Giant Titanium Claw Mk II', ['input']);
     await clickTab('rarities', 4);
-    check((await page.$eval('[data-table="rarities"][data-index="0"][data-field="accent"]', (el) => el.value)) === '#AA11BB' && (await page.$eval('[data-table="rarities"][data-index="0"][data-field="baseWeight"]', (el) => el.value)) === '80' && (await evalText('[data-rarity-prob="0"]')) === '68.966%', '浏览器：重新载入后星级表 UI 保留 accent #AA11BB / baseWeight 80 / 基础星级概率 68.966%');
-    await clickTab('items', 48);
-    check((await evalText('[data-item-prob="0"]')) === probAfterWeight2, '浏览器：重新载入后物品表基础概率列仍按已保存星级表显示 ' + probAfterWeight2);
-    // 重新载入后：本地化页仍只显示 146 条通用（隐藏集合保持）
-    await clickTab('localization', G + 1);
-    const rkFinal = await renderedLocKeys();
-    check(rkFinal.length === G + 1 && hiddenKeys.every(function (k) { return rkFinal.indexOf(k) < 0; }) && rkFinal.indexOf('潮流手办') < 0 && rkFinal.indexOf('巨型钛金爪·改') < 0 && rkFinal.indexOf('狂热幸运券 ·改') < 0 && (await evalText('#count-localization')) === String(G + 1), '浏览器：最终重新载入后本地化页仍只显示 146 条通用词条；隐藏 159 / 共享词条保持隐藏');
-    const lsFinal = await page.evaluate(function () { const s = window.__configEditor.getState(); const ls = window.ConfigCore.locStats(s); return ls.total + '|' + ls.bound + '|' + ls.generic + '|' + ls.visibleIndexes.length; });
-    check(lsFinal === '305|159|146|146', '浏览器：最终 locStats = 总 305 / 绑定 159 / 通用 146 / 可见 146', lsFinal);
-    check((await evalText('#loc-filter-count')).includes('146 / 146') && (await evalText('#loc-filter-count')).includes('表内已隐藏 159'), '浏览器：最终筛选计数 146/146 通用 · 隐藏 159');
-    await setVal('#loc-filter', '潮流手办', ['input']);
-    await sleep(260);
-    check((await locRowCount()) === 0 && (await evalText('#table-host .loc-empty-row')).includes('已隐藏'), '浏览器：提交/重载后按共享 key「潮流手办」筛选仍 0 条并提示表内词条已隐藏');
+    await setVal('[data-table="rarities"][data-index="0"][data-field="accent"]', '#aa11bb', ['input']);
+    await setVal('[data-table="rarities"][data-index="0"][data-field="baseWeight"]', '80', ['input']);
+    await sleep(240);
+    check((await evalText('[data-rarity-prob="0"]')) === '68.966%', '浏览器：星级表 baseWeight 64→80 → 基础星级概率实时 68.966%');
+    check((await page.$eval('[data-table="rarities"][data-index="0"][data-field="accent"]', function (el) { return el.classList.contains('is-uncommitted'); })) === true, '浏览器：改星级表 accent → 单元格未提交高亮');
+    await clickTab('localization', 145);
+    const startIdx = await page.evaluate(function () { return window.__configEditor.getState().loc.findIndex(function (e) { return e.key === '开始游戏'; }); });
+    await setVal('#loc-filter', '开始游戏', ['input']);
+    await sleep(200);
+    await setVal('[data-table="localization"][data-index="' + startIdx + '"][data-field="en"]', 'Start Game Now', ['input']);
     await setVal('#loc-filter', '', ['input']);
     await sleep(220);
     await clickTab('items', 48);
-    await page.$eval('#table-scroll', function (el) { el.scrollLeft = 0; el.scrollTop = 0; });
-    await sleep(200);
-    await snap('browser-items-final.png');
 
-    check(pageErrors.length === 0, '浏览器：无 pageerror / console error / 失败请求', pageErrors.slice(0, 5).join(' | '));
-    notes.push('浏览器截图：' + shots.join(', '));
+    // DS 生成图标：等待状态 + 成功写入 icon / 预览 img / diff 更新
+    await installFetchDelay('/api/ai/icon', 800);
+    await page.click('[data-action="generate-icon"][data-index="0"]');
+    await sleep(160);
+    const iconBusyUi = await page.evaluate(function () {
+      const b = document.querySelector('[data-action="generate-icon"][data-index="0"]');
+      const st = document.querySelector('[data-icon-status="0"]');
+      return { text: b.textContent.trim(), disabled: b.disabled, status: st ? st.textContent : '' };
+    });
+    check(iconBusyUi.disabled === true && iconBusyUi.text === '生成中…' && iconBusyUi.status.includes('deepseek-flash 正在画，约 2–4 分钟'), '浏览器：生成中按钮禁用并显示「生成中…」；行内提示「deepseek-flash 正在画，约 2–4 分钟」', JSON.stringify(iconBusyUi));
+    await waitFn(function () { const el = document.querySelector('img.glyph-preview[data-index="0"]'); return !!(el && el.src.indexOf('data:image/png;base64,') === 0 && el.complete && el.naturalWidth === 384); }, null, 15000);
+    await restoreFetch();
+    await sleep(200);
+    const iconAfter = await page.evaluate(function () {
+      const s = window.__configEditor.getState();
+      const el = document.querySelector('.glyph-preview[data-index="0"]');
+      const change = window.__configEditor.getDiff().items.filter(function (x) { return x.table === 'items' && x.field === 'icon'; })[0];
+      return { icon: (s.items[0].icon || '').slice(0, 40), iconLen: (s.items[0].icon || '').length, tag: el.tagName, cls: el.className, src: (el.getAttribute('src') || '').slice(0, 30), toast: document.getElementById('toast').textContent, ok: window.__configEditor.getValidation().ok, count: window.__configEditor.getDiff().count, hasDiff: !!change };
+    });
+    check(iconAfter.tag === 'IMG' && iconAfter.cls.indexOf('is-custom') >= 0 && iconAfter.src.indexOf('data:image/png;base64,') === 0 && iconAfter.iconLen === 59042, '浏览器：deepseek-flash（mock）生成图标成功 → 行 icon 写入 dataUrl，glyph 预览变为自定义 <img>（不再显示图集裁切）', JSON.stringify(iconAfter));
+    check(iconAfter.toast.includes('deepseek-flash 图标生成完成') && iconAfter.ok === true && iconAfter.hasDiff === true, '浏览器：图标成功 toast 提示、校验通过、diff 标记 items.icon 变更（未保存）');
+    check(iconAfter.count === 16, '浏览器：全部编辑 + icon 后 diff=16（物品 8 / 强化 5 / 星级 2 / 本地化 1）', '实际 ' + iconAfter.count);
+    const countsBeforeCommit = await groupCounts();
+    check(countsBeforeCommit.items === 8 && countsBeforeCommit.upgrades === 5 && countsBeforeCommit.rarities === 2 && countsBeforeCommit.consumables === 0 && countsBeforeCommit.localization === 1, '浏览器：逻辑表分组计数（绑定 loc 归 owning 表）物品 8 / 强化 5 / 星级 2 / 道具 0 / 本地化文本 1', JSON.stringify(countsBeforeCommit));
+    check((await sidebarTables()).join(',') === 'items,upgrades,rarities,localization' && (await evalText('#git-change-count')) === '16' && (await evalText('#top-change-count')) === '16', '浏览器：侧栏只列有变更的逻辑表（物品表 / 强化表 / 星级表 / 本地化文本），顶部与侧栏计数 16 一致', (await sidebarTables()).join(','));
+    const sideTexts = await page.$$eval('#git-table-list .git-table-btn', function (els) { return els.map(function (e) { return e.textContent.replace(/\s+/g, ' ').trim(); }); });
+    check(sideTexts.some(function (t) { return t.includes('物品表') && t.includes('8'); }) && sideTexts.some(function (t) { return t.includes('本地化文本') && t.includes('1'); }) && sideTexts.every(function (t) { return t.indexOf('复古游戏卡带') < 0 && t.indexOf('→') < 0; }), '浏览器：侧栏只显示逻辑表名 + 变更数（不再逐格列 old→new）');
+    check((await count('#git-table-list .git-table-note')) === 0 && sideTexts.every(function (t) { return t.indexOf('items 字段') < 0 && t.indexOf('同步 catalog') < 0; }), '浏览器：侧栏只显示表名 + 计数，不渲染 note 说明（note 只保留在提交弹窗中）');
+
+    // 侧栏表名可点击切页签
+    await page.click('.git-table-btn[data-git-table="localization"]');
+    await waitFn(function () { return document.getElementById('tab-localization').classList.contains('is-active'); }, null, 5000);
+    check((await page.$$eval('#table-host tbody tr', function (els) { return els.length; })) === 145, '浏览器：点击侧栏「本地化文本」→ 切到本地化页签（145 行通用词条）');
+    await page.click('.git-table-btn[data-git-table="items"]');
+    await waitFn(function () { return document.getElementById('tab-items').classList.contains('is-active'); }, null, 5000);
+    await sleep(150);
+
+    // 清空 glyph 再恢复：自定义 icon 优先；「恢复图集」清空 icon 回到图集（之后重新生成用于提交）
+    await setVal('[data-table="items"][data-index="0"][data-field="glyph"]', 'robot', ['input']);
+    check((await page.$eval('.glyph-preview[data-index="0"]', function (el) { return el.tagName; })) === 'IMG', '浏览器：有自定义 icon 时改 glyph 文本 → 预览仍为 img（icon 优先，glyph 仅回退元数据）');
+    await setVal('[data-table="items"][data-index="0"][data-field="glyph"]', 'cat', ['input']);
+    await page.click('[data-action="clear-icon"][data-index="0"]');
+    await sleep(250);
+    check((await page.evaluate(function () { return window.__configEditor.getState().items[0].icon; })) === '' && (await page.$eval('.glyph-preview[data-index="0"]', function (el) { return el.tagName; })) === 'DIV' && (await page.$eval('.glyph-preview[data-index="0"]', function (el) { return el.style.backgroundImage; })).indexOf('/api/atlas.png') >= 0, '浏览器：「恢复图集」清空 icon → 预览回到 glyph 图集裁切（div background）');
+    check((await stateInfo()).count === 15, '浏览器：恢复图集后 icon diff 消失（16→15）');
+    await page.click('[data-action="generate-icon"][data-index="0"]');
+    await waitFn(function () { const el = document.querySelector('img.glyph-preview[data-index="0"]'); return !!(el && el.complete && el.naturalWidth === 384); }, null, 15000);
+    await sleep(200);
+    check((await stateInfo()).count === 16, '浏览器：重新 DS 生成图标 → diff 回到 16');
+    await page.$eval('#table-scroll', function (el) { el.scrollLeft = el.scrollWidth; el.scrollTop = 0; });
+    await sleep(200);
+    await snap('browser-ai-icon.png');
+    await page.$eval('#table-scroll', function (el) { el.scrollLeft = 0; el.scrollTop = 0; });
+    await sleep(160);
+
+    // ===================== 提交到 Git 弹窗 =====================
+    await page.click('#btn-open-commit');
+    await sleep(250);
+    check((await page.$eval('#commit-modal', function (el) { return el.hidden; })) === false, '浏览器：点击「提交到 Git…」弹出模态框 #commit-modal');
+    const modalInfo = await page.evaluate(function () {
+      return Array.from(document.querySelectorAll('[data-commit-group]')).map(function (g) {
+        const cb = g.querySelector('input[data-commit-table]');
+        return { id: g.dataset.commitGroup, checked: cb.checked, count: g.querySelectorAll('.commit-change').length, countText: g.querySelector('.commit-table-count').textContent, note: g.querySelector('.commit-table-note').textContent, label: g.querySelector('.commit-table-check').textContent.trim() };
+      });
+    });
+    check(modalInfo.map(function (g) { return g.id; }).join(',') === 'items,upgrades,rarities,localization' && modalInfo.map(function (g) { return g.label; }).join(',') === '物品表,强化表,星级表,本地化文本', '浏览器：提交弹窗列出有变更的逻辑表（物品表 / 强化表 / 星级表 / 本地化文本；道具表无变更不列）');
+    check(modalInfo.every(function (g) { return g.checked === true; }) && modalInfo.map(function (g) { return g.count; }).join(',') === '8,5,2,1' && modalInfo.map(function (g) { return g.countText; }).join('|') === '8 项变更|5 项变更|2 项变更|1 项变更', '浏览器：每表一个复选框（默认全选）+ 表名 + 变更数 + 具体更改数（8/5/2/1）', JSON.stringify(modalInfo));
+    check(modalInfo[3].note.includes('未绑定通用词条') && modalInfo[2].note.includes('catalog') && modalInfo[2].note.includes('accent') && modalInfo[2].note.includes('sub'), '浏览器：弹窗注明本地化文本仅未绑定通用词条；星级表注明同步 catalog 同星 accent / sub');
+    check((await count('#commit-table-list .commit-change')) === 16, '浏览器：弹窗内逐格具体更改共 16 项（与 diff 一致）');
+    const descChange = await page.evaluate(function (longDesc) {
+      const li = document.querySelector('#commit-table-list .commit-change[data-change-table="items"][data-change-field="desc"]');
+      if (!li) return null;
+      const o = li.querySelector('.commit-change-old'), n = li.querySelector('.commit-change-new');
+      return { newText: n.textContent, newTitle: n.title, oldTitle: o.title, truncated: n.textContent !== longDesc && n.textContent.length < longDesc.length, titleIsFull: n.title === longDesc, hasEllipsis: n.textContent.indexOf('…') >= 0 };
+    }, longDesc);
+    check(descChange && descChange.truncated && descChange.hasEllipsis && descChange.titleIsFull, '浏览器：弹窗长文本显示截断（带 …）+ title 为全量新值', JSON.stringify(descChange && { len: descChange.newText.length, titleLen: descChange.newTitle.length }));
+    const iconChange = await page.evaluate(function () {
+      const li = document.querySelector('#commit-table-list .commit-change[data-change-table="items"][data-change-field="icon"]');
+      if (!li) return null;
+      const n = li.querySelector('.commit-change-new');
+      return { text: n.textContent, titlePrefix: n.title.slice(0, 30), titleLen: n.title.length };
+    });
+    check(iconChange && iconChange.text.includes('自定义图标 PNG') && iconChange.titlePrefix.indexOf('data:image/png;base64,') === 0 && iconChange.titleLen > 50000, '浏览器：icon 变更显示为 PNG 摘要，title 保留完整 dataUrl', JSON.stringify(iconChange));
+    // 复选框联动：全不选 → 禁用；选 1 个 → 可用
+    await page.evaluate(function () { document.querySelectorAll('#commit-table-list input[data-commit-table]').forEach(function (cb) { cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); }); });
+    await sleep(120);
+    check((await page.$eval('#btn-commit', function (el) { return el.disabled; })) === true, '浏览器：弹窗所有表均未勾选 → 「提交所选表到 Git」禁用');
+    await page.evaluate(function () { document.querySelectorAll('#commit-table-list input[data-commit-table]').forEach(function (cb) { cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })); }); });
+    await sleep(120);
+    check((await page.$eval('#btn-commit', function (el) { return el.disabled; })) === false, '浏览器：重新全选 → 提交按钮可用');
+    // 空提交说明 → 弹窗内错误提示，不提交
+    const headBeforeA = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
+    await setVal('#commit-message', '', ['input']);
+    await page.click('#btn-commit');
+    await sleep(250);
+    check((await page.$eval('#commit-modal', function (el) { return el.hidden; })) === false && (await page.$eval('#commit-error', function (el) { return el.hidden; })) === false && (await evalText('#commit-error')).includes('提交说明不能为空') && runGitText(repo, ['rev-parse', 'HEAD']).stdout === headBeforeA,
+      '浏览器：空提交说明 → 弹窗内错误提示「提交说明不能为空」，不关闭不提交');
+    // 关闭（Esc）→ 重开 → 填说明、只选 items + rarities → 提交
+    await page.keyboard.press('Escape');
+    await sleep(180);
+    check((await page.$eval('#commit-modal', function (el) { return el.hidden; })) === true, '浏览器：Esc 关闭提交弹窗');
+    await page.click('#btn-open-commit');
+    await sleep(220);
+    const msg1 = '配表更新 · 浏览器部分提交 物品+星级';
+    await setVal('#commit-message', msg1, ['input']);
+    await page.evaluate(function () {
+      ['upgrades', 'localization'].forEach(function (t) {
+        const cb = document.querySelector('#commit-table-list input[data-commit-table="' + t + '"]');
+        cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    });
+    await sleep(120);
+    await snap('browser-commit-modal.png');
+    check((await page.$$eval('#commit-table-list input[data-commit-table]:checked', function (els) { return els.map(function (e) { return e.value; }); })).join(',') === 'items,rarities' && (await page.$eval('#btn-commit', function (el) { return el.disabled; })) === false, '浏览器：弹窗内可只勾选 物品表+星级表（取消强化表 / 本地化文本），提交按钮仍可用');
+    await page.click('#btn-commit');
+    await waitFn(function () { return document.getElementById('commit-modal').hidden === true && window.__configEditor.getDiff().count === 6; }, null, 25000);
+    await sleep(300);
+    const headAfterA = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
+    const toastA = await evalText('#toast');
+    check(headAfterA !== headBeforeA && toastA.includes('已提交到 Git：') && toastA.includes(headAfterA.slice(0, 7)) && toastA.includes('未 push'), '浏览器：只提交所选表成功 → 弹窗关闭、toast 含新 HEAD 短 hash、仅本地 commit 未 push：' + toastA.slice(0, 90), toastA);
+    check(runGitText(repo, ['log', '-1', '--format=%s', 'HEAD']).stdout === msg1 && (await page.$eval('#commit-modal', function (el) { return el.hidden; })) === true, '浏览器：commit message 与弹窗输入一致；提交成功关闭弹窗');
+    const afterPartial = await stateInfo();
+    check(afterPartial.count === 6 && afterPartial.counts.upgrades === 5 && afterPartial.counts.localization === 1 && afterPartial.counts.items === 0 && afterPartial.counts.rarities === 0 && afterPartial.dirty === false && afterPartial.valOk === true,
+      '浏览器：提交后重载状态 → diff 只剩未选的 强化表 5 + 本地化文本 1 = 6；选中表归零；校验通过', JSON.stringify(afterPartial.counts));
+    check((await sidebarTables()).join(',') === 'upgrades,localization' && (await evalText('#git-change-count')) === '6' && (await evalText('#top-change-count')) === '6', '浏览器：侧栏只保留未提交的逻辑表（强化表 / 本地化文本），计数 6');
+    check((await count('.is-uncommitted')) === 0, '浏览器：已提交的物品表不留未提交高亮（当前物品表无 is-uncommitted）');
+    await clickTab('upgrades', 6);
+    check((await count('.is-uncommitted')) > 0 && (await page.$eval('[data-table="upgrades"][data-index="0"][data-field="name"]', function (el) { return el.classList.contains('is-uncommitted'); })) === true,
+      '浏览器：切到未选强化表 → 未提交修改单元格仍带 is-uncommitted 高亮（name / nameEn / step / loc 同步）');
+    await clickTab('items', 48);
+    const hCatA = gitShowJson(repo, DATA_RELS[0]), hCfgA = gitShowJson(repo, DATA_RELS[1]), hLocA = gitShowJson(repo, DATA_RELS[2]);
+    check(hCatA.items[0].name === '复古游戏卡带·改' && hCatA.items[0].glyph === 'cat' && hCatA.items[0].desc === longDesc && hCatA.items[0].icon && hCatA.items[0].icon.indexOf('data:image/png;base64,') === 0 &&
+      Object.keys(hCatA.items[0]).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub,icon', '浏览器提交 HEAD catalog：物品新名 / 新英文（在 loc）/ glyph / 长描述 / icon 字段顺序正确（第 10 字段）');
+    check(hCfgA.rarities[0].accent === '#AA11BB' && hCfgA.rarities[0].baseWeight === 80 && hCfgA.upgrades[0].name !== '巨型钛金爪·改' && hCfgA.upgrades[0].name === ctx.cfg.upgrades[0].name, '浏览器提交 HEAD config：星级表 accent #AA11BB / baseWeight 80 已提交；未选强化表仍是基线（未选内容未入库）');
+    check(hLocA.entries.length === 304 && locEntryOf(hLocA, '复古游戏卡带').zh === '复古游戏卡带·改' && locEntryOf(hLocA, '复古游戏卡带').en === 'Retro Game Cartridge Custom' &&
+      locEntryOf(hLocA, ctx.cat.items[0].desc).zh === longDesc && locEntryOf(hLocA, '巨型钛金爪').zh === ctx.cfg.upgrades[0].name && locEntryOf(hLocA, '开始游戏').en === 'Start Game', '浏览器提交 HEAD localization：items 绑定 loc（含新英文 / 长描述）随 items；未选强化 loc 与通用词条维持基线');
+    const stAfterLines = runGitText(repo, ['status', '--porcelain']).stdout.split(/\r?\n/).filter(Boolean);
+    check(stAfterLines.some(function (l) { return l.trim() === 'M ' + DATA_RELS[1]; }) && stAfterLines.some(function (l) { return l.trim() === 'M ' + DATA_RELS[2]; }) && !stAfterLines.some(function (l) { return l.indexOf('catalog.json') >= 0; }) &&
+      stAfterLines.indexOf('A  unrelated-staged.txt') >= 0 && stAfterLines.indexOf('?? untracked.txt') >= 0, '浏览器：提交后 git status 只剩未选表对应的 config / localization 修改；无关 staged / untracked 保持', JSON.stringify(stAfterLines));
+    const diskAfterA = readJson(p.config);
+    check(diskAfterA.upgrades[0].name === '巨型钛金爪·改' && diskAfterA.upgrades[0].step === 0.06 && readJson(p.localization).entries.some(function (e) { return e.key === '开始游戏' && e.en === 'Start Game Now'; }),
+      '浏览器：提交后磁盘仍保留未选修改（强化名 / step / 通用词条 en），不丢用户编辑');
+
+    // ===================== 保存回工程 / 重载（保留未提交 diff） =====================
+    await page.click('#btn-save');
+    await waitFn(function () {
+      const el = document.getElementById('save-summary');
+      return !!(el && el.textContent.includes('已保存') && !window.__configEditor.isDirty() && document.getElementById('btn-reload').disabled === false);
+    }, null, 20000);
+    await sleep(250);
+    const saveText = await evalText('#save-summary');
+    check(saveText.includes('物品 48') && saveText.includes('星级 4') && saveText.includes('本地化 304 条'), '浏览器：保存回工程成功 → 摘要 物品 48 / 星级 4 / 本地化 304 条', saveText);
+    check((await stateInfo()).count === 6, '浏览器：保存不提交 → 未提交 diff 仍为 6');
+    await page.click('#btn-reload');
+    await waitFn(function () { return document.getElementById('toast').textContent.includes('已重新从磁盘载入三份配置表'); }, null, 15000);
+    await sleep(250);
+    check((await stateInfo()).count === 6 && (await evalText('#dirty-state')).includes('与磁盘一致') && (await stateInfo()).valOk === true, '浏览器：重新载入磁盘后未保存修改清除、未提交 diff 6 保留、校验通过');
+    await snap('browser-after-save.png');
+
+    // 重开弹窗：只剩强化表 / 本地化文本；取消按钮关闭
+    await page.click('#btn-open-commit');
+    await sleep(220);
+    check((await page.$$eval('#commit-table-list input[data-commit-table]', function (els) { return els.map(function (e) { return e.value + ':' + e.checked; }); })).join(',') === 'upgrades:true,localization:true' &&
+      (await count('#commit-table-list .commit-change')) === 6, '浏览器：重开提交弹窗只列剩余两张表（默认全选）6 项具体更改');
+    await page.click('#btn-cancel-commit');
+    await sleep(180);
+    check((await page.$eval('#commit-modal', function (el) { return el.hidden; })) === true, '浏览器：弹窗「取消」按钮关闭');
+
+    // 新增通用词条（custom_1）→ 弹窗出现「新增」标记；提交剩余（先 localizations，再 upgrades）
+    await clickTab('localization', 145);
+    await page.click('#btn-add-loc');
+    await sleep(320);
+    check((await page.evaluate(function () { const s = window.__configEditor.getState(); return s.loc.length + '|' + s.loc[s.loc.length - 1].key; })) === (N + 1) + '|custom_1', '浏览器：新增通用词条 → custom_1（state.loc 305 条）');
+    await setVal('[data-table="localization"][data-index="' + N + '"][data-field="zh"]', '界面测试词条', ['change']);
+    await sleep(260);
+    await setVal('[data-table="localization"][data-index="' + N + '"][data-field="en"]', 'UI Test Entry', ['input']);
+    check((await evalText('#count-localization')) === '146' && (await evalText('#load-state')).includes('本地化 305（表内 159 / 通用 146）'), '浏览器：新增后本地化页签 146、载入摘要 305（表内 159 / 通用 146）');
+    check((await page.$eval('tr[data-loc-row="' + N + '"]', function (el) { return el.classList.contains('is-uncommitted-row'); })) === true, '浏览器：新增本地化行整行高亮（is-uncommitted-row）');
+    await page.click('#btn-open-commit');
+    await sleep(220);
+    const addedBadge = await page.evaluate(function () {
+      const l = document.querySelector('#commit-table-list [data-commit-group="localization"]');
+      return { count: l ? l.querySelectorAll('.commit-change').length : 0, added: l ? l.querySelectorAll('.commit-change-kind.kind-added').length : 0, text: l ? l.textContent : '' };
+    });
+    check(addedBadge.count === 3 && addedBadge.added === 2 && addedBadge.text.includes('custom_1') && addedBadge.text.includes('新增'), '浏览器：弹窗本地化文本组 = 开始游戏 en 修改 + custom_1 新增 zh/en（带「新增」标记）', JSON.stringify(addedBadge));
+    // 只选本地化文本提交
+    await page.evaluate(function () { const cb = document.querySelector('#commit-table-list input[data-commit-table="upgrades"]'); cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); });
+    const msg2 = '配表更新 · 浏览器提交通用词条';
+    await setVal('#commit-message', msg2, ['input']);
+    await page.click('#btn-commit');
+    await waitFn(function () { return document.getElementById('commit-modal').hidden === true && window.__configEditor.getDiff().count === 5; }, null, 25000);
+    await sleep(220);
+    const headAfterB = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
+    check(headAfterB !== headAfterA && runGitText(repo, ['log', '-1', '--format=%s', 'HEAD']).stdout === msg2 && (await sidebarTables()).join(',') === 'upgrades' && (await evalText('#git-change-count')) === '5',
+      '浏览器：再选本地化文本提交 → HEAD 前进；侧栏只剩未提交的强化表（5 项）');
+    const hLocB = gitShowJson(repo, DATA_RELS[2]);
+    check(hLocB.entries.length === 305 && hLocB.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '界面测试词条' && e.en === 'UI Test Entry'; }) && locEntryOf(hLocB, '开始游戏').en === 'Start Game Now' &&
+      locEntryOf(hLocB, '巨型钛金爪').zh === ctx.cfg.upgrades[0].name, '浏览器：HEAD localization 含 custom_1 与 开始游戏 en；未选强化绑定 zh 仍基线');
+    // 最后提交 upgrades → diff 0
+    await page.click('#btn-open-commit');
+    await sleep(220);
+    const finalMsg = '配表更新 · 浏览器提交强化表';
+    await setVal('#commit-message', finalMsg, ['input']);
+    await page.click('#btn-commit');
+    await waitFn(function () { return document.getElementById('commit-modal').hidden === true && window.__configEditor.getDiff().count === 0; }, null, 25000);
+    await sleep(300);
+    const headFinal = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
+    const hCfgFinal = gitShowJson(repo, DATA_RELS[1]);
+    check(hCfgFinal.upgrades[0].name === '巨型钛金爪·改' && hCfgFinal.upgrades[0].step === 0.06 && (await evalText('#toast')).includes(headFinal.slice(0, 7)), '浏览器：最后提交强化表成功（HEAD 含强化新名与 step 0.06），toast 含短 hash');
+    check((await evalText('#git-empty')).includes('与 HEAD 一致') && (await stateInfo()).count === 0 && (await count('#git-table-list li')) === 0 && (await count('.is-uncommitted')) === 0 && (await count('.is-uncommitted-row')) === 0,
+      '浏览器：全部提交后侧栏「与 HEAD 一致」、计数 0、未提交高亮全清');
+    check((await page.$eval('#btn-open-commit', function (el) { return el.disabled; })) === true && (await stateInfo()).dirty === false && (await stateInfo()).valOk === true, '浏览器：全部提交后无变更 → 提交按钮禁用、与磁盘一致、校验通过');
+    const msgAfter = await page.$eval('#commit-message', function (el) { return el.value; });
+    check(/^配表更新 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(msgAfter) && msgAfter !== finalMsg, '浏览器：提交成功后提交说明重置为新的默认「配表更新 …」');
+    const finalStatus = runGitText(repo, ['status', '--porcelain']).stdout.split(/\r?\n/).filter(Boolean);
+    check(finalStatus.indexOf('A  unrelated-staged.txt') >= 0 && finalStatus.indexOf('?? untracked.txt') >= 0 && runGitText(repo, ['diff', '--cached', '--name-only']).stdout === 'unrelated-staged.txt' &&
+      runGitText(repo, ['cat-file', '-e', 'HEAD:unrelated-staged.txt']).code !== 0, '浏览器：全部提交后无关 staged / untracked 仍保持原样且从未进入提交');
+    await snap('browser-committed.png');
+
+    // ===================== 校验错误映射（隐藏 loc 错误 → owning 表；保存 / 提交禁用；重载恢复） =====================
+    await clickTab('items', 48);
+    await setVal('[data-table="items"][data-index="0"][data-field="name"]', '', ['change']);
+    await sleep(280);
+    check((await evalText('#validation-count')).includes('项错误') && (await page.$eval('#btn-save', function (el) { return el.disabled; })) === true && (await page.$eval('#btn-open-commit', function (el) { return el.disabled; })) === true,
+      '浏览器：清空物品名 → 校验错误；保存 / 提交按钮禁用');
+    const errLinks = await page.evaluate(function () { return Array.from(document.querySelectorAll('.validation-link')).map(function (b) { return { table: b.dataset.errTable, index: b.dataset.errIndex, field: b.dataset.errField, text: b.textContent.trim() }; }); });
+    check(errLinks.length > 0 && errLinks.every(function (t) { return t.table === 'items'; }) && errLinks.some(function (t) { return t.index === '0' && t.field === 'name'; }),
+      '浏览器：清空物品名 → 校验错误映射到 owning items[0].name；无 localization 隐藏行死链', JSON.stringify(errLinks.slice(0, 3)));
+    await page.click('.validation-link');
+    await sleep(300);
+    const errAct = await activeInfo();
+    check(errAct && errAct.table === 'items' && errAct.index === '0' && errAct.field === 'name' && errAct.flash === true, '浏览器：点击校验错误 → 聚焦/闪烁 items[0].name（映射保留）', JSON.stringify(errAct));
+    dlg = await reloadClean();
+    check(dlg === 1 && (await evalText('#validation-count')) === '通过' && (await stateInfo()).count === 0, '浏览器：放弃错误编辑重新载入 → 校验恢复通过、diff 0');
+
+    check(pageErrors.length === 0, '浏览器：主流程无 pageerror / console error / 失败请求', pageErrors.slice(0, 5).join(' | '));
+    notes.push('主流程浏览器截图：' + shots.join(', '));
   } catch (e) {
-    check(false, '浏览器冒烟流程异常', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : String(e));
+    check(false, '浏览器主流程异常', e && e.stack ? e.stack.split('\n').slice(0, 6).join(' | ') : String(e));
     try {
       if (browser) {
         const pages = await browser.pages();
-        if (pages && pages[0]) {
-          fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
-          await pages[0].screenshot({ path: path.join(EVIDENCE_DIR, 'browser-failure.png') });
-        }
+        if (pages && pages[0]) { fs.mkdirSync(EVIDENCE_DIR, { recursive: true }); await pages[0].screenshot({ path: path.join(EVIDENCE_DIR, 'browser-failure.png') }); }
       }
     } catch (e2) { /* ignore */ }
   } finally {
@@ -2331,19 +2658,16 @@ async function browserSmoke(tmpBase, ctx) {
   }
 }
 
-
-// ======================= 5b. 无头浏览器：物品新增 / 删除独立流程 =======================
-
 async function browserItemFlow(tmpBase, ctx) {
-  section('5b. 无头浏览器：新增物品（+3 本地化 / 概率 / 保存提交重载 / 删除自定义回 48）/ 强化道具无加行 / 内置不可删');
-  if (NO_BROWSER) { skip('无头浏览器物品增删流程', '命令行指定 --no-browser'); return; }
+  section('5b. 无头浏览器：物品 # 行号右键菜单（删除 / 插入下一行 / 插入到最后）/ 取消内置保护 / 新行 DS 翻译与图标 / 保存重载 / 删到空星校验');
+  if (NO_BROWSER) { skip('无头浏览器物品右键菜单流程', '命令行指定 --no-browser'); return; }
   const puppeteer = loadPuppeteer();
-  if (!puppeteer) { skip('无头浏览器物品增删流程', '找不到 puppeteer（可设置 PUPPETEER_MODULE）'); return; }
+  if (!puppeteer) { skip('无头浏览器物品右键菜单流程', '找不到 puppeteer（可设置 PUPPETEER_MODULE）'); return; }
   const chromePath = findChrome();
-  if (!chromePath) { skip('无头浏览器物品增删流程', '找不到 Chrome/Edge（可设置 CHROME_PATH）'); return; }
+  if (!chromePath) { skip('无头浏览器物品右键菜单流程', '找不到 Chrome/Edge（可设置 CHROME_PATH）'); return; }
 
   const N = ctx.N;
-  const repo = makeTempGitRepo(tmpBase, 'browser-items-repo');
+  const repo = makeCurrentSchemaGitRepo(tmpBase, 'browser-items-repo');
   const p = projectPaths(repo);
   let server = null;
   let browser = null;
@@ -2353,10 +2677,18 @@ async function browserItemFlow(tmpBase, ctx) {
     const page = await browser.newPage();
     await page.setViewport({ width: 1600, height: 1000 });
     const pageErrors = [];
+    const dialogMessages = [];
     page.on('pageerror', function (e) { pageErrors.push('pageerror: ' + String(e && e.message ? e.message : e)); });
-    page.on('console', function (msg) { if (msg.type() === 'error') pageErrors.push('console: ' + msg.text()); });
+    page.on('console', function (msg) {
+      if (msg.type() === 'error') {
+        const tx = msg.text();
+        if (tx.indexOf('Failed to load resource') >= 0 && tx.indexOf('502') >= 0) return; // 故意触发的 mock 生图失败 502
+        pageErrors.push('console: ' + tx);
+      }
+    });
     page.on('requestfailed', function (req) { pageErrors.push('requestfailed: ' + req.url() + ' ' + (req.failure() ? req.failure().errorText : '')); });
-    page.on('dialog', async function (dialog) { try { await dialog.accept(); } catch (e) { /* ignore */ } });
+    page.on('dialog', async function (dialog) { dialogMessages.push(dialog.message()); try { await dialog.accept(); } catch (e) { /* ignore */ } });
+
     const evalText = async function (selector) { return page.$eval(selector, function (el) { return el.textContent.trim(); }); };
     const count = async function (selector) { return page.$$eval(selector, function (els) { return els.length; }); };
     const setVal = async function (selector, value, events) {
@@ -2368,21 +2700,32 @@ async function browserItemFlow(tmpBase, ctx) {
     };
     const clickTab = async function (tab, rows) {
       await page.click('#tab-' + tab);
-      await page.waitForFunction(function (expected) {
-        return document.querySelectorAll('#table-host tbody tr').length === expected;
-      }, { timeout: 8000 }, rows);
+      await page.waitForFunction(function (expected) { return document.querySelectorAll('#table-host tbody tr').length === expected; }, { timeout: 8000 }, rows);
       await sleep(150);
+    };
+    const waitFn = async function (fn, arg, timeout) {
+      await page.waitForFunction(fn, { timeout: timeout || 15000 }, arg);
+      await sleep(140);
     };
     const info = async function () {
       return page.evaluate(function () {
         const s = window.__configEditor.getState();
         const ls = window.ConfigCore.locStats(s);
-        return {
-          items: s.items.length, loc: s.loc.length, total: ls.total, bound: ls.bound, generic: ls.generic,
-          last: s.items[s.items.length - 1] ? JSON.parse(JSON.stringify(s.items[s.items.length - 1])) : null,
-          keys: s.loc.map(function (e) { return e.key; }),
-          valOk: window.__configEditor.getValidation().ok, dirty: window.__configEditor.isDirty()
-        };
+        return { items: s.items.length, loc: s.loc.length, total: ls.total, bound: ls.bound, generic: ls.generic, valOk: window.__configEditor.getValidation().ok, dirty: window.__configEditor.isDirty(), diff: window.__configEditor.getDiff().count, keys: s.loc.map(function (e) { return e.key; }) };
+      });
+    };
+    const rowInfo = async function (index) {
+      return page.evaluate(function (idx) {
+        const s = window.__configEditor.getState();
+        const r = s.items[idx] || null;
+        return r ? { id: r.id, rarity: r.rarity, basePrice: r.basePrice, glyph: r.glyph, nameKey: r.nameKey, categoryKey: r.categoryKey, descKey: r.descKey, icon: r.icon || '' } : null;
+      }, index);
+    };
+    const activeInfo = async function () {
+      return page.evaluate(function () {
+        const a = document.activeElement;
+        if (!a || !a.dataset) return null;
+        return { tag: a.tagName, table: a.dataset.table || null, index: a.dataset.index || null, field: a.dataset.field || null };
       });
     };
     let shotsCount = 0;
@@ -2393,128 +2736,290 @@ async function browserItemFlow(tmpBase, ctx) {
       browserEvidence.push(path.relative(ROOT, file).replace(/\\/g, '/'));
       shotsCount++;
     };
+    const reloadClean = async function () {
+      const before = dialogMessages.length;
+      await page.click('#btn-reload');
+      await waitFn(function () { return !window.__configEditor.isDirty(); }, null, 15000);
+      await sleep(200);
+      return dialogMessages.length - before;
+    };
+    const menuHidden = async function () { return page.$eval('#row-context-menu', function (el) { return el.hidden; }); };
+    const openRowMenu = async function (index) { await page.click('td.row-num[data-row-num="' + index + '"]', { button: 'right' }); await sleep(180); };
+    const waitRows = async function (n) { await page.waitForFunction(function (expected) { return document.querySelectorAll('#table-host tbody tr').length === expected; }, { timeout: 8000 }, n); await sleep(180); };
 
     await page.goto(server.url, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await page.waitForSelector('body[data-ready="true"]', { timeout: 20000 });
     await sleep(300);
-    check((await evalText('#validation-count')) === '通过' && (await evalText('#count-items')) === '48' && (await evalText('#count-rarities')) === '4', '增删流程：初始加载 物品 48 / 星级 4 / 校验通过');
-    check((await evalText('#table-footnote')).includes('1–200 条') && (await count('[data-action="delete-item"]')) === 48 && (await page.$$eval('[data-action="delete-item"]', function (els) { return els.every(function (e) { return e.disabled; }); })) === true, '增删流程：初始 48 个删除按钮全部禁用（内置 48 id 不可删）');
-    check((await count('#btn-add-item')) === 1, '增删流程：物品表有「＋ 新增物品」按钮');
 
-    // 强化表 / 道具表：无加行按钮，且有固定 id 原因说明
+    const init = await info();
+    check(init.items === 48 && init.loc === 304 && init.valOk === true && init.diff === 0, '增删流程：初始加载 物品 48 / 本地化 304 / 校验通过 / diff 0');
+    check((await count('[data-action="delete-item"]')) === 48 && (await page.$$eval('[data-action="delete-item"]', function (els) { return els.every(function (e) { return !e.disabled; }); })) === true, '增删流程：初始 48 个删除按钮全部可用（内置保护已取消）');
+    check((await count('[data-action="generate-icon"]')) === 48 && (await count('[data-action="clear-icon"]')) === 48 && (await page.$$eval('[data-action="clear-icon"]', function (els) { return els.every(function (e) { return e.disabled; }); })) === true, '增删流程：每行有「DS 生成图标」按钮与禁用的「恢复图集」按钮（无 icon）');
+    check((await count('#btn-add-item')) === 1 && (await page.$eval('#table-hint', function (el) { return el.textContent; })).includes('右键 # 行号'), '增删流程：保留「＋ 新增物品」按钮；说明含右键 # 行号');
+
+    // 强化表 / 道具表无加行；非物品表 # 不支持右键菜单
     await clickTab('upgrades', 6);
-    check((await count('#btn-add-item')) === 0 && (await page.$eval('#table-tools', function (el) { return el.hidden; })) === true, '增删流程：强化表无「新增」按钮（工具区隐藏）');
-    check((await evalText('#table-hint')).includes('固定 id') && (await evalText('#table-hint')).includes('不可新增 / 删除') && (await evalText('#table-hint')).includes('运行时按固定 id'), '增删流程：强化表说明写明固定 id 不可增删、运行时按固定 id / 效果实现');
-    check((await evalText('#table-footnote')).includes('不可新增或删除') && (await evalText('#table-footnote')).includes('无加行 / 删除按钮'), '增删流程：强化表脚注写明不可新增或删除（无加行按钮）');
+    check((await count('#btn-add-item')) === 0 && (await page.$eval('#table-tools', function (el) { return el.hidden; })) === true && (await evalText('#table-hint')).includes('不可新增 / 删除'), '增删流程：强化表无加行按钮（工具区隐藏），说明固定 id 不可增删');
     await clickTab('consumables', 2);
-    check((await count('#btn-add-item')) === 0 && (await page.$eval('#table-tools', function (el) { return el.hidden; })) === true, '增删流程：道具表无「新增」按钮（工具区隐藏）');
-    check((await evalText('#table-hint')).includes('固定 id') && (await evalText('#table-hint')).includes('不可新增 / 删除') && (await evalText('#table-hint')).includes('运行时按固定 id'), '增删流程：道具表说明写明固定 id 不可增删、运行时按固定 id / 效果实现');
-    check((await evalText('#table-footnote')).includes('不可新增或删除') && (await evalText('#table-footnote')).includes('无加行 / 删除按钮'), '增删流程：道具表脚注写明不可新增或删除（无加行按钮）');
+    check((await count('#btn-add-item')) === 0 && (await page.$eval('#table-tools', function (el) { return el.hidden; })) === true && (await evalText('#table-hint')).includes('不可新增 / 删除'), '增删流程：道具表无加行按钮，说明固定 id 不可增删');
+    await clickTab('rarities', 4);
+    await page.click('#table-host td.row-num', { button: 'right' });
+    await sleep(200);
+    check((await menuHidden()) === true, '增删流程：非物品表（星级表）的 # 行号右键不弹出菜单');
     await clickTab('items', 48);
 
-    // 新增物品
-    await page.click('#btn-add-item');
-    await page.waitForFunction(function () { return document.querySelectorAll('#table-host tbody tr').length === 49; }, { timeout: 8000 });
-    await sleep(300);
+    // ===================== 右键「插入下一行」 =====================
+    await page.$eval('[data-table="items"][data-index="0"][data-field="name"]', function (el) { el.focus(); });
+    await openRowMenu(0);
+    check((await menuHidden()) === false && (await evalText('#row-context-menu')).includes('删除该行') && (await evalText('#row-context-menu')).includes('插入下一行') && (await evalText('#row-context-menu')).includes('插入到最后一行'), '增删流程：物品表 # 单元格右键 → 自定义菜单显示 3 项（删除该行 / 插入下一行 / 插入到最后一行）');
+    const menuBox = await page.$eval('#row-context-menu', function (el) { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, iw: window.innerWidth, ih: window.innerHeight }; });
+    check(menuBox.left >= 0 && menuBox.top >= 0 && menuBox.right <= menuBox.iw && menuBox.bottom <= menuBox.ih, '增删流程：右键菜单显示在视口内', JSON.stringify(menuBox));
+    const af = await activeInfo();
+    check(af && af.table === 'items' && af.index === '0' && af.field === 'name', '增删流程：右键 # 行号不改变当前焦点（仍 focus items[0].name）', JSON.stringify(af));
+    await snap('browser-row-context-menu.png');
+    await page.click('#ctx-row-insert-next');
+    await waitRows(49);
+    const ins = await rowInfo(1);
+    check(ins && ins.id === 'i313' && ins.rarity === 3 && ins.basePrice === 10205 && ins.glyph === 'cassette' && ins.nameKey === 'custom_1' && ins.categoryKey === 'custom_2' && ins.descKey === 'custom_3', '增删流程：「插入下一行」→ 新行在 index=1（i313 / 3★ / basePrice=当前 3★ 最高+1=10205 / glyph cassette / 3 条 custom 本地化）', JSON.stringify(ins));
+    const ins2 = await rowInfo(2);
+    check(ins2 && ins2.id === 'i302' && (await menuHidden()) === true, '增删流程：原 i302 顺延到 index=2；操作后右键菜单关闭');
     let inf = await info();
-    check(inf.items === 49 && inf.last && inf.last.id === 'i313' && inf.last.rarity === 3 && inf.last.basePrice === 10205 && inf.last.glyph === 'cassette', '增删流程：点击＋新增物品 → 49 行，新行 i313 / 3★ / basePrice 10205 / glyph cassette', JSON.stringify(inf.last));
-    check(inf.last && inf.last.nameKey === 'custom_1' && inf.last.categoryKey === 'custom_2' && inf.last.descKey === 'custom_3' && inf.loc === N + 3 && inf.total === 307 && inf.bound === 162 && inf.generic === 145, '增删流程：自动新增 3 条绑定自定义本地化（custom_1/2/3）→ 307 / 表内 162 / 通用 145');
-    check(inf.valOk === true && inf.dirty === true, '增删流程：新增后校验立即通过、状态为未保存修改');
-    check((await page.$eval('[data-table="items"][data-index="48"][data-field="name"]', function (el) { return el.value; })) === '新物品 1' &&
-      (await page.$eval('[data-table="items"][data-index="48"][data-field="category"]', function (el) { return el.value; })) === '新类别 1' &&
-      (await page.$eval('[data-table="items"][data-index="48"][data-field="desc"]', function (el) { return el.value; })) === '新物品 1 的占位描述。', '增删流程：新行中文名/类别/描述显示默认值（新物品 1 / 新类别 1 / 占位描述）');
-    check((await page.$eval('[data-table="items"][data-index="48"][data-field="nameEn"]', function (el) { return el.value; })) === 'New Item 1' &&
-      (await page.$eval('[data-table="items"][data-index="48"][data-field="categoryEn"]', function (el) { return el.value; })) === 'New Category 1' &&
-      (await page.$eval('[data-table="items"][data-index="48"][data-field="descEn"]', function (el) { return el.value; })) === 'Placeholder description for New Item 1.', '增删流程：新行 English name/category/description 非空默认值正确');
-    check((await page.$eval('[data-action="delete-item"][data-index="48"]', function (el) { return el.disabled; })) === false, '增删流程：新增行右侧删除按钮可用');
-    const probNew = await page.evaluate(function () {
-      const Core = window.ConfigCore; const s = window.__configEditor.getState(); const pm = Core.probabilityModel(s);
-      return { text: Core.formatProbability(pm.items[48].probability), count3: pm.rarities[3].count, sum: pm.items.reduce(function (a, x) { return a + x.probability; }, 0) };
-    });
-    check(probNew.text === (await evalText('[data-item-prob="48"]')) && probNew.text !== '—' && probNew.count3 === 13 && Math.abs(probNew.sum - 1) < 1e-12, '增删流程：新物品显示基础概率 ' + probNew.text + '，3★ 件数 12→13，总概率 = 1');
-    await snap('browser-items-added.png');
+    check(inf.items === 49 && inf.loc === 307 && inf.total === 307 && inf.bound === 162 && inf.generic === 145 && inf.valOk === true && inf.dirty === true, '增删流程：插入后 49 件 / 307 词条（绑定 162 / 通用 145）/ 校验通过 / 未保存');
+    check(inf.diff < 40, '增删流程：插入中间行后 diff 按 id 对齐，不会把后续 47 行全部误报（实际 diff=' + inf.diff + '）');
+    check(inf.diff === 16, '增删流程：插入下一行 diff = 新行 10 个基础字段 + 3 条 custom loc × zh/en = 16（按 id 对齐）', '实际 ' + inf.diff);
+    check((await page.$eval('td.row-num[data-row-num="1"]', function (el) { return el.textContent.trim(); })) === '2' && (await page.$eval('[data-action="delete-item"][data-index="1"]', function (el) { return el.disabled; })) === false, '增删流程：DOM 行号与新行删除按钮同步（新行行号 2、删除可用）');
 
-    // 编辑新增物（名称 / English / basePrice / glyph），概率实时刷新
-    await setVal('[data-table="items"][data-index="48"][data-field="name"]', '新物品 1·改', ['change']);
-    await sleep(240);
-    await setVal('[data-table="items"][data-index="48"][data-field="nameEn"]', 'New Item One Custom', ['input']);
-    await setVal('[data-table="items"][data-index="48"][data-field="basePrice"]', '10400', ['input']);
-    await sleep(240);
-    await setVal('[data-table="items"][data-index="48"][data-field="glyph"]', 'cat', ['input']);
-    const afterEdit = await page.evaluate(function () {
-      const Core = window.ConfigCore; const s = window.__configEditor.getState(); const pm = Core.probabilityModel(s);
-      return { text: Core.formatProbability(pm.items[48].probability), valOk: window.__configEditor.getValidation().ok, dirty: window.__configEditor.isDirty() };
-    });
-    check((await evalText('[data-item-prob="48"]')) === afterEdit.text && afterEdit.text !== probNew.text && afterEdit.valOk === true, '增删流程：新增物 basePrice 10205→10400 → 基础概率实时刷新 ' + afterEdit.text + '、校验通过', JSON.stringify(afterEdit));
-    check((await page.$eval('[data-table="items"][data-index="48"][data-field="name"]', function (el) { return el.value; })) === '新物品 1·改' &&
-      (await page.$eval('[data-table="items"][data-index="48"][data-field="nameEn"]', function (el) { return el.value; })) === 'New Item One Custom' &&
-      (await page.$eval('[data-table="items"][data-index="48"][data-field="glyph"]', function (el) { return el.value; })) === 'cat', '增删流程：新增物可编辑（中文名 / English name / glyph 在表格中更新）');
+    // ===================== 新行：英文同步未命中 → deepseek-flash 翻译（mock） =====================
+    await setVal('[data-table="items"][data-index="1"][data-field="nameEn"]', '', ['input']);
+    check((await page.$eval('#btn-save', function (el) { return el.disabled; })) === true && (await info()).valOk === false, '增删流程：清空新行 English name → 校验报错、保存禁用');
+    await page.click('[data-action="sync-en"][data-sync-table="items"][data-sync-index="1"][data-sync-field="nameEn"]');
+    await waitFn(function () { return document.getElementById('toast').textContent.indexOf('deepseek-flash 翻译完成') >= 0; }, null, 10000);
+    check((await page.$eval('[data-table="items"][data-index="1"][data-field="nameEn"]', function (el) { return el.value; })) === 'New Item 1' && (await evalText('#toast')).includes('deepseek-flash 翻译完成：New Item 1'), '增删流程：新行中文「新物品 1」↻（清空英文后点按钮）→ deepseek-flash（mock）翻译 New Item 1 写回，toast 说明翻译完成');
+    inf = await info();
+    check(inf.valOk === true && inf.dirty === true && inf.diff === 16, '增删流程：新行翻译后校验恢复通过、diff 回到 16');
+    // 空中文 → 提示先填中文，不发请求
+    await setVal('[data-table="items"][data-index="1"][data-field="name"]', '', ['change']);
+    await sleep(200);
+    await page.click('[data-action="sync-en"][data-sync-table="items"][data-sync-index="1"][data-sync-field="nameEn"]');
+    await sleep(220);
+    check((await evalText('#toast')).includes('中文为空') && (await evalText('#toast')).includes('请先填写中文'), '增删流程：中文为空时点 ↻ → 提示先填写中文（不调用翻译）');
+    await setVal('[data-table="items"][data-index="1"][data-field="name"]', '新物品 1', ['change']);
+    await sleep(200);
 
-    // 保存 → catalog 49 / localization 307 / accent-sub 派生
+    // ===================== 新行：DS 生成图标（等待状态 → 成功 → 失败保留旧图标） =====================
+    await page.evaluate(function () {
+      const orig = window.fetch.bind(window);
+      window.__verifyOrigFetch = orig;
+      window.fetch = function (url, opts) {
+        if (String(url).indexOf('/api/ai/icon') >= 0) return new Promise(function (resolve) { setTimeout(function () { resolve(orig(url, opts)); }, 700); });
+        return orig(url, opts);
+      };
+    });
+    await page.click('[data-action="generate-icon"][data-index="1"]');
+    await sleep(140);
+    const newBusy = await page.evaluate(function () {
+      const b = document.querySelector('[data-action="generate-icon"][data-index="1"]');
+      const st = document.querySelector('[data-icon-status="1"]');
+      return { text: b.textContent.trim(), disabled: b.disabled, status: st ? st.textContent : '' };
+    });
+    check(newBusy.disabled === true && newBusy.text === '生成中…' && newBusy.status.includes('deepseek-flash 正在画，约 2–4 分钟'), '增删流程：新行点「DS 生成图标」→ 按钮禁用「生成中…」+ 行内提示 deepseek-flash 正在画（约 2–4 分钟）', JSON.stringify(newBusy));
+    await waitFn(function () { const el = document.querySelector('img.glyph-preview[data-index="1"]'); return !!(el && el.complete && el.naturalWidth === 384 && el.src.indexOf('data:image/png;base64,') === 0); }, null, 15000);
+    await page.evaluate(function () { if (window.__verifyOrigFetch) window.fetch = window.__verifyOrigFetch; });
+    await sleep(180);
+    const newIcon1 = (await rowInfo(1)).icon;
+    check(newIcon1.indexOf('data:image/png;base64,') === 0 && newIcon1.length === 59042 && (await evalText('#toast')).includes('deepseek-flash 图标生成完成'), '增删流程：新行生图成功 → icon=dataUrl（384 PNG）、预览 img、toast 完成');
+    inf = await info();
+    check(inf.valOk === true && inf.dirty === true && inf.diff === 17, '增删流程：新行 icon 生成 → diff 16→17（items.icon 变更），校验通过');
+    // 失败保留旧图标：名称带 mock 失败标记
+    await setVal('[data-table="items"][data-index="1"][data-field="name"]', '失败测试__AI_FAIL__', ['change']);
+    await page.click('[data-action="generate-icon"][data-index="1"]');
+    await waitFn(function () { const t = document.getElementById('toast').textContent; return t.indexOf('图标生成失败') >= 0 || t.indexOf('图标生成未完成') >= 0 || t.indexOf('图标生成失败') >= 0; }, null, 10000);
+    await sleep(160);
+    const afterFail = await page.evaluate(function () {
+      const s = window.__configEditor.getState();
+      const el = document.querySelector('.glyph-preview[data-index="1"]');
+      return { icon: s.items[1].icon || '', tag: el ? el.tagName : '', toast: document.getElementById('toast').textContent, ok: window.__configEditor.getValidation().ok };
+    });
+    check(afterFail.tag === 'IMG' && afterFail.icon === newIcon1 && afterFail.toast.includes('deepseek-flash') && afterFail.ok === true, '增删流程：生图失败（mock 失败标记）→ toast 错误、保留原有 icon 与 img 预览、校验不受影响', JSON.stringify({ toast: afterFail.toast }));
+    await setVal('[data-table="items"][data-index="1"][data-field="name"]', '新物品 1', ['change']);
+    await sleep(220);
+
+    // ===================== 保存（含 icon）/ 重载 / 恢复图集 / 保存重载 =====================
     await page.click('#btn-save');
-    await page.waitForFunction(function () {
-      const el = document.getElementById('save-summary');
-      return el && el.textContent.includes('已保存') && !window.__configEditor.isDirty();
-    }, { timeout: 20000 });
-    await sleep(320);
-    const sumText = await evalText('#save-summary');
-    check(sumText.includes('物品 49') && sumText.includes('星级 4') && sumText.includes('本地化 307 条'), '增删流程：保存摘要 物品 49 / 星级 4 / 本地化 307 条', sumText);
-    const cat49 = readJson(p.catalog), loc307 = readJson(p.localization), cfgAfterAdd = readJson(p.config);
-    check(cat49.items.length === 49 && loc307.entries.length === 307, '增删流程：保存回工程 → catalog 49 条 / localization 307 条');
-    const lastDisk = cat49.items[48] || {};
-    check(lastDisk.id === 'i313' && lastDisk.rarity === 3 && lastDisk.name === '新物品 1·改' && lastDisk.category === '新类别 1' && lastDisk.desc === '新物品 1 的占位描述。' && lastDisk.basePrice === 10400 && lastDisk.glyph === 'cat', '增删流程：catalog 第 49 条落盘 id/name/category/desc/basePrice/glyph 正确', JSON.stringify(lastDisk));
-    check(lastDisk.accent === '#6FA8A0' && lastDisk.sub === '#3F6F68' && Object.keys(lastDisk).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub', '增删流程：catalog 新增项 accent/sub 由星级表派生（#6FA8A0 / #3F6F68）且正好 9 字段');
-    check(loc307.entries.filter(function (e) { return ['custom_1', 'custom_2', 'custom_3'].indexOf(e.key) >= 0; }).every(function (e) { return e.en.trim() !== ''; }) &&
-      loc307.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '新物品 1·改' && e.en === 'New Item One Custom'; }), '增删流程：localization 307 条含 custom_1/2/3 绑定词条（custom_1 同步新名），英文非空');
-    const diskState = Core.hydrateRaw(cat49, cfgAfterAdd, loc307, ctx.man.keys, null, ctx.mem, ctx.itemMan.ids);
-    check(Core.locStats(diskState).bound === 162 && Core.locStats(diskState).generic === 145 && Core.validateWorkspace(diskState).ok, '增删流程：落盘状态 表内绑定 162 / 通用 145 / 校验通过');
-    // 提交到 Git → 重载仍保留
-    await setVal('#commit-message', '配表更新 2026-12-26 16:30 · 新增自定义物品', ['input']);
+    await waitFn(function () { const el = document.getElementById('save-summary'); return !!(el && el.textContent.includes('已保存') && !window.__configEditor.isDirty()); }, null, 20000);
+    await sleep(250);
+    check((await evalText('#save-summary')).includes('物品 49') && (await evalText('#save-summary')).includes('本地化 307 条'), '增删流程：保存摘要 物品 49 / 本地化 307 条');
+    const cat49 = readJson(p.catalog), loc307 = readJson(p.localization);
+    const disk1 = cat49.items[1] || {};
+    check(cat49.items.length === 49 && loc307.entries.length === 307 && disk1.id === 'i313' && disk1.name === '新物品 1' && disk1.glyph === 'cassette' && disk1.accent === '#6FA8A0' && disk1.sub === '#3F6F68', '增删流程：保存落盘 catalog 49 条（新行在第 2 位 i313 / 3★ / 默认 accent-sub） / localization 307 条');
+    check(Object.keys(disk1).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub,icon' && disk1.icon === newIcon1, '增删流程：catalog.json 写入 icon 且字段顺序为 9 基础字段后第 10 位 icon（data:image/png;base64,...）');
+    check(loc307.entries.some(function (e) { return e.key === 'custom_1' && e.zh === '新物品 1' && e.en === 'New Item 1'; }) && loc307.entries.some(function (e) { return e.key === 'custom_2'; }) && loc307.entries.some(function (e) { return e.key === 'custom_3'; }), '增删流程：localization 307 条含 custom_1/2/3 绑定词条');
+    await page.click('#btn-reload');
+    await waitFn(function () { return document.getElementById('toast').textContent.includes('已重新从磁盘载入三份配置表'); }, null, 15000);
+    await sleep(250);
+    inf = await info();
+    const reloaded = await page.evaluate(function () {
+      const s = window.__configEditor.getState(); const el = document.querySelector('.glyph-preview[data-index="1"]');
+      return { icon: s.items[1].icon || '', tag: el ? el.tagName : '', src: el ? (el.getAttribute('src') || '').slice(0, 30) : '', diff: window.__configEditor.getDiff().count, toast: document.getElementById('toast').textContent };
+    });
+    check(inf.items === 49 && inf.loc === 307 && inf.valOk === true && reloaded.icon === newIcon1 && reloaded.tag === 'IMG' && reloaded.src.indexOf('data:image/png;base64,') === 0 && reloaded.diff === 17,
+      '增删流程：保存后重新载入 → 49 / 307 / icon 保留（重载后仍 img 预览）/ diff 17（相对未提交 HEAD）/ 校验通过');
+    // 恢复图集 → 清空 icon、保存、重载
+    await page.click('[data-action="clear-icon"][data-index="1"]');
+    await sleep(240);
+    check((await rowInfo(1)).icon === '' && (await page.$eval('.glyph-preview[data-index="1"]', function (el) { return el.tagName; })) === 'DIV' && (await info()).diff === 16 && (await evalText('#toast')).includes('已恢复 glyph 图集预览'), '增删流程：「恢复图集」→ icon 清空（diff 17→16），预览回到 div 图集背景');
+    await page.click('#btn-save');
+    await waitFn(function () { const el = document.getElementById('save-summary'); return !!(el && el.textContent.includes('已保存') && !window.__configEditor.isDirty()); }, null, 20000);
+    await sleep(220);
+    const cat49b = readJson(p.catalog);
+    check(Object.keys(cat49b.items[1]).join(',') === 'id,rarity,name,category,basePrice,desc,glyph,accent,sub' && !('icon' in cat49b.items[1]), '增删流程：恢复图集并保存 → catalog 新行回到 9 字段（无 icon）');
+    await page.click('#btn-reload');
+    await waitFn(function () { return document.getElementById('toast').textContent.includes('已重新从磁盘载入三份配置表'); }, null, 15000);
+    await sleep(220);
+    check((await rowInfo(1)).icon === '' && (await page.$eval('.glyph-preview[data-index="1"]', function (el) { return el.tagName; })) === 'DIV', '增删流程：恢复图集后重新载入 → icon 为空、图集预览（div）');
+
+    // 删除新增行（右侧删除按钮）→ 回 48 / 304 → 保存重载
+    await page.click('[data-action="delete-item"][data-index="1"]');
+    await waitRows(48);
+    inf = await info();
+    check(inf.items === 48 && inf.loc === 304 && inf.bound === 159 && inf.generic === 145 && inf.valOk === true && inf.diff === 0, '增删流程：点新增行「删除」→ 48 件 / loc 307→304（清理独占 custom_1/2/3）/ 校验通过 / diff 回到 0');
+    check(inf.keys.indexOf('custom_1') < 0 && inf.keys.indexOf('custom_3') < 0 && (await evalText('#toast')).includes('已删除物品 i313'), '增删流程：删除后独占自定义词条已清理，toast 提示已删除物品 i313');
+    await page.click('#btn-save');
+    await waitFn(function () { const el = document.getElementById('save-summary'); return !!(el && el.textContent.includes('物品 48') && !window.__configEditor.isDirty()); }, null, 20000);
+    await sleep(220);
+    check(readJson(p.catalog).items.length === 48 && readJson(p.localization).entries.length === 304, '增删流程：删除后保存落盘回到 48 件 / 304 条');
+    await page.click('#btn-reload');
+    await waitFn(function () { return document.getElementById('toast').textContent.includes('已重新从磁盘载入三份配置表'); }, null, 15000);
+    await sleep(220);
+    check((await info()).items === 48 && (await evalText('#count-items')) === '48', '增删流程：删除后重新载入 → 48 件 / 页签 48');
+
+    // ===================== 右键菜单关闭方式（Esc / 点击外部 / 滚动 / 切页） =====================
+    await openRowMenu(0);
+    await page.keyboard.press('Escape');
+    await sleep(140);
+    check((await menuHidden()) === true, '增删流程：右键菜单按 Esc 关闭');
+    await openRowMenu(0);
+    await page.click('#table-title');
+    await sleep(140);
+    check((await menuHidden()) === true, '增删流程：右键菜单点击外部关闭');
+    await openRowMenu(0);
+    await page.$eval('#table-scroll', function (el) { el.scrollLeft = Math.min(40, el.scrollWidth); });
+    await sleep(200);
+    check((await menuHidden()) === true, '增删流程：右键菜单在表格滚动时关闭');
+    await page.$eval('#table-scroll', function (el) { el.scrollLeft = 0; });
+    await sleep(100);
+    await openRowMenu(0);
+    await page.click('#tab-upgrades');
+    await sleep(250);
+    check((await menuHidden()) === true && (await page.$eval('#tab-upgrades', function (el) { return el.classList.contains('is-active'); })) === true, '增删流程：右键菜单在切页签时关闭');
+    await clickTab('items', 48);
+    // 视口边缘 clamp（直接派发 contextmenu 到行号，坐标靠近右下）
+    const clamped = await page.evaluate(function () {
+      const td = document.querySelector('td.row-num[data-row-num="0"]');
+      td.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: window.innerWidth - 3, clientY: window.innerHeight - 3 }));
+      const r = document.getElementById('row-context-menu').getBoundingClientRect();
+      return { hidden: document.getElementById('row-context-menu').hidden, left: r.left, top: r.top, right: r.right, bottom: r.bottom, iw: window.innerWidth, ih: window.innerHeight };
+    });
+    check(clamped.hidden === false && clamped.left >= 0 && clamped.top >= 0 && clamped.right <= clamped.iw && clamped.bottom <= clamped.ih, '增删流程：右键菜单靠近视口右下角时仍被限制在视口内', JSON.stringify(clamped));
+    await page.keyboard.press('Escape');
+    await sleep(120);
+
+    // 「插入到最后一行」
+    await openRowMenu(0);
+    await page.click('#ctx-row-append');
+    await waitRows(49);
+    const last = await rowInfo(48);
+    check(last && last.id === 'i313' && last.rarity === 3 && last.basePrice === 10205 && last.glyph === 'cassette' && last.nameKey === 'custom_1' && (await info()).diff === 16,
+      '增删流程：右键「插入到最后一行」→ 新行追加到末尾 index=48（i313 / 3★ / 10205 / custom_1-3）');
+    let dlg = await reloadClean();
+    check(dlg === 1 && (await info()).items === 48 && (await info()).diff === 0, '增删流程：放弃插入到末尾的修改并重新载入 → 回 48 件 / diff 0');
+
+    // ===================== 删除原 48 件之一 i301（操作列按钮）→ 保存 / 重载 / 弹窗「删除」标记 =====================
+    await page.click('[data-action="delete-item"][data-index="0"]');
+    await waitRows(47);
+    inf = await info();
+    check(inf.items === 47 && inf.loc === 301 && inf.bound === 156 && inf.generic === 145 && inf.valOk === true && inf.diff === 16, '增删流程：删除原内置 i301（操作列按钮）→ 47 件 / loc 304→301（清理独占 3 条）/ 校验通过 / diff 16', JSON.stringify({ items: inf.items, loc: inf.loc, diff: inf.diff }));
+    check(inf.keys.indexOf('复古游戏卡带') < 0 && inf.keys.indexOf('怀旧潮玩') < 0 && (await rowInfo(0)).id === 'i302' && (await evalText('#toast')).includes('已删除物品 i301'), '增删流程：i301 独占绑定词（复古游戏卡带 / 怀旧潮玩 / 描述）被清理；下一行 i302 顶到 index 0；toast 提示');
+    await page.click('#btn-open-commit');
+    await sleep(220);
+    const delModal = await page.evaluate(function () {
+      const g = document.querySelector('#commit-table-list [data-commit-group="items"]');
+      return { groups: Array.from(document.querySelectorAll('[data-commit-group]')).map(function (x) { return x.dataset.commitGroup; }), changes: g ? g.querySelectorAll('.commit-change').length : 0, badges: g ? g.querySelectorAll('.commit-change-kind.kind-deleted').length : 0, text: g ? g.textContent : '' };
+    });
+    check(delModal.groups.join(',') === 'items' && delModal.changes === 16 && delModal.badges === 16 && delModal.text.includes('删除') && delModal.text.includes('i301') && delModal.text.includes('复古游戏卡带'),
+      '增删流程：删除 i301 后打开提交弹窗：仅物品表组 16 项更改，均带「删除」标记（含独占 loc 删除），不出现在本地化文本组', JSON.stringify({ changes: delModal.changes, badges: delModal.badges }));
+    await page.click('#btn-cancel-commit');
+    await sleep(160);
+    await page.click('#btn-save');
+    await waitFn(function () { const el = document.getElementById('save-summary'); return !!(el && el.textContent.includes('物品 47') && !window.__configEditor.isDirty()); }, null, 20000);
+    await sleep(220);
+    check(readJson(p.catalog).items.length === 47 && readJson(p.localization).entries.length === 301, '增删流程：删除 i301 保存落盘 catalog 47 / localization 301');
+    await page.click('#btn-reload');
+    await waitFn(function () { return document.getElementById('toast').textContent.includes('已重新从磁盘载入三份配置表'); }, null, 15000);
+    await sleep(220);
+    inf = await info();
+    check(inf.items === 47 && inf.loc === 301 && inf.valOk === true && (await evalText('#count-items')) === '47' && inf.keys.indexOf('复古游戏卡带') < 0, '增删流程：删除 i301 后重新载入 → 47 件 / 301 条 / 校验通过 / 独占绑定词已不在 localization');
+    // 通过弹窗提交删除（只选 items）
+    await page.click('#btn-open-commit');
+    await sleep(200);
+    await setVal('#commit-message', '配表更新 · 浏览器提交删除 i301', ['input']);
     await page.click('#btn-commit');
-    await page.waitForFunction(function () { const d = window.__configEditor.getDiff(); return d.count === 0 && !window.__configEditor.isDirty(); }, { timeout: 20000 });
-    await sleep(300);
-    const headAfterAdd = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
-    const headCat = JSON.parse(execFileSync('git', ['-C', repo, 'show', 'HEAD:' + DATA_RELS[0]]).toString('utf8'));
-    check(headCat.items.length === 49 && headCat.items[48].id === 'i313' && headCat.items[48].accent === '#6FA8A0', '增删流程：提交到 Git 的 catalog 含第 49 件 i313（accent 派生 #6FA8A0）');
-    await page.click('#btn-reload');
-    await page.waitForFunction(function () { return document.getElementById('toast').textContent.includes('已重新从磁盘载入三份配置表'); }, { timeout: 15000 });
-    await sleep(300);
-    inf = await info();
-    check(inf.items === 49 && inf.loc === 307 && inf.total === 307 && inf.bound === 162 && inf.generic === 145 && inf.valOk === true, '增删流程：提交后重新载入 → 49 / 307 / 绑定 162 / 通用 145 保留');
-    check((await evalText('#count-items')) === '49' && (await evalText('#load-state')).includes('物品 49') && (await evalText('#load-state')).includes('本地化 307（表内 162 / 通用 145）'), '增删流程：重载后页签 49 / 载入摘要 物品 49 / 本地化 307（表内 162 / 通用 145）');
-    check((await page.$eval('[data-table="items"][data-index="48"][data-field="name"]', function (el) { return el.value; })) === '新物品 1·改' &&
-      (await page.$eval('[data-table="items"][data-index="48"][data-field="nameEn"]', function (el) { return el.value; })) === 'New Item One Custom' &&
-      (await page.$eval('[data-action="delete-item"][data-index="48"]', function (el) { return el.disabled; })) === false, '增删流程：重载后新增物与编辑值保留，且删除按钮仍可用');
+    await waitFn(function () { return document.getElementById('commit-modal').hidden === true && window.__configEditor.getDiff().count === 0; }, null, 25000);
+    await sleep(250);
+    const headAfterDel = runGitText(repo, ['rev-parse', 'HEAD']).stdout;
+    const hCatDel = gitShowJson(repo, DATA_RELS[0]), hLocDel = gitShowJson(repo, DATA_RELS[2]);
+    check(hCatDel.items.length === 47 && !hCatDel.items.some(function (it) { return it.id === 'i301'; }) && hLocDel.entries.length === 301 && !hLocDel.entries.some(function (e) { return e.key === '复古游戏卡带'; }) &&
+      JSON.stringify(gitShowJson(repo, DATA_RELS[1])) === JSON.stringify(ctx.cfg), '增删流程：弹窗提交删除 i301 → HEAD catalog 47 件 / localization 301 条（独占 loc 随 items 提交删除），config 仍基线');
+    check((await count('#git-table-list .git-table-btn')) === 0 && (await evalText('#git-empty')).includes('与 HEAD 一致') && (await stateInfoVal(await info())) === true, '增删流程：提交删除后侧栏「与 HEAD 一致」、diff 0、校验通过');
 
-    // 删除自定义物品 → 48 / 304
-    await page.click('[data-action="delete-item"][data-index="48"]');
-    await page.waitForFunction(function () { return document.querySelectorAll('#table-host tbody tr').length === 48; }, { timeout: 8000 });
-    await sleep(300);
+    // ===================== 右键「删除该行」：共享类别行 i303（保留 潮流手办）→ 保存 / 重载 =====================
+    const idx303 = await page.evaluate(function () { return window.__configEditor.getState().items.findIndex(function (it) { return it.id === 'i303'; }); });
+    await openRowMenu(idx303);
+    await page.click('#ctx-row-delete');
+    await waitRows(46);
     inf = await info();
-    check(inf.items === 48 && inf.loc === N && inf.total === 304 && inf.bound === 159 && inf.generic === 145 && inf.valOk === true, '增删流程：点击新增行右侧删除 → 48 件 / localization 307→304 / 绑定 159 / 通用 145，校验通过');
-    check(inf.keys.indexOf('custom_1') < 0 && inf.keys.indexOf('custom_3') < 0 && inf.keys.length === 304, '增删流程：删除自定义物品同时清理它独占的 custom_1/2/3（304 条）');
-    check((await evalText('#toast')).includes('已删除自定义物品 i313'), '增删流程：删除后 toast 提示已删除自定义物品 i313');
-    check((await count('[data-action="delete-item"]')) === 48 && (await page.$$eval('[data-action="delete-item"]', function (els) { return els.every(function (e) { return e.disabled; }); })) === true, '增删流程：删除后只剩 48 个内置物品，删除按钮全部禁用');
+    const row402 = await page.evaluate(function () { const s = window.__configEditor.getState(); const r = s.items.filter(function (it) { return it.id === 'i402'; })[0]; return r ? { categoryKey: r.categoryKey, category: window.ConfigCore.getZhForKey(s, r.categoryKey) } : null; });
+    check(inf.items === 46 && inf.loc === 299 && inf.valOk === true && inf.diff === 14 && inf.keys.indexOf('潮流手办') >= 0 && row402 && row402.category === '潮流手办' && row402.categoryKey === '潮流手办',
+      '增删流程：右键「删除该行」删 i303（共享类别行）→ 46 件，localization 301→299（只删独占名称+描述），仍被 i402 引用的 潮流手办 保留；diff 14', JSON.stringify({ items: inf.items, loc: inf.loc, diff: inf.diff, row402: row402 }));
+    check(inf.keys.indexOf('海盐汽水盲盒') < 0, '增删流程：被删 i303 的独占名称 海盐汽水盲盒 已清理');
     await page.click('#btn-save');
-    await page.waitForFunction(function () { const el = document.getElementById('save-summary'); return el && el.textContent.includes('物品 48') && !window.__configEditor.isDirty(); }, { timeout: 20000 });
-    await sleep(320);
-    const cat48 = readJson(p.catalog), loc304 = readJson(p.localization);
-    check(cat48.items.length === 48 && loc304.entries.length === 304 && !loc304.entries.some(function (e) { return ['custom_1', 'custom_2', 'custom_3'].indexOf(e.key) >= 0; }), '增删流程：删除后保存落盘 catalog 48 / localization 304，custom_1/2/3 已清理');
+    await waitFn(function () { const el = document.getElementById('save-summary'); return !!(el && el.textContent.includes('物品 46') && !window.__configEditor.isDirty()); }, null, 20000);
+    await sleep(220);
     await page.click('#btn-reload');
-    await page.waitForFunction(function () { return document.getElementById('toast').textContent.includes('已重新从磁盘载入三份配置表'); }, { timeout: 15000 });
-    await sleep(300);
-    check((await count('#table-host tbody tr')) === 48 && (await evalText('#count-items')) === '48' && (await evalText('#load-state')).includes('本地化 304（表内 159 / 通用 145）'), '增删流程：删除后重新载入 → 48 件 / 本地化 304（表内 159 / 通用 145）');
+    await waitFn(function () { return document.getElementById('toast').textContent.includes('已重新从磁盘载入三份配置表'); }, null, 15000);
+    await sleep(220);
+    inf = await info();
+    check(inf.items === 46 && inf.loc === 299 && inf.valOk === true && inf.keys.indexOf('潮流手办') >= 0 && inf.diff === 14, '增删流程：删除共享类别行后保存 / 重载 → 46 件 / 299 条 / 潮流手办 仍在 / 校验通过 / diff 14');
+
+    // ===================== 删到 3★ 为空 → 校验错误「3★ 没有任何物品」、保存/提交禁用 → 重载恢复 =====================
+    let removed = 0;
+    for (let z = 0; z < 10; z++) {
+      const beforeCount = (await info()).items;
+      const r0 = await rowInfo(0);
+      if (!r0 || r0.rarity !== 3) break;
+      await openRowMenu(0);
+      await page.click('#ctx-row-delete');
+      await waitRows(beforeCount - 1);
+      removed++;
+    }
+    check(removed === 10 && (await info()).items === 36, '增删流程：继续右键删除剩余 10 件 3★ 物品 → 36 件（3★ 为 0 件）');
+    const zeroInfo = await page.evaluate(function () {
+      const v = window.__configEditor.getValidation();
+      return { ok: v.ok, msgs: v.errors.map(function (e) { return e.message; }), saveDisabled: document.getElementById('btn-save').disabled, commitDisabled: document.getElementById('btn-open-commit').disabled, countText: document.getElementById('validation-count').textContent };
+    });
+    check(zeroInfo.ok === false && zeroInfo.msgs.some(function (m) { return m.indexOf('3★ 没有任何物品') >= 0; }) && zeroInfo.saveDisabled === true && zeroInfo.commitDisabled === true && zeroInfo.countText.includes('项错误'),
+      '增删流程：删光 3★ 物品 → 校验错误「3★ 没有任何物品」，保存 / 提交按钮禁用（不可保存，直到加回或改星）', JSON.stringify({ countText: zeroInfo.countText, msgs: zeroInfo.msgs.slice(0, 2) }));
+    dlg = await reloadClean();
+    check(dlg === 1 && (await info()).items === 46 && (await info()).valOk === true && (await info()).diff === 14, '增删流程：放弃删空星修改并重新载入 → 恢复 46 件 / 校验通过 / diff 14');
+
     check(pageErrors.length === 0, '增删流程：无 pageerror / console error / 失败请求', pageErrors.slice(0, 5).join(' | '));
-    notes.push('增删流程浏览器截图：browser-items-added.png（共 ' + shotsCount + ' 张）');
+    notes.push('增删流程浏览器截图：browser-row-context-menu.png（共 ' + shotsCount + ' 张）');
   } catch (e) {
-    check(false, '浏览器物品增删流程异常', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : String(e));
+    check(false, '浏览器物品右键菜单流程异常', e && e.stack ? e.stack.split('\n').slice(0, 6).join(' | ') : String(e));
     try {
       if (browser) {
         const pages = await browser.pages();
-        if (pages && pages[0]) {
-          fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
-          await pages[0].screenshot({ path: path.join(EVIDENCE_DIR, 'browser-items-failure.png') });
-        }
+        if (pages && pages[0]) { fs.mkdirSync(EVIDENCE_DIR, { recursive: true }); await pages[0].screenshot({ path: path.join(EVIDENCE_DIR, 'browser-items-failure.png') }); }
       }
     } catch (e2) { /* ignore */ }
   } finally {
@@ -2523,11 +3028,13 @@ async function browserItemFlow(tmpBase, ctx) {
   }
 }
 
+function stateInfoVal(inf) { return !!(inf && inf.valOk === true && inf.diff === 0); }
+
 
 // ======================= 主流程 =======================
 
 async function main() {
-  console.log('亿万娃娃屋 · 配表工坊验证 v0.2.6（' + new Date().toISOString() + '）');
+  console.log('亿万娃娃屋 · 配表工坊验证 v0.2.7（' + new Date().toISOString() + '）');
   console.log('工程根目录：' + ROOT);
   console.log('Python：' + PYTHON + '   Node：' + process.version);
   const realBefore = realHashes();
@@ -2542,6 +3049,8 @@ async function main() {
     await pureLogicTests(ctx);
     await fixtureTests(tmpBase);
     await httpTests(tmpBase, ctx);
+    await aiHttpTests(tmpBase, ctx);
+    await partialCommitTests(tmpBase, ctx);
     await browserSmoke(tmpBase, ctx);
     await browserItemFlow(tmpBase, ctx);
   } catch (e) {
@@ -2554,7 +3063,7 @@ async function main() {
     const realHeadAfter = realGitHead();
     section('6. 真实文件未被测试改动 & 真实仓库未被提交 & 清理');
     check(sameHashes(realBefore, realAfter), '真实 catalog.json / game-config.json / localization.json 哈希与验证前一致');
-    check(realBefore.manifest === realAfter.manifest && realBefore.memory === realAfter.memory && realBefore.itemManifest === realAfter.itemManifest, '真实 tools/config-editor/builtin-keys.json / builtin-item-ids.json / translation-memory.json 哈希与验证前一致');
+    check(realBefore.manifest === realAfter.manifest && realBefore.memory === realAfter.memory, '真实 tools/config-editor/builtin-keys.json / translation-memory.json 哈希与验证前一致');
     check(realHeadAfter === realHeadBefore, '真实仓库 HEAD 未被验证改动（未代用户提交；真实未提交修改保持原状）', realHeadBefore + ' → ' + realHeadAfter);
     if (tmpBase) {
       if (KEEP_TEMP) { notes.push('临时副本保留：' + tmpBase); console.log('临时副本保留（--keep-temp）：' + tmpBase); }
@@ -2571,7 +3080,7 @@ async function main() {
     root: ROOT,
     node: process.version,
     python: PYTHON,
-    version: '0.2.6',
+    version: '0.2.7',
     args: ARGS,
     passed: passed,
     failed: failed,
