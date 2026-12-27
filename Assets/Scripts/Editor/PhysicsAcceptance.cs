@@ -159,15 +159,6 @@ namespace CatchDoll.Editor
                 reloaded.PrepareWorld(0,store.State.settledDollIds,store.State.worldBlessings);
                 var restored=reloaded.SpawnDoll(Vector3.one,Quaternion.identity,0.62f,0,0,saved.worldId);
                 Check(restored.tier==saved.tier,"点金后的娃娃重读保持品质",lines,ref failures);
-                var left=new GameObject("验收左门");left.transform.SetParent(root.transform,false);room.vaultDoorLeft=left.transform;
-                var right=new GameObject("验收右门");right.transform.SetParent(root.transform,false);room.vaultDoorRight=right.transform;
-                room.OpenVaultDoor();left.transform.localPosition=new Vector3(-8.8f,0,0);right.transform.localPosition=new Vector3(8.8f,0,0);
-                room.SpawnInitialSandpile();
-                bool open=(bool)typeof(GiantDollRoom).GetField("_vaultOpened",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(room);
-                Check(!open && Mathf.Abs(left.transform.localPosition.x+3.1f)<0.01f && Mathf.Abs(right.transform.localPosition.x-3.1f)<0.01f,"重开复位金库门与开门状态",lines,ref failures);
-                var restore=typeof(GiantDollRoom).GetMethod("RestoreVaultState");
-                if(restore!=null)restore.Invoke(room,new object[]{true});
-                Check(restore!=null && Mathf.Abs(left.transform.localPosition.x+8.8f)<0.01f,"通关存档可恢复已开启金库",lines,ref failures);
             }
             finally
             {
@@ -175,7 +166,7 @@ namespace CatchDoll.Editor
                 if(existed)PlayerPrefs.SetString(key,original);else PlayerPrefs.DeleteKey(key);
                 if(genExisted)PlayerPrefs.SetString(genKey,genOriginal);else PlayerPrefs.DeleteKey(genKey);
             }
-            return "世界账本："+(7-failures)+"/7通过\n"+string.Join("\n",lines);
+            return "世界账本："+(5-failures)+"/5通过\n"+string.Join("\n",lines);
         }
 
         private static void Check(bool ok, string label, List<string> checks, ref int failures)

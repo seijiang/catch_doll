@@ -34,7 +34,7 @@ namespace CatchDoll.World
         private Func<ComputedPlayerStats> _statsProvider;
         private Vector2 _externalMoveInput, _keyboardInput;
         private bool _inputLocked;
-        // 静止位放在招牌与右侧「一亿」圆牌之间，避免俯瞰时吊爪挡住金库招牌与目标金额。
+        // 静止位放在后墙全景与右侧「一亿」圆牌之间，避免俯瞰时吊爪挡住目标灯牌（原目标金库已移除）。
         private float _posX = 9.0f, _posZ = 0.0f;
         private float _clawY = 16.4f, _restY = 16.4f, _targetY;
         private Vector2 _moveVelocity;

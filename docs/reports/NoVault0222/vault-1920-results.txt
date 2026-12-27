@@ -1,0 +1,26 @@
+0.2.22 1920x1080
+PASS 场景中目标金库整棵子树已删除（残留：）
+PASS GameObject.Find('目标金库')==null
+PASS GiantDollRoom 仍在场景
+PASS GiantDollRoom 已无字段 vaultDoorLeft
+PASS GiantDollRoom 已无字段 vaultDoorRight
+PASS GiantDollRoom 已无字段 vaultGlowLight
+PASS GiantDollRoom 已无方法 OpenVaultDoor
+PASS GiantDollRoom 已无方法 RestoreVaultState
+PASS GiantDollRoom 已无方法 ApplyVaultPose
+PASS 门缝铜线仅入口双开门保留 1 条（原金库门扇上的已删）
+PASS 保留的圆形目标灯牌仍正常（圆点灯牌字1=一亿）
+PASS 后墙/操控台等其它场景对象仍在
+PASS 门头品牌字仍保留（场景品牌同步不受影响）
+PASS 启动/移除后无运行时报错 runtimeErrors=0
+PASS 开始后进入自由区
+PASS 可正常接管操控台
+PASS 场景世界文字不再含目标金额/目标前缀/主招牌：入仓标识=珍品入仓 | 小车编号=01 | 圆点灯牌字1=一亿 | 陈列柜铭牌字L=优质珍品 | 铭牌文字=操控台 | 门头品牌字=巨型娃娃屋
+PASS 金库暖光点光源已移除
+PASS 抓取 HUD（轮盘/下爪）仍正常
+PASS 1 亿目标/圆形灯牌仍正常
+PASS 进入自由区/俯瞰后无运行时报错 runtimeErrors=0
+PASS ShowEscapeVictory（原 OpenVaultDoor 调用点）在无金库时正常，无空引用 runtimeErrors=0
+PASS 结算后场景仍无目标金库残留
+世界文字：入仓标识=珍品入仓 | 小车编号=01 | 圆点灯牌字1=一亿 | 陈列柜铭牌字L=优质珍品 | 铭牌文字=操控台 | 门头品牌字=巨型娃娃屋 | 陈列柜铭牌字R=稀有珍品 | 圆点灯牌字-1=抓空
+退出 错误数=0 runtimeErrors=0

@@ -140,9 +140,9 @@ namespace CatchDoll.World
                 Paint(root, teal, "龙门侧轨");
                 Paint(root, sky, "前侧细铜边");
                 Paint(root, gold, "柱头镶边", "立柱铜饰条");
-                var vault = root.Find("目标金库");
-                Paint(vault, sky, "左侧门扇", "右侧门扇");
-                Paint(vault, cream, "金库顶框", "金库左框", "金库右框", "招牌底板");
+                // 目标金库（滑门/锁轮/招牌/目标金额/暖光）已整体移除：老场景若仍带子树，运行时兜底清掉，后墙只保留全景壁画。
+                var legacyVault = root.Find("目标金库");
+                if (legacyVault != null) Object.Destroy(legacyVault.gameObject);
                 Print("Panorama", new(0,12.95f,16.965f), 42, 17.8f);
                 for (int s = -1; s <= 1; s += 2)
                 {

@@ -140,7 +140,7 @@ namespace CatchDoll
             _hud.ShowEscapeVictory();
         }
 
-        /// <summary>抓空全部存量且仓库为空、金额仍未达 1 亿时补一批新娃；达到目标后不再补，让玩家去开金库。</summary>
+        /// <summary>抓空全部存量且仓库为空、金额仍未达 1 亿时补一批新娃；达到目标后不再补，让玩家拿钥匙去开入口大门。</summary>
         private void UpdateRestock()
         {
             if (_bootstrap == null) return;

@@ -1,0 +1,8 @@
+WORLDCHECK_BEGIN
+世界账本：5/5通过
+PASS 未结算的额外移除记录在重启后恢复
+PASS 确认新档不继承旧移除记录
+PASS 旧档保留等量有限存量
+PASS 点金效果与待执行凭据一次提交
+PASS 点金后的娃娃重读保持品质
+WORLDCHECK_END

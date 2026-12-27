@@ -70,3 +70,11 @@ Unity.exe -batchmode -projectPath <隔离工程> -executeMethod FairgroundBuild.
 - `DoorProbe`：种子 `OpeningSeen=1`、money=Goal-1；开始→自由区；验证门参数 `hingeInset=.57/openAngle=102/openDuration=.9`、初始关闭；`SetOpenImmediate(true/false)`（临时置 escaped 防止自由区兜底关门）绕轴全开/复位；触发真实结尾，在 4.82s～6.43s 采样 `OpenProgress/左右转角/铰链误差/门扇中心 dz/自由边 dz` 并截图。
 - 期望：左 +102° / 右 −102°；铰链误差 <0.003m（全程实际 0.0000）；中心 dz ≈ −0.56m、自由边 dz ≈ −1.12m（朝门外 −Z）；中心 dx ≈ ∓0.69m（旧滑门是 ∓1.18m 且 dz 0）；门把手随门外转。1600/1024 各 24 项。
 - 完整结尾回归：`trialQA` 1600 47 项；`gachaTrial` 1600 59 项。证据 `docs/reports/DoorSwing0221/README.md`。
+
+## 0.2.22 移除目标金库验收
+
+`VaultRemovalProbe.cs` 复制到 `Assets/QA/`，用 `-vaultQA <结果目录>` 运行（1600×900 / 1920×1080）：
+
+- 场景里 18 个金库专属名称无残留、`GameObject.Find("目标金库")==null`；`GiantDollRoom` 已无 `vaultDoorLeft/Right/vaultGlowLight` 字段与 `OpenVaultDoor/RestoreVaultState/ApplyVaultPose` 方法；`门缝铜线` 仅入口门 1 条；圆点灯牌「一亿/抓空」、门头品牌字、后墙、操控台、轮盘/下爪仍在。
+- 进入自由区 + `ForceStartClawForTests` 俯瞰截图（`free-no-vault.png`、`claw-no-vault.png`），世界文字无 `目标金额/目标前缀/招牌主标题`；`ShowEscapeVictory`（原 `OpenVaultDoor` 调用点）正常且无空引用；runtimeErrors=0。1600/1920 各 23 项。
+- 回归：`TrialProbe` 完整结尾 47 项、`-gachaTrial` 59 项；`PhysicsAcceptance.RunWorldAccounting` 5/5（原 7 项含 2 项金库门，已随金库移除；未跑 `PhysicsAcceptance.Run()` 全量）。证据 `docs/reports/NoVault0222/README.md`。

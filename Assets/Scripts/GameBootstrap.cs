@@ -89,7 +89,6 @@ namespace CatchDoll
                     PlayerPrefs.Save();
                 }
                 dollRoom.PrepareWorld(Store.State.totalCaught, Store.State.settledDollIds, Store.State.worldBlessings);
-                dollRoom.RestoreVaultState(Store.State.escaped);
             }
             if (craneController != null)
             {

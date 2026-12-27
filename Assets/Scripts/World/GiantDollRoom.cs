@@ -30,8 +30,7 @@ namespace CatchDoll.World
         public const int RestockWaveDollCount = 360; // 每批补货建议数量（由流程层传给 RestockWave）
         public int targetDollCount = 1800;
         public float dollBaseRadius = 0.62f;
-        public Transform dollContainer, vaultDoorLeft, vaultDoorRight;
-        public Light vaultGlowLight;
+        public Transform dollContainer;
         public readonly List<PlushDoll> ActiveDolls = new List<PlushDoll>(2000);
         public bool IsSettling { get; private set; }
         public float SettlingProgress { get; private set; }
@@ -44,8 +43,7 @@ namespace CatchDoll.World
         public const string GeneratedCountSaveKey = "BigCatchDoll_PhysicalWorld_v3_generated";
         private readonly HashSet<int> _removedIds = new HashSet<int>();
         private int _loadedCaught;
-        private bool _started, _vaultOpened;
-        private float _vaultAnim;
+        private bool _started;
         private Material _fabricMaterial;
         private PhysicMaterial _plushMaterial;
         private Coroutine _settleRoutine;
@@ -104,26 +102,6 @@ namespace CatchDoll.World
         {
             if (_manualSimulation) { Physics.simulationMode = SimulationMode.FixedUpdate; _manualSimulation = false; }
         }
-        private void Update()
-        {
-            if (!_vaultOpened || _vaultAnim >= 1f) return;
-            _vaultAnim = Mathf.Min(1f, _vaultAnim + Time.deltaTime * 0.35f);
-            ApplyVaultPose();
-        }
-        public void RestoreVaultState(bool opened)
-        {
-            _vaultOpened = opened; _vaultAnim = opened ? 1f : 0f;
-            ApplyVaultPose();
-        }
-        private void ApplyVaultPose()
-        {
-            float ease = 1f - Mathf.Pow(1f - _vaultAnim, 3f);
-            if (vaultDoorLeft != null) { var p = vaultDoorLeft.localPosition; p.x = Mathf.Lerp(-3.1f, -8.8f, ease); vaultDoorLeft.localPosition = p; }
-            if (vaultDoorRight != null) { var p = vaultDoorRight.localPosition; p.x = Mathf.Lerp(3.1f, 8.8f, ease); vaultDoorRight.localPosition = p; }
-            if (vaultGlowLight != null) vaultGlowLight.intensity = Mathf.Lerp(1.5f, 5f, ease);
-        }
-        public void OpenVaultDoor() { _vaultOpened = true; }
-
         private void EnsureAssets()
         {
             if (_fabricMaterial != null) return;
@@ -146,7 +124,6 @@ namespace CatchDoll.World
             PlayerPrefs.DeleteKey(GeneratedCountSaveKey);
             _removedIds.Clear(); _loadedCaught = 0;
             _blessingSaves.Clear(); _blessingTiers.Clear();
-            RestoreVaultState(false);
             PlayerPrefs.DeleteKey(WorldSaveKey);
             GeneratePile(true);
         }

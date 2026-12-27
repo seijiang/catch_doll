@@ -26,11 +26,10 @@ namespace CatchDoll.UI
             ApplyWindowTitle();
         }
 
-        /// <summary>预期金额（亿）改后同步场景里的“目标金额”和圆形“一亿/5亿”灯牌（HUD 里的目标文案由 HUD 自己刷新）。</summary>
+        /// <summary>预期金额（亿）改后同步场景里的圆形“一亿/5亿”灯牌（HUD 里的目标文案由 HUD 自己刷新；原目标金库/目标金额文字已随金库移除）。</summary>
         public static void ApplyGoalTexts(GameHUDController hud)
         {
             AppliedGoalTexts = 0;
-            string money = CollectibleDatabase.FormatMoney(CollectibleDatabase.GoalMoney);
             string sign = CollectibleDatabase.GoalRoundSign;
             Transform hudRoot = hud != null ? hud.transform : null;
             TMP_Text[] all = Resources.FindObjectsOfTypeAll<TMP_Text>();
@@ -40,8 +39,7 @@ namespace CatchDoll.UI
                 if (t == null || t.gameObject == null || !t.gameObject.scene.IsValid()) continue;
                 if (hudRoot != null && t.transform.IsChildOf(hudRoot)) continue;
                 string want = null;
-                if (t.gameObject.name == "目标金额") want = money;
-                else if (t.gameObject.name == "圆点灯牌字1") want = sign;
+                if (t.gameObject.name == "圆点灯牌字1") want = sign;
                 if (want == null || t.text == want) continue;
                 t.text = want;
                 AppliedGoalTexts++;

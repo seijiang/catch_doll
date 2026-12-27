@@ -914,7 +914,7 @@ namespace CatchDoll.UI
         {
             _gateSequence = false;
             if (_store == null || _store.State.money < CollectibleDatabase.GoalMoney || _store.State.escaped) { RefreshHUD(); return; }
-            _store.MarkEscaped(); _room?.OpenVaultDoor(); ProceduralAudioEngine.Instance?.PlayVictory();
+            _store.MarkEscaped(); ProceduralAudioEngine.Instance?.PlayVictory();
             var s = _store.State;
             _victoryStats.text =
                 $"<color=#8C7169>累计成交</color>   {CollectibleDatabase.FormatMoney(s.totalEarned)}\n" +
@@ -1158,7 +1158,6 @@ namespace CatchDoll.UI
                 if (_room != null)
                 {
                     _room.SpawnInitialSandpile();
-                    _room.RestoreVaultState(_store.State.escaped);
                 }
                 ShowToast(keepFreeMode ? "自由模式重新开始：资金与强化已重置，图鉴保留" : CollectibleDatabase.RestartToast, GalleryUI.Strawberry);
             };

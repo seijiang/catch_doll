@@ -11,7 +11,7 @@ namespace CatchDoll.Editor
 {
     /// <summary>
     /// 可爱简约·奶油草莓「亿万娃娃屋」主场景构建器。
-    /// 布局（沿 z 轴，坐标与旧版完全一致）：入口门/门厅自由区（z -29.8..-18.0）→ 圆润奶油立柱玻璃幕墙（z=-18.04）→ 玻璃罩抓取区（娃娃堆/轨道/金库/后墙）。
+    /// 布局（沿 z 轴，坐标与旧版完全一致）：入口门/门厅自由区（z -29.8..-18.0）→ 圆润奶油立柱玻璃幕墙（z=-18.04）→ 玻璃罩抓取区（娃娃堆/轨道/后墙）。
     /// 原左前收货口位置改为传送门装置（物理收集区/挡板/娃娃堆/轨道高度完全不变）。
     /// 物理边界（承重地板/三面墙/前侧玻璃物理边界/收货口挡板）的尺寸、位置、碰撞体、对象名与旧版一致；
     /// 本版只换配色/造型/灯光/后处理：奶油白/浅粉墙、浅木地板、草莓粉/薄荷/天蓝/奶黄点缀，去掉暗色午夜与厚重黄铜/酒红/金色豪华感。
@@ -26,7 +26,7 @@ namespace CatchDoll.Editor
         // 只增加约 2×2 万三角形的阴影投射，不新增灯光/碰撞；若实测有自阴影瑕疵可改回 false（退回 NoShadow + 折影环）。
         private const bool HandCastShadows = true;
 
-        // 供 Lead/测试引用的关键坐标（世界坐标；+Z 朝金库/玻璃）。
+        // 供 Lead/测试引用的关键坐标（世界坐标；+Z 朝玻璃/后墙）。
         // 门厅（进门到娃娃机之间）加宽到与娃娃机同宽略宽：内空 x∈[-21.5, 21.5]（43m；娃娃机内空 x∈[-21,21] 为 42m，每侧宽 0.5m）；
         // 门厅侧墙中心 ±21.8（厚 0.6 → 内表面 ±21.5），旧 ±16.3 侧墙已移除；入口门/门洞/门扇/暖光/雨棚/地毯/吊灯/陈列柜/接收装置/玩家出生点/操控台/门交互点保持原位。
         public const float FoyerHalfWidth = 21.5f;
@@ -94,7 +94,6 @@ namespace CatchDoll.Editor
             room.targetDollCount = 1800; room.dollBaseRadius = 0.62f;
 
             BuildRoomShell(root, p);
-            BuildVault(root, room, p);
             BuildChute(root, p);
             BuildBackWallShow(root, p);
             BuildHangingStars(root, p);
@@ -293,7 +292,7 @@ namespace CatchDoll.Editor
             // 柔和点缀
             public Material white, cream, cloud, pink, pinkSoft, pinkDeep, mint, mintDeep, sky, butter, peach, lavender, cocoa, cocoaDark, woodLight, strawberry, leaf;
             // 自发光
-            public Material glowWarm, glowButter, glowCream, glowPink, glowMint, vaultGlowMat, buttonIdle, buttonPressed, starGlow, outsideGlow;
+            public Material glowWarm, glowButter, glowCream, glowPink, glowMint, buttonIdle, buttonPressed, starGlow, outsideGlow;
             // 角色/机械
             public Material skin, hair, sleeve, apron, cheek, clawMetal, clawPink;
             // 第一人称手部（奶油软手套 + 草莓粉罗纹袖口 + 哑光蝴蝶结 + 手背绣章 + 同色布片缝线 + 袖口折影）：
@@ -340,7 +339,6 @@ namespace CatchDoll.Editor
             p.glowCream = Lit("Cream_GlowCream", "#FFF9EE", 0f, 0.40f, 1.50f);
             p.glowPink = Lit("Cream_GlowPink", "#FFC6CE", 0f, 0.40f, 1.15f);
             p.glowMint = Lit("Cream_GlowMint", "#9AEDD9", 0f, 0.40f, 1.10f);
-            p.vaultGlowMat = Lit("Cream_VaultGlow", "#FFF2CC", 0f, 0.30f, 1.35f);
             p.buttonIdle = Lit("Cream_Button", "#F25D6E", 0.05f, 0.55f, 0.12f);
             p.buttonPressed = Lit("Cream_ButtonPressed", "#FF8FA0", 0.05f, 0.60f, 1.00f);
             p.starGlow = Lit("Cream_Star", "#FFE08A", 0f, 0.40f, 1.70f);
@@ -502,66 +500,6 @@ namespace CatchDoll.Editor
                 }
                 Box(root, "龙门侧轨" + sign, new Vector3(sign * 20.3f, 19.6f, 0f), new Vector3(0.6f, 0.55f, 34f), p.sky, false);
             }
-        }
-
-        private static void BuildVault(Transform parent, GiantDollRoom room, Palette p)
-        {
-            var root = new GameObject("目标金库").transform; root.SetParent(parent, false); root.localPosition = new Vector3(0, 0, 16.6f);
-            // 金库内衬：滑门打开后露出整面柔奶黄（关闭时被门扇挡住）。
-            NeonBox(root, "金库内衬金光", new Vector3(0f, 6.2f, 0.34f), new Vector3(12.3f, 12.05f, 0.06f), p.vaultGlowMat);
-
-            // 金库框保持原有尺寸和位置，材质改为奶油白 + 浅粉暖边。
-            Box(root, "金库顶框", new Vector3(0, 13, 0), new Vector3(14.6f, 0.7f, 0.5f), p.white, false);
-            Box(root, "金库左框", new Vector3(-6.65f, 6.5f, 0), new Vector3(0.7f, 13f, 0.5f), p.white, false);
-            Box(root, "金库右框", new Vector3(6.65f, 6.5f, 0), new Vector3(0.7f, 13f, 0.5f), p.white, false);
-            NeonBox(root, "金库暖边左", new Vector3(-6.65f, 6.3f, -0.29f), new Vector3(0.06f, 12.3f, 0.06f), p.glowPink);
-            NeonBox(root, "金库暖边右", new Vector3(6.65f, 6.3f, -0.29f), new Vector3(0.06f, 12.3f, 0.06f), p.glowPink);
-            NeonBox(root, "金库暖边上", new Vector3(0f, 12.58f, -0.29f), new Vector3(13.2f, 0.07f, 0.06f), p.glowPink);
-
-            // 门扇：位置/尺寸必须保持 GiantDollRoom.ApplyVaultPose 的滑门行程（±3.1 → ±8.8）；换成奶油草莓粉。
-            room.vaultDoorLeft = Box(root, "左侧门扇", new Vector3(-3.1f, 6.2f, -0.08f), new Vector3(6.1f, 12.2f, 0.35f), p.pinkSoft, false).transform;
-            room.vaultDoorRight = Box(root, "右侧门扇", new Vector3(3.1f, 6.2f, -0.08f), new Vector3(6.1f, 12.2f, 0.35f), p.pinkSoft, false).transform;
-            Box(root, "门缝铜线", new Vector3(0, 6.2f, -0.3f), new Vector3(0.05f, 12f, 0.06f), p.white, false);
-
-            // 品牌灯牌：奶白底板 + 草莓粉圆润边框 + 两排奶黄灯珠 + 站酷快乐体「亿万娃娃屋」。
-            Box(root, "招牌底板", new Vector3(0f, 11.06f, -0.42f), new Vector3(12.4f, 2.30f, 0.16f), p.white, false);
-            Box(root, "招牌金边_上", new Vector3(0f, 12.24f, -0.50f), new Vector3(12.6f, 0.10f, 0.12f), p.pink, false);
-            Box(root, "招牌金边_下", new Vector3(0f, 9.88f, -0.50f), new Vector3(12.6f, 0.10f, 0.12f), p.pink, false);
-            Box(root, "招牌铜边_左", new Vector3(-6.24f, 11.06f, -0.50f), new Vector3(0.10f, 2.44f, 0.12f), p.pink, false);
-            Box(root, "招牌铜边_右", new Vector3(6.24f, 11.06f, -0.50f), new Vector3(0.10f, 2.44f, 0.12f), p.pink, false);
-            for (int row = 0; row < 2; row++)
-            {
-                float y = row == 0 ? 12.02f : 10.10f;
-                for (int i = 0; i < 11; i++)
-                    NeonSphere(root, "招牌灯珠" + (row == 0 ? "上" : "下") + i, new Vector3(-5.0f + i * 1.0f, y, -0.56f), 0.13f, p.glowButter);
-            }
-            WorldText(root, "招牌主标题", "亿万娃娃屋", new Vector3(0f, 11.06f, -0.54f), 1.55f, Hex(BerryHex), new Vector2(11.6f, 1.8f), true);
-
-            // 目标文字紧贴锁轮上方，整体高于娃娃堆背沿的屏幕投影，避免被堆顶挡住。
-            WorldText(root, "目标前缀", "逃离目标", new Vector3(0, 9.44f, -0.36f), 0.40f, Hex(CocoaTextHex), new Vector2(8, 0.7f), true);
-            WorldText(root, "目标金额", "¥100,000,000", new Vector3(0, 8.80f, -0.36f), 0.94f, Hex(BerryHex), new Vector2(12.2f, 1.3f), true);
-
-            // 锁轮：薄荷绿圆盘 + 奶白轮辐 + 草莓粉轮毂 + 奶黄轮灯 + 中心小草莓。
-            var disc = Primitive(root, "金库锁轮", PrimitiveType.Cylinder, new Vector3(0, 7.35f, -0.45f), new Vector3(2.1f, 0.08f, 2.1f), p.mint, false);
-            disc.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            for (int i = 0; i < 3; i++)
-                RotatedPrimitive(root, "锁轮辐条" + i, PrimitiveType.Cube, new Vector3(0, 7.35f, -0.565f), new Vector3(1.9f, 0.12f, 0.07f), p.white, 0f, 0f, i * 60f);
-            var hub = Primitive(root, "锁轮轮毂", PrimitiveType.Cylinder, new Vector3(0, 7.35f, -0.6f), new Vector3(0.82f, 0.08f, 0.82f), p.pink, false);
-            hub.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            for (int i = 0; i < 4; i++)
-            {
-                float a = i * Mathf.PI * 0.5f + Mathf.PI * 0.25f;
-                NeonSphere(root, "锁轮灯" + i, new Vector3(Mathf.Cos(a) * 0.78f, 7.35f + Mathf.Sin(a) * 0.78f, -0.56f), 0.15f, p.glowButter);
-            }
-            Strawberry(root, "锁轮草莓", new Vector3(0f, 7.35f, -0.71f), 0.5f, p);
-
-            // 金库暖光：GiantDollRoom 会在开门时把 intensity 从 1.5 提到 5；只定初始 1.5、奶白暖色、范围与位置。
-            var glow = new GameObject("金库暖光").AddComponent<Light>();
-            glow.transform.SetParent(root, false);
-            glow.transform.localPosition = new Vector3(0, 9.0f, -2.0f);
-            glow.type = LightType.Point; glow.range = 16f; glow.intensity = 1.5f; glow.color = Hex("#FFEBCB");
-            glow.shadows = LightShadows.None; glow.renderMode = LightRenderMode.ForcePixel;
-            room.vaultGlowLight = glow;
         }
 
         private static void BuildChute(Transform parent, Palette p)
