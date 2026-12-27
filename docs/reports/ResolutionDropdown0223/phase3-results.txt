@@ -1,0 +1,13 @@
+INFO phase=3 version=0.2.23 screen=1024x768 fullScreen=False mode=Windowed prefRes=fullscreen prefFull=1
+INFO Phase3 开始（1024×768 窗口，验证小尺寸下拉布局）：1024x768 fullScreen=False mode=Windowed
+PASS 以 1024×768 窗口启动：1024x768 fullScreen=False mode=Windowed
+PASS 1024×768 设置面板打开
+PASS 1024×768 时字段显示对应选项：实际=分辨率：1024×768
+PASS 1024×768 下拉展开
+PASS 1024×768 六个选项齐全：全屏 | 1920×1080 | 1600×900 | 1366×768 | 1280×720 | 1024×768
+PASS 1024×768 当前选项高亮
+PASS 1024×768 下拉列表完全在设置面板内（无越界）
+PASS 1024×768 所有选项可见（1024×768 行高度正常）
+PASS 1024×768 ESC 只收下拉
+PASS Phase3 无运行时错误 runtimeErrors=0
+退出 phase=3 错误数=0 runtimeErrors=0

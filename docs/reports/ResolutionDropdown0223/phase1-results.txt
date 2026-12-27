@@ -1,0 +1,47 @@
+INFO phase=1 version=0.2.23 screen=1920x1080 fullScreen=True mode=FullScreenWindow prefRes=fullscreen prefFull=1
+INFO Phase1 开始：1920x1080 fullScreen=True mode=FullScreenWindow
+PASS 版本=0.2.23 (0.2.23)
+PASS 首次启动默认全屏 FullScreenWindow：1920x1080 fullScreen=True mode=FullScreenWindow
+PASS 默认全屏为当前显示器 1920×1080：1920x1080 fullScreen=True mode=FullScreenWindow
+PASS 默认分辨率偏好=fullscreen
+PASS 兼容全屏键=1
+PASS 开始页点设置打开 SettingsModal
+PASS 旧全屏开关节点 SettingsFullscreen 已删除
+PASS 新分辨率下拉字段 SettingsResolution 存在
+PASS 默认字段显示「分辨率：全屏」：实际=分辨率：全屏
+PASS 下拉列表初始收起
+PASS 下拉选项=全屏 | 1920×1080 | 1600×900 | 1366×768 | 1280×720 | 1024×768
+PASS ResolutionOptions 数量=6
+PASS 下拉箭头存在
+PASS 点击字段后下拉展开
+PASS 下拉列表置于设置面板最上层
+PASS 默认高亮选中「全屏」
+INFO 选 1920×1080 后：1920x1080 fullScreen=False mode=Windowed
+PASS 选择 1920×1080 → 窗口模式：1920x1080 fullScreen=False mode=Windowed
+PASS 窗口实际 1920×1080：1920x1080 fullScreen=False mode=Windowed
+PASS 字段刷新为「分辨率：1920×1080」：实际=分辨率：1920×1080
+PASS 选完后下拉自动收起
+PASS 写入分辨率偏好=1920x1080
+PASS 兼容全屏键同步=0
+INFO 选 1600×900 后：1600x900 fullScreen=False mode=Windowed
+PASS 选择 1600×900 → 窗口 1600×900：1600x900 fullScreen=False mode=Windowed
+PASS 字段刷新为「分辨率：1600×900」：实际=分辨率：1600×900
+PASS 写入分辨率偏好=1600x900
+PASS ESC 关闭设置面板
+PASS 重新打开设置后下拉可展开
+PASS 1600×900 选项当前高亮
+INFO 回选全屏后：1920x1080 fullScreen=True mode=FullScreenWindow
+PASS 选择「全屏」→ FullScreenWindow：1920x1080 fullScreen=True mode=FullScreenWindow
+PASS 全屏恢复 1920×1080：1920x1080 fullScreen=True mode=FullScreenWindow
+PASS 字段刷新回「分辨率：全屏」：实际=分辨率：全屏
+PASS 偏好恢复 fullscreen / 全屏=1
+PASS ESC 测试：下拉已展开
+PASS ESC 先收起下拉，不关闭设置面板
+PASS 再按 ESC 关闭设置面板
+PASS 切到英文
+PASS 英文字段=Resolution: Fullscreen：实际=Resolution: Fullscreen
+PASS 英文选项 Fullscreen / 1920×1080：Fullscreen | 1920×1080 | 1600×900 | 1366×768 | 1280×720 | 1024×768
+PASS 切回中文字段=分辨率：全屏：实际=分辨率：全屏
+PASS phase1 结束时已保存 1600×900：1600x900 fullScreen=False mode=Windowed
+PASS Phase1 无运行时错误 runtimeErrors=0
+退出 phase=1 错误数=0 runtimeErrors=0

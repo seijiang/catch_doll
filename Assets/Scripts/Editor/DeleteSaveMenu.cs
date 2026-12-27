@@ -9,7 +9,7 @@ using CatchDoll.World;
 namespace CatchDoll.Editor
 {
     /// <summary>
-    /// 编辑器菜单：删除当前本机进度存档（只清进度相关键，保留语言/全屏/音量等设置）。
+    /// 编辑器菜单：删除当前本机进度存档（只清进度相关键，保留语言/分辨率/音量等设置）。
     /// 菜单路径：Tools/删除存档。不会打进 Player 包体。
     /// </summary>
     public static class DeleteSaveMenu
@@ -17,7 +17,7 @@ namespace CatchDoll.Editor
         public const string MenuPath = "Tools/删除存档";
         private const string Title = "删除存档";
 
-        /// <summary>所有需要删除的存档键；语言、全屏、音量等偏好不在此列表。</summary>
+        /// <summary>所有需要删除的存档键；语言、分辨率、音量等偏好不在此列表。</summary>
         public static readonly string[] SaveKeys =
         {
             GameStore.PrefKey,
@@ -61,7 +61,7 @@ namespace CatchDoll.Editor
             {
                 foreach (var line in existing) text.AppendLine("· " + line);
             }
-            text.AppendLine("\n保留：语言、全屏、音量等设置。");
+            text.AppendLine("\n保留：语言、分辨率、音量等设置。");
             text.AppendLine("Unity Editor 与同一台电脑上、使用同一产品名的独立版共用本机 PlayerPrefs 存档；" +
                             "其它测试产品名（QA）的存档不受影响。");
             text.AppendLine("\n删除后，下次 Play / 重新打开游戏会从新存档开始。确定要删除吗？");

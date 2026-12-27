@@ -1,0 +1,27 @@
+INFO phase=4 version=0.2.23 screen=1920x1080 fullScreen=True mode=FullScreenWindow prefRes=fullscreen prefFull=1
+INFO Phase4 开始（逐项切换全部窗口分辨率）：1920x1080 fullScreen=True mode=FullScreenWindow
+PASS Phase4 全屏启动：1920x1080 fullScreen=True mode=FullScreenWindow
+PASS 下拉选 1920×1080 → 窗口 1920×1080：1920x1080 fullScreen=False mode=Windowed
+PASS 字段显示 分辨率：1920×1080：实际=分辨率：1920×1080
+PASS 偏好 1920x1080 / 旧键=0
+PASS 1920×1080 选完自动收起
+PASS 下拉选 1600×900 → 窗口 1600×900：1600x900 fullScreen=False mode=Windowed
+PASS 字段显示 分辨率：1600×900：实际=分辨率：1600×900
+PASS 偏好 1600x900 / 旧键=0
+PASS 1600×900 选完自动收起
+PASS 下拉选 1366×768 → 窗口 1366×768：1366x768 fullScreen=False mode=Windowed
+PASS 字段显示 分辨率：1366×768：实际=分辨率：1366×768
+PASS 偏好 1366x768 / 旧键=0
+PASS 1366×768 选完自动收起
+PASS 下拉选 1280×720 → 窗口 1280×720：1280x720 fullScreen=False mode=Windowed
+PASS 字段显示 分辨率：1280×720：实际=分辨率：1280×720
+PASS 偏好 1280x720 / 旧键=0
+PASS 1280×720 选完自动收起
+PASS 下拉选 1024×768 → 窗口 1024×768：1024x768 fullScreen=False mode=Windowed
+PASS 字段显示 分辨率：1024×768：实际=分辨率：1024×768
+PASS 偏好 1024x768 / 旧键=0
+PASS 1024×768 选完自动收起
+PASS 逐项切完停在 1024×768，该项高亮
+PASS 逐项切完回全屏 1920×1080：1920x1080 fullScreen=True mode=FullScreenWindow / 分辨率：全屏
+PASS Phase4 无运行时错误 runtimeErrors=0
+退出 phase=4 错误数=0 runtimeErrors=0

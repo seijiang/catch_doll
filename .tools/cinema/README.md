@@ -78,3 +78,13 @@ Unity.exe -batchmode -projectPath <隔离工程> -executeMethod FairgroundBuild.
 - 场景里 18 个金库专属名称无残留、`GameObject.Find("目标金库")==null`；`GiantDollRoom` 已无 `vaultDoorLeft/Right/vaultGlowLight` 字段与 `OpenVaultDoor/RestoreVaultState/ApplyVaultPose` 方法；`门缝铜线` 仅入口门 1 条；圆点灯牌「一亿/抓空」、门头品牌字、后墙、操控台、轮盘/下爪仍在。
 - 进入自由区 + `ForceStartClawForTests` 俯瞰截图（`free-no-vault.png`、`claw-no-vault.png`），世界文字无 `目标金额/目标前缀/招牌主标题`；`ShowEscapeVictory`（原 `OpenVaultDoor` 调用点）正常且无空引用；runtimeErrors=0。1600/1920 各 23 项。
 - 回归：`TrialProbe` 完整结尾 47 项、`-gachaTrial` 59 项；`PhysicsAcceptance.RunWorldAccounting` 5/5（原 7 项含 2 项金库门，已随金库移除；未跑 `PhysicsAcceptance.Run()` 全量）。证据 `docs/reports/NoVault0222/README.md`。
+
+## 0.2.23 分辨率下拉验收
+
+`ResolutionDropdownProbe.cs` 复制到 `Assets/QA/`，用 `-resQA <结果目录> -resPhase 1|2|3|4` 运行；QA 产品名 `TrialCutQA_1227`，不碰正式存档：
+
+- **Phase1**（无参全屏启动，全新偏好）：默认全屏、旧 `SettingsFullscreen` 不存在、`SettingsResolution` 默认 `分辨率：全屏`、6 选项（全屏 / 1920×1080 / 1600×900 / 1366×768 / 1280×720 / 1024×768）、选 1920×1080 与 1600×900 窗口、回全屏、ESC 分层、英文、高亮/自动收起；**41 PASS / 0 FAIL**。
+- **Phase2**（无参重启；沿用 Phase1 留下的 1600×900）：自动 `1600x900 Windowed`、字段/高亮正确、选全屏恢复 1920×1080 FullScreenWindow、旧键迁移断言；**9/0**。
+- **Phase3**（`-screen-width 1024 -screen-height 768 -screen-fullscreen 0`）：字段 1024×768、高亮、6 项在面板内、ESC 只收下拉；**10/0**。
+- **Phase4**（无参全屏启动）：逐项点击 1920×1080/1600×900/1366×768/1280×720/1024×768 每个窗口选项，核对实际 `Screen.width×height`/Windowed/字段/偏好/旧键/自动收起，再回全屏；**24/0**。
+- 回归：`TrialProbe` 完整结尾 47/0、`gachaTrial` 59/0。证据 `docs/reports/ResolutionDropdown0223/README.md`。

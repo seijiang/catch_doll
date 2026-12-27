@@ -247,6 +247,13 @@ namespace CatchDoll.UI
             { "返回", "Back" },
             { "语言", "Language" },
             { "全屏", "Fullscreen" },
+            { "分辨率", "Resolution" },
+            { "分辨率：全屏", "Resolution: Fullscreen" },
+            { "分辨率：1920×1080", "Resolution: 1920×1080" },
+            { "分辨率：1600×900", "Resolution: 1600×900" },
+            { "分辨率：1366×768", "Resolution: 1366×768" },
+            { "分辨率：1280×720", "Resolution: 1280×720" },
+            { "分辨率：1024×768", "Resolution: 1024×768" },
             { "全屏：开", "Fullscreen: On" },
             { "全屏：关", "Fullscreen: Off" },
             { "全屏：On", "Fullscreen: On" },
@@ -488,6 +495,7 @@ namespace CatchDoll.UI
             if (pattern != null) return pattern;
             // 动态组合文本：先匹配完整缩写，再做长片段替换（只替换中文，不动价格/数字/标签）。
             string result = text;
+            result = result.Replace("分辨率：", "Resolution: ");
             if (result.Contains("售价 ")) result = result.Replace("售价 ", "Sale price ");
             result = result.Replace("爪径 ", "Claw span ").Replace("夹持力 ", "Grip ").Replace("幸运权重 ", "Luck weight ")
                 .Replace("整批加价概率 ", "Batch bonus chance ").Replace("整批加价 +", "Batch bonus +")

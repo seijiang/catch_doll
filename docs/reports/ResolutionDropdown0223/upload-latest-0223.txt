@@ -1,0 +1,9 @@
+0.2.23 latest 包覆盖上传记录
+- versioned: Builds/PlushReserve-v0.2.23-Windows-20261227.zip  63,065,395 bytes  sha256 70cc8126907bd2409012af719a0410e0efbf0e0c65545ad3c0c1ad04ccd40e33
+- latest:    Builds/PlushReserve-latest-Windows.zip  same bytes/sha (tools/release/make-latest.ps1)
+- FileZilla: host home.ustc.edu.cn FTP/21 user angels (password not recorded), remote dir /public_html
+- FileZilla status: 文件传输成功，传输了 63,065,395 字节 (用时148 秒); overwrite dialog 覆盖(O) selected -> 确定; remote list: PlushReserve-latest-Windows.zip 63,065,395 2026/12/27; queue 空
+- URL: http://home.ustc.edu.cn/~angels/PlushReserve-latest-Windows.zip
+- HTTP HEAD: 200, Content-Length 63065395, Last-Modified Sun, 27 Dec 2026 10:57:19 GMT
+- Full HTTP download: 63,065,395 bytes in 50.7s, sha256 70cc8126907bd2409012af719a0410e0efbf0e0c65545ad3c0c1ad04ccd40e33 -> equal to local versioned/latest
+- Old remote PlushReserve-v0.2.0-Windows-20261225.zip retained.

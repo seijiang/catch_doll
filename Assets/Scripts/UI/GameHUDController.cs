@@ -34,8 +34,11 @@ namespace CatchDoll.UI
         private Slider _audioVolumeSlider;
         private GameObject _audioModal;
         private Button _settingsHelpButton, _settingsAudioButton;
-        private Button _settingsLanguageButton, _settingsFullscreenButton, _pauseSettingsButton;
-        private TMP_Text _settingsLanguageLabel, _settingsFullscreenLabel;
+        private Button _settingsLanguageButton, _settingsResolutionButton, _pauseSettingsButton;
+        private TMP_Text _settingsLanguageLabel, _settingsResolutionLabel, _settingsResolutionArrow;
+        private Button[] _settingsResolutionOptions;
+        private GameObject _settingsResolutionList;
+        private bool _resolutionDropdownOpen;
         private int _settingsSyncFrames;
         private Button _startGameButton, _startSettingsButton, _startQuitButton;
         private GameObject _settingsModal;
@@ -270,6 +273,7 @@ namespace CatchDoll.UI
             }
             if (_lastSafeArea != Screen.safeArea || _lastScreen.x != Screen.width || _lastScreen.y != Screen.height) UpdateSafeArea();
             if (Active(_settingsModal) && _settingsSyncFrames > 0) { _settingsSyncFrames--; SyncSettingsLabels(); }
+            if (!Active(_settingsModal) && _resolutionDropdownOpen) CloseResolutionDropdown();
             if (Input.GetKeyDown(KeyCode.Escape) && !(_gachaStage != null && _gachaStage.IsOpen)) HandleEscape();
             if (Input.GetKeyDown(KeyCode.Tab)) HandleTabShortcut();
             if (_screenFadeAlpha > 0f && _screenFade != null)
@@ -322,6 +326,7 @@ namespace CatchDoll.UI
             if (_gateSequence || IsEndingActive) return;
             if (IsClawTutorialActive) return; // 教学必须点「下一步 / 知道了 / 再看一遍」，ESC 不关闭也不暂停
             if (IsOpeningActive) { if (_opening != null) _opening.Skip(); return; }
+            if (_resolutionDropdownOpen) { CloseResolutionDropdown(true); return; }
             if (_collectionDetail != null && _collectionDetail.IsOpen) _collectionDetail.Hide();
             else if (Active(_confirmModal)) CancelConfirmation();
             else if (Active(_boxShopModal)) SetBoxShopOpen(false);
@@ -1945,6 +1950,7 @@ namespace CatchDoll.UI
         private void OpenAudioSettings(bool fromSettings)
         {
             if (_audioModal == null) return;
+            CloseResolutionDropdown();
             if (fromSettings)
             {
                 if (!Active(_settingsModal) || Active(_helpModal) || Active(_audioModal)) return;
@@ -1971,6 +1977,7 @@ namespace CatchDoll.UI
         private void SetHelpOpen(bool open, bool fromSettings = false)
         {
             if (_helpModal == null) return;
+            if (open) CloseResolutionDropdown();
             if (open)
             {
                 bool fromSettingsPanel = fromSettings && !_started && Active(_settingsModal);
@@ -2089,7 +2096,7 @@ namespace CatchDoll.UI
         /// </summary>
         private void BuildSettings()
         {
-            // 设置行：音效设置 / 操作说明 / 语言 / 全屏 / 关闭。动效始终开启，不再提供关闭开关。
+            // 设置行：音效设置 / 操作说明 / 语言 / 分辨率下拉 / 关闭。动效始终开启，不再提供关闭开关。
             var sheet = Modal(_menuRoot, "SettingsModal", out _settingsModal, "设置", 0.32f, 0.20f, 0.68f, 0.80f);
             _settingsAudioButton = GalleryUI.Button(sheet, "SettingsAudio", "音效设置", false, 28, true);
             StyleButton(_settingsAudioButton, GalleryUI.Mint, GalleryUI.Cocoa);
@@ -2105,37 +2112,91 @@ namespace CatchDoll.UI
             GalleryUI.Place((RectTransform)_settingsLanguageButton.transform, 0.13f, 0.455f, 0.87f, 0.545f);
             _settingsLanguageLabel = _settingsLanguageButton.GetComponentInChildren<TMP_Text>(true);
             _settingsLanguageButton.onClick.AddListener(ToggleLanguage);
-            var fullBtn = GalleryUI.Button(sheet, "SettingsFullscreen", "全屏：" + (GameSettings.IsFullscreen ? "开" : "关"), false, 26, true);
-            StyleButton(fullBtn, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
-            GalleryUI.Frame(fullBtn.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
-            GalleryUI.Place((RectTransform)fullBtn.transform, 0.13f, 0.325f, 0.87f, 0.415f);
-            _settingsFullscreenButton = fullBtn;
-            _settingsFullscreenLabel = fullBtn.GetComponentInChildren<TMP_Text>(true);
-            fullBtn.onClick.AddListener(ToggleFullscreen);
+            // 原「全屏：开/关」按钮改为分辨率下拉字段：默认「全屏」，展开选 1920×1080 等窗口分辨率。
+            _settingsResolutionButton = GalleryUI.Button(sheet, "SettingsResolution", "分辨率：全屏", false, 26, true);
+            StyleButton(_settingsResolutionButton, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
+            GalleryUI.Frame(_settingsResolutionButton.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
+            GalleryUI.Place((RectTransform)_settingsResolutionButton.transform, 0.13f, 0.325f, 0.87f, 0.415f);
+            _settingsResolutionLabel = _settingsResolutionButton.GetComponentInChildren<TMP_Text>(true);
+            _settingsResolutionArrow = GalleryUI.Text(_settingsResolutionButton.transform, "ResolutionArrow", "▼", 22f, GalleryUI.Cocoa, TextAlignmentOptions.Center, false, false);
+            GalleryUI.Place(_settingsResolutionArrow.rectTransform, 0.845f, 0.18f, 0.985f, 0.82f);
+            _settingsResolutionButton.onClick.AddListener(ToggleResolutionDropdown);
             var close = GalleryUI.Button(sheet, "SettingsClose", "关闭", false, 26, true);
             StyleButton(close, GalleryUI.A(GalleryUI.Cream, 0.90f), GalleryUI.Cocoa);
             GalleryUI.Frame(close.transform, "GhostBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.86f), 1.5f);
             GalleryUI.Place((RectTransform)close.transform, 0.13f, 0.105f, 0.87f, 0.205f);
             close.onClick.AddListener(() => SetSettingsOpen(false));
+            // 下拉选项列表：贴在字段正下方、盖在关闭按钮之上（最后创建）；默认隐藏，点字段展开，选完或 ESC 收起。
+            var list = GalleryUI.Panel(sheet, "SettingsResolutionList", GalleryUI.CreamWarm, true, true);
+            GalleryUI.Place(list.rectTransform, 0.13f, 0.004f, 0.87f, 0.32f);
+            GalleryUI.Frame(list.transform, "ResolutionListBorder", GalleryUI.A(GalleryUI.StrawberryLight, 0.92f), 0f);
+            var options = GameSettings.ResolutionOptions;
+            _settingsResolutionOptions = new Button[options.Length];
+            for (int i = 0; i < options.Length; i++)
+            {
+                int index = i;
+                var optionButton = GalleryUI.Button(list.transform, "ResolutionOption" + i, options[i].Label, false, 22, true);
+                StyleButton(optionButton, index == 0 ? GalleryUI.Mint : GalleryUI.CreamWhite, GalleryUI.Cocoa);
+                GalleryUI.Place((RectTransform)optionButton.transform, 0.035f, 0.985f - i * 0.162f - 0.142f, 0.965f, 0.985f - i * 0.162f);
+                optionButton.onClick.AddListener(() => SelectResolutionOption(index));
+                _settingsResolutionOptions[i] = optionButton;
+            }
+            _settingsResolutionList = list.gameObject;
+            _settingsResolutionList.SetActive(false);
             _settingsModal.SetActive(false);
         }
         private void ToggleLanguage()
         {
+            CloseResolutionDropdown();
             GameLocalization.SetLanguage(GameLocalization.IsEnglish ? GameLanguage.Chinese : GameLanguage.English);
             SyncSettingsLabels();
             ProceduralAudioEngine.Instance?.PlayClick();
         }
-        private void ToggleFullscreen()
+        private void ToggleResolutionDropdown()
         {
-            GameSettings.ToggleFullscreen();
+            if (_settingsResolutionList == null) return;
+            if (_resolutionDropdownOpen) { CloseResolutionDropdown(true); return; }
             SyncSettingsLabels();
-            _settingsSyncFrames = 5;
+            _resolutionDropdownOpen = true;
+            _settingsResolutionList.SetActive(true);
+            _settingsResolutionList.transform.SetAsLastSibling();
+            if (_settingsResolutionArrow != null) _settingsResolutionArrow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 180f);
+            _settingsSyncFrames = 2;
             ProceduralAudioEngine.Instance?.PlayClick();
+        }
+        private void CloseResolutionDropdown(bool click = false)
+        {
+            if (_resolutionDropdownOpen)
+            {
+                _resolutionDropdownOpen = false;
+                if (_settingsResolutionList != null) _settingsResolutionList.SetActive(false);
+                if (_settingsResolutionArrow != null) _settingsResolutionArrow.rectTransform.localRotation = Quaternion.identity;
+            }
+            if (click) ProceduralAudioEngine.Instance?.PlayClick();
+        }
+        private void SelectResolutionOption(int index)
+        {
+            GameSettings.SelectResolution(index);
+            CloseResolutionDropdown(true);
+            SyncSettingsLabels();
+            _settingsSyncFrames = 6;
+        }
+        private void RefreshResolutionOptions()
+        {
+            if (_settingsResolutionOptions == null) return;
+            int selected = GameSettings.CurrentResolutionIndex;
+            for (int i = 0; i < _settingsResolutionOptions.Length; i++)
+            {
+                var option = _settingsResolutionOptions[i];
+                if (option == null) continue;
+                StyleButton(option, i == selected ? GalleryUI.Mint : GalleryUI.CreamWhite, GalleryUI.Cocoa);
+            }
         }
         private void SyncSettingsLabels()
         {
             SetLocalizedSource(_settingsLanguageLabel, GameLocalization.LanguageButtonLabel);
-            SetLocalizedSource(_settingsFullscreenLabel, "全屏：" + (GameSettings.IsFullscreen ? "开" : "关"));
+            SetLocalizedSource(_settingsResolutionLabel, "分辨率：" + GameSettings.CurrentResolutionLabel);
+            RefreshResolutionOptions();
         }
         private static void SetLocalizedSource(TMP_Text label, string source)
         {
@@ -2203,6 +2264,7 @@ namespace CatchDoll.UI
                 bool pauseOk = fromPause && _started && _paused && _pauseMenu != null && _pauseMenu.activeSelf;
                 if ((!startOk && !pauseOk) || (_gachaStage != null && _gachaStage.IsOpen)) return;
                 if (Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_confirmModal) || Active(_victoryModal)) return;
+                CloseResolutionDropdown();
                 SyncSettingsLabels();
                 _settingsSyncFrames = 2;
                 _settingsModal.SetActive(true);
@@ -2212,6 +2274,7 @@ namespace CatchDoll.UI
             else
             {
                 // 关闭设置时一并收起其上层（ESC 顺序已保证先关；此处兜底），恢复开始页按钮。
+                CloseResolutionDropdown();
                 if (_audioModal != null && _audioModal.activeSelf) _audioModal.SetActive(false);
                 if (_helpModal != null && _helpModal.activeSelf) _helpModal.SetActive(false);
                 if (_settingsModal.activeSelf) { _settingsModal.SetActive(false); CandyScreenFx.Pulse(); }
@@ -2871,11 +2934,13 @@ namespace CatchDoll.UI
             bool startUiOk = _startMenu != null && _startGameButton != null && _startSettingsButton != null && _startQuitButton != null
                 && _settingsModal != null && _menuRoot != null && _settingsModal.transform.parent == _menuRoot && _startMenu.transform.GetSiblingIndex() < _settingsModal.transform.GetSiblingIndex()
                 && !HasDescendant(_startMenu.transform, "ControlsBar") && !HasDescendant(_startMenu.transform, "Controls")
-                && _settingsHelpButton != null && _settingsAudioButton != null && HasDescendant(_settingsModal.transform, "SettingsHelp") && HasDescendant(_settingsModal.transform, "SettingsAudio") && HasDescendant(_settingsModal.transform, "SettingsClose")
+                && _settingsHelpButton != null && _settingsAudioButton != null && _settingsResolutionButton != null && _settingsResolutionList != null && _settingsResolutionOptions != null && _settingsResolutionOptions.Length == GameSettings.ResolutionOptions.Length
+                && HasDescendant(_settingsModal.transform, "SettingsHelp") && HasDescendant(_settingsModal.transform, "SettingsAudio") && HasDescendant(_settingsModal.transform, "SettingsResolution") && HasDescendant(_settingsModal.transform, "SettingsResolutionList") && HasDescendant(_settingsModal.transform, "SettingsClose")
+                && !HasDescendant(_settingsModal.transform, "SettingsFullscreen")
                 && !HasDescendant(_settingsModal.transform, "SettingsVolume") && !HasDescendant(_settingsModal.transform, "SettingsVolumeLabel")
                 && _helpModal != null && _audioModal != null && _helpModal.transform.parent == _menuRoot && _audioModal.transform.parent == _menuRoot
                 && _helpModal.transform.GetSiblingIndex() > _settingsModal.transform.GetSiblingIndex() && _audioModal.transform.GetSiblingIndex() > _helpModal.transform.GetSiblingIndex();
-            lines.Add(startUiOk ? "PASS 开始页：三按钮（无 ControlsBar/WASD 提示）+ 设置菜单（操作说明/音效设置/关闭，无内联滑条）+ Help/AudioSettingsModal 层级（设置<操作说明<音效设置）" : "FAIL 开始页/设置菜单结构异常");
+            lines.Add(startUiOk ? "PASS 开始页：三按钮（无 ControlsBar/WASD 提示）+ 设置菜单（操作说明/音效设置/语言/分辨率下拉/关闭，无内联滑条）+ Help/AudioSettingsModal 层级（设置<操作说明<音效设置）" : "FAIL 开始页/设置菜单结构异常");
             // 自由区 HUD/钥匙槽：抓取控件仅在抓取区（进入自由区只隐藏摇杆/下爪）；KeyBadge 结构（KeyIcon+「大门钥匙」）；单入口礼盒（ShopEntry 已合并，ShopIcon 不再挂 HUD）。
             bool keyUiOk = _keyBadge != null && _keyIconImage != null && _keyBadgeLabel != null && _keyBadgeLabel.text == "大门钥匙" && _keyIconImage.sprite == GachaVisualStyle.KeyIcon
                 && _keyFlightLayer != null && _movementDock != null && _dropDock != null && _entryDock != null && GachaVisualStyle.KeyIcon != null && GachaVisualStyle.KeyIcon.name == "GateKey"

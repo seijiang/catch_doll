@@ -1,0 +1,13 @@
+INFO phase=2 version=0.2.23 screen=1600x900 fullScreen=False mode=Windowed prefRes=1600x900 prefFull=0
+INFO Phase2 开始（无 -screen-fullscreen 0，读保存的偏好）：1600x900 fullScreen=False mode=Windowed
+PASS 无参重启后应用保存的 1600×900 窗口：1600x900 fullScreen=False mode=Windowed
+PASS 重启后偏好仍=1600x900
+PASS SavedResolutionIndex=2（1600×900）
+PASS 重启后字段=分辨率：1600×900：实际=分辨率：1600×900
+PASS 重启后 1600×900 选项高亮
+INFO 重启后选全屏：1920x1080 fullScreen=True mode=FullScreenWindow
+PASS 重启后从下拉选全屏恢复 FullScreenWindow 1920×1080：1920x1080 fullScreen=True mode=FullScreenWindow
+PASS 重启后选全屏字段=分辨率：全屏：实际=分辨率：全屏
+PASS 旧键 全屏=0 迁移为 1600×900（SavedResolutionIndex=2）
+PASS Phase2 无运行时错误 runtimeErrors=0
+退出 phase=2 错误数=0 runtimeErrors=0
