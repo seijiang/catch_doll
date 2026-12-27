@@ -28,10 +28,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/release/make-latest.ps
   `http://home.ustc.edu.cn/~angels/PlushReserve-latest-Windows.zip`
 - 上传后把 latest 的**字节数 + SHA-256 + 上传时间/URL** 写进当轮报告与 `docs/交付说明.md`；不要写密码。
 
-## 4. 现行 latest（2026-12-27，v0.2.23）
+## 4. 现行 latest（2026-12-27，v0.2.24）
 
-- `Builds/PlushReserve-latest-Windows.zip` = `Builds/PlushReserve-v0.2.23-Windows-20261227.zip`：**63,065,395 字节**，161 条目，SHA256 `70cc8126907bd2409012af719a0410e0efbf0e0c65545ad3c0c1ad04ccd40e33`。
-- 已通过 FileZilla **覆盖上传** `home.ustc.edu.cn:/public_html/PlushReserve-latest-Windows.zip`（文件传输成功，148 秒；远端 63,065,395 字节；队列空）。
-- 公开 URL：`http://home.ustc.edu.cn/~angels/PlushReserve-latest-Windows.zip`（HTTP 200 / Content-Length 63065395 / Last-Modified 2026-12-27 18:57:19+08:00；完整下载 SHA256 与本地一致）。
-- 证据：`docs/reports/ResolutionDropdown0223/README.md`、`filezilla-upload-0223.png`、`upload-latest-0223.txt`、`latest-http-download-0223.txt`。
-- 历史：0.2.22 的 latest（63,062,768 字节 / 55b1fbda…）已被本次覆盖；旧版本包与远端 0.2.0 保留。
+- `Builds/PlushReserve-latest-Windows.zip` = `Builds/PlushReserve-v0.2.24-Windows-20261227.zip`：**63,066,493 字节**，161 条目，SHA256 `15c8d736dbff40ddec21d8d2b7d13cccaaff5f9d58268373d0a7066a26c9177f`。
+- 已通过 FileZilla **覆盖上传** `home.ustc.edu.cn:/public_html/PlushReserve-latest-Windows.zip`（文件传输成功，156 秒；远端 63,066,493 字节；队列空）。
+- 公开 URL：`http://home.ustc.edu.cn/~angels/PlushReserve-latest-Windows.zip`（HTTP 200 / Content-Length 63066493 / Last-Modified 2026-12-27 19:32:42+08:00；完整下载 SHA256 与本地一致）。
+- 证据：`docs/reports/RevealAllMostValuable0224/README.md`、`filezilla-upload-0224.png`、`upload-latest-0224.txt`、`latest-http-download-0224.txt`。
+- 历史：0.2.23 的 latest（63,065,395 字节 / 70cc8126…）已被本次覆盖；旧版本包与远端 0.2.0 保留。

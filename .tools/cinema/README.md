@@ -88,3 +88,13 @@ Unity.exe -batchmode -projectPath <隔离工程> -executeMethod FairgroundBuild.
 - **Phase3**（`-screen-width 1024 -screen-height 768 -screen-fullscreen 0`）：字段 1024×768、高亮、6 项在面板内、ESC 只收下拉；**10/0**。
 - **Phase4**（无参全屏启动）：逐项点击 1920×1080/1600×900/1366×768/1280×720/1024×768 每个窗口选项，核对实际 `Screen.width×height`/Windowed/字段/偏好/旧键/自动收起，再回全屏；**24/0**。
 - 回归：`TrialProbe` 完整结尾 47/0、`gachaTrial` 59/0。证据 `docs/reports/ResolutionDropdown0223/README.md`。
+
+## 0.2.24 全翻弹出面价最贵卡验收
+
+`GachaShowcaseProbe.cs` 复制到 `Assets/QA/`，用 `-showcaseQA <结果目录>` 运行（QA 产品名 `TrialCutQA_1227`，1600×900 窗口；真实开卡舞台/按钮，种子可控）：
+
+- **PhaseA 拆开同帧→一键全翻（10 连 tier2 全 5★，seed=1）**：最贵 `#7 金龙盘玉传国印 ¥275,403` vs 旧逻辑第一张 `#0 百克拉艳彩黄钻 ¥261,543` → 现在弹 ¥275,403；对照前提 `mi != oldIdx`。
+- **PhaseB 逐张已弹出第一张高星后再全翻（同批）**：强制切到最贵 `#7 ¥275,403`（同星旧逻辑会被 `_bannerRank` 跳过）；验证 `force`。
+- **PhaseC 无 5★/6★ 的 2 连（tier0，避开 10 连第 10 张 5★ 保底）**：不弹 RareFocus、横幅不显示出货。
+- **PhaseD 多张 6★ 的 10 连（seed=1）**：旧逻辑第一张 6★ `#0 绯红星核红宝石 ¥1,049,348`，后段 `#5 亿万密室逃生钥 ¥2,419,948` 最贵 → 现在弹 `#5 ¥2,419,948`。
+- 总共 **44 PASS / 0 FAIL**（`docs/reports/RevealAllMostValuable0224/showcase-results.txt`）；回归完整结尾 47/0、gachaTrial 59/0。注意 10 连第 10 张有 5★ 保底（所以无高星回退用 2 连）。改动的选卡逻辑在 `GachaStageUI.BestShowcaseCard/PreferShowcase/CelebrateRare(force)`；逐张翻牌规则未改。

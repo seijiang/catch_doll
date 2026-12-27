@@ -468,26 +468,38 @@ namespace CatchDoll.UI
                 if (_cards.Count > 10)
                 {
                     yield return new WaitForSecondsRealtime(.22f);
-                    if (_bannerRank == 0 && _phase != Phase.Sealed) CelebrateRare(BestRareCard());
+                    if (_bannerRank == 0 && _phase != Phase.Sealed) CelebrateRare(BestShowcaseCard());
                 }
             }
             _presentation = null; RefreshFooter();
         }
-        private HoloCardItem BestRareCard()
+        /// <summary>同批 5★/6★ 里选出货展示：优先面价（finalPrice）最贵；同价再比星级；同价同星保留原卡序靠前的。</summary>
+        private static bool PreferShowcase(PullResult candidate, PullResult current)
+        {
+            if (candidate == null) return false;
+            if (current == null) return true;
+            if (candidate.finalPrice != current.finalPrice) return candidate.finalPrice > current.finalPrice;
+            if (candidate.rarity != current.rarity) return candidate.rarity > current.rarity;
+            return false;
+        }
+        /// <summary>一键全翻/跳过/收尾时要弹出的那张：只在可庆祝的 5★/6★ 里按面价最贵选（不再是最高星级的第一张）。</summary>
+        private HoloCardItem BestShowcaseCard()
         {
             HoloCardItem best = null;
             foreach (var card in _cards)
             {
                 if (card == null || !card.IsRevealed || card.Result == null || !IsCelebratable(card.Result)) continue;
-                if (best == null || RankOf(card.Result) > RankOf(best.Result)) best = card;
+                if (best == null || PreferShowcase(card.Result, best.Result)) best = card;
             }
             return best;
         }
         /// <summary>翻出更高星级的藏品时更新本批横幅。</summary>
-        private void CelebrateRare(HoloCardItem card, bool tail = false)
+        private void CelebrateRare(HoloCardItem card, bool tail = false, bool force = false)
         {
-            if (card == null || !card.IsRevealed || card.Result == null || !IsCelebratable(card.Result) || RankOf(card.Result) <= _bannerRank) return;
-            _bannerRank = RankOf(card.Result);
+            if (card == null || !card.IsRevealed || card.Result == null || !IsCelebratable(card.Result)) return;
+            int rank = RankOf(card.Result);
+            if (!force && rank <= _bannerRank) return;
+            if (rank > _bannerRank) _bannerRank = rank;
             var result = card.Result;
             var cfg = CollectibleDatabase.Rarities[result.rarity];
             bool sixB = result.rarity == RarityTier.Mythic6;
@@ -591,7 +603,8 @@ namespace CatchDoll.UI
             StopPresentation(); _revealingAll = true;
             foreach (var card in _cards) if (card != null) card.RevealImmediate();
             _revealingAll = false;
-            if (_presented && _phase != Phase.Sealed) CelebrateRare(BestRareCard());
+            // 直接全翻/跳过：只弹一张，选 5★/6★ 里面价最贵的；即使之前已弹出过同星级/更高星级的牌，也强制切到最贵这张。
+            if (_presented && _phase != Phase.Sealed) CelebrateRare(BestShowcaseCard(), false, true);
             if (cardsScrollRect != null && _cards.Count > 10)
             {
                 // Skip/RevealAll：停止自动滚动并回到顶部，全量卡片可从头查看。
