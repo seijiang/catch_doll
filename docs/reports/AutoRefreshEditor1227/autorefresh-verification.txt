@@ -1,0 +1,37 @@
+Unity 自动刷新实机验证摘录（用户正在运行的 Unity Editor，未聚焦；未调用 refresh_unity 做验证）
+日期：2026-12-27
+
+[修改前 EditorPrefs / 状态]
+isPlaying=False isCompiling=False isUpdating=False
+kAutoRefreshMode=0 kAutoRefresh=False kAutoRefresh_has=False
+focused=null
+activeScene=Assets/Scenes/MainGame.unity isDirty=False
+
+[通过 Editor 自身 EditorPrefs 修改]
+before mode=0 legacy=False | after mode=1 legacy=True
+注册表: kAutoRefreshMode_h2874646975 = 1 ; kAutoRefresh_h2404942332 = 1
+域重载后: AssetsAutoRefresh=True ConfigAutoRefresh=True isPlaying=False isCompiling=False isUpdating=False mode=1 legacy=True focused=null
+
+[测试1 外部写 Assets/Resources/Config/_autorefresh_probe.txt，3秒后查询，不调用刷新接口]
+loaded=True metaExists=True isCompiling=False isUpdating=False focused=null RefreshCount=1 LastStatus=已自动刷新（1822 个资源文件）19:44:01
+
+[测试2 外部写 Assets/Scripts/Editor/AutoRefreshTempProbe.cs，12秒内]
+before dll mtime=2026-12-27T11:43:49.1807939Z
+after  dll mtime=2026-12-27T11:44:31.1582082Z changed=True
+tempType=True token=AUTO_REFRESH_TEMP_PROBE_1934 isCompiling=False isUpdating=False focused=null metaExists=True
+
+[测试3 删除临时脚本+临时资产，10秒后]
+dll mtime changed=True
+tempType=False assetLoaded=False tempMeta=False probeMeta=False isCompiling=False focused=null
+
+[测试4 域重载后再写临时资产 _autorefresh_final_probe.txt，3秒后]
+loaded=True meta=True RefreshCount=1 LastStatus=已自动刷新（1822 个资源文件）19:45:38 focused=null
+删除后 meta=False
+
+[Editor.log]
+[AssetsAutoRefresh] 检测到外部文件改动，已自动 Refresh / 重编译（无需 Ctrl+R）：已自动刷新（1821 个资源文件）19:44:48
+[AssetsAutoRefresh] 检测到外部文件改动，已自动 Refresh / 重编译（无需 Ctrl+R）：已自动刷新（1822 个资源文件）19:45:38
+MCP read_console types=error: 0 entries；无编译/自动刷新异常
+
+[清理]
+_autorefresh_probe.txt(.meta) / AutoRefreshTempProbe.cs(.meta) / _autorefresh_final_probe.txt(.meta) 均已删除（exists=False）
