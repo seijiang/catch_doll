@@ -1,0 +1,7 @@
+0.2.18 Release
+- Build: Succeeded errors=0 warnings=0 bytes=183636454 time=00:00:11.0939565
+- DLL vs 0.2.17: changed=True; ShowFinalReceipt new=False old=True; _finalReceipt new=False old=True; PrepareFreeModeOnLaunch=True RestartProgress=True
+- Smoke: title=巨型娃娃屋 responding=True rect=0,0,1920,1080 closed=True exit=0; Player.log no Exception/Error matches
+- Zip: PlushReserve-v0.2.18-Windows-20261227.zip  63,059,194 bytes  entries=161  testzip=None  no QA/build scripts
+- SHA256: 67a3cfde9fcbcbfbd5a14e1f57230b14b5013130cb7f92301d567d55d73462da
+- 使用说明首行: # 巨型娃娃屋 · 晴空绒绒游园会 0.2.18

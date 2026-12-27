@@ -536,6 +536,7 @@ namespace CatchDoll.UI
             RefreshBgm(); FlashScreen();
             RefreshHUD(); LockInputs();
             if (_toastRoot != null) _toastRoot.gameObject.SetActive(true);
+            TryStartEndingSequence(); // 收钱离场关闭舞台后才检查结尾（开盒/翻牌期间不抢触发）
         }
         /// <summary>开局标题页：仅由 GameBootstrap 调用；测试中直接 Initialize 的 HUD 默认已开始。</summary>
         public void ShowStartScreen()
@@ -923,13 +924,16 @@ namespace CatchDoll.UI
                 if (_keyBadgeGlow != null) { var gc = _keyBadgeGlow.color; gc.a = 0.55f; _keyBadgeGlow.color = gc; }
             }
         }
-        /// <summary>达标后优先接管输入。最后一批奖励自动揭晓，不依赖玩家关闭结果页。</summary>
+        /// <summary>达标后等开盒/翻牌/结果页等弹层正常关闭再接管（旧流程：收钱离场后才触发，不跳过翻牌）。</summary>
         private void TryStartEndingSequence()
         {
             if (SuppressEndingAutoStartForTests || IsEndingActive || _store == null) return;
             var state = _store.State;
             if (state.escaped || state.money < CollectibleDatabase.GoalMoney) return;
             if (!_started || _paused || _gateSequence || IsOpeningActive) return;
+            if (Active(_confirmModal) || Active(_victoryModal) || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_settingsModal)) return;
+            if (_collectionDetail != null && _collectionDetail.IsOpen) return;
+            if (_gachaStage != null && _gachaStage.IsOpen) return;
             BeginEndingSequence();
         }
         public void BeginEndingSequence()
@@ -954,15 +958,9 @@ namespace CatchDoll.UI
         }
         private System.Collections.IEnumerator PlayEnding()
         {
-            // GachaOverlay 是 SafeArea 的子节点，自动揭晓和结算完成后再收起整个 HUD。
-            if (_gachaStage != null && _gachaStage.IsOpen)
-            {
-                _gachaStage.ShowFinalReceipt();
-                yield return new WaitForSecondsRealtime(1.65f);
-                _gachaStage.Close();
-            }
             if (_safeRoot != null) _safeRoot.gameObject.SetActive(false);
             _ending.Begin(_canvasRoot, QuitGame);
+            yield break;
         }
         private void RefreshStartButtonLabel()
         {

@@ -1,0 +1,10 @@
+PASS 普通模式起始按钮=开始游戏
+PASS 进入普通模式，目标栏显示
+PASS 种子仓库 1 只
+PASS 拆封页待点击，不抢结尾 below-results
+PASS 翻牌完整播完且不抢结尾 below-results 1/1 t=0.31
+PASS 结果页停留不触发 below-results
+PASS 未达标（money=9588）不触发结尾
+PASS 未达标点收钱离场：正常关闭舞台，不进结尾、仍普通模式
+PASS 未达标收钱后：目标栏显示、金额保持 9588
+退出 错误数=0 mode=below

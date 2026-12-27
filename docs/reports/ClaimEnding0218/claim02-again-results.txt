@@ -1,0 +1,18 @@
+PASS 普通模式起始按钮=开始游戏
+PASS 进入普通模式，目标栏显示
+PASS 种子仓库 2 只
+PASS 拆封页待点击，不抢结尾 again-first-results
+PASS 翻牌完整播完且不抢结尾 again-first-results 1/1 t=0.31
+PASS 结果页停留不触发 again-first-results
+PASS 首批入账已≥1亿但未写 escaped/未进结尾 money=100006892
+PASS 还有 1 只时「再拆」可用
+PASS 首批后仓库剩 1 只
+PASS 点「再拆」继续开下一批，不触发结尾
+PASS 拆封页待点击，不抢结尾 again-second-results
+PASS 翻牌完整播完且不抢结尾 again-second-results 1/1 t=0.40
+PASS 结果页停留不触发 again-second-results
+PASS 第二批结果页：收钱离场可用
+PASS 第二批后仓库空：无再拆
+PASS 第二批结果页仍未触发结尾
+PASS 第二批点「收钱离场」后才进结尾并写 escaped
+退出 错误数=0 mode=again

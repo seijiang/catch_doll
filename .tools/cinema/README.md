@@ -1,4 +1,4 @@
-# 开场 / 结尾演出验收（0.2.16）
+# 开场 / 结尾演出验收（0.2.18）
 
 `TrialProbe.cs` 是 0.2.16 隔离验收脚本，复制到测试工程 `Assets/QA/TrialProbe.cs` 后由 `FairgroundBuild.Test` 构建；正常工程不包含它。脚本通过 `-trialQA <结果目录>` 写入 `results.txt` 和逐阶段截图；只在产品名 `TrialCutQA_1227` 下启动，并使用独立的 PlayerPrefs，不碰玩家正式存档。
 
@@ -12,13 +12,22 @@ Unity.exe -batchmode -projectPath <隔离工程> -executeMethod FairgroundBuild.
 
 - `-clickTrial`：开场逐句左键/空档连点/五句署名；结束时退出。
 - `-escTrial`：Esc 整段跳过开场且不打开暂停。
-- `-gachaTrial`：把资金设为 1 亿−1，真实加入 1 只娃并 `OpenGacha(1)` 越线；校验自动展示奖励、写盘、禁用 ESC/Tab/暂停、无解说、四门入镜、蓝兔两句、黑屏片尾，最后程序自动退出。
-- `-resumeTrial`：上一进程退出后的新进程；校验开始按钮=自由模式、无目标栏、金额保留、不重播开场/结尾、恢复控制。
+- `-gachaTrial`（0.2.18 起）：把资金设为 1 亿−1，真实加入 1 只娃并 `OpenGacha(1)` 越线；校验**开盒越线不立即结尾、停在拆封页**；点礼盒（`burstDollButton.onClick`）后逐张翻牌播完、结果页不自动触发；等「收钱离场」按钮可用并停留 1 秒后仍不结尾；点击 `btnClaimClose.onClick` 后才关闭舞台、`MarkEscaped` 并进结尾；再继续断言禁用 ESC/Tab/暂停、无解说、四门入镜、蓝兔两句、黑屏片尾与自动退出。
+- `-resumeTrial`：跟随 `-gachaTrial` 的下一进程；0.2.17 起校验开始按钮=自由模式、`freeModeInitialized=true`、金额已清回 ¥50,000、图鉴保留、无目标栏、不重播开场/结尾、恢复控制。
 - `-enTrial`：英文分支（开场 `Me:` / `?:`、两句英文、`Coming Soon`）。
 - `-recordTrial`：`Time.captureFramerate=30` 连续存 JPG，配合 `ffmpeg` 合成 `Builds/TrialCut-Preview-20261227.mp4`。
 - `-screen-width` / `-screen-height` 控制画幅（1024×768 4:3、1600×900、1920×1080）。
 
-结果与截图见 `docs/reports/TrialCut0216/README.md`。
+0.2.16 结果与截图见 `docs/reports/TrialCut0216/README.md`；0.2.18 收钱离场触发验收见 `docs/reports/ClaimEnding0218/README.md`。
+
+## 0.2.18 收钱离场触发验收
+
+`ClaimGateProbe.cs` 复制到 `Assets/QA/`，用 `-claimQA <结果目录> again|below` 运行（`TrialCutQA_1227`）：
+
+- `again`：种子普通模式 `money=1亿−1` + 2 只仓库娃；首抽越线后停在拆封→翻牌→结果页，校验「再拆」可见；点「再拆」继续第二批（仍不触发结尾）；第二批结果页点「收钱离场」后才进入结尾并写 `escaped`（17 项）。
+- `below`：种子普通模式 `money=0` + 1 只仓库娃；未达标时正常拆封/翻牌，点「收钱离场」只关闭舞台、不进结尾、仍普通模式、金额与目标栏保持（9 项）。
+
+截图/结果见 `docs/reports/ClaimEnding0218/README.md`。
 
 ## 0.2.17 存档/自由模式验收
 

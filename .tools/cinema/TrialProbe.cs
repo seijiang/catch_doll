@@ -57,9 +57,9 @@ public sealed class TrialProbe : MonoBehaviour
         Note(Application.version+" "+Screen.width+"x"+Screen.height+" 目标="+CollectibleDatabase.GoalMoney);
         var start=hud.GetComponentsInChildren<Button>().First(b=>b.name=="StartGame");
         if(args.Contains("-resumeTrial")) {
-            Check(boot.Store.State.escaped && hud.IsFreeMode && start.GetComponentInChildren<TMP_Text>().text==GameLocalization.T("自由模式"),"重启仅自由模式");
+            Check(boot.Store.State.escaped && boot.Store.State.freeModeInitialized && hud.IsFreeMode && start.GetComponentInChildren<TMP_Text>().text==GameLocalization.T("自由模式"),"重启仅自由模式");
             yield return Shot("free-start"); start.onClick.Invoke(); yield return new WaitForSecondsRealtime(1.2f);
-            Check(!hud.IsOpeningActive && !hud.IsEndingActive && !hud.IsGoalPanelVisible && boot.firstPersonPlayer.ControlEnabled && boot.Store.State.money>=CollectibleDatabase.GoalMoney,"金额保存，无目标、无开场和结尾，恢复控制");
+            Check(!hud.IsOpeningActive && !hud.IsEndingActive && !hud.IsGoalPanelVisible && boot.firstPersonPlayer.ControlEnabled && boot.Store.State.money==50000L && boot.Store.State.collection.Count>0,"首启自由模式已清旧资金且保留图鉴，无目标、无开场和结尾，恢复控制");
             yield return Shot("free-play"); Application.Quit(failures); yield break;
         }
         if(args.Contains("-recordTrial")) { Time.captureFramerate=30; StartCoroutine(Record()); }
@@ -100,16 +100,46 @@ public sealed class TrialProbe : MonoBehaviour
         if(args.Contains("-gachaTrial")){
             boot.Flow.ForceStartClawForTests();
             boot.Store.State.dollStash.Add(new StashedDoll()); hud.OpenGacha(1);
-        } else {boot.Store.State.money++;hud.RefreshHUD();}
-        if(args.Contains("-gachaTrial")) {
-            yield return new WaitForSecondsRealtime(.38f);
-            Check(hud.IsEndingActive && new GameStore().State.escaped && hud.GachaStage.isActiveAndEnabled && hud.GachaStage.RevealedCardCount>0,"开盒越线立即写盘，奖励短暂停留");
+            yield return new WaitForSecondsRealtime(.42f);
+            var stage=hud.GachaStage;
+            Check(stage.IsOpen && stage.RevealedCardCount==0 && (!stage.btnClaimClose.gameObject.activeInHierarchy || !stage.btnClaimClose.interactable) && !hud.IsEndingActive && !new GameStore().State.escaped,"开盒越线不立即结尾：停在拆封页，未写 escaped revealed="+stage.RevealedCardCount+" claimVisible="+stage.btnClaimClose.gameObject.activeInHierarchy+" claimOK="+stage.btnClaimClose.interactable+" ending="+hud.IsEndingActive);
+            Check(new GameStore().State.money>=CollectibleDatabase.GoalMoney,"本批入账后金额已达目标（尚未收钱离场） "+new GameStore().State.money);
+            yield return Shot("open-sealed");
+            Check(stage.burstDollButton!=null && stage.burstDollButton.gameObject.activeInHierarchy,"礼盒拆封按钮可见");
+            stage.burstDollButton.onClick.Invoke();
+            yield return null;
+            Check(stage.IsOpen && !hud.IsEndingActive,"点击拆封后仍未自动结尾");
+            float wait=0; bool early=false;
+            while(wait<5f && !(stage.RevealedCardCount>=stage.BatchCount && stage.btnClaimClose!=null && stage.btnClaimClose.interactable && stage.btnClaimClose.gameObject.activeInHierarchy)){
+                if(hud.IsEndingActive){early=true;break;}
+                wait+=Time.unscaledDeltaTime;yield return null;
+            }
+            Check(!early && stage.IsOpen && !hud.IsEndingActive && stage.RevealedCardCount==stage.BatchCount,"翻牌完整播完且不抢结尾 "+stage.RevealedCardCount+"/"+stage.BatchCount+" t="+wait.ToString("F2"));
+            var claim=stage.btnClaimClose;
+            Check(claim!=null && claim.interactable && claim.gameObject.activeInHierarchy,"收钱离场按钮可用");
+            var claimTxt=claim!=null?claim.GetComponentInChildren<TMP_Text>():null;
+            Check(claimTxt!=null && claimTxt.text==GameLocalization.T("收钱离场"),"收钱离场按钮文案 "+(claimTxt!=null?claimTxt.text:"null"));
+            Check(stage.btnOpenAgain==null || !stage.btnOpenAgain.gameObject.activeInHierarchy,"仓库空时仅收钱离场，无再拆");
+            yield return new WaitForSecondsRealtime(1.05f);
+            Check(stage.IsOpen && !hud.IsEndingActive && !new GameStore().State.escaped,"结果页停留不自动触发，等待收钱离场");
             yield return Shot("receipt");
-            hud.HandleEscape();hud.HandleTabShortcut();hud.PauseGame();
-            yield return new WaitForSecondsRealtime(1.7f);
-        } else yield return new WaitForSecondsRealtime(.45f);
+            claim.onClick.Invoke();
+            yield return new WaitForSecondsRealtime(.36f);
+            Check(!stage.IsOpen && hud.IsEndingActive && new GameStore().State.escaped,"点击收钱离场后才触发结尾并写盘");
+        } else { boot.Store.State.money++; hud.RefreshHUD(); yield return new WaitForSecondsRealtime(.45f); }
         var seq=FindObjectOfType<EndingSequenceUI>();
-        Check(seq!=null && seq.IsPlaying && !seq.CanSkip && new GameStore().State.escaped,"自动触发并立即写盘");
+        Check(seq!=null && seq.IsPlaying && !seq.CanSkip && new GameStore().State.escaped,"结尾自动播放且不可跳过");
+        if(!seq){
+            var bf=BindingFlags.NonPublic|BindingFlags.Instance;
+            string diag="";
+            foreach(var fn in new[]{"_boxShopModal","_collectionModal","_helpModal","_victoryModal","_confirmModal","_settingsModal","_audioModal"}){
+                var f=typeof(GameHUDController).GetField(fn,bf); var go=f!=null?f.GetValue(hud) as GameObject:null;
+                diag+=fn+"="+(go!=null?(go.activeSelf+"/"+go.activeInHierarchy):"null")+" ";
+            }
+            var gs=typeof(GameHUDController).GetField("_gateSequence",bf); var st=typeof(GameHUDController).GetField("_started",bf); var pa=typeof(GameHUDController).GetField("_paused",bf); var cd=typeof(GameHUDController).GetField("_collectionDetail",bf);
+            var cdv=cd!=null?cd.GetValue(hud):null; var cdo=cdv!=null?cdv.GetType().GetProperty("IsOpen"):null;
+            Note("DIAG "+diag+" gachaOpen="+(hud.GachaStage!=null?hud.GachaStage.IsOpen.ToString():"null")+" started="+st.GetValue(hud)+" paused="+pa.GetValue(hud)+" gate="+gs.GetValue(hud)+" opening="+hud.IsOpeningActive+" detail="+(cdo!=null?cdo.GetValue(cdv):"n/a")+" goal="+boot.Store.State.money+" escaped="+boot.Store.State.escaped+" boxShopOpen="+hud.IsBoxShopOpen+" blocking="+hud.IsBlockingOverlayOpen);
+        }
         if(!seq){Application.Quit(4);yield break;}
         var phases=new System.Collections.Generic.HashSet<string>();
         if(!args.Contains("-recordTrial")) StartCoroutine(Framing(seq));
