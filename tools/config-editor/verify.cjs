@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 亿万娃娃屋 · 配表工坊 · 验证脚本（v0.2.15）
+// 亿万娃娃屋 · 配表工坊 · 验证脚本（v0.2.16）
 // 用法：
 //   node tools/config-editor/verify.cjs                # 全部验证（含无头浏览器冒烟，若本机可用）
 //   node tools/config-editor/verify.cjs --no-browser   # 跳过无头浏览器
@@ -3493,7 +3493,7 @@ async function browserSmoke(tmpBase, ctx) {
     await setVal('[data-table="localization"][data-index="' + N + '"][data-field="zh"]', '界面测试词条', ['change']);
     await sleep(260);
     await setVal('[data-table="localization"][data-index="' + N + '"][data-field="en"]', 'UI Test Entry', ['input']);
-    check((await evalText('#count-localization')) === '146' && (await evalText('#load-state')).includes('本地化 262（表内 112 / 通用 146）'), '浏览器：新增后本地化页签 146、载入摘要 262（表内 112 / 通用 146）');
+    check((await evalText('#count-localization')) === '150' && (await evalText('#load-state')).includes('本地化 262（表内 112 / 通用 150）'), '浏览器：新增后本地化页签 150、载入摘要 262（表内 112 / 通用 150）');
     check((await page.$eval('tr[data-loc-row="' + N + '"]', function (el) { return el.classList.contains('is-uncommitted-row'); })) === true, '浏览器：新增本地化行整行高亮（is-uncommitted-row）');
     await page.click('#btn-open-commit');
     await sleep(220);
@@ -4572,7 +4572,7 @@ function stateInfoVal(inf) { return !!(inf && inf.valOk === true && inf.diff ===
 // ======================= 主流程 =======================
 
 async function main() {
-console.log('亿万娃娃屋 · 配表工坊验证 v0.2.15（' + new Date().toISOString() + '）');
+console.log('亿万娃娃屋 · 配表工坊验证 v0.2.16（' + new Date().toISOString() + '）');
   console.log('工程根目录：' + ROOT);
   console.log('Python：' + PYTHON + '   Node：' + process.version);
   const realBefore = realHashes();
@@ -4620,7 +4620,7 @@ console.log('亿万娃娃屋 · 配表工坊验证 v0.2.15（' + new Date().toIS
     root: ROOT,
     node: process.version,
     python: PYTHON,
-    version: '0.2.15',
+    version: '0.2.16',
     args: ARGS,
     passed: passed,
     failed: failed,
