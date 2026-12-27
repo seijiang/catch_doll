@@ -1,17 +1,17 @@
 {
-  "generatedAt": "2026-12-27T00:42:22.084Z",
+  "generatedAt": "2026-12-27T01:11:49.269Z",
   "root": "D:\\Own\\unity_project\\catch_doll",
   "node": "v24.24.0",
   "python": "python",
-  "version": "0.2.13",
+  "version": "0.2.14",
   "args": [],
-  "passed": 994,
+  "passed": 997,
   "failed": 0,
   "skipped": 0,
-  "total": 994,
+  "total": 997,
   "fatal": null,
   "notes": [
-    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-vLOZ1Q\\api-repo（如 --keep-temp 保留）",
+    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-b9sxU5\\api-repo（如 --keep-temp 保留）",
     "类别表部分提交临时仓库：partial-categories-a / partial-categories-b / partial-categories-c（如 --keep-temp 保留）",
     "部分提交验证临时仓库：partial-a / partial-b / partial-c / partial-d / partial-e（如 --keep-temp 保留）",
     "push 验证临时仓库：push-repo / push-no-remote 及各自 bare remote（*.git，位于临时目录；如 --keep-temp 保留）",
@@ -38,14 +38,14 @@
     "tools/config-editor/evidence/browser-cell-revert.png"
   ],
   "realFileHashes": {
-    "catalog": "3c2c80d1a725ae98629c1f0599ff89502a5127d66890239b779f5829bded728d",
+    "catalog": "3f961ba72c90872a57fa36bf909de950a317f78ad615c6d620c2a4b8808568fe",
     "config": "d9d42734b0f523b64e70cd48b345a998c06c9dc8a656bccc9cb1b083d72b40eb",
     "localization": "df66c5b146806567530f671c7a7ae4f9d2cd705fd0ec7c53d8527e0e1bd220ee",
     "manifest": "56d2d9661c5953b0aa90b762fc45303e5ff5052ac08d5eb8d30f431930492ed2",
     "memory": "1d6911e9a01a009222580c935532309a0a766d5e8fbf32f256ffcbf335e64e87"
   },
-  "realGitHeadBefore": "8165642b18a5942f57baf6777cb9aa3d6493e672",
-  "realGitHeadAfter": "8165642b18a5942f57baf6777cb9aa3d6493e672",
+  "realGitHeadBefore": "6fb1839da4da346b9308cc7da2500c193d4288c6",
+  "realGitHeadAfter": "6fb1839da4da346b9308cc7da2500c193d4288c6",
   "checks": [
     {
       "ok": true,
@@ -1593,7 +1593,7 @@
     },
     {
       "ok": true,
-      "name": "serve.py 启动（端口 56175，仅 127.0.0.1）"
+      "name": "serve.py 启动（端口 55858，仅 127.0.0.1）"
     },
     {
       "ok": true,
@@ -2513,7 +2513,19 @@
     },
     {
       "ok": true,
-      "name": "SVG：render_svg_to_png 用本地无头 Chrome/Edge 实跑 → 384×384 PNG（非 PyMuPDF）"
+      "name": "AI_ICON_SYSTEM：透明背景是硬性要求 / 只画物品主体 / 禁止铺整幅背景；不再含旧「背景必须用奶油/粉彩渐变」要求"
+    },
+    {
+      "ok": true,
+      "name": "SVG：render_svg_to_png（透明底主体，本地无头 Chrome/Edge）→ 384×384 RGBA PNG（非 PyMuPDF，不再 quantize RGB）"
+    },
+    {
+      "ok": true,
+      "name": "SVG：不透明全幅背景（rect 盖满画布）→ render_svg_to_png 抛 AiError（含「透明」/「背景」），拒绝不透明图标请重试"
+    },
+    {
+      "ok": true,
+      "name": "SVG：全透明空白 → render_svg_to_png 抛 AiError（含「透明」）拒绝无效图标"
     },
     {
       "ok": true,
@@ -3289,7 +3301,7 @@
     },
     {
       "ok": true,
-      "name": "浏览器：只提交所选表成功 → 弹窗关闭、toast「已提交并推送」含新 HEAD 短 hash：已提交并推送：ba48ff3 · 配表更新 · 浏览器部分提交 物品+星级（已推送到 origin/master）"
+      "name": "浏览器：只提交所选表成功 → 弹窗关闭、toast「已提交并推送」含新 HEAD 短 hash：已提交并推送：378da0d · 配表更新 · 浏览器部分提交 物品+星级（已推送到 origin/master）"
     },
     {
       "ok": true,

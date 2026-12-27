@@ -1,0 +1,104 @@
+{
+  "before_i313": {
+    "size": [
+      384,
+      384
+    ],
+    "mode": "RGBA",
+    "alpha_min": 255,
+    "alpha_max": 255,
+    "transparent_percent": 0.0,
+    "corner_alpha": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "file_bytes": 64089
+  },
+  "before_i513": {
+    "size": [
+      384,
+      384
+    ],
+    "mode": "RGBA",
+    "alpha_min": 255,
+    "alpha_max": 255,
+    "transparent_percent": 0.0,
+    "corner_alpha": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "file_bytes": 69010
+  },
+  "before_i613": {
+    "size": [
+      384,
+      384
+    ],
+    "mode": "RGBA",
+    "alpha_min": 255,
+    "alpha_max": 255,
+    "transparent_percent": 0.0,
+    "corner_alpha": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "file_bytes": 91088
+  },
+  "after_i313": {
+    "size": [
+      384,
+      384
+    ],
+    "mode": "RGBA",
+    "alpha_min": 0,
+    "alpha_max": 255,
+    "transparent_percent": 36.3,
+    "corner_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "file_bytes": 84841
+  },
+  "after_i513": {
+    "size": [
+      384,
+      384
+    ],
+    "mode": "RGBA",
+    "alpha_min": 0,
+    "alpha_max": 255,
+    "transparent_percent": 73.9,
+    "corner_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "file_bytes": 40675
+  },
+  "after_i613": {
+    "size": [
+      384,
+      384
+    ],
+    "mode": "RGBA",
+    "alpha_min": 0,
+    "alpha_max": 255,
+    "transparent_percent": 73.9,
+    "corner_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "file_bytes": 60535
+  }
+}

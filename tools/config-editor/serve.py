@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""亿万娃娃屋 · 配表工坊 本地服务器（v0.2.13；仅 Python 标准库，离线可用；AI 只用 deepseek-flash）。
+"""亿万娃娃屋 · 配表工坊 本地服务器（v0.2.14；仅 Python 标准库，离线可用；AI 只用 deepseek-flash）。
 
 提供：
   * http://127.0.0.1:8766/ 的静态页面（index.html / editor.css / editor.js / config-core.js）；
@@ -1150,11 +1150,11 @@ AI_ICON_SYSTEM = """你是“亿万娃娃屋”配表工坊的图标设计师。
 
 硬性要求：
 - 根 <svg> 必须带 xmlns="http://www.w3.org/2000/svg"、viewBox="0 0 512 512"、width="512"、height="512"。
-- 最终在 384×384 的方形画布中展示，主体居中、占画面约 80%，轮廓清晰、易读。
-- 风格：明亮奶油草莓游园会的可爱扁平贴纸风；暖可可棕粗描边；粉彩配色（草莓粉、薄荷、奶黄、浅紫、天蓝、蜜桃）；柔和高光、浅阴影、细腻渐变；认真设计，精细但保持可读性，不吝啬 SVG 代码。
-- 物品名称、类别、星级、完整中文描述、当前 glyph（仅作参考）和星级主色/深色都要纳入设计考量；造型需让玩家一眼看出物品是什么。
+- **透明背景是硬性要求**：画布背景必须完全透明，只画物品主体这一枚独立贴纸图标。禁止铺任何整幅背景色/背景渐变/奶油底，禁止背景大圆、色块、光斑、圆点、星星、彩带、云、地面、投影、相框等背景装饰；不要添加与物品主体无关的装饰元素。根 <svg> 不要写 background 样式/属性，不要用覆盖画布的 <rect>/<path> 作底。四周保留透明空白；主体居中、约占画面 80%，轮廓清晰、易读。
+- 风格：只作用于物品主体本身——明亮奶油草莓游园会的可爱扁平贴纸风；暖可可棕粗描边；粉彩配色（草莓粉、薄荷、奶黄、浅紫、天蓝、蜜桃）；主体内部可有柔和高光、浅阴影、细腻渐变；认真设计，精细但保持可读性，不吝啬 SVG 代码。
+- 物品名称、类别、星级、完整中文描述、当前 glyph（仅作参考）和星级主色/深色都要纳入设计考量；造型需让玩家一眼看出物品是什么。物品主体可以带奶白色贴纸描边，但贴纸外必须是透明。
 - 可以使用 defs、linearGradient、radialGradient、clipPath、path、circle、ellipse、rect、polygon、polyline、line、g、use、mask、filter 等；只使用内部引用（如 url(#id)、href="#id"）。
-- 画面中禁止出现任何文字、字母、数字、水印或相框；背景必须用奶油/粉彩渐变，禁止深色或黑色背景；禁止 <script>、<foreignObject>、<image>、任何 on* 事件属性、javascript:、外部 href 或 url(http...)。
+- 画面中禁止出现任何文字、字母、数字、水印或相框；禁止 <script>、<foreignObject>、<image>、任何 on* 事件属性、javascript:、外部 href 或 url(http...)。不要使用 <rect> 铺满画布当作背景（这里没有背景，只有透明画布上的物品主体）。
 - 只输出 SVG，不要说明自己做了什么。"""
 
 
@@ -1232,7 +1232,8 @@ def find_browser() -> str | None:
 
 
 def render_svg_to_png(svg: str) -> bytes:
-    """本地无头 Chrome/Edge 渲染内联 SVG → PIL 量化为 384×384 256 色 PNG（绝不用 PyMuPDF）。"""
+    """本地无头 Chrome/Edge 以透明页面渲染内联 SVG → 保留 alpha 的 384×384 PNG（不用 PyMuPDF）。
+    图标必须是透明底的主体贴纸（与 48 个图集图标同口径）；若仍烤出不透明整幅背景直接 502 请重试。"""
     browser = find_browser()
     if not browser:
         raise AiError("找不到本机 Chrome/Edge，无法渲染 SVG 图标（可设置 CHROME_PATH）", 500)
@@ -1240,10 +1241,10 @@ def render_svg_to_png(svg: str) -> bytes:
     try:
         html_path = tempdir / "icon.html"
         shot_path = tempdir / "icon.png"
-        out_path = tempdir / "icon_q.png"
+        out_path = tempdir / "icon_alpha.png"
         html = (
             '<!doctype html><html><head><meta charset="utf-8"><style>'
-            "html,body{width:384px;height:384px;margin:0;background:#FFF7EE;overflow:hidden}"
+            "html,body{width:384px;height:384px;margin:0;background:transparent;overflow:hidden}"
             "svg{width:384px!important;height:384px!important;display:block}"
             "</style></head><body>" + svg + "</body></html>"
         )
@@ -1253,6 +1254,7 @@ def render_svg_to_png(svg: str) -> bytes:
             browser, "--headless=new", "--disable-gpu", "--hide-scrollbars",
             "--force-device-scale-factor=1", "--window-size=384,384",
             "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+            "--default-background-color=00000000",
             "--user-data-dir=" + str(profile),
             "--screenshot=" + str(shot_path), html_path.resolve().as_uri(),
         ]
@@ -1265,15 +1267,25 @@ def render_svg_to_png(svg: str) -> bytes:
         try:
             from PIL import Image
         except Exception as exc:  # pragma: no cover - 环境依赖
-            raise AiError("缺少 Pillow，无法把渲染结果量化为 PNG", 500) from exc
+            raise AiError("缺少 Pillow，无法处理渲染结果的透明通道", 500) from exc
         with Image.open(shot_path) as im:
-            quantized = im.convert("RGB").resize((384, 384)).quantize(
-                colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE
-            )
-            quantized.save(out_path, format="PNG", optimize=True)
+            rgba = im.convert("RGBA").resize((384, 384), Image.Resampling.LANCZOS)
+            alpha = rgba.getchannel("A")
+            if alpha.getbbox() is None:
+                raise AiError("deepseek-flash 图标渲染结果完全透明，请重试", 502)
+            w, h = rgba.size
+            if any(alpha.getpixel(pt) >= 32 for pt in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1))):
+                raise AiError("deepseek-flash 图标仍带不透明背景（四角未透明）；只允许透明底主体图，请重试", 502)
+            hist = alpha.histogram()
+            clear_ratio = sum(hist[:16]) / float(w * h)
+            if clear_ratio < 0.05:
+                raise AiError("deepseek-flash 图标透明背景面积过小（疑似仍带背景/底色），请重试", 502)
+            rgba.save(out_path, format="PNG", optimize=True)
         png = out_path.read_bytes()
         if not png.startswith(PNG_SIGNATURE):
-            raise AiError("deepseek-flash 图标量化失败（PNG 无效），请重试", 502)
+            raise AiError("deepseek-flash 图标保存失败（PNG 无效），请重试", 502)
+        if len(png) > MAX_ICON_BYTES:
+            raise AiError("deepseek-flash 图标 PNG 超过 512KB，请重试", 502)
         return png
     finally:
         shutil.rmtree(tempdir, ignore_errors=True)
@@ -1701,7 +1713,7 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
             "物品名称：" + fields["name"] + "\n类别：" + fields["category"] + "\n星级：" + str(rarity) + "★\n"
             "中文描述：" + fields["desc"] + "\n当前 glyph（仅作参考）：" + fields["glyph"] + "\n"
             "星级主色 accent：" + fields["accent"].upper() + "\n星级深色 sub：" + fields["sub"].upper() + "\n"
-            "请为这件物品设计一枚 512×512 的可爱贴纸风图标，只输出完整 SVG。"
+            "请为这件物品设计一枚 512×512、透明背景的可爱贴纸风图标，只输出完整 SVG。"
         )
         try:
             content, finish_reason = ds_chat([
@@ -1957,7 +1969,7 @@ def run_check(paths: dict, builtin_keys: list[str], translation_memory: list[dic
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器 v0.2.13（仅标准库；AI 只用 deepseek-flash）")
+    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器 v0.2.14（仅标准库；AI 只用 deepseek-flash）")
     parser.add_argument("--host", default="127.0.0.1", help="监听地址，默认 127.0.0.1（仅本机）")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"监听端口，默认 {DEFAULT_PORT}；0 表示自动选空闲端口")
     parser.add_argument("--open", action="store_true", help="启动成功后打开系统默认浏览器")
@@ -2013,7 +2025,7 @@ def main(argv=None) -> int:
         return 1
 
     actual_port = server.server_address[1]
-    print("亿万娃娃屋 · 配表工坊（本地服务器 v0.2.13 · 类别表 English 同步/统一右键 + 类别表 + 物品类别下拉 + 表/单元格右键回退 + 按行差异网格 + 按表提交并自动 push + 唯一占位 glyph + deepseek-flash 翻译/图标）")
+    print("亿万娃娃屋 · 配表工坊（本地服务器 v0.2.14 · 透明背景 RGBA 图标 + 类别表 English 同步/统一右键 + 类别表 + 物品类别下拉 + 表/单元格右键回退 + 按行差异网格 + 按表提交并自动 push + 唯一占位 glyph + deepseek-flash 翻译/图标）")
     print(f"页面地址：http://{args.host}:{actual_port}/")
     print(f"物品表：{paths['catalog']}")
     print(f"强化/道具表：{paths['config']}")

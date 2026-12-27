@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 亿万娃娃屋 · 配表工坊 · 验证脚本（v0.2.13）
+// 亿万娃娃屋 · 配表工坊 · 验证脚本（v0.2.14）
 // 用法：
 //   node tools/config-editor/verify.cjs                # 全部验证（含无头浏览器冒烟，若本机可用）
 //   node tools/config-editor/verify.cjs --no-browser   # 跳过无头浏览器
@@ -2072,12 +2072,13 @@ async function aiHttpTests(tmpBase, ctx) {
     await stopServer(badServer);
   }
 
-  // SVG 安全清理 / viewBox 归一 / 本地 Chrome 渲染（直接 import serve.py 的纯函数，不调用任何模型）
+  // SVG 安全清理 / viewBox 归一 / 本地 Chrome 透明渲染（v0.2.14 起必须保留 alpha；直接 import serve.py 纯函数，不调用模型）
   const pyCode = [
-    'import importlib.util',
+    'import importlib.util, io',
     'spec = importlib.util.spec_from_file_location("config_editor_serve", r"' + path.join(HERE, 'serve.py') + '")',
     'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
-    'good = \'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g"><stop stop-color="#ffd9e2"/><stop offset="1" stop-color="#fff3b0"/></linearGradient></defs><rect width="512" height="512" fill="url(#g)"/><circle cx="256" cy="256" r="140" fill="#f7a8b8" stroke="#7a5140" stroke-width="8"/></svg>\'',
+    // 透明底主体 SVG：只用 circle 作主体（渐变只填主体内部），不铺全幅背景 rect。
+    'good = \'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g"><stop stop-color="#ffd9e2"/><stop offset="1" stop-color="#fff3b0"/></linearGradient></defs><circle cx="256" cy="256" r="140" fill="url(#g)" stroke="#7a5140" stroke-width="8"/></svg>\'',
     'out = m.extract_svg("说明文字 ```svg\\n" + good + "\\n``` 后记")',
     'assert out.startswith("<svg") and \'viewBox="0 0 512 512"\' in out',
     'out2 = m.extract_svg(good.replace("0 0 512 512", "0 0 256 256"))',
@@ -2090,15 +2091,54 @@ async function aiHttpTests(tmpBase, ctx) {
     'try:',
     '    m.extract_svg("no svg here"); raise AssertionError("missing svg accepted")',
     'except m.AiError: pass',
+    // v0.2.14 提示词：透明底硬性要求；不再要求旧奶油/粉彩全幅背景。
+    'sys = m.AI_ICON_SYSTEM',
+    'assert "透明背景是硬性要求" in sys and "只画物品主体" in sys and "禁止铺任何整幅背景色" in sys',
+    'assert "背景必须用奶油" not in sys and "粉彩渐变" not in sys and "背景必须用奶油/粉彩渐变" not in sys',
+    'print("AI_ICON_PROMPT_OK")',
+    // 透明底主体 → RGBA PNG，四角 alpha=0，透明/不透明面积显著。
     'png = m.render_svg_to_png(out)',
     'assert png[:8] == b"\\x89PNG\\r\\n\\x1a\\n"',
     'assert int.from_bytes(png[16:20], "big") == 384 and int.from_bytes(png[20:24], "big") == 384',
+    'from PIL import Image',
+    'im = Image.open(io.BytesIO(png))',
+    'assert im.size == (384, 384) and im.mode == "RGBA", (im.size, im.mode)',
+    'alpha = im.getchannel("A")',
+    'w, h = im.size',
+    'corners = [alpha.getpixel((0, 0)), alpha.getpixel((w - 1, 0)), alpha.getpixel((0, h - 1)), alpha.getpixel((w - 1, h - 1))]',
+    'hist = alpha.histogram()',
+    'clear = sum(hist[:16]) / float(w * h)',
+    'opaque = sum(hist[240:]) / float(w * h)',
+    'extrema = alpha.getextrema()',
+    'assert corners == [0, 0, 0, 0], corners',
+    'assert extrema[0] == 0 and extrema[1] >= 240, extrema',
+    'assert clear >= 0.30 and 0.05 <= opaque <= 0.80, (clear, opaque)',
+    'assert len(png) <= m.MAX_ICON_BYTES, len(png)',
+    'print("AI_SVG_ALPHA", im.mode, im.size[0], im.size[1], len(png), round(clear, 4), round(opaque, 4), extrema, corners)',
+    // 不透明全幅背景：必须被透明校验拒绝（AiError 含透明/背景），不能静默量化成 RGB。
+    'opaque_svg = \'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#fff3b0"/><circle cx="256" cy="256" r="140" fill="#f7a8b8"/></svg>\'',
+    'try:',
+    '    m.render_svg_to_png(opaque_svg); raise AssertionError("opaque full-background SVG was accepted")',
+    'except m.AiError as e:',
+    '    msg = str(e)',
+    '    assert ("透明" in msg or "背景" in msg), msg',
+    '    print("AI_SVG_BG_REJECT", msg)',
+    // 全透明 → AiError（不是有效图标）。
+    'blank_svg = \'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"></svg>\'',
+    'try:',
+    '    m.render_svg_to_png(blank_svg); raise AssertionError("fully transparent SVG was accepted")',
+    'except m.AiError as e:',
+    '    assert "透明" in str(e), str(e)',
+    '    print("AI_SVG_BLANK_REJECT", str(e))',
     'print("AI_SVG_OK", len(png), len(out))',
   ].join('\n');
   const svgPy = await runPython(['-X', 'utf8', '-c', pyCode], { cwd: HERE });
   check(svgPy.code === 0 && svgPy.stdout.includes('AI_SVG_OK'), 'SVG：extract_svg 解析 ```svg 包裹 / 0 0 512 512 或可归一；script / foreignObject / image / on* / javascript: / 外链 href / url(http 均拒绝；无 svg 报错',
-    (svgPy.stdout + svgPy.stderr).slice(-700));
-  check(svgPy.code === 0 && /AI_SVG_OK \d+ \d+/.test(svgPy.stdout), 'SVG：render_svg_to_png 用本地无头 Chrome/Edge 实跑 → 384×384 PNG（非 PyMuPDF）', (svgPy.stdout + svgPy.stderr).slice(-300));
+    (svgPy.stdout + svgPy.stderr).slice(-900));
+  check(svgPy.code === 0 && svgPy.stdout.includes('AI_ICON_PROMPT_OK'), 'AI_ICON_SYSTEM：透明背景是硬性要求 / 只画物品主体 / 禁止铺整幅背景；不再含旧「背景必须用奶油/粉彩渐变」要求', (svgPy.stdout + svgPy.stderr).slice(-500));
+  check(svgPy.code === 0 && /AI_SVG_OK \d+ \d+/.test(svgPy.stdout) && /AI_SVG_ALPHA RGBA 384 384 \d+/.test(svgPy.stdout), 'SVG：render_svg_to_png（透明底主体，本地无头 Chrome/Edge）→ 384×384 RGBA PNG（非 PyMuPDF，不再 quantize RGB）', (svgPy.stdout + svgPy.stderr).slice(-400));
+  check(svgPy.code === 0 && svgPy.stdout.includes('AI_SVG_BG_REJECT'), 'SVG：不透明全幅背景（rect 盖满画布）→ render_svg_to_png 抛 AiError（含「透明」/「背景」），拒绝不透明图标请重试', (svgPy.stdout + svgPy.stderr).slice(-600));
+  check(svgPy.code === 0 && svgPy.stdout.includes('AI_SVG_BLANK_REJECT'), 'SVG：全透明空白 → render_svg_to_png 抛 AiError（含「透明」）拒绝无效图标', (svgPy.stdout + svgPy.stderr).slice(-400));
 }
 
 // ======================= 4c. 按逻辑表部分提交 =======================
@@ -4341,7 +4381,7 @@ function stateInfoVal(inf) { return !!(inf && inf.valOk === true && inf.diff ===
 // ======================= 主流程 =======================
 
 async function main() {
-console.log('亿万娃娃屋 · 配表工坊验证 v0.2.13（' + new Date().toISOString() + '）');
+console.log('亿万娃娃屋 · 配表工坊验证 v0.2.14（' + new Date().toISOString() + '）');
   console.log('工程根目录：' + ROOT);
   console.log('Python：' + PYTHON + '   Node：' + process.version);
   const realBefore = realHashes();
@@ -4389,7 +4429,7 @@ console.log('亿万娃娃屋 · 配表工坊验证 v0.2.13（' + new Date().toIS
     root: ROOT,
     node: process.version,
     python: PYTHON,
-    version: '0.2.13',
+    version: '0.2.14',
     args: ARGS,
     passed: passed,
     failed: failed,

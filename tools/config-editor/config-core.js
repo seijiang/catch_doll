@@ -1,4 +1,4 @@
-// 巨型娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.13；浏览器与 Node 共用；零第三方依赖，不发网络请求）
+// 巨型娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.14；浏览器与 Node 共用；零第三方依赖，不发网络请求）
 // v0.2.12：categories 表 / items.categoryId 引用与派生 category / diff / 部分提交 / 类别表与 categoryId 单格回退。
 // v0.2.13：resolveEnTarget / syncEnFromMemory 支持 categories.en（key=cat:<id>，只写 row.en 不写 loc）。
 // 数据模型：
