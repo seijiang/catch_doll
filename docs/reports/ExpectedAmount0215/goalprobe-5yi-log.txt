@@ -1,0 +1,10 @@
+运行环境 0.2.15 NVIDIA GeForce RTX 5070 Ti 6.010034 娃娃=1672
+配置加载 loaded=True err= 强化=巨型钛金爪/lv12/cost4000/x1.8/step0.05 本地化覆盖=11 开始=开始游戏
+start 1600x900 文字溢出 
+目标探针 loaded=5亿 GoalMoney=500000000 Layout=抓空娃娃山，凑齐5亿就逃跑 HUD=¥500,000,000 Next=新目标：50 亿 Sign=5亿
+目标探针 en: Clear the dolls. Make ¥500M. Escape! | New goal: ¥5 billion | ¥500M reached! The gate key is yours. | Restarted! A fresh ¥500 million challenge awaits.
+目标探针 5亿: loaded=True ui=True en=True goalTxt=逃离目标 ¥500,000,000  ·  0.00% tag=抓空娃娃山，凑齐5亿就逃跑 world=¥500,000,000 sign=5亿
+goal-5yi 1600x900 文字溢出 
+目标探针 1亿: True goalTxt=逃离目标 ¥100,000,000  ·  0.00% tag=抓空娃娃山，凑齐一亿就逃跑 world=¥100,000,000 sign=一亿
+goal-1yi 1600x900 文字溢出 
+PASS 预期金额运行时：配置5亿→目标阈值/HUD/开始tagline/世界标牌/新目标/英文；回到1亿全部恢复

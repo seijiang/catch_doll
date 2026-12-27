@@ -1,51 +1,34 @@
 {
-  "generatedAt": "2026-12-27T01:11:49.269Z",
+  "generatedAt": "2026-12-27T03:59:07.794Z",
   "root": "D:\\Own\\unity_project\\catch_doll",
   "node": "v24.24.0",
   "python": "python",
   "version": "0.2.14",
-  "args": [],
-  "passed": 997,
+  "args": [
+    "--no-browser"
+  ],
+  "passed": 740,
   "failed": 0,
-  "skipped": 0,
-  "total": 997,
+  "skipped": 3,
+  "total": 743,
   "fatal": null,
   "notes": [
-    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-b9sxU5\\api-repo（如 --keep-temp 保留）",
+    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-2qitLm\\api-repo（如 --keep-temp 保留）",
+    "全局配置 settings 临时仓库：settings-partial-a / settings-partial-b（如 --keep-temp 保留）",
     "类别表部分提交临时仓库：partial-categories-a / partial-categories-b / partial-categories-c（如 --keep-temp 保留）",
     "部分提交验证临时仓库：partial-a / partial-b / partial-c / partial-d / partial-e（如 --keep-temp 保留）",
-    "push 验证临时仓库：push-repo / push-no-remote 及各自 bare remote（*.git，位于临时目录；如 --keep-temp 保留）",
-    "主流程浏览器截图：tools/config-editor/evidence/browser-localization.png, tools/config-editor/evidence/browser-category-table.png, tools/config-editor/evidence/browser-category-en-sync-menu.png, tools/config-editor/evidence/browser-rarity-table.png, tools/config-editor/evidence/browser-ai-translate.png, tools/config-editor/evidence/browser-category-dropdown.png, tools/config-editor/evidence/browser-ai-icon.png, tools/config-editor/evidence/browser-commit-modal.png, tools/config-editor/evidence/browser-after-save.png, tools/config-editor/evidence/browser-push-failed.png, tools/config-editor/evidence/browser-push-synced.png, tools/config-editor/evidence/browser-committed.png",
-    "增删流程浏览器截图：browser-row-context-menu.png（共 3 张）"
+    "push 验证临时仓库：push-repo / push-no-remote 及各自 bare remote（*.git，位于临时目录；如 --keep-temp 保留）"
   ],
-  "browserEvidence": [
-    "tools/config-editor/evidence/browser-localization.png",
-    "tools/config-editor/evidence/browser-category-table.png",
-    "tools/config-editor/evidence/browser-category-en-sync-menu.png",
-    "tools/config-editor/evidence/browser-rarity-table.png",
-    "tools/config-editor/evidence/browser-ai-translate.png",
-    "tools/config-editor/evidence/browser-category-dropdown.png",
-    "tools/config-editor/evidence/browser-ai-icon.png",
-    "tools/config-editor/evidence/browser-commit-modal.png",
-    "tools/config-editor/evidence/browser-after-save.png",
-    "tools/config-editor/evidence/browser-push-failed.png",
-    "tools/config-editor/evidence/browser-push-synced.png",
-    "tools/config-editor/evidence/browser-committed.png",
-    "tools/config-editor/evidence/browser-row-context-menu.png",
-    "tools/config-editor/evidence/browser-glyph-placeholder.png",
-    "tools/config-editor/evidence/browser-commit-modal-rows.png",
-    "tools/config-editor/evidence/browser-table-revert-menu.png",
-    "tools/config-editor/evidence/browser-cell-revert.png"
-  ],
+  "browserEvidence": [],
   "realFileHashes": {
-    "catalog": "3f961ba72c90872a57fa36bf909de950a317f78ad615c6d620c2a4b8808568fe",
-    "config": "d9d42734b0f523b64e70cd48b345a998c06c9dc8a656bccc9cb1b083d72b40eb",
-    "localization": "df66c5b146806567530f671c7a7ae4f9d2cd705fd0ec7c53d8527e0e1bd220ee",
-    "manifest": "56d2d9661c5953b0aa90b762fc45303e5ff5052ac08d5eb8d30f431930492ed2",
-    "memory": "1d6911e9a01a009222580c935532309a0a766d5e8fbf32f256ffcbf335e64e87"
+    "catalog": "d3d5ed37220ceed0dc5956677de636a1bef29ad3985d73e44c035c17d093ccd2",
+    "config": "924ad1a404d629fe4c28f156740d5f2783a8bb0d9359a4b4d5bb200535e7a32c",
+    "localization": "ce8f098f1554b87a6c88243a6a53fc18478e03df3f5c22e2558c75b133635565",
+    "manifest": "3ed93e9181861fbfe4842b02f0b5f9d80597e1bca12a371f4bdff0ea854efc43",
+    "memory": "ded6b777ac488c0ccae344cc0f951cc1e7788071ca129863ae9165674f89a861"
   },
-  "realGitHeadBefore": "6fb1839da4da346b9308cc7da2500c193d4288c6",
-  "realGitHeadAfter": "6fb1839da4da346b9308cc7da2500c193d4288c6",
+  "realGitHeadBefore": "600850c7f7df13d72e1a36a4087199f39fac6d78",
+  "realGitHeadAfter": "600850c7f7df13d72e1a36a4087199f39fac6d78",
   "checks": [
     {
       "ok": true,
@@ -53,7 +36,7 @@
     },
     {
       "ok": true,
-      "name": "localization.json 为 257 条（304 − 47 类别词条）"
+      "name": "localization.json 为 261 条（304 − 47 类别词条）"
     },
     {
       "ok": true,
@@ -61,15 +44,15 @@
     },
     {
       "ok": true,
-      "name": "257 个稳定 key / zh 唯一"
+      "name": "261 个稳定 key / zh 唯一"
     },
     {
       "ok": true,
-      "name": "builtin-keys.json 145 个通用 key 保持不变"
+      "name": "builtin-keys.json 149 个通用 key 保持不变"
     },
     {
       "ok": true,
-      "name": "game-config.json 顶层顺序 categories,rarities,upgrades,consumables"
+      "name": "game-config.json 顶层顺序 expectedAmount,categories,rarities,upgrades,consumables（预期金额 1 亿）"
     },
     {
       "ok": true,
@@ -101,7 +84,7 @@
     },
     {
       "ok": true,
-      "name": "新 schema 基线 validateWorkspace 通过（48/50/4/6/2/257）"
+      "name": "新 schema 基线 validateWorkspace 通过（48/50/4/6/2/261）"
     },
     {
       "ok": true,
@@ -109,7 +92,7 @@
     },
     {
       "ok": true,
-      "name": "locStats：总 257 / 名称+描述绑定隐藏 112 / 通用可见 145"
+      "name": "locStats：总 261 / 名称+描述绑定隐藏 112 / 通用可见 149"
     },
     {
       "ok": true,
@@ -133,7 +116,7 @@
     },
     {
       "ok": true,
-      "name": "translation-memory.json 共 305 条"
+      "name": "translation-memory.json 共 309 条"
     },
     {
       "ok": true,
@@ -145,11 +128,11 @@
     },
     {
       "ok": true,
-      "name": "extract --check：通用内置 145 + 表内 112（无类别 loc）"
+      "name": "extract --check：通用内置 149 + 表内 112（无类别 loc）"
     },
     {
       "ok": true,
-      "name": "serve.py --check 通过（48/50/4/6/2/257）"
+      "name": "serve.py --check 通过（48/50/4/6/2/261）"
     },
     {
       "ok": true,
@@ -217,11 +200,11 @@
     },
     {
       "ok": true,
-      "name": "状态条目数：loc 257 / 内置通用 key 145 / 类别 50"
+      "name": "状态条目数：loc 261 / 内置通用 key 149 / 类别 50"
     },
     {
       "ok": true,
-      "name": "locStats：总 257 / 名称+描述绑定隐藏 112 / 通用可见 145"
+      "name": "locStats：总 261 / 名称+描述绑定隐藏 112 / 通用可见 149"
     },
     {
       "ok": true,
@@ -233,11 +216,11 @@
     },
     {
       "ok": true,
-      "name": "新增自定义行：total 258 / bound 112 / generic 146，新行可见（原始索引 257）"
+      "name": "新增自定义行：total 262 / bound 112 / generic 150，新行可见（原始索引 261）"
     },
     {
       "ok": true,
-      "name": "自定义 key 被物品名称引用后：该词条隐藏、旧名称变未使用（bound 112 / generic 146 / total 258）"
+      "name": "自定义 key 被物品名称引用后：该词条隐藏、旧名称变未使用（bound 112 / generic 150 / total 262）"
     },
     {
       "ok": true,
@@ -249,7 +232,7 @@
     },
     {
       "ok": true,
-      "name": "状态含 translationMemory（305 条）"
+      "name": "状态含 translationMemory（309 条）"
     },
     {
       "ok": true,
@@ -277,7 +260,7 @@
     },
     {
       "ok": true,
-      "name": "item 改选类别 categoryId → payload category=工艺摆件；loc 仍 257，不产生类别词条"
+      "name": "item 改选类别 categoryId → payload category=工艺摆件；loc 仍 261，不产生类别词条"
     },
     {
       "ok": true,
@@ -581,7 +564,7 @@
     },
     {
       "ok": true,
-      "name": "删除 i301：48→47、loc 257→255（只清独占名称/描述 2 条绑定词；类别表不动）"
+      "name": "删除 i301：48→47、loc 261→259（只清独占名称/描述 2 条绑定词；类别表不动）"
     },
     {
       "ok": true,
@@ -589,7 +572,7 @@
     },
     {
       "ok": true,
-      "name": "删除共享类别行 i303（3★）：类别表 潮流手办(cat_003) 仍保留；只删独占名称/描述（257→255）"
+      "name": "删除共享类别行 i303（3★）：类别表 潮流手办(cat_003) 仍保留；只删独占名称/描述（261→259）"
     },
     {
       "ok": true,
@@ -597,7 +580,7 @@
     },
     {
       "ok": true,
-      "name": "再删 i402：类别表 潮流手办 仍保留（使用件数 0，可手动删除）；loc 255→253（只清自身名称/描述）"
+      "name": "再删 i402：类别表 潮流手办 仍保留（使用件数 0，可手动删除）；loc 259→257（只清自身名称/描述）"
     },
     {
       "ok": true,
@@ -613,7 +596,7 @@
     },
     {
       "ok": true,
-      "name": "新增物品：只追加 2 条绑定的自定义本地化词条（custom_1 名称 / custom_2 描述），loc 257→259"
+      "name": "新增物品：只追加 2 条绑定的自定义本地化词条（custom_1 名称 / custom_2 描述），loc 261→263"
     },
     {
       "ok": true,
@@ -621,7 +604,7 @@
     },
     {
       "ok": true,
-      "name": "新增物品：localization zh 全局唯一、key 唯一（259 条）"
+      "name": "新增物品：localization zh 全局唯一、key 唯一（263 条）"
     },
     {
       "ok": true,
@@ -629,7 +612,7 @@
     },
     {
       "ok": true,
-      "name": "新增物品后：localization 259 / 表内绑定 114 / 通用仍 145"
+      "name": "新增物品后：localization 263 / 表内绑定 114 / 通用仍 149"
     },
     {
       "ok": true,
@@ -641,7 +624,7 @@
     },
     {
       "ok": true,
-      "name": "再次新增：id=i314、basePrice=10206、custom_3/4、localization 261"
+      "name": "再次新增：id=i314、basePrice=10206、custom_3/4、localization 265"
     },
     {
       "ok": true,
@@ -653,19 +636,19 @@
     },
     {
       "ok": true,
-      "name": "删除第 2 件自定义物品：只清理它独占的 custom_3/4 → localization 261→259"
+      "name": "删除第 2 件自定义物品：只清理它独占的 custom_3/4 → localization 265→263"
     },
     {
       "ok": true,
-      "name": "删除第 1 件自定义物品：localization 259→257，恢复 48 件"
+      "name": "删除第 1 件自定义物品：localization 263→261，恢复 48 件"
     },
     {
       "ok": true,
-      "name": "删除两件自定义物品后校验通过（回 48 / 257）"
+      "name": "删除两件自定义物品后校验通过（回 48 / 261）"
     },
     {
       "ok": true,
-      "name": "删除自定义物品：名称 key custom_1 仍被 i301 引用则保留，只删独占的 custom_2 描述（259→258）"
+      "name": "删除自定义物品：名称 key custom_1 仍被 i301 引用则保留，只删独占的 custom_2 描述（263→262）"
     },
     {
       "ok": true,
@@ -673,7 +656,7 @@
     },
     {
       "ok": true,
-      "name": "删除新增物品：名称绑定的 复古游戏卡带 仍被 i301 引用不误删；只清独占描述（259→258）"
+      "name": "删除新增物品：名称绑定的 复古游戏卡带 仍被 i301 引用不误删；只清独占描述（263→262）"
     },
     {
       "ok": true,
@@ -957,7 +940,7 @@
     },
     {
       "ok": true,
-      "name": "payload config 顶层顺序 = categories, rarities, upgrades, consumables"
+      "name": "payload config 顶层顺序 = expectedAmount, categories, rarities, upgrades, consumables（1 亿）"
     },
     {
       "ok": true,
@@ -1089,6 +1072,90 @@
     },
     {
       "ok": true,
+      "name": "基线状态含 settings[0].expectedAmount=1（全局配置 1 行 / 预期金额 1 亿）"
+    },
+    {
+      "ok": true,
+      "name": "旧 fixture / 旧 baseline 无 expectedAmount → 缺省读为 1（不报错、diff0；旧 base48 config 实测无此字段）"
+    },
+    {
+      "ok": true,
+      "name": "全局配置：预期金额 0 → settings.expectedAmount 校验失败"
+    },
+    {
+      "ok": true,
+      "name": "全局配置：预期金额 -1 → 校验失败"
+    },
+    {
+      "ok": true,
+      "name": "全局配置：预期金额 1.5 → 校验失败"
+    },
+    {
+      "ok": true,
+      "name": "全局配置：预期金额 abc → 校验失败"
+    },
+    {
+      "ok": true,
+      "name": "全局配置：预期金额空值 → 校验失败"
+    },
+    {
+      "ok": true,
+      "name": "全局配置：预期金额 1000001 → 超上限校验失败"
+    },
+    {
+      "ok": true,
+      "name": "全局配置错误定位：bad.settings[0].expectedAmount=true / errors table=settings index=0 field=expectedAmount（可聚焦输入框）"
+    },
+    {
+      "ok": true,
+      "name": "全局配置：预期金额 5（number）合法"
+    },
+    {
+      "ok": true,
+      "name": "全局配置：预期金额 \"5\"（数字字符串）合法 → toInt=5"
+    },
+    {
+      "ok": true,
+      "name": "全局配置：预期金额边界 1000000 合法"
+    },
+    {
+      "ok": true,
+      "name": "全局配置：settings 行数被破坏（2 行）→ 校验失败"
+    },
+    {
+      "ok": true,
+      "name": "预期金额 5：buildPayload config.expectedAmount=5；serializeConfig 顶层第一项 expectedAmount(number)=5，顺序正确（写盘必须 int）"
+    },
+    {
+      "ok": true,
+      "name": "预期金额输入 \"5\" 保存规范化为 number 5（int），其余 config 原样"
+    },
+    {
+      "ok": true,
+      "name": "改预期金额 1→5：diff.count=1（table=settings / field=expectedAmount / index0 / old 1 → new 5 / rowLabel 预期金额 / mark）"
+    },
+    {
+      "ok": true,
+      "name": "全局配置分组/DT：groupDiff 全局配置 count=1；diffRows settings 1 行 · 1 列（field expectedAmount / label 预期金额（亿）/ old 1 → new 5 / native 1 / bound 0）"
+    },
+    {
+      "ok": true,
+      "name": "cellRevertInfo(settings.expectedAmount)：已改可回退（old 1 / new 5 / fieldLabel 预期金额（亿）/ rowLabel 预期金额）；只读 targetAmount 非可编辑字段"
+    },
+    {
+      "ok": true,
+      "name": "revertCell(settings.expectedAmount)：单格回退 1；其他表 items.basePrice 4671 修改保留"
+    },
+    {
+      "ok": true,
+      "name": "revertTable(settings)：预期金额回 baseline 1（revertedCount 1 / remaining 0 / label 全局配置），其他表修改保留；未改时 cellRevertInfo.changed=false"
+    },
+    {
+      "ok": true,
+      "name": "revertTable(items) 保留 settings 修改（预期金额 5）"
+    },
+    {
+      "ok": true,
       "name": "diff：编辑后逐格变更 = 物品 name/nameEn/basePrice/glyph + 强化 name + 本地化 3 格（8 项）"
     },
     {
@@ -1157,7 +1224,7 @@
     },
     {
       "ok": true,
-      "name": "addItem(state, 1) 插入下一行：新行在 index=1（原 i302 顺延到 index=2），i313 / 3★ / 10205 / glyph=custom_icon_1 / custom_1-2；loc 257→259"
+      "name": "addItem(state, 1) 插入下一行：新行在 index=1（原 i302 顺延到 index=2），i313 / 3★ / 10205 / glyph=custom_icon_1 / custom_1-2；loc 261→263"
     },
     {
       "ok": true,
@@ -1165,7 +1232,7 @@
     },
     {
       "ok": true,
-      "name": "addItem(state, length) 追加到最后一行：i314 / custom_3-4；loc 261"
+      "name": "addItem(state, length) 追加到最后一行：i314 / custom_3-4；loc 265"
     },
     {
       "ok": true,
@@ -1221,7 +1288,7 @@
     },
     {
       "ok": true,
-      "name": "groupDiff：逻辑表顺序 物品表/类别表/强化表/道具表/星级表/本地化文本（无类别改动时 categories 0）"
+      "name": "groupDiff：逻辑表顺序 物品表/类别表/强化表/道具表/星级表/全局配置/本地化文本（无类别/预期金额改动时各 0）"
     },
     {
       "ok": true,
@@ -1253,7 +1320,7 @@
     },
     {
       "ok": true,
-      "name": "diffRows：与基线一致时 6 个逻辑表（含 categories）均 0 行 / 0 列 / 0 原生 / 0 绑定"
+      "name": "diffRows：与基线一致时 7 个逻辑表（含 categories / settings）均 0 行 / 0 列 / 0 原生 / 0 绑定"
     },
     {
       "ok": true,
@@ -1301,7 +1368,7 @@
     },
     {
       "ok": true,
-      "name": "v0.2.12 回退矩阵前置：items 16（新增行 13 = 9 原生 + 4 绑定 loc + i301 name/basePrice 3）/ upgrades 5 / rarities 2 / localization 2 / categories 0；49 件 / 259 loc 实际 {\"items\":16,\"categories\":0,\"upgrades\":5,\"consumables\":0,\"rarities\":2,\"localization\":2}"
+      "name": "v0.2.12 回退矩阵前置：items 16（新增行 13 = 9 原生 + 4 绑定 loc + i301 name/basePrice 3）/ upgrades 5 / rarities 2 / localization 2 / categories 0；49 件 / 263 loc 实际 {\"items\":16,\"categories\":0,\"upgrades\":5,\"consumables\":0,\"rarities\":2,\"settings\":0,\"localization\":2}"
     },
     {
       "ok": true,
@@ -1341,7 +1408,7 @@
     },
     {
       "ok": true,
-      "name": "revertTable(items) 恢复被删行：deleteItem(i301) 后回退 → 48 件 / 257 loc / 旧名与独占名称/描述绑定词恢复 / diff 0"
+      "name": "revertTable(items) 恢复被删行：deleteItem(i301) 后回退 → 48 件 / 261 loc / 旧名与独占名称/描述绑定词恢复 / diff 0"
     },
     {
       "ok": true,
@@ -1461,7 +1528,7 @@
     },
     {
       "ok": true,
-      "name": "revertCell(新增物品任意格 glyph)：移除整条新增行 + 独占 custom_1/2（名称/描述）loc（49→48 / 259→257）；其他行 basePrice 4681 仍保留（items 1）"
+      "name": "revertCell(新增物品任意格 glyph)：移除整条新增行 + 独占 custom_1/2（名称/描述）loc（49→48 / 263→261）；其他行 basePrice 4681 仍保留（items 1）"
     },
     {
       "ok": true,
@@ -1469,7 +1536,7 @@
     },
     {
       "ok": true,
-      "name": "revertCell(新增通用词条任意格 en)：移除整条自定义词条（258→257），已有通用词条 en 修改保留（localization 1）"
+      "name": "revertCell(新增通用词条任意格 en)：移除整条自定义词条（262→261），已有通用词条 en 修改保留（localization 1）"
     },
     {
       "ok": true,
@@ -1593,7 +1660,7 @@
     },
     {
       "ok": true,
-      "name": "serve.py 启动（端口 55858，仅 127.0.0.1）"
+      "name": "serve.py 启动（端口 64285，仅 127.0.0.1）"
     },
     {
       "ok": true,
@@ -1605,7 +1672,7 @@
     },
     {
       "ok": true,
-      "name": "GET 条目数：48 / 6 / 2 / 257"
+      "name": "GET 条目数：48 / 6 / 2 / 261"
     },
     {
       "ok": true,
@@ -1649,11 +1716,11 @@
     },
     {
       "ok": true,
-      "name": "GET translationMemory 305 条"
+      "name": "GET translationMemory 309 条"
     },
     {
       "ok": true,
-      "name": "GET meta.builtinKeys = 145 条通用内置 key（含 开始游戏；不含表内绑定词 狂热幸运券 / 复古游戏卡带）"
+      "name": "GET meta.builtinKeys = 149 条通用内置 key（含 开始游戏；不含表内绑定词 狂热幸运券 / 复古游戏卡带）"
     },
     {
       "ok": true,
@@ -1689,7 +1756,7 @@
     },
     {
       "ok": true,
-      "name": "/api/translation-memory 返回 305 条"
+      "name": "/api/translation-memory 返回 309 条"
     },
     {
       "ok": true,
@@ -1697,7 +1764,7 @@
     },
     {
       "ok": true,
-      "name": "/api/health：version 2 / atlasAvailable / memoryCount 305 / builtinCount 145（无 builtinItemCount）/ aiModel deepseek-flash / aiMock"
+      "name": "/api/health：version 2 / atlasAvailable / memoryCount 309 / builtinCount 149（无 builtinItemCount）/ aiModel deepseek-flash / aiMock"
     },
     {
       "ok": true,
@@ -1737,7 +1804,7 @@
     },
     {
       "ok": true,
-      "name": "保存摘要：48 / 4 / 6 / 2 / 257"
+      "name": "保存摘要：48 / 4 / 6 / 2 / 261"
     },
     {
       "ok": true,
@@ -1901,11 +1968,11 @@
     },
     {
       "ok": true,
-      "name": "D2. 新增自定义词条落盘并可 GET 回读（custom_1，258 条）"
+      "name": "D2. 新增自定义词条落盘并可 GET 回读（custom_1，262 条）"
     },
     {
       "ok": true,
-      "name": "D2. 自定义 key 不进入 builtinKeys（仍 145 条通用内置）"
+      "name": "D2. 自定义 key 不进入 builtinKeys（仍 149 条通用内置）"
     },
     {
       "ok": true,
@@ -1917,7 +1984,7 @@
     },
     {
       "ok": true,
-      "name": "D3. 删除自定义行落盘并可 GET 回读（回到 257 条）"
+      "name": "D3. 删除自定义行落盘并可 GET 回读（回到 261 条）"
     },
     {
       "ok": true,
@@ -2241,7 +2308,7 @@
     },
     {
       "ok": true,
-      "name": "R. game-config 落盘顶层顺序 categories,rarities,upgrades,consumables（50 类别）"
+      "name": "R. game-config 落盘顶层顺序 expectedAmount,categories,rarities,upgrades,consumables（1 亿 / 50 类别）"
     },
     {
       "ok": true,
@@ -2293,7 +2360,7 @@
     },
     {
       "ok": true,
-      "name": "I. 新增后 localization 259 / 表内绑定 114 / 通用 145"
+      "name": "I. 新增后 localization 263 / 表内绑定 114 / 通用 149"
     },
     {
       "ok": true,
@@ -2301,7 +2368,7 @@
     },
     {
       "ok": true,
-      "name": "I. 新增物品 POST 保存成功：摘要 物品 49 / 本地化 259 / 星级 4 / 类别 50"
+      "name": "I. 新增物品 POST 保存成功：摘要 物品 49 / 本地化 263 / 星级 4 / 类别 50"
     },
     {
       "ok": true,
@@ -2321,19 +2388,19 @@
     },
     {
       "ok": true,
-      "name": "I. localization.json 落盘 259 条：仅新增 custom_1 名称 / custom_2 描述（无类别词条）"
+      "name": "I. localization.json 落盘 263 条：仅新增 custom_1 名称 / custom_2 描述（无类别词条）"
     },
     {
       "ok": true,
-      "name": "I. 落盘 localization 259 条 key / zh 均唯一"
+      "name": "I. 落盘 localization 263 条 key / zh 均唯一"
     },
     {
       "ok": true,
-      "name": "I. 重新 GET：49 件 / 259 词条 / 校验通过"
+      "name": "I. 重新 GET：49 件 / 263 词条 / 校验通过"
     },
     {
       "ok": true,
-      "name": "I. 重新 GET 后新增物可删、原 48 件同样可删；绑定 114 / 通用 145"
+      "name": "I. 重新 GET 后新增物可删、原 48 件同样可删；绑定 114 / 通用 149"
     },
     {
       "ok": true,
@@ -2377,15 +2444,15 @@
     },
     {
       "ok": true,
-      "name": "I. 删除自定义物品：物品 49→48，localization 259→257（清理独占 2 条名称/描述）"
+      "name": "I. 删除自定义物品：物品 49→48，localization 263→261（清理独占 2 条名称/描述）"
     },
     {
       "ok": true,
-      "name": "I. 删除自定义物品后校验通过、绑定 112 / 通用 145"
+      "name": "I. 删除自定义物品后校验通过、绑定 112 / 通用 149"
     },
     {
       "ok": true,
-      "name": "I. 删除后保存成功：catalog 回 48 条 / localization 回 257 条，GET 回读一致"
+      "name": "I. 删除后保存成功：catalog 回 48 条 / localization 回 261 条，GET 回读一致"
     },
     {
       "ok": true,
@@ -2393,7 +2460,7 @@
     },
     {
       "ok": true,
-      "name": "I2. 删除原 48 件之一 i301：47 件 / localization 255 条（清理独占名称/描述 2 条绑定词），下一行 i302 顺延为 index 0"
+      "name": "I2. 删除原 48 件之一 i301：47 件 / localization 259 条（清理独占名称/描述 2 条绑定词），下一行 i302 顺延为 index 0"
     },
     {
       "ok": true,
@@ -2401,11 +2468,11 @@
     },
     {
       "ok": true,
-      "name": "I2. 删除 i301 后 POST 保存成功 → GET 回读 47 件 / 255 条，绑定词 复古游戏卡带 不再在 localization"
+      "name": "I2. 删除 i301 后 POST 保存成功 → GET 回读 47 件 / 259 条，绑定词 复古游戏卡带 不再在 localization"
     },
     {
       "ok": true,
-      "name": "I3. 删除共享类别行 i303：只删独占名称/描述（255→253）；类别表 cat_003 潮流手办 保留且仍被 i402 引用（usage=1）"
+      "name": "I3. 删除共享类别行 i303：只删独占名称/描述（259→257）；类别表 cat_003 潮流手办 保留且仍被 i402 引用（usage=1）"
     },
     {
       "ok": true,
@@ -2417,7 +2484,7 @@
     },
     {
       "ok": true,
-      "name": "无 Git 目录：GET /api/data 仍正常（48 件 / rarities 4 / 通用内置 key 145）"
+      "name": "无 Git 目录：GET /api/data 仍正常（48 件 / rarities 4 / 通用内置 key 149）"
     },
     {
       "ok": true,
@@ -2625,7 +2692,7 @@
     },
     {
       "ok": true,
-      "name": "P-C2. 再删除共享类别行 i303：46 件 / localization 253 条（只删独占 2 条；类别表 cat_003 潮流手办 保留）"
+      "name": "P-C2. 再删除共享类别行 i303：46 件 / localization 257 条（只删独占 2 条；类别表 cat_003 潮流手办 保留）"
     },
     {
       "ok": true,
@@ -2645,7 +2712,7 @@
     },
     {
       "ok": true,
-      "name": "P-C6. HEAD localization：独占绑定词（名称/描述）随行删除（257→253），类别 潮流手办 不在 loc（只在 config categories）"
+      "name": "P-C6. HEAD localization：独占绑定词（名称/描述）随行删除（261→257），类别 潮流手办 不在 loc（只在 config categories）"
     },
     {
       "ok": true,
@@ -2785,6 +2852,78 @@
     },
     {
       "ok": true,
+      "name": "G1. GET /api/data.config.expectedAmount=1（顶层第一项，全局配置默认预期金额 1 亿）"
+    },
+    {
+      "ok": true,
+      "name": "G2. hydrate GET：state.settings=[{expectedAmount:1}] 且校验通过"
+    },
+    {
+      "ok": true,
+      "name": "G3. 预期金额非法值 0 → POST /api/save 400 定位 settings[0].expectedAmount，三份文件/HEAD 不变"
+    },
+    {
+      "ok": true,
+      "name": "G3. 预期金额非法值 -1 → POST /api/save 400 定位 settings[0].expectedAmount，三份文件/HEAD 不变"
+    },
+    {
+      "ok": true,
+      "name": "G3. 预期金额非法值 1.5 → POST /api/save 400 定位 settings[0].expectedAmount，三份文件/HEAD 不变"
+    },
+    {
+      "ok": true,
+      "name": "G3. 预期金额非法值 \"abc\" → POST /api/save 400 定位 settings[0].expectedAmount，三份文件/HEAD 不变"
+    },
+    {
+      "ok": true,
+      "name": "G3. 预期金额非法值 \"\" → POST /api/save 400 定位 settings[0].expectedAmount，三份文件/HEAD 不变"
+    },
+    {
+      "ok": true,
+      "name": "G3. 预期金额非法值 1000001 → POST /api/save 400 定位 settings[0].expectedAmount，三份文件/HEAD 不变"
+    },
+    {
+      "ok": true,
+      "name": "G4. 改预期金额 1→5：validateWorkspace 通过"
+    },
+    {
+      "ok": true,
+      "name": "G5. 预期金额 5 保存成功：game-config 顶层第一项 expectedAmount=5(number)，顺序 expectedAmount,categories,...；GET 回读 5，类别/其它数据不变"
+    },
+    {
+      "ok": true,
+      "name": "G6. 保存后重新 GET/hydrate 仍为预期金额 5（重载保留）"
+    },
+    {
+      "ok": true,
+      "name": "G7. 前置：settings 已 5（1 项）+ 未选 items.basePrice / upgrades.step / 通用 loc -> 当前 diff 4 项"
+    },
+    {
+      "ok": true,
+      "name": "G8. 只选 settings 部分提交成功：commit.tables=[settings]、files 仅 game-config；HEAD expectedAmount=5，未选 items/upgrades/loc 均保持基线（catalog/localization 字节不变），自动 push=true"
+    },
+    {
+      "ok": true,
+      "name": "G9. settings-only 提交后：/api/data diff 只剩未选 items 1 + upgrades 1 + localization 1；完整当前工作区（含 settings=5 与未选修改）保留在磁盘，不丢"
+    },
+    {
+      "ok": true,
+      "name": "G10. settings-only 提交自动 push 到临时 bare remote（HEAD 一致）"
+    },
+    {
+      "ok": true,
+      "name": "G11. 前置：预期金额 5（settings 未选）+ items.basePrice 4671（选中 items）"
+    },
+    {
+      "ok": true,
+      "name": "G12. 未选 settings、只提交 items：HEAD config.expectedAmount 仍基线 1，catalog 新 basePrice 4671；files 仅 catalog；自动 push=true"
+    },
+    {
+      "ok": true,
+      "name": "G13. 提交后未选 settings 修改保留：/api/data diff 仅 settings.expectedAmount 1 项（1→5），磁盘 config expectedAmount 仍当前 5（HEAD 基线为 1）"
+    },
+    {
+      "ok": true,
       "name": "PUSH-0. 临时仓库带 origin（临时 bare remote）与 upstream=origin/master，ahead=0（绝无真实 origin）"
     },
     {
@@ -2840,1188 +2979,19 @@
       "name": "PUSH-12. 无 upstream 时 POST /api/push → 409 {ok:false,pushed:false,error}，HEAD 不变"
     },
     {
-      "ok": true,
-      "name": "浏览器：初始加载状态 / 本地服务器 / 校验通过"
+      "skipped": true,
+      "name": "无头浏览器主流程",
+      "detail": "命令行指定 --no-browser"
     },
     {
-      "ok": true,
-      "name": "浏览器：顶部载入摘要：类别 50、本地化 257（表内 112 / 通用 145）、星级 4"
+      "skipped": true,
+      "name": "无头浏览器物品右键菜单流程",
+      "detail": "命令行指定 --no-browser"
     },
     {
-      "ok": true,
-      "name": "浏览器：页签计数 48 / 类别 50 / 4（星级）/ 6 / 2 / 本地化页 145（只计通用可见）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：初始 diff=0、state 257 / 112 / 145、未修改、校验通过"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：无修改时侧栏无逐格 diff 列表（旧 #git-diff-list / .diff-item 已移除）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：无修改时侧栏显示「与 HEAD 一致」"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：变更计数 0；无变更时「提交到 Git…」按钮禁用"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：提交说明默认值为「配表更新 YYYY-MM-DD HH:mm」（#commit-message 在弹窗内）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：#unity-note 已改为 Unity 自动导入 / Play 热重载（无需重启 Play；首次编译热重载脚本一次；独立 exe 仍需重新打包）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：侧栏说明改为提交后自动 push（不 force；失败可点「推送到远端」重试），不再写「不自动 push」"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：有 upstream 且 ahead=0 → 侧栏显示「推送到远端（已同步）」且禁用"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：6 个页签顺序 物品/类别/强化/道具/星级/本地化"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：物品表 12 列：类别为下拉单列，旧类别中文/English category 列已移除，含只读基础概率与操作"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：物品表 48 个类别下拉 categoryId；无旧 category/categoryEn 输入控件"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别下拉默认显示 cat_001 怀旧潮玩 · Retro Toys；i303 选中 cat_003"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：物品表不存在 accent/sub 输入控件（由星级表派生）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：物品表基础概率初始显示 3 位小数（i301 6.502% / i612 0.136%）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：物品表 48 行 / 96 个英文同步按钮（仅名称+描述）/ 48 个 glyph 预览"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：物品表 48 行（含原 48 件）删除按钮全部可用；取消内置保护"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：物品表工具区有「＋ 新增物品」按钮（可用）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：物品表说明含 DS 生成图标 / 右键 # 行号 / 任意物品可删（不再说内置不可删）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：物品表说明强调类别下拉来自类别表、类别本地化只在类别表维护"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：i303/i404 两行类别下拉同选 cat_003 潮流手办 · Designer Toys（共享 categoryId，不再共享 loc key）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：未知 glyph 显示占位（is-unknown，无背景图）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：glyph 改回 cassette → 图集预览恢复（0px 0px）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：glyph 来回改回原值 → diff 仍为 0"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：本地化页只渲染 145 行通用词条（绑定词条不渲染，不是置灰）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：本地化页显示 开始游戏 等通用词，不显示名称/描述绑定词与已迁出的类别词"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：本地化页说明 / 筛选计数 145 通用、112 名称/描述隐藏；类别只在类别表"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：筛选「开始游戏」→ 1 条通用词条"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：按绑定词「复古游戏卡带」筛选 → 0 条 + 空状态说明表内词条已隐藏"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：清空筛选恢复 145 条通用词条"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别表 6 列：# / id（只读）/ 中文名 zh / English name en / 使用件数（只读）/ 操作"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别表渲染 50 行，工具区有「＋ 新增类别」"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：既有类别 id cat_001..cat_050 只读"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别表 zh/en 在类别表直接编辑（潮流手办 / Designer Toys）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：使用件数只读：cat_001=1、cat_003=2、cat_013/025/050=0"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：使用中的 47 个类别删除按钮禁用并提示「仍被 N 件物品使用，不能删除」；未使用的 3 个可删"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别表说明强调类别本地化唯一入口 / 物品表直接选它 / 使用中不可删 / zh 唯一"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别表 English 列全部改为 .en-cell 包装（50 个 data-en-table=categories / 50 个可见 ↻ 同步按钮；zh/id 不包 en-cell）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别 en ↻ 按钮文案/title/aria=按中文同步英文"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别 en 未改右键 → 打开统一 #en-context-menu；同步项在、回退项隐藏；不弹通用 #cell-revert-menu"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别 en 改 Old Toys → 仅 categories.en 1 项 diff，loc 仍 257（不产生类别 loc 词条）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别 en 已改 Old Toys 右键 → 统一 #en-context-menu 同时显示同步项与「↩ 一键回退该单元格到 HEAD」回退项（不弹通用菜单）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别 en 翻译记忆同步成功（怀旧潮玩→Retro Toys）→ 写 row.en / 输入回显 / diff 归 0 / dirty false；loc 仍 257 且无对应 loc 条目"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别 en 同步后重渲染 → 仍 50 个 .en-cell / 50 个 ↻ 按钮"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别 en 同步回基线后右键 → 同步项仍在 / 回退项隐藏"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别 en 记忆未命中 → 调 deepseek-flash 期间 ↻ 禁用「翻译中…」/ is-busy / aria-busy=true；类别 en 原值、loc 257 未变"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别 en AI 翻译成功 → 写当前类别 row.en=[EN] AI同步类别测试（经 id 查回、不写 loc）；diff 2（zh+en）/ loc 257 / 校验通过 / 按钮恢复 ↻ 可用；无对应 loc 条目"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：AI 同步修改后的类别 en 右键 → 统一 #en-context-menu 同步项 + 回退项都在"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别 en 右键回退 → 恢复 HEAD 英文（旧 en 值），类别 zh 修改与 diff 1（zh）保留，loc 257 未变；toast 已回退 English name en"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：放弃类别 zh/AI 测试修改并重新载入 → 类别表恢复干净基线（diff 0 / 校验通过）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：星级表 8 列（# / rarity / accent / sub / baseWeight / priceWeightExponent / 基础星级概率 / 件数）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：星级表基础概率 64/25/9/2%、件数均为 12"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：星级表 rarity 只读"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：强化表说明强调本地化唯一入口；12 个英文同步按钮"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：翻译记忆命中 → 同旧行为（按中文同步 Giant Titanium Claw，toast 说明翻译记忆）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：记忆命中且值相同 → 未产生未保存修改"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：翻译记忆未命中 → 请求 /api/ai/translate 期间按钮禁用并显示「翻译中…」（避免重复点击）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：未命中 → deepseek-flash（mock）翻译写入绑定 key 的 localization.en 并联动该格；toast「deepseek-flash 翻译完成」；标未保存"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：deepseek-flash 翻译失败 → toast「deepseek-flash 翻译失败：…（未修改，可手动填写）」，保留原英文，不破坏校验"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：失败提示不再以「未找到…手动填写」作为唯一结果"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：有未保存修改时重新载入 → 确认框 → 清理回到与 HEAD 一致"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：i301 类别下拉 50 个选项来自类别表（按类别表顺序，显示 zh · English）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：i301 下拉换类别 cat_001→cat_002 → payload category=工艺摆件；diff 仅 items.categoryId 1 项（categories 0）；loc 仍 257 无类别词条；高亮/校验/使用件数更新"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：下拉换类别后重新载入 → 丢弃未保存修改恢复干净基线"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别表改 cat_003 zh 潮流手办·改 → 仅 categories 1 项（items 0，不重复计）；i303/i404 派生 category 同步变化，i301 不变"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别表改 en 单独 → categories diff 1（en）；en 输入显示新值"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：类别 zh/en 改回基线 → diff 0 / 与磁盘一致（类别表编辑可逆）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：＋ 新增类别 → cat_051 / 新类别 1 / New Category 1；只增类别（categories diff 2，items 0，loc 仍 257）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：i301 下拉选择新增类别 cat_051 → 校验通过，diff 3（categories 2 + items.categoryId 1），loc 仍 257"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：新增类别被 i301 使用后 → 使用件数 1，删除按钮禁用 title「仍被 1 件物品使用，不能删除」"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：引用新增类别后放弃重载 → 恢复 50 类别基线"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：新增 cat_051 未使用 → 点删除成功，回到 50 类别 / diff 0 / toast 说明"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：新增类别 zh 改成已有「怀旧潮玩」→ 校验失败定位 categories[50].zh（类别中文重复），保存禁用"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：新增类别 en 清空 → 校验失败定位 categories[50].en"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：放弃重复/空值编辑重载 → 类别回 50 / diff 0"
-    },
-    {
-      "ok": true,
-      "name": "测试前置：长描述 > 120 字符（160）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：改 glyph 文本 → 图集预览实时切换（cat → -40px 0px）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：强化 step 0.06 → 每级效果实时更新"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：星级表 baseWeight 64→80 → 基础星级概率实时 68.966%"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：改星级表 accent → 单元格未提交高亮"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：生成中按钮禁用并显示「生成中…」；行内提示「deepseek-flash 正在画，约 2–4 分钟」"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：deepseek-flash（mock）生成图标成功 → 行 icon 写入 dataUrl，glyph 预览变为自定义 <img>（不再显示图集裁切）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：图标成功 toast 提示、校验通过、diff 标记 items.icon 变更（未保存）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：全部编辑 + icon 后 diff=16（物品 8 / 强化 5 / 星级 2 / 本地化 1）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：逻辑表分组计数（绑定 loc 归 owning 表）物品 8 / 强化 5 / 星级 2 / 道具 0 / 本地化文本 1"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：侧栏只列有变更的逻辑表（物品表 / 强化表 / 星级表 / 本地化文本），顶部与侧栏计数 16 一致"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：侧栏只显示逻辑表名 + 变更数（不再逐格列 old→new）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：侧栏只显示表名 + 计数，不渲染 note 说明（note 只保留在提交弹窗中）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：点击侧栏「本地化文本」→ 切到本地化页签（145 行通用词条）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：有自定义 icon 时改 glyph 文本 → 预览仍为 img（icon 优先，glyph 仅回退元数据）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：「恢复图集」清空 icon → 预览回到 glyph 图集裁切（div background）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：恢复图集后 icon diff 消失（16→15）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：重新 DS 生成图标 → diff 回到 16"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：点击「提交到 Git…」弹出模态框 #commit-modal"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：弹窗按钮文本为「提交所选表并推送」，弹窗说明自动 push / 不 force / 不 pull-rebase（不再写仅本地 commit 不自动 push）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：提交弹窗左栏只列有变更的逻辑表（物品表 / 强化表 / 星级表 / 本地化文本；道具表无变更不列）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：左栏每表 checkbox 默认全选 + 表名 + 行/列计数（物品 1 行 5 列 / 强化 1 行 3 列 / 星级 1 行 2 列 / 本地化 1 行 1 列），不再是 16 项逐格列表"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：默认预览第一张有变更表（物品表）且仅它高亮"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：右栏 DT 网格默认显示物品表 1 行 · 5 列（中文名 / English name / 中文描述 / glyph / icon），行首为「修改」徽标 + i301 · 复古游戏卡带·改；header 注明另有 3 个绑定本地化格随表提交"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：弹窗不再渲染旧 .commit-change / .commit-changes / .commit-change-kind 逐格列表"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：DT 网格长文本新值截断（…）+ title 全量；修改格同时显示旧值（旧：…，title 旧值全量）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：icon 变更格只显示「自定义图标 PNG · 约 N 字节」摘要（title 也是摘要，不出现整段 data URL）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：1024×768 视口弹窗完整在屏内且左右栏都在（右侧差异网格横向滚动可接受）；header/footer/提交/取消按钮不被遮挡，页面无横向溢出"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：取消勾选 upgrades / localization → 当前预览仍是物品表，提交说明和已选状态保留（checkbox 与预览独立）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：点左栏「星级表」→ 右侧切换为 1 行 · 2 列（accent / baseWeight，同 3★ 行）；勾选 items+rarities 与提交说明保持不变"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：点左栏「强化表」→ 右侧 1 行 · 3 列（中文名 / English name / 每级数值 step）；绑定本地化 2 格仅提示不在网格重复；无 key= 重复行"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：点左栏「本地化文本」→ 右侧 1 行 · 1 列（本次只改了通用词条 en；行首 key=开始游戏）；勾选/说明保持"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：切回物品表 → 仍只勾选 items,rarities，提交说明「切换预览保留提交说明」未丢（切换预览不重建左栏 checkbox）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：弹窗所有表均未勾选 → 「提交所选表到 Git」禁用"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：重新全选 → 提交按钮可用"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：空提交说明 → 弹窗内错误提示「提交说明不能为空」，不关闭不提交"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：Esc 关闭提交弹窗"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：弹窗内可只勾选 物品表+星级表（取消强化表 / 本地化文本），提交按钮仍可用"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：只提交所选表成功 → 弹窗关闭、toast「已提交并推送」含新 HEAD 短 hash：已提交并推送：378da0d · 配表更新 · 浏览器部分提交 物品+星级（已推送到 origin/master）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：commit message 与弹窗输入一致；提交成功关闭弹窗"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：自动 push 成功 → 临时 bare remote HEAD 与 git ls-remote 到新 HEAD（只含所选表提交）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：提交并推送后侧栏「推送到远端（已同步）」禁用、gitInfo.ahead=0"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：提交后重载状态 → diff 只剩未选的 强化表 5 + 本地化文本 1 = 6；选中表归零；校验通过"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：侧栏只保留未提交的逻辑表（强化表 / 本地化文本），计数 6"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：已提交的物品表不留未提交高亮（当前物品表无 is-uncommitted）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：切到未选强化表 → 未提交修改单元格仍带 is-uncommitted 高亮（name / nameEn / step / loc 同步）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器提交 HEAD catalog：物品新名 / 新英文（在 loc）/ glyph / 长描述 / icon 字段顺序正确（第 10 字段）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器提交 HEAD config：星级表 accent #AA11BB / baseWeight 80 已提交；未选强化表仍是基线（未选内容未入库）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器提交 HEAD localization：items 绑定 loc（含新英文 / 长描述）随 items；未选强化 loc 与通用词条维持基线"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：提交后 git status 只剩未选表对应的 config / localization 修改；无关 staged / untracked 保持"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：提交后磁盘仍保留未选修改（强化名 / step / 通用词条 en），不丢用户编辑"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：保存回工程成功 → 摘要 物品 48 / 星级 4 / 本地化 257 条"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：保存不提交 → 未提交 diff 仍为 6"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：重新载入磁盘后未保存修改清除、未提交 diff 6 保留、校验通过"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：重开提交弹窗只列剩余两张表（默认全选）；默认预览强化表 1 行 · 3 列（另有 2 个绑定本地化格随表），不再逐格 6 项"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：弹窗「取消」按钮关闭"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：新增通用词条 → custom_1（state.loc 305 条）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：新增后本地化页签 146、载入摘要 258（表内 112 / 通用 146）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：新增本地化行整行高亮（is-uncommitted-row）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：本地化文本预览 = 2 行 · 2 列网格：key=开始游戏 仅 en 改动（zh 显示 —，旧：Start Game → Start Game Now）；key=custom_1 为 1 条「新增」行、2 个新增格（界面测试词条 / UI Test Entry），不拆成 3 条逐格"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：再选本地化文本提交 → HEAD 前进；侧栏只剩未提交的强化表（5 项）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：自动 push 失败 → toast「已本地提交 <short>，但 push 失败：…」（本地 commit 已成功，不假装没提交）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：push 失败后显示警告 banner；侧栏「推送到远端（待推送 1）」可见且可点；ahead=1"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：push 失败时临时 bare remote 仍停在 headAfterA（本地 HEAD 已前进到 headAfterB）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：HEAD localization 含 custom_1 与 开始游戏 en；未选强化绑定 zh 仍基线"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：修好远端后点「推送到远端」→ toast「已推送到远端：<short>」、警告清除、按钮回「已同步」禁用、ahead=0"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：手动 push 成功 → 临时 bare remote HEAD 与 ls-remote 到 headAfterB，HEAD 未变（无新 commit）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：最后提交强化表成功（HEAD 含强化新名与 step 0.06），toast 含短 hash"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：最后提交也自动 push 到临时 bare remote（HEAD 一致）→ toast「已提交并推送」、ahead=0、推送到远端（已同步）禁用"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：全部提交后侧栏「与 HEAD 一致」、计数 0、未提交高亮全清"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：全部提交后无变更 → 提交按钮禁用、与磁盘一致、校验通过"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：提交成功后提交说明重置为新的默认「配表更新 …」"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：全部提交后无关 staged / untracked 仍保持原样且从未进入提交"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：清空物品名 → 校验错误；保存 / 提交按钮禁用"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：清空物品名 → 校验错误映射到 owning items[0].name；无 localization 隐藏行死链"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：点击校验错误 → 聚焦/闪烁 items[0].name（映射保留）"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：放弃错误编辑重新载入 → 校验恢复通过、diff 0"
-    },
-    {
-      "ok": true,
-      "name": "浏览器：主流程无 pageerror / console error / 失败请求"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：初始加载 物品 48 / 本地化 257 / 校验通过 / diff 0"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：初始 48 个删除按钮全部可用（内置保护已取消）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：每行有「DS 生成图标」按钮与禁用的「恢复图集」按钮（无 icon）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：保留「＋ 新增物品」按钮；说明含右键 # 行号"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：强化表无加行按钮（工具区隐藏），说明固定 id 不可增删"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：道具表无加行按钮，说明固定 id 不可增删"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：非物品表（星级表）的 # 行号右键不弹出菜单"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：物品表 # 单元格右键 → 自定义菜单显示 3 项（删除该行 / 插入下一行 / 插入到最后一行）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：右键菜单显示在视口内"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：右键 # 行号不改变当前焦点（仍 focus items[0].name）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：「插入下一行」→ 新行在 index=1（i313 / 3★ / 10205 / glyph=custom_icon_1 / 默认类别 cat_001 / 2 条 custom 本地化）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：原 i302 顺延到 index=2；操作后右键菜单关闭"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：插入行 glyph 唯一占位 custom_icon_1；已有 48 行 glyph 不变；下一个占位递增 custom_icon_2；预览显示「待生成图标」占位（非图集图、非坏图）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：插入后 49 件 / 259 词条（绑定 114 / 通用 145）/ 校验通过 / 未保存"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：插入中间行后 diff 按 id 对齐，不会把后续 47 行全部误报（实际 diff=13）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：插入下一行 diff = 新行 9 个原生字段 + 2 条 custom loc × zh/en = 13（按 id 对齐）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：DOM 行号与新行删除按钮同步（新行行号 2、删除可用）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程（DT 弹窗）：新增 1 行物品 → 左栏只有物品表「1 行 · 9 列」；右栏恰好 1 条「新增」数据行 i313 · 新物品 1 / 9 个原生列（含 id/中文名/类别 categoryId/basePrice/glyph）=9 个新值格；绑定 4 格仅 header 提示"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：插行后预览 DT 弹窗 Esc 关闭 → 回到物品表继续编辑"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：清空新行 English name → 校验报错、保存禁用"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：新行中文「新物品 1」↻（清空英文后点按钮）→ deepseek-flash（mock）翻译 New Item 1 写回，toast 说明翻译完成"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：新行翻译后校验恢复通过、diff 回到 13"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：中文为空时点 ↻ → 提示先填写中文（不调用翻译）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：新行点「DS 生成图标」→ 按钮禁用「生成中…」+ 行内提示 deepseek-flash 正在画（约 2–4 分钟）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：新行生图成功 → icon=dataUrl（384 PNG）、预览 img、toast 完成"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：新行 icon 生成 → diff 13→14（items.icon 变更），校验通过"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：生图失败（mock 失败标记）→ toast 错误、保留原有 icon 与 img 预览、校验不受影响"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：保存摘要 物品 49 / 本地化 259 条"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：保存落盘 catalog 49 条（新行在第 2 位 i313 / 3★ / category=所属类别 zh 怀旧潮玩 / glyph 唯一占位 / 默认 accent-sub） / localization 259 条"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：catalog.json 写入 icon 且字段顺序为 9 基础字段后第 10 位 icon（data:image/png;base64,...）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：localization 259 条含 custom_1 名称 / custom_2 描述绑定词条，无类别词条"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：保存后重新载入 → 49 / 259 / icon 保留（重载后仍 img 预览）/ diff 14（相对未提交 HEAD）/ 校验通过"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：「恢复图集」→ icon 清空（diff 14→13），预览回到 div 图集背景"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：恢复图集并保存 → catalog 新行回到 9 字段（无 icon）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：恢复图集后重新载入 → icon 为空、图集预览（div）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：点新增行「删除」→ 48 件 / loc 259→257（清理独占 custom_1/2）/ 校验通过 / diff 回到 0"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：删除后独占自定义词条已清理，toast 提示已删除物品 i313"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：删除后保存落盘回到 48 件 / 257 条"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：删除后重新载入 → 48 件 / 页签 48"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：右键菜单按 Esc 关闭"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：右键菜单点击外部关闭"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：右键菜单在表格滚动时关闭"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：右键菜单在切页签时关闭"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：右键菜单靠近视口右下角时仍被限制在视口内"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：右键「插入到最后一行」→ 新行追加到末尾 index=48（i313 / 3★ / 10205 / glyph=custom_icon_1 / custom_1-2 / 默认类别 cat_001；diff 13）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：再次「插入到最后一行」→ 新行 i314 / 3★ / 10206 / glyph=custom_icon_2 递增唯一 / custom_3-4（两行 diff 26 / loc 261）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：放弃两次插入到末尾的修改并重新载入 → 回 48 件 / diff 0"
-    },
-    {
-      "ok": true,
-      "name": "增删流程（DT 混合前置）：i301 改 basePrice 4660→4670 + glyph cassette→cat → diff 2（同一行两格）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程（DT 混合前置）：再新增 i313 新物品 1（9 原生 + 4 绑定）→ diff 15"
-    },
-    {
-      "ok": true,
-      "name": "增删流程（DT 混合前置）：再删除 i302 蓝釉招财猫（9 原生 + 4 绑定）→ diff 28 = 3 条原生记录（修改 i301 / 新增 i313 / 删除 i302）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程（DT 混合）：同一物品表网格 3 条数据行 = 修改 i301 / 新增 i313 / 删除 i302；左栏 3 行 · 9 列；列并集 9 个原生列（categoryId 代替旧 category/categoryEn）；绑定 8 格仅 header 提示"
-    },
-    {
-      "ok": true,
-      "name": "增删流程（DT 混合修改行）：9 列中只 2 个改动格（basePrice 旧 4660→新 4670 / glyph 旧 cassette→新 cat）；其余 7 列显示 —（含 name=— / descEn=—）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程（DT 混合新增行）：9 列全部是新增新值（新物品 1 / custom_icon_1 / 10205 / 类别 cat_001 显示为怀旧潮玩），没有旧值或 —"
-    },
-    {
-      "ok": true,
-      "name": "增删流程（DT 混合删除行）：i302 仅 1 行 9 列，全部显示「旧：…」旧值 + 已删除（不显示新值），不再按字段拆成很多行"
-    },
-    {
-      "ok": true,
-      "name": "增删流程（DT 混合）：Esc 关闭弹窗"
-    },
-    {
-      "ok": true,
-      "name": "增删流程（DT 混合）：放弃混合行修改重新载入 → 回 48 件 / diff 0"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：删除原 48 件之一 i301（操作列按钮）→ 47 件 / loc 257→255（清理独占名称/描述 2 条）/ 校验通过 / diff 13"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：i301 独占绑定词（复古游戏卡带 / 描述）被清理；类别表 cat_001 保留；下一行 i302 顶到 index 0；toast 提示"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：删除 i301 后打开提交弹窗：仅物品表组 1 行 · 9 列（原生删除 9 格 + 绑定 4 格随表，不重复成 13 行）；行首「删除」徽标 + 旧值 + 已删除，不出现在本地化文本组"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：删除 i301 保存落盘 catalog 47 / localization 255"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：删除 i301 后重新载入 → 47 件 / 255 条 / 校验通过 / 独占绑定词已不在 localization"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：弹窗提交删除 i301 → HEAD catalog 47 件 / localization 301 条（独占 loc 随 items 提交删除），config 仍基线"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：提交删除后侧栏「与 HEAD 一致」、diff 0、校验通过"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：右键「删除该行」删 i303 → 46 件，localization 255→253（只删独占名称+描述，无类别 loc）；类别表 cat_003 潮流手办/Designer Toys 保留且 i402 categoryId 仍 cat_003；diff 13"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：被删 i303 的独占名称 海盐汽水盲盒 已清理"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：删除共享类别行后保存 / 重载 → 46 件 / 253 条 / 类别表 cat_003 潮流手办 仍在 / 校验通过 / diff 13"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：继续右键删除剩余 10 件 3★ 物品 → 36 件（3★ 为 0 件）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：删光 3★ 物品 → 校验错误「3★ 没有任何物品」，保存 / 提交按钮禁用（不可保存，直到加回或改星）"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：放弃删空星修改并重新载入 → 恢复 46 件 / 校验通过 / diff 13"
-    },
-    {
-      "ok": true,
-      "name": "增删流程：无 pageerror / console error / 失败请求"
-    },
-    {
-      "ok": true,
-      "name": "回退流程：初始 baseline diff=0、校验通过、侧栏无变更表"
-    },
-    {
-      "ok": true,
-      "name": "回退流程前置：改物品 name+basePrice、强化 name+step、星级 accent+baseWeight、通用 loc zh+en、新增物品 1 行 → diff 23（items 16 / upgrades 3 / rarities 2 / loc 2），49 件 / 259 loc"
-    },
-    {
-      "ok": true,
-      "name": "回退流程前置：侧栏只列有变更的 4 张逻辑表（items,upgrades,rarities,localization），计数 23"
-    },
-    {
-      "ok": true,
-      "name": "表级右键：侧栏「强化表」→ #git-table-context-menu 显示「↩ 一键回退『强化表』到 HEAD」+ 该表 3 项变更提示；菜单在视口内且不误触其他菜单"
-    },
-    {
-      "ok": true,
-      "name": "表级右键：Esc 关闭 #git-table-context-menu"
-    },
-    {
-      "ok": true,
-      "name": "表级右键：点击外部关闭 #git-table-context-menu"
-    },
-    {
-      "ok": true,
-      "name": "表级右键：滚动关闭 #git-table-context-menu"
-    },
-    {
-      "ok": true,
-      "name": "表级右键：切页签关闭 #git-table-context-menu"
-    },
-    {
-      "ok": true,
-      "name": "表级右键：靠视口右下边缘的菜单位置被 clamp 回视口内（不溢出）"
-    },
-    {
-      "ok": true,
-      "name": "表级回退强化表 → 仅 upgrades 3 项归零（总 diff 23→20）；items 16 / rarities 2 / localization 2 保留；校验通过"
-    },
-    {
-      "ok": true,
-      "name": "表级回退强化表：强化 name/nameEn 绑定 loc 与 step 全回 baseline（0.05）；物品修改 / 新增物品 / 星级 / 通用 loc 均保留"
-    },
-    {
-      "ok": true,
-      "name": "表级回退强化表：toast「已回退 强化表 的 3 项更改到 HEAD」；侧栏移除强化表（剩 items,rarities,localization）"
-    },
-    {
-      "ok": true,
-      "name": "表级回退强化表：重渲染后 DOM 显示 baseline（name 巨型钛金爪 / step 0.05）"
-    },
-    {
-      "ok": true,
-      "name": "回退强化表后保存：磁盘 upgrades 回到 baseline（巨型钛金爪 / 0.05），其他表修改仍落盘（items 49 件/4677、星级 #AA22CC/80、通用 loc 修改）"
-    },
-    {
-      "ok": true,
-      "name": "回退强化表后保存：diff 仍 20（未提交），与磁盘一致，提交按钮可用（可再次提交）"
-    },
-    {
-      "ok": true,
-      "name": "表级右键物品表：提示「物品表 · 16 项变更」+ 回退按钮"
-    },
-    {
-      "ok": true,
-      "name": "表级回退物品表 → 48 件 / 257 loc、items 16 归零；仅剩 rarities 2 + localization 2 = 4（新增行移除，items 绑定 loc 清理）"
-    },
-    {
-      "ok": true,
-      "name": "表级回退物品表：恢复 i301 baseline name/basePrice、移除新增行与 custom_1/2；星级修改 #AA22CC/80 与通用 loc 修改保留；catalog accent 派生自当前星级 #AA22CC"
-    },
-    {
-      "ok": true,
-      "name": "表级回退物品表：toast「已回退 物品表 的 16 项更改到 HEAD」；侧栏剩 rarities,localization"
-    },
-    {
-      "ok": true,
-      "name": "表级右键星级表：提示「星级表 · 2 项变更」+ 回退按钮"
-    },
-    {
-      "ok": true,
-      "name": "表级回退星级表：恢复 4 行 baseline（#6FA8A0 / 64），派生 accent 同步回 #6FA8A0；diff 2 只剩 localization；通用 loc 修改保留"
-    },
-    {
-      "ok": true,
-      "name": "表级回退星级表：toast「已回退 星级表 的 2 项更改到 HEAD」"
-    },
-    {
-      "ok": true,
-      "name": "表级右键本地化文本：提示「本地化文本 · 2 项变更」+ 回退按钮"
-    },
-    {
-      "ok": true,
-      "name": "表级回退本地化文本：通用 loc 2 项归 baseline（开始游戏 / Start Game），diff=0、257 loc / 48 件、校验通过；磁盘仍是上次保存版本所以 dirty=true（回退不写盘）"
-    },
-    {
-      "ok": true,
-      "name": "表级回退全部完成：侧栏无变更表 → 显示「与 HEAD 一致」，计数 0，toast「已回退 本地化文本 的 2 项更改到 HEAD」"
-    },
-    {
-      "ok": true,
-      "name": "回退后保存 baseline：catalog 48 件 / i301 4660、rarities #6FA8A0、开始游戏 en Start Game、257 loc 全部落盘；isDirty=false"
-    },
-    {
-      "ok": true,
-      "name": "回退后再次修改：i301 basePrice 4660→4665 → diff 1，侧栏 items"
-    },
-    {
-      "ok": true,
-      "name": "回退后再次提交：弹窗默认预览物品表 1 行 · 1 列（basePrice）"
-    },
-    {
-      "ok": true,
-      "name": "回退后再次提交成功：HEAD 前进、catalog basePrice 4665、toast「已提交并推送」、临时 bare remote 同步（自动 push 回归通过）"
-    },
-    {
-      "ok": true,
-      "name": "再次提交后：与磁盘/HEAD 一致、校验通过、侧栏与 HEAD 一致"
-    },
-    {
-      "ok": true,
-      "name": "单元格回退前置：i301 改 basePrice 4665→4677 + nameEn（原生+绑定 loc.en）→ items 3 项"
-    },
-    {
-      "ok": true,
-      "name": "单元格回退菜单：靠视口右下边缘仍被 clamp 到视口内"
-    },
-    {
-      "ok": true,
-      "name": "单元格右键 basePrice（已改）：#cell-revert-menu 显示「↩ 一键回退该单元格到 HEAD」+ 固定价值 basePrice 旧→当前提示；不误触 EN/行号/表级菜单；视口内"
-    },
-    {
-      "ok": true,
-      "name": "单元格回退菜单：Esc 关闭"
-    },
-    {
-      "ok": true,
-      "name": "单元格回退菜单：点击外部关闭"
-    },
-    {
-      "ok": true,
-      "name": "单元格回退 basePrice：只还原 basePrice → 4665（DOM 同步），同行的 nameEn 仍为 Changed Cell Name（items 剩 2 项）"
-    },
-    {
-      "ok": true,
-      "name": "EN 单元格右键：现有 #en-context-menu 保留「↻ 按中文同步英文…」且追加可用回退项「↩ 一键回退该单元格到 HEAD」；不显示通用 #cell-revert-menu"
-    },
-    {
-      "ok": true,
-      "name": "EN 回退项：只还原 loc.en → Retro Game Cartridge（DOM 同步），basePrice 保持 baseline 4665；diff 0；toast 已回退 English name"
-    },
-    {
-      "ok": true,
-      "name": "未改的 EN 单元格右键：仍显示同步菜单（不丢同步功能），回退项隐藏"
-    },
-    {
-      "ok": true,
-      "name": "未改的非 EN 单元格右键：不进回退菜单 / 不 preventDefault（dispatchEvent 返回 true，原生右键不被劫持）"
-    },
-    {
-      "ok": true,
-      "name": "回退类别表 zh 前置：改 cat_003 zh → 仅 categories 1 项（items 0）"
-    },
-    {
-      "ok": true,
-      "name": "类别表 zh 单格右键：菜单显示 rowLabel cat_003 / 中文名 zh / 旧 潮流手办 → 当前 潮流手办·单格"
-    },
-    {
-      "ok": true,
-      "name": "类别表 zh 单格回退：cat_003 zh 回 潮流手办（DOM 回显），i303/i404 派生 category 同步回；en Designer Toys 未变；toast 已回退中文名 zh"
-    },
-    {
-      "ok": true,
-      "name": "v0.2.13 类别表 en 修改后右键：统一 #en-context-menu 同时显示同步项与回退项「↩ 一键回退该单元格到 HEAD」；不弹通用 #cell-revert-menu"
-    },
-    {
-      "ok": true,
-      "name": "类别表 en 单格回退（经 #ctx-en-revert）：Trendy Custom → Designer Toys，diff 0；toast 已回退 English name en"
-    },
-    {
-      "ok": true,
-      "name": "类别 en 回退后重渲染：.en-cell 仍 50 个 / ↻ 按钮仍 50 个（类别表 re-render 正常）"
-    },
-    {
-      "ok": true,
-      "name": "回退类别下拉前置：i301 categoryId cat_001→cat_002 → 仅 items 1 项（categories 0）"
-    },
-    {
-      "ok": true,
-      "name": "类别下拉单格右键：菜单显示旧类别 zh 怀旧潮玩 → 当前 工艺摆件（不显示内部 id）"
-    },
-    {
-      "ok": true,
-      "name": "类别下拉单格回退：i301 categoryId → cat_001 / 下拉回显 / catalog category 回 怀旧潮玩；diff 0"
-    },
-    {
-      "ok": true,
-      "name": "新增类别任意格右键：回退按钮为「回退此新增行（移除整行）」+ cat_051 新增行说明"
-    },
-    {
-      "ok": true,
-      "name": "新增类别未使用：任意格回退 → 移除整行 cat_051，类别回 50 / diff 0；toast 已回退新增行"
-    },
-    {
-      "ok": true,
-      "name": "新增类别被引用前置：cat_051 + i301.categoryId=cat_051 → diff 3（categories 2 + items 1）"
-    },
-    {
-      "ok": true,
-      "name": "v0.2.13 新增类别 en 右键 → 统一 #en-context-menu 两项都在：同步项 + 「↩ 回退此新增行（移除整行）」；不弹通用菜单"
-    },
-    {
-      "ok": true,
-      "name": "新增类别被引用时右键 en 回退（经 #ctx-en-revert）：阻止移除整行，toast/错误条提示「仍被 1 件物品使用，不能删除」，类别仍在 / diff 仍 3 / 不崩溃"
-    },
-    {
-      "ok": true,
-      "name": "先把物品类别改回 cat_001（items.categoryId 单格回退）→ 新增类别使用件数 0，再回退类别任意格成功移除 cat_051 → diff 0"
-    },
-    {
-      "ok": true,
-      "name": "侧栏类别表右键：提示「类别表 · 2 项变更」+ 回退按钮（items.categoryId 1 项另归 items 组）"
-    },
-    {
-      "ok": true,
-      "name": "表级回退类别表：恢复 50 条基线并移除 cat_051；仍被 i301 引用的 categoryId=cat_051 → 校验失败定位 items.categoryId，banner/toast 提示先改物品类别；不崩溃"
-    },
-    {
-      "ok": true,
-      "name": "校验失败后右键物品 categoryId 下拉 → 单格回退到 cat_001，校验通过、错误条清除、diff 0"
-    },
-    {
-      "ok": true,
-      "name": "星级单元格前置：accent + baseWeight 两格 → rarities 2 项"
-    },
-    {
-      "ok": true,
-      "name": "星级 accent 单格回退：accent 回 baseline #6FA8A0（DOM/派生色同步）；baseWeight 81 仍保留（rarities 剩 1 项）"
-    },
-    {
-      "ok": true,
-      "name": "星级 baseWeight 单格回退：回 baseline 64 → rarities diff 0；toast 已回退 baseWeight"
-    },
-    {
-      "ok": true,
-      "name": "通用 loc 单元格前置：开始游戏 zh+en → localization 2 项"
-    },
-    {
-      "ok": true,
-      "name": "通用 loc zh 单格回退：zh 回 baseline 开始游戏；en 仍 Start Game Cell（localization 剩 1 项）"
-    },
-    {
-      "ok": true,
-      "name": "通用 loc en 单格回退：回 baseline Start Game → diff 0；toast 已回退 English en"
-    },
-    {
-      "ok": true,
-      "name": "新增物品任意格回退前置：i301 basePrice 4677 + 新增 1 行物品 → items 14 项 / 49 件"
-    },
-    {
-      "ok": true,
-      "name": "新增物品任意格右键：菜单按钮为「↩ 回退此新增行（移除整行）」+ 新增行说明"
-    },
-    {
-      "ok": true,
-      "name": "新增物品任意格回退：移除整条新增行 + 清理 custom_1/2（名称/描述；49→48 / 259→257）；i301 basePrice 4677 保留（diff 14→1），校验通过"
-    },
-    {
-      "ok": true,
-      "name": "新增通用词条前置：custom_1 zh/en → localization 2 项 / 258 条"
-    },
-    {
-      "ok": true,
-      "name": "新增通用词条任意格右键：回退按钮为「↩ 回退此新增行（移除整行）」+ key=custom_1"
-    },
-    {
-      "ok": true,
-      "name": "新增通用词条任意格回退：整条 custom_1 移除（258→257），diff 0；toast 已回退新增行"
-    },
-    {
-      "ok": true,
-      "name": "回退流程：全程无 pageerror / console error / 失败请求"
+      "skipped": true,
+      "name": "无头浏览器回退流程",
+      "detail": "命令行指定 --no-browser"
     },
     {
       "ok": true,

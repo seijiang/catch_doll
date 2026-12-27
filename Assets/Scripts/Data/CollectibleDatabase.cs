@@ -110,8 +110,24 @@ namespace CatchDoll.Data
     /// </summary>
     public static class CollectibleDatabase
     {
-        public const long GoalMoney = 100_000_000L; // 1 个亿目标
-        public const long NextGoalMoney = 1_000_000_000L; // 通关动画揭示的新目标：10 个亿
+        public const long DefaultGoalMoney = 100_000_000L; // 默认 1 个亿目标；实际值由 game-config 的 expectedAmount（单位亿）设置
+        private static long _goalMoney = DefaultGoalMoney;
+        public static long GoalMoney { get { return _goalMoney; } }
+        public static long NextGoalMoney { get { return _goalMoney * 10L; } }
+        public static long GoalYi { get { return _goalMoney / 100_000_000L; } }
+        public static string GoalYiText { get { return GoalYi.ToString(System.Globalization.CultureInfo.InvariantCulture); } }
+        /// <summary>预期金额（亿）→ 元；非法值回退默认 1 亿。由 GameConfig.Apply 从 game-config.expectedAmount 设置。</summary>
+        public static void SetExpectedAmount(long yi)
+        {
+            if (yi < 1) yi = 1;
+            if (yi > 1_000_000) yi = 1_000_000;
+            _goalMoney = yi * 100_000_000L;
+        }
+        public static string GoalTagline { get { return GoalYi == 1 ? "抓空娃娃山，凑齐一亿就逃跑" : "抓空娃娃山，凑齐" + GoalYiText + "亿就逃跑"; } }
+        public static string GoalRoundSign { get { return GoalYi == 1 ? "一亿" : GoalYiText + "亿"; } }
+        public static string GoalReachedToast { get { return GoalYiText + "亿到手！大门钥匙已到手"; } }
+        public static string RestartToast { get { return "重新开始！新的 " + GoalYiText + " 亿挑战来了"; } }
+        public static string NextGoalLabel { get { return "新目标：" + (GoalYi * 10L).ToString(System.Globalization.CultureInfo.InvariantCulture) + " 亿"; } }
         public const int InitialDollCount = 1800;    // 与 GiantDollRoom.targetDollCount 初始值保持一致
         public const double FullClearMarginFactor = 1.15; // 期望全抓完相对（目标 + 全升级成本）的最低余量
 

@@ -77,7 +77,7 @@ namespace CatchDoll.UI
                     ? startBrandArt != null && startBrandArt.gameObject.activeInHierarchy &&
                       startBrandArt.GetComponent<UnityEngine.UI.Image>()?.sprite?.name == "Marquee"
                     : startBrandArt == null || !startBrandArt.gameObject.activeInHierarchy;
-                bool startClean = noControls && startRoot != null && brandArtOk && startText.Contains("抓空娃娃山，凑齐一亿就逃跑")
+                bool startClean = noControls && startRoot != null && brandArtOk && startText.Contains(CollectibleDatabase.GoalTagline)
                     && (GameLocalization.IsBakedLogoCurrent || startText.Contains(GameLocalization.BrandChinese))
                     && !startText.Contains("WASD") && !startText.Contains("鼠标") && !startText.Contains("接管") && !startText.Contains("保底") && !startText.Contains("环视");
                 bool startButtons = startRoot != null && FindDeep(startRoot, "StartGame") != null && FindDeep(startRoot, "StartSettings") != null && FindDeep(startRoot, "StartQuit") != null;

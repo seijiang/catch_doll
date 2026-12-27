@@ -1,6 +1,7 @@
-// 巨型娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.14；浏览器与 Node 共用；零第三方依赖，不发网络请求）
+// 巨型娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.15；浏览器与 Node 共用；零第三方依赖，不发网络请求）
 // v0.2.12：categories 表 / items.categoryId 引用与派生 category / diff / 部分提交 / 类别表与 categoryId 单格回退。
 // v0.2.13：resolveEnTarget / syncEnFromMemory 支持 categories.en（key=cat:<id>，只写 row.en 不写 loc）。
+// v0.2.15：settings 全局配置 expectedAmount（预期金额，单位亿，1–1000000 正整数）读默认 1 / 写回 int；diff / 分组 / 部分提交 / 回退。
 // 数据模型：
 //   localization.json = { entries: [{ key, zh, en }] } —— key 稳定；zh 可编辑；en 可编辑。
 //   物品 / 强化 / 道具表不存文本，只用 *Key 绑定到 localization 条目；catalog.json / game-config.json 写盘时中文取绑定 zh。
@@ -47,7 +48,7 @@
   var CONSUMABLE_PAIRS = UPGRADE_PAIRS;
   var EN_PAIRS_BY_TABLE = { items: ITEM_PAIRS, upgrades: UPGRADE_PAIRS, consumables: CONSUMABLE_PAIRS };
   var TABLES = ['items', 'upgrades', 'consumables'];
-  var TABLE_LABELS = { items: '物品表', categories: '类别表', upgrades: '强化表', consumables: '道具表', rarities: '星级表', localization: '本地化表' };
+  var TABLE_LABELS = { items: '物品表', categories: '类别表', upgrades: '强化表', consumables: '道具表', rarities: '星级表', settings: '全局配置', localization: '本地化表' };
   var LOCALIZATION_LABEL = '本地化表';
   // 提交用的逻辑表分组（侧栏与提交弹窗共用）：绑定 loc 变更归 owning 表；本地化文本只含未绑定通用词条。
   var LOGICAL_TABLES = [
@@ -56,6 +57,7 @@
     { id: 'upgrades', label: '强化表', tab: 'upgrades', note: 'upgrades + 其绑定的本地化变更' },
     { id: 'consumables', label: '道具表', tab: 'consumables', note: 'consumables + 其绑定的本地化变更' },
     { id: 'rarities', label: '星级表', tab: 'rarities', note: 'rarities（同步 catalog 同星 accent / sub）' },
+    { id: 'settings', label: '全局配置', tab: 'settings', note: '全局配置 expectedAmount（预期金额，单位亿，正整数 1–1000000；目标金额=预期金额×1亿）' },
     { id: 'localization', label: '本地化文本', tab: 'localization', note: '仅未绑定通用词条的新增 / 修改 / 删除' }
   ];
 
@@ -98,6 +100,9 @@
     ],
     categories: [
       { field: 'zh', label: '中文名 zh' }, { field: 'en', label: 'English name en' }
+    ],
+    settings: [
+      { field: 'expectedAmount', label: '预期金额（亿）' }
     ],
     rarities: [
       { field: 'rarity', label: 'rarity' }, { field: 'accent', label: '主色 accent' }, { field: 'sub', label: '深色 sub' },
@@ -506,8 +511,17 @@
   function serializeCatalog(state) {
     return JSON.stringify({ items: state.items.map(function (r) { return canonicalItemFromState(state, r); }) }, null, 2) + '\n';
   }
+  function expectedAmountValue(state) {
+    if (!state || !Array.isArray(state.settings) || !state.settings[0]) return 1;
+    return state.settings[0].expectedAmount === undefined ? 1 : state.settings[0].expectedAmount;
+  }
+  function expectedAmountInt(state) {
+    var v = toInt(expectedAmountValue(state));
+    return v === null ? 1 : v;
+  }
   function serializeConfig(state) {
     var obj = {
+      expectedAmount: toInt(expectedAmountValue(state)),
       categories: (state.categories || []).map(function (r) { return { id: text(r.id), zh: text(r.zh), en: text(r.en) }; }),
       rarities: (state.rarities || []).map(canonicalRarityFromState),
       upgrades: state.upgrades.map(function (r) { return canonicalUpgradeFromState(state, r); }),
@@ -637,6 +651,7 @@
     }
     var upgrades = (Array.isArray(config.upgrades) ? config.upgrades : []).map(function (raw) { return copyUpgradeForEdit(raw, byKey, byZh); });
     var consumables = (Array.isArray(config.consumables) ? config.consumables : []).map(function (raw) { return copyConsumableForEdit(raw, byKey, byZh); });
+    var settings = [{ expectedAmount: config.expectedAmount === undefined ? 1 : config.expectedAmount }];
     var meta = resp.meta || {};
     var builtinKeys = Array.isArray(meta.builtinKeys) ? meta.builtinKeys.map(text) : [];
     return {
@@ -645,6 +660,7 @@
       rarities: rarities,
       upgrades: upgrades,
       consumables: consumables,
+      settings: settings,
       loc: loc,
       meta: { builtinKeys: builtinKeys, paths: meta.paths || {} },
       glyphMap: normalizeGlyphMap(resp.glyphMap),
@@ -683,6 +699,7 @@
         })
       },
       config: {
+        expectedAmount: toInt(expectedAmountValue(state)),
         categories: (state.categories || []).map(function (row) { return { id: text(row.id), zh: text(row.zh), en: text(row.en) }; }),
         rarities: (state.rarities || []).map(canonicalRarityFromState),
         upgrades: (state.upgrades || []).map(function (row) {
@@ -708,6 +725,7 @@
     return JSON.stringify({
       catalog: { items: (state.items || []).map(function (r) { return { id: r.id, rarity: r.rarity, categoryId: r.categoryId, basePrice: r.basePrice, glyph: r.glyph, icon: text(r.icon), nameKey: r.nameKey, descKey: r.descKey }; }) },
       config: {
+        settings: (state.settings || []).map(function (r) { return { expectedAmount: r.expectedAmount }; }),
         categories: (state.categories || []).map(function (r) { return { id: r.id, zh: r.zh, en: r.en }; }),
         rarities: (state.rarities || []).map(function (r) { return { rarity: r.rarity, accent: r.accent, sub: r.sub, baseWeight: r.baseWeight, priceWeightExponent: r.priceWeightExponent }; }),
         upgrades: (state.upgrades || []).map(function (r) { return { id: r.id, tag: r.tag, maxLevel: r.maxLevel, baseCost: r.baseCost, costScale: r.costScale, step: r.step, nameKey: r.nameKey, descKey: r.descKey }; }),
@@ -1003,7 +1021,7 @@
 
   // ===================== 校验 =====================
 
-  function makeEmptyBad() { return { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} }; }
+  function makeEmptyBad() { return { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, settings: {}, localization: {} }; }
   function markBad(bad, table, index, field) {
     if (!bad[table] || index === null || index === undefined || index < 0) return;
     if (!bad[table][index]) bad[table][index] = {};
@@ -1019,6 +1037,7 @@
     var rarities = Array.isArray(state.rarities) ? state.rarities : [];
     var upgrades = Array.isArray(state.upgrades) ? state.upgrades : [];
     var consumables = Array.isArray(state.consumables) ? state.consumables : [];
+    var settings = Array.isArray(state.settings) ? state.settings : [];
     var loc = Array.isArray(state.loc) ? state.loc : [];
     var maps = buildLocMaps(loc);
     var byKey = maps.byKey;
@@ -1077,6 +1096,16 @@
       if (isBlank(en)) add(table, i, pair.enField, rowLabel + '：English ' + pair.enLabel.replace(/^English /, '') + ' 不能为空（本地化 key=' + key + ' 的英文为空）');
       return { zh: zh, en: en };
     }
+
+    // ---------- 全局配置：恰好 1 行；预期金额 expectedAmount 为正整数（单位亿，1–1000000） ----------
+    if (settings.length !== 1) add('settings', null, null, '全局配置必须恰好 1 行，当前 ' + settings.length + ' 行');
+    settings.forEach(function (raw, i) {
+      raw = raw || {};
+      var expected = toInt(raw.expectedAmount);
+      if (!Number.isSafeInteger(expected) || expected < 1 || expected > 1000000) {
+        add('settings', i, 'expectedAmount', '预期金额 expectedAmount 必须为 1–1000000 的正整数（单位亿；目标金额=预期金额×1亿）');
+      }
+    });
 
     // ---------- 星级表（rarity 3/4/5/6 各一行；accent/sub 只在这里校验） ----------
     if (rarities.length !== RARITIES.length) add('rarities', null, null, '星级表必须恰好 ' + RARITIES.length + ' 条，当前 ' + rarities.length + ' 条');
@@ -1247,7 +1276,7 @@
   }
 
   function emptyDiff(available) {
-    return { available: !!available, count: 0, items: [], marks: { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} }, addedRowKeys: [], deletedKeys: [] };
+    return { available: !!available, count: 0, items: [], marks: { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, settings: {}, localization: {} }, addedRowKeys: [], deletedKeys: [] };
   }
 
   function computeDiff(state, git) {
@@ -1309,6 +1338,19 @@
         var r = toInt(oldRow && oldRow.rarity);
         if (RARITIES.indexOf(r) < 0 || curRarVals[r]) return;
         DIFF_FIELDS.rarities.forEach(function (df) { addRarityDiff(null, oldRow, null, df.field, df); });
+      });
+    }
+
+    // ----- 全局配置：expectedAmount（单位亿，基线缺省默认 1） -----
+    var bExpectedRaw = (bCfg.expectedAmount === undefined) ? 1 : bCfg.expectedAmount;
+    var cExpectedRaw = expectedAmountValue(state);
+    var oldExpInt = toInt(bExpectedRaw);
+    var curExpInt = toInt(cExpectedRaw);
+    if (oldExpInt !== curExpInt || (curExpInt === null && s(cExpectedRaw) !== s(bExpectedRaw))) {
+      addItem({
+        table: 'settings', index: 0, field: 'expectedAmount', kind: 'changed',
+        tableLabel: TABLE_LABELS.settings, rowLabel: '预期金额', fieldLabel: '预期金额（亿）',
+        oldValue: bExpectedRaw, newValue: cExpectedRaw
       });
     }
 
@@ -1577,7 +1619,8 @@
     categories: ['zh', 'en'],
     upgrades: ['tag', 'maxLevel', 'baseCost', 'costScale', 'step'],
     consumables: ['tag', 'baseCost'],
-    rarities: ['accent', 'sub', 'baseWeight', 'priceWeightExponent']
+    rarities: ['accent', 'sub', 'baseWeight', 'priceWeightExponent'],
+    settings: ['expectedAmount']
   };
 
   function cloneRevertValue(v) { return JSON.parse(JSON.stringify(v)); }
@@ -1624,6 +1667,7 @@
       for (var r = 0; r < baseState.rarities.length; r++) if (toInt(baseState.rarities[r].rarity) === rr) return baseState.rarities[r];
       return null;
     }
+    if (table === 'settings') return (baseState.settings && baseState.settings[0]) ? baseState.settings[0] : null;
     var rows = baseState[table] || [];
     var id = text(row.id);
     for (var i = 0; i < rows.length; i++) if (text(rows[i].id) === id) return rows[i];
@@ -1656,6 +1700,7 @@
 
   function revertComparable(table, field, value) {
     if (table === 'rarities' && (field === 'accent' || field === 'sub')) return text(value).toUpperCase();
+    if (table === 'settings' && field === 'expectedAmount') { var n = toInt(value); return n === null ? text(value) : 'n:' + n; }
     return (value === null || value === undefined) ? '' : String(value);
   }
 
@@ -1665,6 +1710,7 @@
     if (table === 'localization') return 'key=' + text(row.key);
     if (table === 'categories') { var cid = text(row.id), cz = text(row.zh); return cid + (cz ? ' · ' + cz : ''); }
     if (table === 'rarities') { var rv = text(row.rarity); return 'rarity=' + rv + ' · ' + rv + '★'; }
+    if (table === 'settings') return '预期金额';
     var id = text(row.id), nm = row.nameKey ? getZhForKey(state, row.nameKey) : '';
     return id + (nm ? ' · ' + nm : '');
   }
@@ -1825,6 +1871,7 @@
     else if (table === 'upgrades') state.upgrades = cloneRevertValue(baseState.upgrades);
     else if (table === 'consumables') state.consumables = cloneRevertValue(baseState.consumables);
     else if (table === 'rarities') state.rarities = cloneRevertValue(baseState.rarities);
+    else if (table === 'settings') state.settings = cloneRevertValue(baseState.settings);
     state.loc = finalLoc;
     var afterRows = groupDiff(state, git);
     var afterGroup = null;
@@ -1947,6 +1994,8 @@
     hydrateWorkspace: hydrateWorkspace,
     hydrateRaw: hydrateRaw,
     buildPayload: buildPayload,
+    expectedAmountValue: expectedAmountValue,
+    expectedAmountInt: expectedAmountInt,
     stateSnapshot: stateSnapshot,
     setTableZh: setTableZh,
     setTableEn: setTableEn,

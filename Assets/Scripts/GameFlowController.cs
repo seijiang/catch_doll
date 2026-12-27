@@ -50,6 +50,8 @@ namespace CatchDoll
         private void Update()
         {
             if (_hud == null) return;
+            // 片尾是本次进程的最终状态，黑屏到系统关窗之间也不交还操作权。
+            if (CurrentMode == FlowMode.Ending) return;
             UpdateRestock();
             if (_hud.IsOpeningActive)
             {
@@ -59,12 +61,6 @@ namespace CatchDoll
             }
             if (CurrentMode == FlowMode.Opening)
             {
-                EnterFreeRoamInternal();
-                return;
-            }
-            if (CurrentMode == FlowMode.Ending)
-            {
-                if (_hud.IsEndingActive) { if (_player != null) _player.SetControlEnabled(false); return; }
                 EnterFreeRoamInternal();
                 return;
             }
@@ -90,7 +86,7 @@ namespace CatchDoll
                 }
                 bool canControl = !_hud.IsPaused && !_hud.IsBlockingOverlayOpen;
                 if (_player != null) _player.SetControlEnabled(canControl);
-                bool hasKey = _bootstrap != null && _bootstrap.Store != null
+                bool hasKey = _hud.SuppressEndingAutoStartForTests && _bootstrap != null && _bootstrap.Store != null
                     && _bootstrap.Store.State.money >= CollectibleDatabase.GoalMoney && !_bootstrap.Store.State.escaped;
                 bool nearGate = canControl && hasKey && _player != null && _player.IsNearGate;
                 bool nearConsole = canControl && _player != null && _player.IsNearConsole;

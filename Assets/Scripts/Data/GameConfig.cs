@@ -47,6 +47,7 @@ namespace CatchDoll.Data
     [Serializable]
     public class GameConfigFile
     {
+        public long expectedAmount; // 预期金额（亿，正整数，默认 1）；解锁结局的目标金额
         public CategoryConfigRecord[] categories;
         public RarityConfigRecord[] rarities;
         public UpgradeConfigRecord[] upgrades;
@@ -71,6 +72,8 @@ namespace CatchDoll.Data
             try { file = JsonUtility.FromJson<GameConfigFile>(asset.text); }
             catch (Exception e) { LastError = e.Message; Debug.LogWarning("game-config.json 解析失败，使用代码默认值：" + e.Message); return; }
             if (file == null) return;
+            // 预期金额（亿）：0/缺省视为默认 1 亿；例如 5 → GoalMoney 500,000,000。热重载同样会更新。
+            CollectibleDatabase.SetExpectedAmount(file.expectedAmount);
             int applied = 0;
             if (file.upgrades != null)
             {

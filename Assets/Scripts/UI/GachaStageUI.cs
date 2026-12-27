@@ -92,6 +92,7 @@ namespace CatchDoll.UI
         public TMP_Text rareFocusCaption;
         public GachaPresentationFX presentationFX;
         public bool IsOpen => overlayRoot != null && overlayRoot.activeSelf;
+        private bool _finalReceipt;
         public int DisplayedCardCount => _cards.Count;
         public int BatchCount => _batch.Count;
         public int RevealedCardCount { get { int count = 0; foreach (var card in _cards) if (card != null && card.IsRevealed) count++; return count; } }
@@ -774,6 +775,14 @@ namespace CatchDoll.UI
             CloseInternal(false);
             if (!OpenBatch(mode)) _onClosed?.Invoke();
         }
+        public void ShowFinalReceipt()
+        {
+            _finalReceipt = true;
+            SkipPresentation();
+            if (_overlayGroup != null) _overlayGroup.interactable = false;
+            if (btnOpenAgain != null) btnOpenAgain.gameObject.SetActive(false);
+            if (btnClaimClose != null) btnClaimClose.gameObject.SetActive(false);
+        }
         public void Close() { CloseInternal(true); }
         private void CloseInternal(bool notifyClosed)
         {
@@ -1012,7 +1021,7 @@ namespace CatchDoll.UI
         }
         private void Update()
         {
-            if (!IsOpen) return;
+            if (!IsOpen || _finalReceipt) return;
             _sealAge += Time.unscaledDeltaTime;
             if (_overlayGroup != null) _overlayGroup.alpha = _phase == Phase.Sealed ? Mathf.Clamp01(_sealAge / 0.16f) : 1f;
             // 翻牌舞台悬停卡：0.3s 延迟到点后显示；期间卡被翻走/聚光/阶段变化则取消。

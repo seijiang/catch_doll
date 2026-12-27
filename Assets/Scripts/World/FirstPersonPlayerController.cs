@@ -121,49 +121,15 @@ namespace CatchDoll.World
         }
 
         /// <summary>
-        /// 结尾动画专用镜头：从玩家当前位置平滑转向大门，并随开门逐渐推近门洞。
-        /// 不改碰撞/门本体；结束时调用 EndEndingPose 恢复第一人称控制姿态。
+        /// 将第一人称相机交给片尾导演。玩家留在原地，直到退场，不挪动碰撞体。
         /// </summary>
         public void BeginEndingPose()
         {
             if (playerCamera == null) return;
             _endingPose = true;
-            _endingProgress = 0f;
-            _endingFromPos = transform.position;
-            _endingToPos = new Vector3(gateInteractPoint.x, transform.position.y, gateInteractPoint.z + 1.05f);
-            _endingFromYaw = _yaw;
-            _endingFromCamLocal = playerCamera.transform.localPosition;
-            _endingFromCamEuler = playerCamera.transform.localEulerAngles;
-            _endingToCamLocal = _cameraRestLocal;
-            _endingToCamEuler = new Vector3(0f, 0f, 0f);
-            if (_controller != null) _controller.enabled = false;
             if (armRoot != null) armRoot.gameObject.SetActive(false);
             _controlEnabled = false;
             _planarVelocity = Vector3.zero; _strafe = 0f; _isMoving = false;
-        }
-
-        public void SetEndingProgress(float progress)
-        {
-            if (!_endingPose) return;
-            _endingProgress = Mathf.Clamp01(progress);
-        }
-
-        public void EndEndingPose()
-        {
-            if (!_endingPose) return;
-            _endingPose = false;
-            _endingProgress = 0f;
-            _yaw = 180f; _pitch = 0f;
-            transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
-            if (playerCamera != null)
-            {
-                playerCamera.transform.localPosition = _cameraRestLocal;
-                playerCamera.transform.localRotation = Quaternion.identity;
-            }
-            if (armRoot != null) armRoot.gameObject.SetActive(true);
-            if (_controller != null) _controller.enabled = true;
-            IsNearConsole = ComputeNearConsole();
-            IsNearGate = ComputeNearGate();
         }
 
         public bool EndingPoseActive => _endingPose;
@@ -184,9 +150,6 @@ namespace CatchDoll.World
         private bool _openingPose;
         private float _openingProgress;
         private bool _endingPose;
-        private float _endingProgress;
-        private Vector3 _endingFromPos, _endingToPos, _endingFromCamLocal, _endingFromCamEuler, _endingToCamLocal, _endingToCamEuler;
-        private float _endingFromYaw;
         private Vector3 _cameraRestLocal;
         private Vector3 _armRestLocal;
         private Quaternion _armRestRot = Quaternion.identity;
@@ -386,20 +349,7 @@ namespace CatchDoll.World
 
         private void LateUpdate()
         {
-            if (_endingPose)
-            {
-                float p = Mathf.SmoothStep(0f, 1f, _endingProgress);
-                // 镜头先快速转向大门，再在整个开门过程中持续缓慢推近。
-                float yawP = 1f - Mathf.Pow(1f - _endingProgress, 2.8f);
-                transform.position = Vector3.Lerp(_endingFromPos, _endingToPos, p);
-                transform.rotation = Quaternion.Euler(0f, Mathf.LerpAngle(_endingFromYaw, 180f, yawP), 0f);
-                if (playerCamera != null)
-                {
-                    playerCamera.transform.localPosition = Vector3.Lerp(_endingFromCamLocal, _endingToCamLocal, p);
-                    playerCamera.transform.localRotation = Quaternion.Slerp(Quaternion.Euler(_endingFromCamEuler), Quaternion.Euler(_endingToCamEuler), p);
-                }
-                return;
-            }
+            if (_endingPose) return;
             if (_openingPose)
             {
                 if (playerCamera != null)

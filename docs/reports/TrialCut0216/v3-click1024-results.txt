@@ -1,0 +1,25 @@
+0.2.16 1024x768 目标=100000000
+PASS 左键有独立逐句入口
+PASS 无字幕点击无效
+开场 <color=#FFDB82><b>我：</b></color> 这是哪？
+PASS 署名 1
+PASS intro-1 无溢出 
+PASS 一次一行，间隙连点不跳段 1
+开场 <color=#FFDB82><b>我：</b></color> 我怎么在这？
+PASS 署名 2
+PASS intro-2 无溢出 
+PASS 一次一行，间隙连点不跳段 2
+开场 <color=#78E7FF><b>?：</b></color> 欢迎来到巨型娃娃屋
+PASS 署名 3
+PASS intro-3 无溢出 
+PASS 一次一行，间隙连点不跳段 3
+开场 <color=#78E7FF><b>?：</b></color> 只有赚到一个亿才能离开哦
+PASS 署名 4
+PASS intro-4 无溢出 
+PASS 一次一行，间隙连点不跳段 4
+开场 <color=#78E7FF><b>?：</b></color> 往前走看看吧
+PASS 署名 5
+PASS intro-5 无溢出 
+PASS 一次一行，间隙连点不跳段 5
+PASS 开场五句完整，交还控制
+退出，错误数=0 片尾=False

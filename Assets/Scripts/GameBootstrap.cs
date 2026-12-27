@@ -29,7 +29,11 @@ namespace CatchDoll
         /// <summary>配表热重载完成后由 Editor 监听调用：刷新 HUD 缓存（图鉴/商店/本地化文本）。</summary>
         public void RefreshAfterConfigHotReload()
         {
-            if (HUD != null) HUD.RefreshAfterConfigHotReload();
+            if (HUD != null)
+            {
+                HUD.RefreshAfterConfigHotReload();
+                BrandRuntime.ApplyGoalTexts(HUD);
+            }
         }
 
         private void Awake()

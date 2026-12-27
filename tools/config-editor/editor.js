@@ -1,4 +1,4 @@
-// 亿万娃娃屋 · 配表工坊 · 页面交互（v0.2.14）
+// 亿万娃娃屋 · 配表工坊 · 页面交互（v0.2.15）
 // 数据模型：localization = [{key, zh, en}]；表格只存 *Key 绑定，文本来自 localization 对应条目（单一数据源）。
 // v0.2.7：左侧栏按逻辑表汇总 / 提交到 Git 弹窗（按表部分提交）/ 任意物品可删 + # 行号右键菜单 /
 //         英文同步未命中走 deepseek-flash 翻译 / glyph 列 deepseek-flash 生成 icon（唯一模型）。
@@ -7,12 +7,13 @@
 // v0.2.10：侧栏逻辑表右键「一键回退该表到 HEAD」+ 可编辑单元格右键「一键回退该单元格」（新增行任意格移除整行；EN 右键菜单保留同步 + 条件回退）。
 // v0.2.12：新增类别表（类别本地化唯一入口）；物品表类别改为 categoryId 下拉（来自类别表）；类别本地化不再进入 localization。
 // v0.2.13：类别表 English 列统一 .en-cell / ↻ / #en-context-menu（同步记忆→AI，回写 row.en 不写 loc）；类别 en 修改/新增也可回退。
+// v0.2.15：新增「全局配置」settings 页签（预期金额 expectedAmount，单位亿，目标金额只读派生）。
 (function () {
   'use strict';
 
   var Core = window.ConfigCore;
   var $ = function (id) { return document.getElementById(id); };
-  var TABLE_NAMES = { items: '物品表', categories: '类别表', upgrades: '强化表', consumables: '道具表', rarities: '星级表', localization: '本地化表' };
+  var TABLE_NAMES = { items: '物品表', categories: '类别表', upgrades: '强化表', consumables: '道具表', rarities: '星级表', settings: '全局配置', localization: '本地化表' };
   var PREVIEW_PX = 40; // glyph 预览边长（与 editor.css .glyph-preview 一致）
   var MAX_COMMIT_MESSAGE = 200;
   var ITEM_PROB_TITLE = '基础概率（只读）= P(星级) × P(物品|星级)，只在幸运=0、普通形态、未触发 5★/6★ 保底时成立；实际还受幸运、形态下限、5★/6★ 保底影响。';
@@ -43,6 +44,11 @@
       title: '星级表',
       hint: '4 个星级（3–6★）固定一行：accent / sub 是物品图标的主色/深色（DS 生成图标也会使用这套星级配色），只存在本表并自动派生到物品与 catalog；baseWeight 与 priceWeightExponent 决定「先抽星级，同星再按价格加权」的基础概率。',
       footnote: '规则：恰好 4 行，rarity 只能为 3、4、5、6 且各一行；accent / sub 为 #RRGGBB（小写可接受，保存归一化大写）；baseWeight > 0 的有限数；priceWeightExponent 为 0–2 的有限数（0=同星等概率，0.5=越贵概率越低但温和，1=严格 1/价格）。基础星级概率 = baseWeight / Σ baseWeight（只读）；件数按物品表 rarity 实时统计。两者与物品表「基础概率」均只在幸运=0、普通形态、未触发 5★/6★ 保底时成立，实际还受幸运、形态下限、保底影响。'
+    },
+    settings: {
+      title: '全局配置',
+      hint: '全局配置：预期金额 expectedAmount，单位 = 亿（1 亿 = ¥100,000,000；改 5 = 5 亿 = ¥500,000,000）。只接受 1–1000000 的正整数；目标金额（只读）= 预期金额 × 1 亿，随输入实时更新。保存到 game-config.json 顶层第一项 expectedAmount（JSON number），不绑定 localization，改这里只影响全局配置 1 项 diff。',
+      footnote: '规则：全局配置恰好 1 行；预期金额 expectedAmount 为正整数（整数、>0、≤1000000；0 / 负数 / 小数 / 非数字 / 空值均校验失败并定位 settings）。目标金额只读派生 = 预期金额 × 100,000,000（¥）；这是解锁结局的目标金额（如 1 亿 = ¥100,000,000，5 亿 = ¥500,000,000）。保存/重载/回退/按表提交/自动 push 走统一框架；未改格与只读目标金额不劫持右键。'
     },
     localization: {
       title: '本地化文本表',
@@ -102,7 +108,7 @@
   var serverErrors = [];
   var saveSummary = null;
   var gitInfo = { available: false, reason: '尚未加载', baseline: null, branch: null, head: null, upstream: null, hasUpstream: false, ahead: null };
-  var diff = { available: false, count: 0, items: [], marks: { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} }, addedRowKeys: [], deletedKeys: [] };
+  var diff = { available: false, count: 0, items: [], marks: { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, settings: {}, localization: {} }, addedRowKeys: [], deletedKeys: [] };
   var locFilter = '';
   var locShownCount = 0;
   var toastTimer = null;
@@ -171,6 +177,7 @@
     var ls = Core.locStats(state);
     els.countItems.textContent = String(state.items.length);
     if (els.countCategories) els.countCategories.textContent = String((state.categories || []).length);
+    if (els.countSettings) els.countSettings.textContent = String((state.settings || []).length);
     if (els.countRarities) els.countRarities.textContent = String(state.rarities.length);
     els.countUpgrades.textContent = String(state.upgrades.length);
     els.countConsumables.textContent = String(state.consumables.length);
@@ -296,7 +303,7 @@
 
     var ls = Core.locStats(state);
     els.loadState.textContent = '已加载：物品 ' + state.items.length + ' · 类别 ' + state.categories.length + ' · 强化 ' + state.upgrades.length +
-      ' · 道具 ' + state.consumables.length + ' · 星级 ' + state.rarities.length + ' · 本地化 ' + ls.total + '（表内 ' + ls.bound + ' / 通用 ' + ls.generic + '）';
+      ' · 道具 ' + state.consumables.length + ' · 星级 ' + state.rarities.length + ' · 全局配置 预期金额 ' + Core.expectedAmountValue(state) + ' 亿 · 本地化 ' + ls.total + '（表内 ' + ls.bound + ' / 通用 ' + ls.generic + '）';
 
     var dirty = isDirty();
     if (pushing || saving || committing) {
@@ -465,7 +472,7 @@
 
   function currentBad() {
     var base = validation.bad || {};
-    var out = { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} };
+    var out = { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, settings: {}, localization: {} };
     Object.keys(out).forEach(function (t) {
       if (base[t]) Object.keys(base[t]).forEach(function (idx) { out[t][idx] = Object.assign({}, base[t][idx]); });
     });
@@ -485,7 +492,7 @@
   function applyMarks() {
     if (!els.tableHost) return;
     var bad = currentBad();
-    var dm = (diff && diff.marks) || { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, localization: {} };
+    var dm = (diff && diff.marks) || { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, settings: {}, localization: {} };
     var nodes = els.tableHost.querySelectorAll('[data-table][data-index][data-field]');
     for (var i = 0; i < nodes.length; i++) {
       var n = nodes[i];
@@ -890,9 +897,12 @@
     if (opts.title) attrs += ' title="' + esc(opts.title) + '"';
     if (opts.sharedCount) attrs += ' data-shared-count="' + opts.sharedCount + '"';
     if (opts.placeholder) attrs += ' placeholder="' + esc(opts.placeholder) + '"';
+    if (opts.type) attrs += ' type="' + esc(opts.type) + '"';
+    if (opts.min !== undefined) attrs += ' min="' + esc(opts.min) + '"';
+    if (opts.step !== undefined) attrs += ' step="' + esc(opts.step) + '"';
     var v = value === null || value === undefined ? '' : String(value);
     var label = TABLE_NAMES[table] + '第 ' + (i + 1) + ' 行 ' + (opts.label || field);
-    return '<input type="text" class="' + cls.join(' ') + '"' + attrs + ' value="' + esc(v) +
+    return '<input type="' + (opts.type || 'text') + '" class="' + cls.join(' ') + '"' + attrs + ' value="' + esc(v) +
       '" aria-label="' + esc(label) + '" autocomplete="off" spellcheck="false">';
   }
 
@@ -1077,6 +1087,38 @@
 
   // 星级表：4 行固定（rarity 只读），accent/sub/baseWeight/priceWeightExponent 可编辑；
   // 「基础星级概率」「件数」只读、实时刷新。accent/sub 自动派生到物品表与 catalog（本表是唯一编辑入口）。
+  // 全局配置：预期金额 expectedAmount（单位亿，正整数 1–1000000）；目标金额只读派生 = 预期金额 × 1 亿。
+  function formatGoalMoney(value) {
+    var n = Core.toInt(value);
+    if (!Number.isSafeInteger(n) || n < 1 || n > 1000000) return '—';
+    return '¥' + String(n * 100000000).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function updateGoalPreview() {
+    if (!els || !els.tableHost) return;
+    var node = els.tableHost.querySelector('[data-goal-target]');
+    if (!node || !state || !state.settings || !state.settings[0]) return;
+    node.textContent = formatGoalMoney(state.settings[0].expectedAmount);
+  }
+  function buildSettingsTable() {
+    var val = state.settings && state.settings[0] ? state.settings[0].expectedAmount : 1;
+    var cols = [
+      { label: '#', w: 40 },
+      { label: '配置项', w: 150 },
+      { label: '预期金额（亿）', w: 180, title: '单位：亿；1 亿 = ¥100,000,000；允许 1–1000000 的正整数（改 5 = 5 亿）' },
+      { label: '目标金额（只读）', w: 190, title: '只读派生：预期金额 × 1 亿（¥）；随预期金额输入实时更新' },
+      { label: '说明', w: 520 }
+    ];
+    var layout = colHeader(cols);
+    var row = '<tr data-settings-row="0">' +
+      '<td class="row-num">1</td>' +
+      '<td><strong>预期金额</strong></td>' +
+      '<td>' + inputHtml('settings', 0, 'expectedAmount', val, { numeric: true, type: 'number', min: 1, step: 1, label: '预期金额（亿）', title: '预期金额，单位 = 亿（1 亿 = ¥100,000,000）。只允许 1–1000000 的正整数；改 5 表示 5 亿 = ¥500,000,000' }) + '</td>' +
+      '<td class="goal-target-cell"><span data-goal-target>' + esc(formatGoalMoney(val)) + '</span></td>' +
+      '<td class="goal-note">预期金额（单位：亿）：1 表示 1 亿 = ¥100,000,000；改 5 = 5 亿 = ¥500,000,000。目标金额 = 预期金额 × 1 亿（只读，实时更新）；仅允许正整数（1–1000000）。</td>' +
+      '</tr>';
+    return '<table class="grid grid-settings" data-grid="settings" style="width:' + layout.width + 'px">' + layout.html + '<tbody>' + row + '</tbody></table>';
+  }
+
   function buildRaritiesTable() {
     var pm = Core.probabilityModel(state);
     var cols = [
@@ -1270,7 +1312,7 @@
       els.tableFootnote.textContent = locFootnoteText(ls);
     } else {
       els.tableHint.textContent = meta.hint;
-      els.tableFootnote.textContent = (meta.footnote || '') + (currentTab === 'rarities' ? '' : sharedFootnoteText(state));
+      els.tableFootnote.textContent = (meta.footnote || '') + ((currentTab === 'rarities' || currentTab === 'settings') ? '' : sharedFootnoteText(state));
     }
     els.tablePanel.setAttribute('aria-labelledby', 'tab-' + currentTab);
 
@@ -1305,6 +1347,7 @@
     else if (currentTab === 'upgrades') html = buildUpgradesTable();
     else if (currentTab === 'consumables') html = buildConsumablesTable();
     else if (currentTab === 'rarities') html = buildRaritiesTable();
+    else if (currentTab === 'settings') html = buildSettingsTable();
     else html = buildLocalizationTable();
 
     els.tableHost.innerHTML = html;
@@ -1460,6 +1503,7 @@
       syncSharedEnInputs(el);
     } else {
       state[table][index][field] = el.value;
+      if (table === 'settings' && field === 'expectedAmount') updateGoalPreview();
       if (table === 'upgrades' && field === 'step') updateEffectHint(index);
       if (table === 'items' && field === 'glyph') updateGlyphPreview(index, el.value);
       if (table === 'items' && (field === 'basePrice' || field === 'rarity')) updateProbabilityCells();
@@ -2240,6 +2284,7 @@
       toast: $('toast'),
       countItems: $('count-items'),
       countCategories: $('count-categories'),
+      countSettings: $('count-settings'),
       countRarities: $('count-rarities'),
       countUpgrades: $('count-upgrades'),
       countConsumables: $('count-consumables'),

@@ -10,7 +10,7 @@ namespace CatchDoll.UI
 {
     /// <summary>
     /// 首次新存档的第一人称开场：躺地睁眼 → 两句独白 → 蓝兔砰然出现 → 三句旁白 → 消失。
-    /// 只绘制 UI 与相机姿态，不修改抓取、经济或存档数据。Esc / 空格 / 回车 / 点击可跳过。
+    /// 左键只结束正在显示的一句。Esc / 空格 / 回车跳过整段开场。
     /// </summary>
     public sealed class OpeningSequenceUI : MonoBehaviour
     {
@@ -72,6 +72,7 @@ namespace CatchDoll.UI
         /// <summary>当前安装首次开始游戏时播放一次（保留旧存档），看过或跳过即记录；测试流程（除非 -openingpreview）不播放。</summary>
         public static bool ShouldPlay(GameStore store)
         {
+            if (store != null && store.State.escaped) return false;
             if (IsPreview()) return true;
             if (PlayerPrefs.GetInt(OpeningSeenPrefKey, 0) == 1) return false;
             if (IsQaProcess()) return false;
@@ -91,7 +92,7 @@ namespace CatchDoll.UI
         public void Begin(Transform canvasRoot, Action onFinished)
         {
             _onFinished = onFinished;
-            _elapsed = 0f; _shownLine = -1;
+            _elapsed = _skippedTime = 0f; _shownLine = -1;
             _appearFx = false; _vanishFx = false;
             _playing = true; _finished = false;
             Build(canvasRoot);
@@ -162,10 +163,11 @@ namespace CatchDoll.UI
             }
 
             // 底部字幕：足够宽的深可可胶囊，保证中英文都清晰不换行。
-            var cap = GalleryUI.Panel(_root, "OpeningCaptionBack", new Color(0.14f, 0.10f, 0.12f, 0.84f), false, true);
-            GalleryUI.Place(cap.rectTransform, 0.15f, 0.07f, 0.85f, 0.195f);
+            var cap = GalleryUI.Panel(_root, "OpeningCaptionBack", new Color(0.075f, 0.065f, 0.12f, 0.85f), false, true);
+            GalleryUI.Place(cap.rectTransform, 0.14f, 0.068f, 0.86f, 0.174f);
             _captionGroup = cap.gameObject.AddComponent<CanvasGroup>();
-            _subtitle = GalleryUI.Text(cap.transform, "OpeningSubtitle", "", 40f, GalleryUI.CreamWhite, TextAlignmentOptions.Center, true, true);
+            _subtitle = GalleryUI.Text(cap.transform, "OpeningSubtitle", "", 39f, GalleryUI.CreamWhite, TextAlignmentOptions.Center, false, false);
+            _subtitle.fontSizeMin = 21f;
             GalleryUI.Stretch(_subtitle.rectTransform, 20f, 6f, 20f, 6f);
             _subtitle.text = "";
             cap.gameObject.SetActive(false);
@@ -207,7 +209,8 @@ namespace CatchDoll.UI
 
         private void Apply(float t)
         {
-            float open = EyelidOpen(t);
+            float waking = t - _skippedTime;
+            float open = EyelidOpen(waking);
             float top = 0.5f + 0.5f * open;
             float bottom = 0.5f - 0.5f * open;
             if (_topLid != null)
@@ -229,7 +232,7 @@ namespace CatchDoll.UI
                 _blackout.color = c;
             }
             var player = CatchDoll.GameBootstrap.Instance != null ? CatchDoll.GameBootstrap.Instance.firstPersonPlayer : null;
-            if (player != null) player.SetOpeningProgress(Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.30f) / 1.80f)));
+            if (player != null) player.SetOpeningProgress(Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((waking - 0.30f) / 1.80f)));
 
             UpdateCaption(t);
 
@@ -248,8 +251,8 @@ namespace CatchDoll.UI
                 float scale = pop < 1f ? Mathf.Max(0.01f, EaseOutBack(pop)) : 1f;
                 float bob = Mathf.Sin(Mathf.Max(0f, appearAge - 0.15f) * 2.3f) * 8f;
                 float tilt = Mathf.Sin(Mathf.Max(0f, appearAge - 0.15f) * 1.6f) * 3.2f;
-                _rabbitSlot.localScale = Vector3.one * Mathf.Lerp(0.18f, 1f, scale);
-                _rabbitSlot.anchoredPosition = new Vector2(0f, bob);
+                _rabbitSlot.localScale = Vector3.one * Mathf.LerpUnclamped(0.18f, 1f, scale);
+                _rabbitSlot.anchoredPosition = new Vector2(65f * (1f-scale), bob - 96f * (1f-scale));
                 _rabbitSlot.localRotation = Quaternion.Euler(0f, 0f, tilt);
                 float ringAge = appearAge;
                 if (ringAge < 0.55f)
@@ -314,13 +317,29 @@ namespace CatchDoll.UI
             if (_shownLine != active)
             {
                 _shownLine = active;
-                var localized = _subtitle != null ? _subtitle.GetComponent<LocalizedText>() : null;
-                if (localized != null) localized.SetSource(Lines[active]);
-                else if (_subtitle != null) _subtitle.text = GameLocalization.Translate(Lines[active]);
+                _subtitle.GetComponent<LocalizedText>().SetSource(Dialogue(active < 2, Lines[active]));
             }
             float localIn = Mathf.Clamp01((t - LineStart[active]) / 0.12f);
             float localOut = Mathf.Clamp01((LineEnd[active] - t) / 0.12f);
             _captionGroup.alpha = Mathf.Min(localIn, localOut);
+        }
+
+        internal static string Dialogue(bool player, string line)
+        {
+            string name = player ? GameLocalization.T("我：") : (GameLocalization.IsEnglish ? "?:" : "?：");
+            string tint = player ? "#FFDB82" : "#78E7FF";
+            return $"<color={tint}><b>{name}</b></color> {GameLocalization.T(line)}";
+        }
+
+        // 只推进对白时钟，不能一点击就把起身镜头切到站立姿势。
+        private float _skippedTime;
+        private void AdvanceSubtitle()
+        {
+            if (!_playing || _shownLine < 0 || _captionGroup.alpha <= 0f) return;
+            float end = LineEnd[_shownLine];
+            _skippedTime += end - _elapsed;
+            _elapsed = end;
+            UpdateCaption(end);
         }
 
         private void UpdateSparks(float age)
@@ -341,11 +360,12 @@ namespace CatchDoll.UI
         private void Update()
         {
             if (!_playing) return;
-            _elapsed += Time.unscaledDeltaTime;
+            if (Input.GetMouseButtonDown(0)) AdvanceSubtitle();
+            _elapsed += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             // 开始按钮的同一次点击不被当成跳过；0.25s 后才接受输入。
             // Esc 由 HUD.HandleEscape 统一处理，避免同一次 Esc 既跳过演出又立刻打开暂停。
             if (_elapsed > 0.25f && (Input.GetKeyDown(KeyCode.Space) ||
-                Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetMouseButtonDown(0)))
+                Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
             {
                 Skip();
                 return;

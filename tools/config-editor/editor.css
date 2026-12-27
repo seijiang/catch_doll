@@ -870,3 +870,10 @@ select.cell-input.category-select.is-uncommitted { background-color: #fff4d6; bo
 select.cell-input.category-select.is-invalid { background-color: #fde8ea; border-color: #b23a48; }
 .grid-categories .row-btn[disabled] { opacity: .45; cursor: not-allowed; }
 .grid-categories td.count-cell { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: #1c4a3e; }
+
+
+/* ---------- v0.2.15：全局配置（预期金额 / 目标金额） ---------- */
+.grid-settings .goal-target-cell { font-weight: 700; color: #1c4a3e; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.grid-settings .goal-note { color: #5a5144; line-height: 1.55; }
+.grid-settings input[type="number"].cell-input { width: 140px; font-weight: 600; }
+.grid-settings input[type="number"].cell-input.is-invalid { border-color: #b23a48; background: #fde8ea; }

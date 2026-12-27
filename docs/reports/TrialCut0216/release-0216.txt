@@ -1,0 +1,8 @@
+0.2.16 Release
+- Unity: Logs/TrialCut (isolated copy, product TrialCutQA_1227 in QA; Release uses 巨型娃娃屋)
+- Build: Succeeded errors=0 warnings=0 bytes=183633654 time=00:00:10.1123927
+- Smoke: title=巨型娃娃屋 responding=True rect=0,0,1920,1080 closed=True exit=0; Player.log no Exception/NullReference/Error match
+- Release DLL check: EndingSequenceUI=True OpeningSequenceUI=True TrialChamber=True TrialSidearm=True TrialFoley=True; TrialProbe=False PresentationTour=False FairgroundBuild=False
+- Zip: PlushReserve-v0.2.16-Windows-20261227.zip  63,056,721 bytes  entries=161  testzip=None  no QA/build scripts
+- SHA256: fc58eb3d7ba75ecb3fab9dbd2b5c7c577aebd43ba87511ee7e41a4fd0bf5eff9
+- 使用说明首行: # 巨型娃娃屋 · 晴空绒绒游园会 0.2.16

@@ -275,6 +275,10 @@ namespace CatchDoll.UI
             { "打开/关闭商店", "Open / close shop" },
             { "按Tab打开商店", "Tab: Shop" },
             { "大门钥匙", "Gate Key" },
+            { "我：", "Me:" },
+            { "欢迎来到新的试炼", "Welcome to your next trial." },
+            { "试着活下来吧", "Try to survive." },
+            { "敬请期待", "Coming Soon" },
             { "更大的娃娃屋", "A Bigger Dollhouse" },
             { "新目标：10 亿", "New goal: ¥1 billion" },
             { "所有的钱，凝成一把钥匙", "All that money becomes one key." },
@@ -378,6 +382,23 @@ namespace CatchDoll.UI
         private static string MatchPattern(string text)
         {
             Match m;
+            m = Regex.Match(text, @"^新目标：([\d.]+) 亿$");
+            if (m.Success && double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double nextYi))
+            {
+                double yuan = nextYi * 100_000_000d;
+                return yuan >= 1_000_000_000d
+                    ? "New goal: ¥" + (yuan / 1_000_000_000d).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " billion"
+                    : "New goal: ¥" + (yuan / 1_000_000d).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "M";
+            }
+            m = Regex.Match(text, @"^抓空娃娃山，凑齐([\d.]+)亿就逃跑$");
+            if (m.Success && double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double tagYi))
+                return "Clear the dolls. Make ¥" + (tagYi * 100d).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "M. Escape!";
+            m = Regex.Match(text, @"^([\d.]+)亿到手！大门钥匙已到手$");
+            if (m.Success && double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double reachedYi))
+                return "¥" + (reachedYi * 100d).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "M reached! The gate key is yours.";
+            m = Regex.Match(text, @"^重新开始！新的 ([\d.]+) 亿挑战来了$");
+            if (m.Success && double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double restartYi))
+                return "Restarted! A fresh ¥" + (restartYi * 100d).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " million challenge awaits.";
             m = Regex.Match(text, @"^新目标 (¥[\d,]+)  ·  (.+)%$");
             if (m.Success) return $"New goal {m.Groups[1].Value}  ·  {m.Groups[2].Value}%";
             m = Regex.Match(text, @"^逃离目标 (¥[\d,]+)  ·  (.+)%$");

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""亿万娃娃屋 · 配表工坊 本地服务器（v0.2.14；仅 Python 标准库，离线可用；AI 只用 deepseek-flash）。
+"""亿万娃娃屋 · 配表工坊 本地服务器（v0.2.15；仅 Python 标准库，离线可用；AI 只用 deepseek-flash）。
 
 提供：
   * http://127.0.0.1:8766/ 的静态页面（index.html / editor.css / editor.js / config-core.js）；
@@ -71,7 +71,7 @@ AI_ICON_TIMEOUT = 600
 AI_TRANSLATE_TIMEOUT = 180
 AI_ICON_MAX_TOKENS = 96000      # 用户要求：图标只看质量，不吝啬 token（推理 effort=high 不降低）
 AI_TRANSLATE_MAX_TOKENS = 32000
-LOGICAL_TABLES = ("items", "categories", "upgrades", "consumables", "rarities", "localization")
+LOGICAL_TABLES = ("items", "categories", "upgrades", "consumables", "rarities", "settings", "localization")
 
 ITEM_MIN = 1
 ITEM_MAX = 200
@@ -92,7 +92,7 @@ CONSUMABLE_FIELDS = ["id", "name", "tag", "desc", "baseCost"]
 HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 NUM_RE = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$")
 MAX_SAFE_INT = 9007199254740991
-TABLE_LABELS = {"items": "物品表", "categories": "类别表", "upgrades": "强化表", "consumables": "道具表", "rarities": "星级表"}
+TABLE_LABELS = {"items": "物品表", "categories": "类别表", "upgrades": "强化表", "consumables": "道具表", "rarities": "星级表", "settings": "全局配置"}
 
 ITEM_PAIRS = [
     {"keyField": "nameKey", "zhField": "name", "enField": "nameEn", "zhLabel": "中文名", "enLabel": "English name", "zhRequired": "中文名不能为空", "enRequired": "English name 不能为空"},
@@ -336,6 +336,11 @@ def prepare_save(payload, builtin_keys):
 
     # ---------- 类别表（v0.2.12：类别本地化唯一入口，id 稳定，zh 唯一） ----------
     config0 = payload.get("config")
+    raw_expected = config0.get("expectedAmount", 1) if isinstance(config0, dict) else 1
+    expected_amount = to_int(raw_expected)
+    if expected_amount is None or expected_amount < 1 or expected_amount > 1000000:
+        errors.append(err("settings", 0, "expectedAmount", "预期金额 expectedAmount 必须为 1–1000000 的正整数（单位亿；目标金额=预期金额×1亿）"))
+        expected_amount = 1
     cats_raw = config0.get("categories") if isinstance(config0, dict) else None
     if not isinstance(cats_raw, list):
         errors.append(err("categories", None, None, "config 必须包含 categories 数组"))
@@ -632,12 +637,13 @@ def prepare_save(payload, builtin_keys):
         "errors": [],
         "files": {
             "catalog": json.dumps({"items": items_out}, ensure_ascii=False, indent=2) + "\n",
-            "config": json.dumps({"categories": cats_out, "rarities": rarities_out, "upgrades": ups_out, "consumables": cons_out}, ensure_ascii=False, indent=2) + "\n",
+            "config": json.dumps({"expectedAmount": expected_amount, "categories": cats_out, "rarities": rarities_out, "upgrades": ups_out, "consumables": cons_out}, ensure_ascii=False, indent=2) + "\n",
             "localization": json.dumps({"entries": loc_out}, ensure_ascii=False, indent=2) + "\n",
         },
         "counts": {
             "items": len(items_out),
             "categories": len(cats_out),
+            "expectedAmount": expected_amount,
             "upgrades": len(ups_out),
             "consumables": len(cons_out),
             "localizationEntries": len(loc_out),
@@ -802,7 +808,7 @@ def workspace_from_docs(cat, cfg, loc, builtin_keys, translation_memory=None, pa
     return {
         "schemaVersion": 2,
         "catalog": {"items": items_ws},
-        "config": {"categories": categories_ws, "rarities": rarities_ws, "upgrades": ups_ws, "consumables": cons_ws},
+        "config": {"expectedAmount": cfg.get("expectedAmount", 1), "categories": categories_ws, "rarities": rarities_ws, "upgrades": ups_ws, "consumables": cons_ws},
         "localization": {"entries": loc_entries},
         "glyphMap": dict(GLYPH_MAP, glyphs=list(GLYPH_MAP["glyphs"])),
         "translationMemory": [{"zh": e["zh"], "en": e["en"]} for e in translation_memory],
@@ -1385,6 +1391,7 @@ def build_partial_commit_plan(baseline: dict, cur_ws: dict, selected: list[str],
             final_loc.append(dict(ce))
 
     final_items = cur_ws["catalog"]["items"] if "items" in sel else base_ws["catalog"]["items"]
+    final_expected = cur_ws["config"].get("expectedAmount", 1) if "settings" in sel else base_ws["config"].get("expectedAmount", 1)
     final_categories = cur_ws["config"]["categories"] if "categories" in sel else base_ws["config"]["categories"]
     final_rarities = cur_ws["config"]["rarities"] if "rarities" in sel else base_ws["config"]["rarities"]
     final_ups = cur_ws["config"]["upgrades"] if "upgrades" in sel else base_ws["config"]["upgrades"]
@@ -1392,6 +1399,7 @@ def build_partial_commit_plan(baseline: dict, cur_ws: dict, selected: list[str],
     payload = {
         "catalog": {"items": [dict(r) for r in final_items]},
         "config": {
+            "expectedAmount": final_expected,
             "categories": [dict(r) for r in final_categories],
             "rarities": [dict(r) for r in final_rarities],
             "upgrades": [dict(r) for r in final_ups],
@@ -1512,6 +1520,7 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
             "elapsedMs": int(elapsed_ms),
             "items": len(ws["catalog"]["items"]),
             "categories": len(ws["config"].get("categories", [])),
+            "expectedAmount": ws["config"].get("expectedAmount", 1),
             "rarities": len(ws["config"].get("rarities", [])),
             "upgrades": len(ws["config"]["upgrades"]),
             "consumables": len(ws["config"]["consumables"]),
@@ -1963,13 +1972,13 @@ def run_check(paths: dict, builtin_keys: list[str], translation_memory: list[dic
         return 1
     print(
         f"校验通过：物品 {len(ws['catalog']['items'])} 条 / 类别 {len(ws['config'].get('categories', []))} 条 / 星级 {len(ws['config'].get('rarities', []))} 条 / 强化 {len(ws['config']['upgrades'])} 条 / "
-        f"道具 {len(ws['config']['consumables'])} 条 / 本地化 {len(ws['localization']['entries'])} 条"
+        f"道具 {len(ws['config']['consumables'])} 条 / 全局配置预期金额 {ws['config'].get('expectedAmount', 1)} 亿 / 本地化 {len(ws['localization']['entries'])} 条"
     )
     return 0
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器 v0.2.14（仅标准库；AI 只用 deepseek-flash）")
+    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器 v0.2.15（仅标准库；AI 只用 deepseek-flash）")
     parser.add_argument("--host", default="127.0.0.1", help="监听地址，默认 127.0.0.1（仅本机）")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"监听端口，默认 {DEFAULT_PORT}；0 表示自动选空闲端口")
     parser.add_argument("--open", action="store_true", help="启动成功后打开系统默认浏览器")
@@ -2025,7 +2034,7 @@ def main(argv=None) -> int:
         return 1
 
     actual_port = server.server_address[1]
-    print("亿万娃娃屋 · 配表工坊（本地服务器 v0.2.14 · 透明背景 RGBA 图标 + 类别表 English 同步/统一右键 + 类别表 + 物品类别下拉 + 表/单元格右键回退 + 按行差异网格 + 按表提交并自动 push + 唯一占位 glyph + deepseek-flash 翻译/图标）")
+    print("亿万娃娃屋 · 配表工坊（本地服务器 v0.2.15 · 全局配置预期金额 + 透明背景 RGBA 图标 + 类别表 English 同步/统一右键 + 类别表 + 物品类别下拉 + 表/单元格右键回退 + 按行差异网格 + 按表提交并自动 push + 唯一占位 glyph + deepseek-flash 翻译/图标）")
     print(f"页面地址：http://{args.host}:{actual_port}/")
     print(f"物品表：{paths['catalog']}")
     print(f"强化/道具表：{paths['config']}")

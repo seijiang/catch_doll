@@ -451,7 +451,7 @@ namespace CatchDoll.Data
             double required = requiredBase * CollectibleDatabase.FullClearMarginFactor;
             double actual = CollectibleDatabase.ExpectedFullClearValue();
             if (actual + 0.5 >= required) return "";
-            return $"经济余量不足：期望全抓完 {actual:N2} < 1.15×(1亿+升级成本) {required:N2}，缺口 {required - actual:N2}（当前升级总成本 {upgradeCost:N0}）";
+            return $"经济余量不足：期望全抓完 {actual:N2} < 1.15×({CollectibleDatabase.GoalYiText}亿+升级成本) {required:N2}，缺口 {required - actual:N2}（当前升级总成本 {upgradeCost:N0}）";
         }
 
         public void AddCaughtDolls(List<StashedDoll> dolls)
