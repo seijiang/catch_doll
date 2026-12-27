@@ -47,6 +47,10 @@ from urllib.parse import urlparse
 HERE = Path(__file__).resolve().parent
 PROJECT_ROOT = HERE.parent.parent
 
+# 配表工坊服务端能力握手：新前端据此拒绝与旧版常驻 serve.py 混用（旧版不识别 price_unchanged，保存会静默丢该列）。
+APP_VERSION = "0.2.21"
+SERVER_FEATURES = ["price_unchanged"]
+
 REL_CATALOG = Path("Assets/Resources/Catalog/catalog.json")
 REL_CONFIG = Path("Assets/Resources/Config/game-config.json")
 REL_LOCALIZATION = Path("Assets/Resources/Config/localization.json")
@@ -1529,6 +1533,7 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
         resp = {"ok": True}
         resp.update(ws)
         resp["git"] = get_git_status(self.server.project_root)
+        resp["server"] = {"appVersion": APP_VERSION, "pid": os.getpid(), "features": list(SERVER_FEATURES)}
         return resp
 
     def _summary(self, ws: dict, elapsed_ms: int, bytes_map: dict | None = None) -> dict:
@@ -1559,6 +1564,8 @@ class ConfigEditorHandler(SimpleHTTPRequestHandler):
                 "ok": True,
                 "name": "config-editor",
                 "version": 2,
+                "appVersion": APP_VERSION,
+                "features": list(SERVER_FEATURES),
                 "schemaVersion": 2,
                 "paths": {k: str(v) for k, v in self.server.paths.items()},
                 "builtinCount": len(self.server.builtin_keys),

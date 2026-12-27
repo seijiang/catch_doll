@@ -2,6 +2,12 @@
 
 把**物品表、类别表、强化表、道具表、星级表、本地化文本**做成表格式本地网页：浏览器里直接改中英文与数值，实时校验，**保存回工程**（原子写入三份运行时 JSON），并用左侧「本地修改」栏对比 Git HEAD、在「提交到 Git」弹窗里**按逻辑表部分提交**；提交成功后**自动 push 当前分支到 origin**（不 force；失败保留本地 commit 并可在侧栏「推送到远端」重试）。页面零 CDN / 零第三方库；`serve.py` 仅用 Python 3 标准库；AI 只使用 **deepseek-flash** 一个模型。
 
+> **v0.2.21（配表工坊热修，游戏运行时仍 0.2.20）· `price_unchanged` 设 true → Ctrl+S → 页面变 false**
+> - **根因**：改工具后旧的常驻 `serve.py` 进程没有重启（静态 `editor.js` 从磁盘读到了新版，所以有 `price_unchanged` 列可改；但保存由旧的 Python 进程处理，旧 `prepare_save` 不识别该字段 → 写盘/回读都没有 → 页面默认 false）。旧 0.2.18 进程实测响应/磁盘/回读均丢字段；当前 `serve.py` + 当前 `editor.js` 实测 `false→true→Ctrl+S→页面/磁盘/GET=true`。详见 `docs/reports/PriceUnchangedSaveFix1227/README.md`。
+> - **防呆**：`/api/data`、`/api/health` 返回 `server = {appVersion:"0.2.21", pid, features:["price_unchanged"]}`；新版 `editor.js` 在加载、`save()`（含 Ctrl+S）、`commit()` 检查能力位；缺位时页顶红条说明并**禁止保存/提交**（提示关闭旧 `serve.py`、重开 `tools/config-editor/打开配表工坊.cmd` 再 Ctrl+F5），不再静默丢字段。重启新服务并重新载入后警告自动消失。
+> - **恢复**：已停掉 12:09 遗留旧进程（PID 60640）、从 HEAD 恢复真实 catalog（52 件含字段，仅 i613=true），并在 61918 重启最新服务（PID 75488，appVersion 0.2.21）。
+> - **验证**：`verify --no-browser` 新增 server 能力标记、`/api/health`、`editor.js` 防呆静态断言与 HTTP `price_unchanged:false→true→POST→响应/磁盘/GET 回读→恢复 false` 用例：**756 通过 / 0 失败 / 3 跳过（总 759）**（新增 7 项：server 能力标记×2、editor.js 防呆静态×1、price_unchanged true 的 HTTP 保存/响应/磁盘/GET 回读/恢复×5）；Chrome 对照见报告（新服务保存成功、旧服务+新页面被拦截）。
+
 > **v0.2.20 · 操控台三步教学 6 条新通用词（fixture 270 / 158 / 318）**
 > - 新增 6 条通用词：`WASD或者滑动左下角轮盘选择抓取位置`、`按空格或者点击下方按钮开始抓取，可再按一次提前结束抓取`、`按Tab或者点击右下角打开商店，可以抽卡或者进行强化`、`下一步`（Next）、`知道了`（Got it）、`再看一遍`（Show again）。真实数据 **278 本地化（120 表内绑定 + 158 通用）/ builtin 158 / translation-memory 318**；fixture `base48-categories` 同步到 **270 loc（112 绑定 + 158 通用）/ 158 / 318**。
 > - `verify.cjs` 的计数再 +6（264→270、265→271、266→272、268→274；152→158、153→159；312→318；删除 i301/i303 后 268→266 等）；工坊逻辑无变化。本轮 `verify --no-browser`：verify --no-browser：**749 通过 / 0 失败 / 3 跳过**（总 752；跳过 3 项无头浏览器流程；`verify-report.json` 已更新；浏览器全量未运行）（浏览器全量未运行）。

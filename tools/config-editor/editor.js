@@ -108,6 +108,7 @@
   var serverErrors = [];
   var saveSummary = null;
   var gitInfo = { available: false, reason: '尚未加载', baseline: null, branch: null, head: null, upstream: null, hasUpstream: false, ahead: null };
+  var serverInfo = null;
   var diff = { available: false, count: 0, items: [], marks: { items: {}, categories: {}, rarities: {}, upgrades: {}, consumables: {}, settings: {}, localization: {} }, addedRowKeys: [], deletedKeys: [] };
   var locFilter = '';
   var locShownCount = 0;
@@ -385,9 +386,20 @@
 
   // ===================== 加载 / 应用数据 =====================
 
+  var STALE_SERVER_PRICE_MSG = '检测到运行中的配表服务是旧版：它不识别 price_unchanged，保存会把该列丢掉（折扇会从 true 变回 false）。请关闭正在运行 serve.py 的旧窗口/旧进程，重新双击 tools/config-editor/打开配表工坊.cmd（或重新运行 python tools/config-editor/serve.py），再按 Ctrl+F5 刷新页面。为防止丢数据，当前页面已禁止保存/提交。';
+  function serverSupportsPriceUnchanged() {
+    return !!(serverInfo && Array.isArray(serverInfo.features) && serverInfo.features.indexOf('price_unchanged') >= 0);
+  }
+  function checkServerCompat() {
+    if (serverSupportsPriceUnchanged()) return true;
+    showErrorBanner(STALE_SERVER_PRICE_MSG);
+    return false;
+  }
+
   function applyLoaded(resp) {
     state = Core.hydrateWorkspace(resp);
     gitInfo = resp.git ? resp.git : { available: false, reason: '未提供 Git 信息', baseline: null, branch: null, head: null };
+    serverInfo = resp.server && typeof resp.server === 'object' ? resp.server : null;
     savedSnapshot = Core.stateSnapshot(state);
     serverErrors = [];
     loaded = true;
@@ -422,6 +434,7 @@
         renderAll();
         ensureCommitMessage(false);
         hideErrorBanner();
+        if (!checkServerCompat()) showToast('配表服务是旧版：请重启 serve.py 后再保存', 'error');
         if (isReload) showToast('已重新从磁盘载入三份配置表', 'ok');
       })
       .catch(function (err) {
@@ -2046,6 +2059,11 @@
       showToast('校验未通过，未保存', 'error');
       return;
     }
+    if (!serverSupportsPriceUnchanged()) {
+      checkServerCompat();
+      showToast('配表服务是旧版：未保存，请重启配表工坊', 'error');
+      return;
+    }
     saving = true;
     serverErrors = [];
     hideErrorBanner();
@@ -2077,6 +2095,7 @@
         saveSummary = summary;
         renderAll();
         hideErrorBanner();
+        checkServerCompat();
         showToast('已保存回工程：' + (summary ? (summary.items + ' 物品 · ' + summary.upgrades + ' 强化 · ' + summary.consumables + ' 道具 · ' + summary.localizationEntries + ' 本地化 · ' + nf(summary.totalBytes) + ' 字节') : '写入成功') + '（尚未提交 Git）', 'ok');
       } else {
         serverErrors = (r.body && Array.isArray(r.body.errors) && r.body.errors.length)
@@ -2108,6 +2127,11 @@
     if (!validation.ok) {
       showErrorBanner('校验未通过：' + validation.errors.length + ' 项问题，无法提交（未写入、未提交）。');
       showToast('校验未通过，无法提交', 'error');
+      return;
+    }
+    if (!serverSupportsPriceUnchanged()) {
+      checkServerCompat();
+      showToast('配表服务是旧版：未提交，请重启配表工坊', 'error');
       return;
     }
     if (!diff || !diff.available || diff.count === 0) {
@@ -2503,6 +2527,7 @@
       getValidation: function () { return validation; },
       getDiff: function () { return diff; },
       getGit: function () { return gitInfo; },
+      getServerInfo: function () { return serverInfo; },
       getLogicalGroups: function () { return logicalGroupsNow(); },
       isDirty: isDirty
     };

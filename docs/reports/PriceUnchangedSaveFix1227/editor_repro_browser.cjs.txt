@@ -1,0 +1,27 @@
+const {spawn}=require('child_process'); const fs=require('fs'); const path=require('path');
+function loadPup(){const c=[];try{const g=require('child_process').execSync('npm root -g',{encoding:'utf8'}).trim();c.push(path.join(g,'puppeteer'),path.join(g,'@mermaid-js','mermaid-cli','node_modules','puppeteer'));}catch(e){}c.push('puppeteer');for(const x of c){try{return require(x);}catch(e){}}return null;}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{
+ const serveScript=path.resolve(process.argv[2]||'tools/config-editor/serve.py');
+ const root=path.resolve(process.argv[3]||'Logs/TrialCut/editor-repro-new');
+ const tag=process.argv[4]||'new';
+ const child=spawn('D:/Python/python.exe',[serveScript,'--root',root,'--port','0'],{cwd:path.dirname(serveScript),env:Object.assign({},process.env,{PYTHONIOENCODING:'utf-8',PYTHONUTF8:'1',CONFIG_EDITOR_AI_MOCK:'1'}),windowsHide:true});
+ let out=''; const url=await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('timeout '+out)),15000);child.stdout.on('data',c=>{out+=c.toString('utf8');const m=out.match(/http:\/\/127\.0\.0\.1:(\d+)\//);if(m){clearTimeout(t);res('http://127.0.0.1:'+m[1]+'/');}}); child.stderr.on('data',c=>{out+=c.toString();}); child.on('exit',c=>rej(new Error('exit '+c+' '+out)));});
+ const p=loadPup(); const b=await p.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-sandbox','--disable-setuid-sandbox','--window-size=1600,1000']});
+ try{
+  const page=await b.newPage(); await page.setViewport({width:1600,height:1000}); const errs=[]; page.on('pageerror',e=>errs.push(String(e)));
+  await page.goto(url,{waitUntil:'domcontentloaded',timeout:20000}); await page.waitForSelector('body[data-ready="true"]',{timeout:20000}); await sleep(500);
+  const info=await page.evaluate(()=>{const s=window.__configEditor.getState(); const idx=s.items.findIndex(x=>x.id==='i613'); const el=document.querySelector('select[data-table="items"][data-index="'+idx+'"][data-field="price_unchanged"]'); const eb=document.getElementById('error-banner'); return {idx, before:s.items[idx].price_unchanged, sel:el?el.value:'NOEL', server:window.__configEditor.getServerInfo?window.__configEditor.getServerInfo():null, bannerHidden:eb?eb.hidden:null, banner:(eb?eb.textContent:'').slice(0,120)};});
+  console.log(tag,'before',JSON.stringify(info));
+  await page.evaluate(()=>{const s=window.__configEditor.getState(); const idx=s.items.findIndex(x=>x.id==='i613'); const el=document.querySelector('select[data-table="items"][data-index="'+idx+'"][data-field="price_unchanged"]'); el.value='true'; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true}));});
+  await sleep(500);
+  const afterChange=await page.evaluate(()=>{const s=window.__configEditor.getState(); const idx=s.items.findIndex(x=>x.id==='i613'); const el=document.querySelector('select[data-table="items"][data-index="'+idx+'"][data-field="price_unchanged"]'); return {state:s.items[idx].price_unchanged, sel:el?el.value:'NOEL', dirty:window.__configEditor.isDirty()};});
+  console.log(tag,'afterChange',JSON.stringify(afterChange));
+  await page.keyboard.down('Control'); await page.keyboard.press('s'); await page.keyboard.up('Control');
+  for(let i=0;i<30;i++){await sleep(250); const st=await page.evaluate(()=>({ss:document.getElementById('save-summary').textContent.trim(), dirty:window.__configEditor.isDirty(), toast:document.getElementById('toast').textContent.trim()})); if(st.ss.includes('已保存') || (st.toast.length>0 && /旧版|未保存|重启/.test(st.toast))) break;}
+  await sleep(500);
+  const afterSave=await page.evaluate(()=>{const s=window.__configEditor.getState(); const idx=s.items.findIndex(x=>x.id==='i613'); const el=document.querySelector('select[data-table="items"][data-index="'+idx+'"][data-field="price_unchanged"]'); const eb=document.getElementById('error-banner'); return {state:s.items[idx].price_unchanged, sel:el?el.value:'NOEL', dirty:window.__configEditor.isDirty(), summary:document.getElementById('save-summary').textContent.trim(), toast:document.getElementById('toast').textContent.trim(), bannerHidden:eb?eb.hidden:null, banner:(eb?eb.textContent:'').slice(0,180)};});
+  const disk=JSON.parse(fs.readFileSync(path.join(root,'Assets/Resources/Catalog/catalog.json'),'utf8')).items.find(x=>x.id==='i613');
+  console.log(tag,'afterCtrlS',JSON.stringify(afterSave)); console.log(tag,'disk',disk.price_unchanged,'errs',JSON.stringify(errs));
+ }finally{await b.close(); child.kill();}
+})().catch(e=>{console.error(e);process.exit(1)});

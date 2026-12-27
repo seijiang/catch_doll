@@ -1556,6 +1556,8 @@ async function httpTests(tmpBase, ctx) {
     let g = await getData(server.url);
     let data = g.body;
     check(g.status === 200 && data && data.ok === true && data.schemaVersion === 2, 'GET /api/data 返回 200 / ok / schemaVersion 2');
+    check(data.server && data.server.appVersion === '0.2.21' && Array.isArray(data.server.features) && data.server.features.indexOf('price_unchanged') >= 0 && typeof data.server.pid === 'number',
+      'GET /api/data 带 server 能力标记（appVersion 0.2.21 / features 含 price_unchanged / pid）', JSON.stringify(data.server));
     check(data.catalog.items.length === 48 && data.config.upgrades.length === 6 && data.config.consumables.length === 2 && data.localization.entries.length === N, 'GET 条目数：48 / 6 / 2 / ' + N);
     check(Array.isArray(data.config.rarities) && data.config.rarities.length === 4 && data.config.rarities.map(function (r) { return r.rarity; }).join(',') === '3,4,5,6', 'GET config.rarities：4 行（3,4,5,6★）');
     check(data.config.rarities.every(function (r, i) { return Object.keys(r).join(',') === RARITY_FIELDS && r.accent === EXPECTED_RARITIES[i].accent && r.sub === EXPECTED_RARITIES[i].sub && r.baseWeight === EXPECTED_RARITIES[i].baseWeight && r.priceWeightExponent === EXPECTED_RARITIES[i].priceWeightExponent; }), 'GET config.rarities：字段顺序/默认值正确');
@@ -1586,8 +1588,8 @@ async function httpTests(tmpBase, ctx) {
     const gm = await httpJson(server.url + 'api/glyph-map');
     check(gm.status === 200 && gm.body.glyphs.length === 48 && gm.body.columns === 8, '/api/glyph-map 返回 48 glyph 映射');
     const health = await httpJson(server.url + 'api/health');
-    check(health.status === 200 && health.body.version === 2 && health.body.atlasAvailable === true && health.body.memoryCount === 318 && health.body.builtinCount === 158 && !('builtinItemCount' in health.body) && health.body.aiModel === 'deepseek-flash' && health.body.aiMock === true,
-      '/api/health：version 2 / atlasAvailable / memoryCount 318 / builtinCount 158（无 builtinItemCount）/ aiModel deepseek-flash / aiMock');
+    check(health.status === 200 && health.body.version === 2 && health.body.appVersion === '0.2.21' && Array.isArray(health.body.features) && health.body.features.indexOf('price_unchanged') >= 0 && health.body.atlasAvailable === true && health.body.memoryCount === 318 && health.body.builtinCount === 158 && !('builtinItemCount' in health.body) && health.body.aiModel === 'deepseek-flash' && health.body.aiMock === true,
+      '/api/health：version 2 / appVersion 0.2.21 / features 含 price_unchanged / atlasAvailable / memoryCount 318 / builtinCount 158 / aiModel deepseek-flash / aiMock');
     // 图集
     const atlasRes = await fetch(server.url + 'api/atlas.png');
     const atlasBuf = Buffer.from(await atlasRes.arrayBuffer());
@@ -1598,7 +1600,10 @@ async function httpTests(tmpBase, ctx) {
     const pageHtml = await pageRes.text();
     check(pageRes.status === 200 && pageHtml.includes('配表工坊') && pageHtml.includes('git-sidebar') && pageHtml.includes('en-context-menu'), 'GET / 返回含左侧栏/右键菜单的新页面');
     const jsRes = await fetch(server.url + 'editor.js');
-    check(jsRes.status === 200 && (await jsRes.text()).includes('syncEnFromMemory'), 'GET /editor.js 可访问新交互');
+    const jsText = await jsRes.text();
+    check(jsRes.status === 200 && jsText.includes('syncEnFromMemory'), 'GET /editor.js 可访问新交互');
+    check(jsText.includes('serverSupportsPriceUnchanged') && jsText.includes('STALE_SERVER_PRICE_MSG') && jsText.includes('当前页面已禁止保存/提交'),
+      'editor.js 带旧 serve.py 能力检测：旧进程时提示重启并禁止保存/提交（防止 price_unchanged 被丢）');
     check((await httpJson(server.url + 'api/nope')).status === 404, '未知 /api/* 返回 404 JSON');
 
     // ---- 基线保存（GET → POST）：幂等 ----
@@ -1615,6 +1620,25 @@ async function httpTests(tmpBase, ctx) {
     check(typeof sum0.savedAt === 'string' && !isNaN(new Date(sum0.savedAt).getTime()) && typeof sum0.elapsedMs === 'number', '保存摘要：savedAt 合法时间 + elapsedMs');
     check(r.body.catalog.items[0].nameKey === '复古游戏卡带' && r.body.git && r.body.git.head.hash === head0, '保存响应回读数据 + git 信息（HEAD 未动）');
     check(head() === head0, '单纯保存不产生 Git 提交');
+
+    // ---- price_unchanged：false→true→保存→响应/磁盘/GET 回读→恢复 false（旧 serve.py 曾静默丢该列） ----
+    const pcBaselineHash = hashFile(p.catalog);
+    let stPc = await freshState();
+    check(stPc.items[0].price_unchanged === false, 'price_unchanged：基线 false');
+    stPc.items[0].price_unchanged = true;
+    check(Core.validateWorkspace(stPc).ok, 'price_unchanged：改 true 后校验通过');
+    r = await postPayload(server.url, Core.buildPayload(stPc));
+    let pcCatDisk = readJson(p.catalog);
+    check(r.status === 200 && r.body && r.body.ok === true && r.body.catalog.items[0].price_unchanged === true && pcCatDisk.items[0].price_unchanged === true && Object.keys(pcCatDisk.items[0])[5] === 'price_unchanged',
+      'price_unchanged=true 保存：响应 true / 磁盘 true / 字段位于 basePrice 后', 'status=' + r.status + ' ' + JSON.stringify(r.body && r.body.errors || r.body && r.body.error));
+    let gPc = await getData(server.url);
+    check(gPc.body.catalog.items[0].price_unchanged === true && gPc.body.server && gPc.body.server.features.indexOf('price_unchanged') >= 0,
+      'price_unchanged=true 保存后 GET 回读仍为 true（不再变 false），且响应仍带 server 能力标记', JSON.stringify(gPc.body.catalog.items[0].price_unchanged));
+    let stPcBack = Core.hydrateWorkspace(gPc.body);
+    stPcBack.items[0].price_unchanged = false;
+    r = await postPayload(server.url, Core.buildPayload(stPcBack));
+    check(r.status === 200 && r.body && r.body.ok === true && readJson(p.catalog).items[0].price_unchanged === false && hashFile(p.catalog) === pcBaselineHash,
+      'price_unchanged 恢复 false 保存成功，catalog 字节回到基线（后续用例从原基线开始）');
 
     // ============ A. 物品：改中文（key 不变）、英文、数值 ============
     let st = await freshState();

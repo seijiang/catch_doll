@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T07:00:48.469Z",
+  "generatedAt": "2026-12-27T07:12:58.975Z",
   "root": "D:\\Own\\unity_project\\catch_doll",
   "node": "v24.24.0",
   "python": "python",
@@ -7,13 +7,13 @@
   "args": [
     "--no-browser"
   ],
-  "passed": 749,
+  "passed": 756,
   "failed": 0,
   "skipped": 3,
-  "total": 752,
+  "total": 759,
   "fatal": null,
   "notes": [
-    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-HD3s6n\\api-repo（如 --keep-temp 保留）",
+    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-FHY5JZ\\api-repo（如 --keep-temp 保留）",
     "全局配置 settings 临时仓库：settings-partial-a / settings-partial-b（如 --keep-temp 保留）",
     "类别表部分提交临时仓库：partial-categories-a / partial-categories-b / partial-categories-c（如 --keep-temp 保留）",
     "部分提交验证临时仓库：partial-a / partial-b / partial-c / partial-d / partial-e（如 --keep-temp 保留）",
@@ -21,14 +21,14 @@
   ],
   "browserEvidence": [],
   "realFileHashes": {
-    "catalog": "6ad592cfa00f8970cff792b0a08864663dd8db225daa57c4e82a9c9277d715ad",
+    "catalog": "79263c9abbaa96ccfcdc632c80210587af8f4cfc36953639c939d32b273fbd90",
     "config": "924ad1a404d629fe4c28f156740d5f2783a8bb0d9359a4b4d5bb200535e7a32c",
     "localization": "61a318d07c6fa906a9ffec2258ed14bb7b5b810b0597c4023a270d599b183f5c",
     "manifest": "33128d857f55d66f3c5147d3e69756cd67f812a43e8c409722dff5d9e2a2b12d",
     "memory": "7c08edf4ecbc6547ccc44a0c58f107ad57200a6d1d69137a657040f7521965a7"
   },
-  "realGitHeadBefore": "ba2c3005870d0bf3b78f7007181305a657796c3b",
-  "realGitHeadAfter": "ba2c3005870d0bf3b78f7007181305a657796c3b",
+  "realGitHeadBefore": "25cf589182b1b90636b070ed95af24e53b1afd40",
+  "realGitHeadAfter": "25cf589182b1b90636b070ed95af24e53b1afd40",
   "checks": [
     {
       "ok": true,
@@ -1696,7 +1696,7 @@
     },
     {
       "ok": true,
-      "name": "serve.py 启动（端口 62797，仅 127.0.0.1）"
+      "name": "serve.py 启动（端口 55041，仅 127.0.0.1）"
     },
     {
       "ok": true,
@@ -1705,6 +1705,10 @@
     {
       "ok": true,
       "name": "GET /api/data 返回 200 / ok / schemaVersion 2"
+    },
+    {
+      "ok": true,
+      "name": "GET /api/data 带 server 能力标记（appVersion 0.2.21 / features 含 price_unchanged / pid）"
     },
     {
       "ok": true,
@@ -1800,7 +1804,7 @@
     },
     {
       "ok": true,
-      "name": "/api/health：version 2 / atlasAvailable / memoryCount 318 / builtinCount 158（无 builtinItemCount）/ aiModel deepseek-flash / aiMock"
+      "name": "/api/health：version 2 / appVersion 0.2.21 / features 含 price_unchanged / atlasAvailable / memoryCount 318 / builtinCount 158 / aiModel deepseek-flash / aiMock"
     },
     {
       "ok": true,
@@ -1821,6 +1825,10 @@
     {
       "ok": true,
       "name": "GET /editor.js 可访问新交互"
+    },
+    {
+      "ok": true,
+      "name": "editor.js 带旧 serve.py 能力检测：旧进程时提示重启并禁止保存/提交（防止 price_unchanged 被丢）"
     },
     {
       "ok": true,
@@ -1857,6 +1865,26 @@
     {
       "ok": true,
       "name": "单纯保存不产生 Git 提交"
+    },
+    {
+      "ok": true,
+      "name": "price_unchanged：基线 false"
+    },
+    {
+      "ok": true,
+      "name": "price_unchanged：改 true 后校验通过"
+    },
+    {
+      "ok": true,
+      "name": "price_unchanged=true 保存：响应 true / 磁盘 true / 字段位于 basePrice 后"
+    },
+    {
+      "ok": true,
+      "name": "price_unchanged=true 保存后 GET 回读仍为 true（不再变 false），且响应仍带 server 能力标记"
+    },
+    {
+      "ok": true,
+      "name": "price_unchanged 恢复 false 保存成功，catalog 字节回到基线（后续用例从原基线开始）"
     },
     {
       "ok": true,
