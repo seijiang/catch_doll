@@ -3,21 +3,24 @@ using UnityEngine;
 namespace CatchDoll.World
 {
     /// <summary>
-    /// 入口大门：双开门扇分别向左/右滑开（各自门板、嵌板、把手、把手珠随门扇根一起动），
+    /// 入口大门：双开门扇各自绕外侧竖门轴（左门扇根外沿 / 右门扇根外沿）朝门厅外侧（-Z）旋转推开，
+    /// 门板、嵌板、把手、把手珠、门缝铜线随门扇根一起绕轴转；门框/门头/门槛不动。
     /// 门洞内露出「门外暖光」发光面并让暖光点光源随进度渐亮。门本身不参与碰撞，也不改变可行走区域。
     /// 由 GameFlow 在玩家持钥匙按 F 时调用 Open()；读档/重置/重开用 SetOpenImmediate()。
     /// </summary>
     public class EntranceDoorController : MonoBehaviour
     {
-        [Header("门扇（左右根容器；只滑门扇根，不动门框/门头/门槛）")]
-        [Tooltip("左门扇根（例如 门扇根L）；按它的初始 localPosition 向左滑开 openDistance。")]
+        [Header("门扇（左右根容器；绕外门轴转开，不动门框/门头/门槛）")]
+        [Tooltip("左门扇根（例如 门扇根L）；关闭时位于门扇中心，绕其左侧外沿门轴朝门外（-Z）推开。")]
         public Transform leftLeaf;
-        [Tooltip("右门扇根（例如 门扇根R）；按它的初始 localPosition 向右滑开 openDistance。")]
+        [Tooltip("右门扇根（例如 门扇根R）；关闭时位于门扇中心，绕其右侧外沿门轴朝门外（-Z）推开。")]
         public Transform rightLeaf;
 
-        [Header("开门动画")]
-        [Tooltip("左右门扇各自滑开的距离（米）。默认 1.18：门洞半宽 1.15m，滑开后完全让出门洞。")]
-        public float openDistance = 1.18f;
+        [Header("推拉门（绕门轴旋转，不左右平移）")]
+        [Tooltip("门轴到门扇根中心（关闭时）的水平距离（米）：门扇宽 1.14、门扇根在 ±0.60、门轴在外侧边 ±1.17 → 0.57。")]
+        [Range(0.1f, 0.7f)] public float hingeInset = 0.57f;
+        [Tooltip("向外推开的终角度（度）。默认 102°：左/右门扇分别绕外侧门轴朝门外（-Z）转开，略过 90°。")]
+        [Range(60f, 130f)] public float openAngle = 102f;
         [Tooltip("开门动画时长（秒）。默认 0.9。")]
         public float openDuration = 0.9f;
 
@@ -37,10 +40,15 @@ namespace CatchDoll.World
         public bool IsOpening => _opening && !IsOpen;
         /// <summary>开门进度 0..1（0=关闭，1=完全打开；线性）。</summary>
         public float OpenProgress => _progress;
+        /// <summary>实际生效的门轴内缩距离（旧场景缺字段时回退 0.57m）。</summary>
+        public float EffectiveHingeInset => hingeInset > 0.001f ? hingeInset : 0.57f;
+        /// <summary>实际生效的终开角（度）。</summary>
+        public float EffectiveOpenAngle => openAngle > 1f ? openAngle : 102f;
 
         private float _progress;
         private bool _opening;
         private Vector3 _leftRest, _rightRest;
+        private Quaternion _leftRestRot = Quaternion.identity, _rightRestRot = Quaternion.identity;
         private bool _hasRest;
         private MaterialPropertyBlock _glowBlock;
         private Color _glowBaseEmission = Color.white;
@@ -63,7 +71,7 @@ namespace CatchDoll.World
             ApplyProgress();
         }
 
-        /// <summary>平滑开门：从当前进度继续滑开；已完全打开则忽略，开门中重复调用安全。</summary>
+        /// <summary>平滑开门：从当前进度继续绕轴推开；已完全打开则忽略，开门中重复调用安全。</summary>
         public void Open()
         {
             if (IsOpen)
@@ -75,7 +83,7 @@ namespace CatchDoll.World
             _opening = true;
         }
 
-        /// <summary>直接设为打开/关闭（读档恢复、重开、重置用）：立即设进度 0/1 并应用位置、暖光与灯光。</summary>
+        /// <summary>直接设为打开/关闭（读档恢复、重开、重置用）：立即设进度 0/1 并应用门扇转角、暖光与灯光。</summary>
         public void SetOpenImmediate(bool open)
         {
             CacheRest();
@@ -103,8 +111,8 @@ namespace CatchDoll.World
         {
             if (!_hasRest)
             {
-                if (leftLeaf != null) _leftRest = leftLeaf.localPosition;
-                if (rightLeaf != null) _rightRest = rightLeaf.localPosition;
+                if (leftLeaf != null) { _leftRest = leftLeaf.localPosition; _leftRestRot = leftLeaf.localRotation; }
+                if (rightLeaf != null) { _rightRest = rightLeaf.localPosition; _rightRestRot = rightLeaf.localRotation; }
                 _hasRest = true;
             }
             if (!_hasGlowBase && outsideGlow != null)
@@ -118,13 +126,31 @@ namespace CatchDoll.World
             }
         }
 
+        /// <summary>绕外侧竖门轴旋转一扇门：门轴点固定在门框外沿，门扇中心/自由边沿圆弧朝门外（-Z）推开。</summary>
+        private static void ApplySwing(Transform leaf, Vector3 restPos, Quaternion restRot, Vector3 hingeLocal, float yawDegrees)
+        {
+            Quaternion swing = Quaternion.Euler(0f, yawDegrees, 0f);
+            Vector3 offset = restPos - hingeLocal;
+            leaf.localPosition = hingeLocal + swing * offset;
+            leaf.localRotation = swing * restRot;
+        }
+
         private void ApplyProgress()
         {
             CacheRest();
             float eased = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_progress));
-            Vector3 offset = new Vector3(openDistance * eased, 0f, 0f);
-            if (leftLeaf != null) leftLeaf.localPosition = _leftRest - offset;
-            if (rightLeaf != null) rightLeaf.localPosition = _rightRest + offset;
+            float inset = EffectiveHingeInset;
+            float degrees = EffectiveOpenAngle * eased;
+            if (leftLeaf != null)
+            {
+                Vector3 hinge = _leftRest + new Vector3(-inset, 0f, 0f); // 左外沿门轴
+                ApplySwing(leftLeaf, _leftRest, _leftRestRot, hinge, degrees); // +Y：自由边由 +X 转向 -Z（门外）
+            }
+            if (rightLeaf != null)
+            {
+                Vector3 hinge = _rightRest + new Vector3(inset, 0f, 0f); // 右外沿门轴
+                ApplySwing(rightLeaf, _rightRest, _rightRestRot, hinge, -degrees); // -Y：自由边由 -X 转向 -Z（门外）
+            }
 
             if (outsideGlow != null && _hasGlowBase)
             {

@@ -62,3 +62,11 @@ Unity.exe -batchmode -projectPath <隔离工程> -executeMethod FairgroundBuild.
 - 四档：1024×768 / 1600×900 / 1920×1080 / 1024 英文；每档 57 项。
 
 截图与结果见 `docs/reports/ClawTutorial0220/README.md`。
+
+## 0.2.21 结尾推拉门验收
+
+`DoorProbe.cs` 复制到 `Assets/QA/`，用 `-doorQA <结果目录>` 运行（1600×900 / 1024×768 均可；`-enTrial` 可选但无文案变化）。`TrialProbe.cs` 同目录，普通模式（不带 `-gachaTrial`）自动走到 1 亿触发完整结尾；`-gachaTrial` 回归翻牌→收钱离场→结尾。
+
+- `DoorProbe`：种子 `OpeningSeen=1`、money=Goal-1；开始→自由区；验证门参数 `hingeInset=.57/openAngle=102/openDuration=.9`、初始关闭；`SetOpenImmediate(true/false)`（临时置 escaped 防止自由区兜底关门）绕轴全开/复位；触发真实结尾，在 4.82s～6.43s 采样 `OpenProgress/左右转角/铰链误差/门扇中心 dz/自由边 dz` 并截图。
+- 期望：左 +102° / 右 −102°；铰链误差 <0.003m（全程实际 0.0000）；中心 dz ≈ −0.56m、自由边 dz ≈ −1.12m（朝门外 −Z）；中心 dx ≈ ∓0.69m（旧滑门是 ∓1.18m 且 dz 0）；门把手随门外转。1600/1024 各 24 项。
+- 完整结尾回归：`trialQA` 1600 47 项；`gachaTrial` 1600 59 项。证据 `docs/reports/DoorSwing0221/README.md`。

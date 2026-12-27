@@ -1032,7 +1032,8 @@ namespace CatchDoll.Editor
             Box(t, "门坎", new Vector3(0f, 0.05f, 0.24f), new Vector3(2.72f, 0.10f, 0.38f), p.mint, false);
             Box(t, "门框顶饰", new Vector3(0f, 3.64f, 0.17f), new Vector3(3.30f, 0.14f, 0.38f), p.white, false);
 
-            // 双开门扇：奶白门板 + 蜜桃嵌板 + 草莓粉嵌框 + 奶黄踢脚/把手；按左右归到「门扇根L/门扇根R」容器（EntranceDoorController 只滑这两个根）。
+            // 双开门扇：奶白门板 + 蜜桃嵌板 + 草莓粉嵌框 + 奶黄踢脚/把手；按左右归到「门扇根L/门扇根R」容器。
+            // 门扇根位于关闭时门扇中心（±0.60）；门轴在外侧门框沿（±1.17，hingeInset=0.57），EntranceDoorController 绕轴朝门外旋转推开。
             Transform leafL = null, leafR = null;
             for (int sign = -1; sign <= 1; sign += 2)
             {
@@ -1054,7 +1055,7 @@ namespace CatchDoll.Editor
                 NeonSphere(leafRoot, "门把手珠" + tag, new Vector3(handleX, 1.56f, 0.30f), 0.11f, p.butter);
                 NeonSphere(leafRoot, "门把手珠下" + tag, new Vector3(handleX, 1.12f, 0.30f), 0.09f, p.pink);
             }
-            // 中缝铜线：挂在左门扇根上（local x=+0.60 → 关闭时仍在中缝 x=0），开门时随左门扇一起移走，不在门洞中央残留。
+            // 中缝铜线：挂在左门扇根上（local x=+0.60 → 关闭时仍在中缝 x=0），开门时随左门扇绕外门轴转走，不在门洞中央残留。
             if (leafL != null) Box(leafL, "门缝铜线", new Vector3(0.60f, 1.56f, 0.26f), new Vector3(0.05f, 3.0f, 0.05f), p.pinkSoft, false);
 
             // 门外暖光：门洞内 z=-30.12（门扇后）的奶黄/奶油发光面 + 渐亮暖光点光源；关闭时被门扇挡住，开门后露出。
@@ -1065,10 +1066,10 @@ namespace CatchDoll.Editor
             outsideLight.type = LightType.Point; outsideLight.color = Hex("#FFE1A6"); outsideLight.range = 8f; outsideLight.intensity = 0f;
             outsideLight.shadows = LightShadows.None; outsideLight.renderMode = LightRenderMode.ForcePixel;
 
-            // 开门控制器：只滑左右门扇根（门框/门头/门槛/灯不动），不新增碰撞；GameFlow 负责 F 触发 Open() 与结算。
+            // 开门控制器：只让左右门扇根绕各自外侧门轴旋转推开（门框/门头/门槛/灯不动），不新增碰撞；GameFlow 负责 F 触发 Open() 与结算。
             var doorController = door.gameObject.AddComponent<EntranceDoorController>();
             doorController.leftLeaf = leafL; doorController.rightLeaf = leafR;
-            doorController.openDistance = 1.18f; doorController.openDuration = 0.9f;
+            doorController.hingeInset = 0.57f; doorController.openAngle = 102f; doorController.openDuration = 0.9f;
             doorController.outsideGlow = glowPlane.GetComponent<Renderer>();
             doorController.outsideLight = outsideLight;
             doorController.outsideGlowClosedBrightness = 0.22f; doorController.outsideLightMaxIntensity = 1.6f;

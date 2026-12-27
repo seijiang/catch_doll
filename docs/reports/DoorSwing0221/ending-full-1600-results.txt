@@ -1,0 +1,65 @@
+0.2.21 1600x900 目标=100000000
+开场 <color=#FFDB82><b>我：</b></color> 这是哪？
+PASS 署名 1
+PASS intro-1 无溢出 
+开场 <color=#FFDB82><b>我：</b></color> 我怎么在这？
+PASS 署名 2
+PASS intro-2 无溢出 
+开场 <color=#78E7FF><b>?：</b></color> 欢迎来到巨型娃娃屋
+PASS 署名 3
+PASS intro-3 无溢出 
+开场 <color=#78E7FF><b>?：</b></color> 只有赚到一个亿才能离开哦
+PASS 署名 4
+PASS intro-4 无溢出 
+开场 <color=#78E7FF><b>?：</b></color> 往前走看看吧
+PASS 署名 5
+PASS intro-5 无溢出 
+PASS 开场五句完整，交还控制
+PASS 未到阈值不触发
+PASS 结尾自动播放且不可跳过
+gather t=0.4345281
+PASS 无解说与残余 HUD gather 
+PASS gather 无溢出 
+PASS key-silhouette 无溢出 
+key t=2.55959
+PASS 无解说与残余 HUD key 
+PASS key 无溢出 
+flight t=3.553297
+PASS 无解说与残余 HUD flight 
+PASS flight 无溢出 
+door t=4.911294
+PASS 无解说与残余 HUD door 
+PASS door 无溢出 
+PASS light 无溢出 
+white t=6.112711
+PASS white 无溢出 
+room t=6.660455
+PASS door04 门牌入镜 (0.43, 0.50, 5.18)
+PASS door04 无溢出 
+PASS 无解说与残余 HUD room 
+PASS 四面门齐全
+PASS room 无溢出 
+PASS door01 门牌入镜 (0.48, 0.48, 4.92)
+PASS door01 无溢出 
+PASS door02 门牌入镜 (0.55, 0.53, 4.97)
+PASS door02 无溢出 
+PASS door03 门牌入镜 (0.51, 0.58, 5.15)
+PASS door03 无溢出 
+armed t=13.85676
+PASS lift 无溢出 
+PASS 无解说与残余 HUD armed 
+PASS 第一人称持枪
+PASS armed 无溢出 
+welcome t=16.37057
+PASS 开场同一只兔子及对白 welcome
+PASS welcome 无溢出 
+survive t=19.12025
+PASS 开场同一只兔子及对白 survive
+PASS survive 无溢出 
+cut t=21.65193
+PASS cut 无溢出 
+card t=22.13145
+PASS 黑底仅片名 敬请期待
+PASS 关键段均播放且输入锁定
+PASS card 无溢出 
+退出，错误数=0 片尾=True

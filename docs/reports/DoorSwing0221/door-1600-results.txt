@@ -1,0 +1,36 @@
+0.2.21 1600x900
+PASS 开始后进入自由区（未触发结尾）
+PASS 找到 EntranceDoorController 与左右门扇根
+DIAG restL=(-0.60, 0.00, 0.00) restR=(0.60, 0.00, 0.00) rotL=(0.00, 0.00, 0.00) rotR=(0.00, 0.00, 0.00) hingeL=(-1.17, 0.00, -29.95) hingeR=(1.17, 0.00, -29.95) closedLz=-29.95 restNow=(-0.60, 0.00, 0.00),(0.60, 0.00, 0.00)
+PASS 门参数：hingeInset=0.57 / openAngle=102° / openDuration=0.9s 实际 0.57/102/0.9
+PASS 初始关闭：进度 0、两扇转角 0、未打开
+PASS 门扇根静止位在 ±0.60（门扇中心），门轴在 ±1.17（外侧边）
+PASS SetOpenImmediate(true)：左 +102° / 右 -102°，IsOpen
+PASS SetOpenImmediate(true)：两扇铰链点保持固定（误差 0.0000/0.0000m）
+PASS 向门外（-Z）推开：中心位移 -0.56/-0.56m，自由边 -1.12/-1.12m
+PASS SetOpenImmediate(false)：门扇复位关闭、转角 0
+PASS 未达阈值不触发结尾
+PASS 达到 1 亿触发结尾并自动播放
+PASS 结尾 4.82s（开门前）：进度 0.000，仍关闭
+SNAP door-ending-swing-early t=5.03 progress=0.130 yawL=4.7 yawR=-4.7 dzL=-0.05 dzR=-0.05 hingeErr=0.0000/0.0000 freeEdgeDz=-0.09/-0.09
+SNAP door-ending-swing-25 t=5.18 progress=0.289 yawL=20.7 yawR=-20.7 dzL=-0.20 dzR=-0.20 hingeErr=0.0000/0.0000 freeEdgeDz=-0.40/-0.40
+SNAP door-ending-swing-50 t=5.30 progress=0.432 yawL=40.6 yawR=-40.6 dzL=-0.37 dzR=-0.37 hingeErr=0.0000/0.0000 freeEdgeDz=-0.74/-0.74
+SNAP door-ending-swing-75 t=5.45 progress=0.595 yawL=65.4 yawR=-65.4 dzL=-0.52 dzR=-0.52 hingeErr=0.0000/0.0000 freeEdgeDz=-1.04/-1.04
+SNAP door-ending-swing-late t=5.59 progress=0.752 yawL=86.3 yawR=-86.3 dzL=-0.57 dzR=-0.57 hingeErr=0.0000/0.0000 freeEdgeDz=-1.14/-1.14
+SNAP door-ending-swing-95 t=5.74 progress=0.911 yawL=99.7 yawR=-99.7 dzL=-0.56 dzR=-0.56 hingeErr=0.0000/0.0000 freeEdgeDz=-1.12/-1.12
+SNAP final t=6.42 progress=1.000 yawL=102.0 yawR=-102.0 dzL=-0.56 dzR=-0.56 hingeErr=0.0000/0.0000 freeEdgeDz=-1.12/-1.12
+PASS 结尾开门动画采样到多个中间态： 6
+PASS 中间态左右镜像旋转（左正角 / 右负角）
+PASS 中间态两扇中心均向门外（-Z）移动
+PASS 中间态铰链点固定（最大误差 0.0000m），不是左右滑动
+PASS 中间态自由边朝门外扫过（-Z，最远 -1.14m）
+PASS 采样到 10°–100° 之间的摆动过程
+PASS 开门完成：进度 1，左 +102° / 右 -102°
+PASS 全开时铰链仍在原门框外沿（误差 0.0000/0.0000m）
+PASS 全开朝门外：中心 dz -0.56/-0.56m，自由边 dz -1.12/-1.12m
+DIAG final center dx=-0.69/0.69 oldSlideWouldBe=-1.18/+1.18 & dz=0
+PASS 非旧滑门平移：中心没有横移 1.18m，而是转出弧线（dx -0.69/0.69m，dz -0.56/-0.56m）
+PASS 门把手随门扇一起朝门外转开
+PASS 结尾推进正常，阶段=white
+结尾播放到 6.42s，门已全开；DoorProbe 提前退出，完整结尾另由 TrialProbe 验证
+退出 错误数=0
