@@ -1,5 +1,6 @@
-// 巨型娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.12；浏览器与 Node 共用；零第三方依赖，不发网络请求）
+// 巨型娃娃屋 · 配表工坊 · 纯逻辑核心（v0.2.13；浏览器与 Node 共用；零第三方依赖，不发网络请求）
 // v0.2.12：categories 表 / items.categoryId 引用与派生 category / diff / 部分提交 / 类别表与 categoryId 单格回退。
+// v0.2.13：resolveEnTarget / syncEnFromMemory 支持 categories.en（key=cat:<id>，只写 row.en 不写 loc）。
 // 数据模型：
 //   localization.json = { entries: [{ key, zh, en }] } —— key 稳定；zh 可编辑；en 可编辑。
 //   物品 / 强化 / 道具表不存文本，只用 *Key 绑定到 localization 条目；catalog.json / game-config.json 写盘时中文取绑定 zh。
@@ -911,8 +912,24 @@
 
   // 按「该格对应的中文」在翻译记忆中查英文；找到则写入绑定 key 的 en（联动所有引用位置），找不到不改动。
   // 参数：table='localization' 时 field 为 'en'（同行 zh）；其它表 field 为 nameEn/descEn/categoryEn。
-  // 返回 {ok, en?, zh?, key?} 或 {ok:false, reason:'not-found'|'empty-zh'|'bad-target'|'no-entry'}。
+  // v0.2.13：table='categories' 时按类别行 zh 查记忆并直接写 row.en（不读写 state.loc，key 为稳定 cat:<id>）。
+  // 返回 {ok, en?, zh?, key?, kind?, source?, id?} 或 {ok:false, reason:'not-found'|'empty-zh'|'bad-target'|'no-entry'}。
   function syncEnFromMemory(state, table, index, field) {
+    if (table === 'categories') {
+      if (field !== 'en') return { ok: false, reason: 'bad-target' };
+      var crow = state && state.categories && state.categories[index];
+      if (!crow) return { ok: false, reason: 'no-entry' };
+      var cid = text(crow.id);
+      var ckey = 'cat:' + cid;
+      var czh = text(crow.zh);
+      if (czh.trim() === '') return { ok: false, reason: 'empty-zh', key: ckey, kind: 'category', source: 'categories', id: cid, zh: czh };
+      var cmem = buildMemoryMap(state.translationMemory);
+      if (!Object.prototype.hasOwnProperty.call(cmem, czh) || text(cmem[czh]).trim() === '') {
+        return { ok: false, reason: 'not-found', key: ckey, kind: 'category', source: 'categories', id: cid, zh: czh };
+      }
+      crow.en = text(cmem[czh]);
+      return { ok: true, en: crow.en, zh: czh, key: ckey, kind: 'category', source: 'categories', id: cid, entry: crow };
+    }
     var entry = null;
     if (table === 'localization') {
       if (field !== 'en') return { ok: false, reason: 'bad-target' };
@@ -939,8 +956,16 @@
   }
 
   // 解析 English 同步目标的 localization 条目（不修改状态）：按钮 / 右键菜单共用。
+  // v0.2.13：类别表的 English 目标直接是 categories[index] 行，不经过 localization 条目。
   function resolveEnTarget(state, table, index, field) {
     if (!state) return { ok: false, reason: 'bad-target' };
+    if (table === 'categories') {
+      if (field !== 'en') return { ok: false, reason: 'bad-target' };
+      var crow = state.categories && state.categories[index];
+      if (!crow) return { ok: false, reason: 'no-entry' };
+      var cid = text(crow.id);
+      return { ok: true, entry: crow, kind: 'category', source: 'categories', table: 'categories', enField: 'en', index: index, id: cid, key: 'cat:' + cid, zh: text(crow.zh) };
+    }
     var entry = null;
     if (table === 'localization') {
       if (field !== 'en') return { ok: false, reason: 'bad-target' };

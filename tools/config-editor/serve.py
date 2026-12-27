@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""亿万娃娃屋 · 配表工坊 本地服务器（v0.2.12；仅 Python 标准库，离线可用；AI 只用 deepseek-flash）。
+"""亿万娃娃屋 · 配表工坊 本地服务器（v0.2.13；仅 Python 标准库，离线可用；AI 只用 deepseek-flash）。
 
 提供：
   * http://127.0.0.1:8766/ 的静态页面（index.html / editor.css / editor.js / config-core.js）；
@@ -1957,7 +1957,7 @@ def run_check(paths: dict, builtin_keys: list[str], translation_memory: list[dic
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器 v0.2.12（仅标准库；AI 只用 deepseek-flash）")
+    parser = argparse.ArgumentParser(description="亿万娃娃屋 · 配表工坊本地服务器 v0.2.13（仅标准库；AI 只用 deepseek-flash）")
     parser.add_argument("--host", default="127.0.0.1", help="监听地址，默认 127.0.0.1（仅本机）")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"监听端口，默认 {DEFAULT_PORT}；0 表示自动选空闲端口")
     parser.add_argument("--open", action="store_true", help="启动成功后打开系统默认浏览器")
@@ -2013,7 +2013,7 @@ def main(argv=None) -> int:
         return 1
 
     actual_port = server.server_address[1]
-    print("亿万娃娃屋 · 配表工坊（本地服务器 v0.2.12 · 类别表 + 物品类别下拉 + 表/单元格右键回退 + 按行差异网格 + 按表提交并自动 push + 唯一占位 glyph + deepseek-flash 翻译/图标）")
+    print("亿万娃娃屋 · 配表工坊（本地服务器 v0.2.13 · 类别表 English 同步/统一右键 + 类别表 + 物品类别下拉 + 表/单元格右键回退 + 按行差异网格 + 按表提交并自动 push + 唯一占位 glyph + deepseek-flash 翻译/图标）")
     print(f"页面地址：http://{args.host}:{actual_port}/")
     print(f"物品表：{paths['catalog']}")
     print(f"强化/道具表：{paths['config']}")

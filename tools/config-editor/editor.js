@@ -1,4 +1,4 @@
-// 亿万娃娃屋 · 配表工坊 · 页面交互（v0.2.12）
+// 亿万娃娃屋 · 配表工坊 · 页面交互（v0.2.13）
 // 数据模型：localization = [{key, zh, en}]；表格只存 *Key 绑定，文本来自 localization 对应条目（单一数据源）。
 // v0.2.7：左侧栏按逻辑表汇总 / 提交到 Git 弹窗（按表部分提交）/ 任意物品可删 + # 行号右键菜单 /
 //         英文同步未命中走 deepseek-flash 翻译 / glyph 列 deepseek-flash 生成 icon（唯一模型）。
@@ -6,6 +6,7 @@
 // v0.2.9：提交弹窗左栏表清单 + 右栏 DT 风格按行差异网格（每行一条记录，只列原生改动列；绑定本地化仅计数提示）。
 // v0.2.10：侧栏逻辑表右键「一键回退该表到 HEAD」+ 可编辑单元格右键「一键回退该单元格」（新增行任意格移除整行；EN 右键菜单保留同步 + 条件回退）。
 // v0.2.12：新增类别表（类别本地化唯一入口）；物品表类别改为 categoryId 下拉（来自类别表）；类别本地化不再进入 localization。
+// v0.2.13：类别表 English 列统一 .en-cell / ↻ / #en-context-menu（同步记忆→AI，回写 row.en 不写 loc）；类别 en 修改/新增也可回退。
 (function () {
   'use strict';
 
@@ -25,7 +26,7 @@
     },
     categories: {
       title: '类别表',
-      hint: '类别表是类别本地化（zh / en）的唯一入口：新增类别自动 cat_NNN（最小未用，现有 cat_001… 只读不可改）；「使用件数」按物品表 categoryId 实时统计；物品表通过类别下拉直接选择这里的类别。类别中文 zh 必须唯一且非空，English name en 非空。删除仅允许使用件数为 0 的类别；仍被 N 件物品使用会拦截并提示「仍被 N 件物品使用，不能删除」。',
+      hint: '类别表是类别本地化（zh / en）的唯一入口：新增类别自动 cat_NNN（最小未用，现有 cat_001… 只读不可改）；「使用件数」按物品表 categoryId 实时统计；物品表通过类别下拉直接选择这里的类别。类别中文 zh 必须唯一且非空，English name en 非空。删除仅允许使用件数为 0 的类别；仍被 N 件物品使用会拦截并提示「仍被 N 件物品使用，不能删除」。English name en 列带可见 ↻ 同步按钮，右键统一 #en-context-menu（同步英文 = 翻译记忆 / deepseek-flash，未提交时同一菜单含一键回退）；类别 zh 修改格仍用通用回退菜单。',
       footnote: '规则：类别至少 1 条；id 唯一（只读）；中文名 zh 非空且唯一；English name en 非空；使用件数只读。类别保存在 game-config.json 顶层 categories（顺序在 rarities 前）；catalog.json 的物品 category 文本由本表 zh 派生（换类别时只改物品的 categoryId；改类别 zh 时归类别表 diff，不重复计入物品表）。类别不是 localization 词条，本地化表不再有类别词条。'
     },
     upgrades: {
@@ -909,12 +910,14 @@
     return '<textarea rows="1" class="cell-textarea"' + attrs + ' aria-label="' + esc(label) + '" spellcheck="false">' + esc(v) + '</textarea>';
   }
 
-  // English 单元格：输入/文本域 + 小同步按钮（title=「按中文同步英文」）；值来自绑定 key 的 localization.en。
+  // English 单元格：输入/文本域 + 小同步按钮（title=「按中文同步英文」）；默认值来自绑定 key 的 localization.en。
+  // opts.rawValue 用于类别表：直接显示 row.en（不查 localization，也不禁用）；其它表不传该选项，行为不变。
   function enCellHtml(table, i, key, enField, label, opts) {
     opts = opts || {};
+    var rawMode = Object.prototype.hasOwnProperty.call(opts, 'rawValue');
     var entry = (key !== null && key !== undefined) ? Core.getEntryByKey(state, key) : null;
-    var en = entry ? text(entry.en) : '';
-    var disabled = !entry;
+    var en = rawMode ? text(opts.rawValue) : (entry ? text(entry.en) : '');
+    var disabled = rawMode ? false : !entry;
     var base = {
       disabled: disabled,
       label: label,
@@ -1051,7 +1054,7 @@
       { label: '#', w: 40 },
       { label: 'id（只读）', w: 96, title: '类别稳定 id；既有 cat_001… 只读，不可新增/删除 id；新建自动取最小未用 cat_NNN' },
       { label: '中文名 zh', w: 240, title: '类别中文显示名：非空且唯一（不要重复建同名类别，物品表直接按类别下拉选它）；改这里所有引用该类的物品显示与 catalog category 同步变化，diff 归类别表' },
-      { label: 'English name en', w: 280, title: '类别 English name：非空；只在本表维护（运行时会按 zh → en 映射）' },
+      { label: 'English name en', w: 280, title: '类别 English name：非空；↻ 或右键可按中文同步英文（翻译记忆 / deepseek-flash，只写类别表，不写 localization）' },
       { label: '使用件数（只读）', w: 112, title: '按物品表 categoryId 实时统计；>0 不能删除' },
       { label: '操作', w: 78, title: '删除仅未使用的类别；仍被 N 件物品使用会拦截并提示' }
     ];
@@ -1063,7 +1066,7 @@
         '<td class="row-num">' + (i + 1) + '</td>' +
         '<td>' + inputHtml('categories', i, 'id', row.id, { code: true, readOnly: true, label: 'id（只读）' }) + '</td>' +
         '<td>' + inputHtml('categories', i, 'zh', row.zh, { commit: 'change', label: '中文名 zh' }) + '</td>' +
-        '<td>' + inputHtml('categories', i, 'en', row.en, { label: 'English name en' }) + '</td>' +
+        '<td>' + enCellHtml('categories', i, null, 'en', 'English name en', { rawValue: row.en, title: '类别 English name：非空；右键可按中文同步英文 / 有修改时可回退' }) + '</td>' +
         '<td class="count-cell"><span data-category-usage="' + i + '">' + used + '</span></td>' +
         '<td class="loc-action-cell"><button type="button" class="row-btn" data-action="delete-category" data-index="' + i + '"' + (used > 0 ? ' disabled' : '') + ' title="' + esc(delTitle) + '">删除</button></td>' +
         '</tr>';
@@ -1614,8 +1617,9 @@
   function performSync(table, index, field) {
     if (!state) return;
     var target = Core.resolveEnTarget(state, table, index, field);
+    var missingMsg = table === 'categories' ? '无法按中文同步英文（未找到对应类别）' : '无法按中文同步英文（未找到对应本地化条目）';
     if (!target.ok) {
-      showToast('无法按中文同步英文（未找到对应本地化条目）', 'error');
+      showToast(missingMsg, 'error');
       return;
     }
     if (text(target.zh).trim() === '') {
@@ -1632,7 +1636,7 @@
       return;
     }
     if (res.reason !== 'not-found') {
-      showToast('无法按中文同步英文（未找到对应本地化条目）', 'error');
+      showToast(missingMsg, 'error');
       return;
     }
     syncBusy[busyKey] = true;
@@ -1653,12 +1657,23 @@
     }).then(function (r) {
       delete syncBusy[busyKey];
       if (r.res.ok && r.body && r.body.ok && typeof r.body.en === 'string' && r.body.en.trim() !== '') {
-        var idxNow = Core.findLocIndexByKey(state, busyKey);
-        if (idxNow >= 0) state.loc[idxNow].en = text(r.body.en);
+        var newEn = text(r.body.en);
+        if (target.kind === 'category' && target.id) {
+          var catNow = Core.getCategoryById(state, target.id);
+          if (!catNow) {
+            renderCurrentTab(true);
+            showToast('deepseek-flash 翻译完成，但当前类别已不存在，未写入：' + newEn, 'error');
+            return;
+          }
+          catNow.en = newEn;
+        } else {
+          var idxNow = Core.findLocIndexByKey(state, busyKey);
+          if (idxNow >= 0) state.loc[idxNow].en = newEn;
+        }
         serverErrors = [];
         recompute();
         renderCurrentTab(true);
-        showToast('deepseek-flash 翻译完成：' + text(r.body.en), 'ok');
+        showToast('deepseek-flash 翻译完成：' + newEn, 'ok');
       } else {
         var why = (r.body && r.body.error) ? r.body.error : ('HTTP ' + r.res.status);
         renderCurrentTab(true);

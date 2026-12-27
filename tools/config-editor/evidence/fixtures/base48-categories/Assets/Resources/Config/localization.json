@@ -2,8 +2,8 @@
   "entries": [
     {
       "key": "亿万娃娃屋",
-      "zh": "亿万娃娃屋",
-      "en": "Billion-Dollar Dollhouse"
+      "zh": "巨型娃娃屋",
+      "en": "Giant Dollhouse"
     },
     {
       "key": "抓空娃娃山，凑齐一亿就逃跑",
@@ -1282,8 +1282,8 @@
     },
     {
       "key": "从上往下升级普通娃\n1-24只，不足24只全升",
-      "zh": "从上往下升级普通娃\n1-24只，不足24只全升",
-      "en": "Upgrade top normal dolls\n1-24; all if under 24"
+      "zh": "升级24只普通娃娃",
+      "en": "Upgrade 24 normal dolls"
     }
   ]
 }

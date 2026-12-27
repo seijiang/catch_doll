@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 亿万娃娃屋 · 配表工坊 · 验证脚本（v0.2.12）
+// 亿万娃娃屋 · 配表工坊 · 验证脚本（v0.2.13）
 // 用法：
 //   node tools/config-editor/verify.cjs                # 全部验证（含无头浏览器冒烟，若本机可用）
 //   node tools/config-editor/verify.cjs --no-browser   # 跳过无头浏览器
@@ -62,7 +62,7 @@ const EXPECTED_UPGRADES = [
 ];
 const EXPECTED_CONSUMABLES = [
   { id: 'fever_charm', name: FEVER_KEY, tag: 'FEVER', desc: '接下来15抽幸运提升\n仅影响藏品', baseCost: 8000 },
-  { id: 'gold_bless', name: '神娃点金脉冲', tag: 'GOLD', desc: '从上往下升级普通娃\n1-24只，不足24只全升', baseCost: 28000 }
+  { id: 'gold_bless', name: '神娃点金脉冲', tag: 'GOLD', desc: '升级24只普通娃娃', baseCost: 28000 }
 ];
 const EXPECTED_RARITIES = [
   { rarity: 3, accent: '#6FA8A0', sub: '#3F6F68', baseWeight: 64, priceWeightExponent: 0.5 },
@@ -851,6 +851,36 @@ async function pureLogicTests(ctx) {
   Core.setCategoryEn(stShareEn, 2, 'Designer Toys v2');
   pp = Core.buildPayload(stShareEn);
   check(pp.config.categories[2].en === 'Designer Toys v2' && pp.catalog.items[2].categoryId === pp.catalog.items[13].categoryId && pp.catalog.items[2].categoryId === 'cat_003' && pp.catalog.items[2].category === '潮流手办' && pp.catalog.items[13].category === '潮流手办', '共享类别 English：改类别表 cat_003 en 一次，两份物品 categoryId 仍同 cat_003；catalog category 仍取 zh 潮流手办');
+
+  // ---- v0.2.13：类别表 English 同步（翻译记忆 / 目标解析；不写 localization） ----
+  const stCatSync = fresh();
+  const catLocBefore = JSON.stringify(stCatSync.loc);
+  const catRow0 = stCatSync.categories[0];
+  const ct = Core.resolveEnTarget(stCatSync, 'categories', 0, 'en');
+  check(ct.ok && ct.kind === 'category' && ct.source === 'categories' && ct.key === 'cat:cat_001' && ct.id === 'cat_001' && ct.enField === 'en' && ct.zh === '怀旧潮玩' && ct.entry === catRow0 && ct.index === 0,
+    'resolveEnTarget(categories.en)：返回当前类别目标 zh=怀旧潮玩 / enField=en / kind=category / source=categories / key=cat:cat_001 / entry=当前类别行', JSON.stringify(ct));
+  catRow0.en = 'Not The Memory EN';
+  const catSyncDiffBefore = Core.computeDiff(stCatSync, { available: true, baseline: { catalog: realCat, config: realCfg, localization: realLoc } });
+  let csr = Core.syncEnFromMemory(stCatSync, 'categories', 0, 'en');
+  check(csr.ok && csr.en === 'Retro Toys' && csr.zh === '怀旧潮玩' && csr.key === 'cat:cat_001' && csr.kind === 'category' && csr.source === 'categories' && csr.id === 'cat_001' && stCatSync.categories[0].en === 'Retro Toys' && JSON.stringify(stCatSync.loc) === catLocBefore,
+    'syncEnFromMemory(categories)：怀旧潮玩 → Retro Toys 写当前类别 row.en；state.loc 逐字不变（不改 loc、不新增词条）', JSON.stringify(csr));
+  check(catSyncDiffBefore.count === 1 && catSyncDiffBefore.items[0].table === 'categories' && catSyncDiffBefore.items[0].field === 'en' && Core.computeDiff(stCatSync, { available: true, baseline: { catalog: realCat, config: realCfg, localization: realLoc } }).count === 0,
+    '类别英文记忆同步：同步前仅 categories.en 1 项 diff；同步回记忆值 Retro Toys 后 diff 0（不碰 items/loc）');
+  const stCatMiss = fresh();
+  stCatMiss.categories[0].zh = '未记忆类别X';
+  stCatMiss.categories[0].en = 'Keep My EN';
+  const catLocMissBefore = JSON.stringify(stCatMiss.loc);
+  csr = Core.syncEnFromMemory(stCatMiss, 'categories', 0, 'en');
+  check(!csr.ok && csr.reason === 'not-found' && csr.zh === '未记忆类别X' && csr.key === 'cat:cat_001' && stCatMiss.categories[0].en === 'Keep My EN' && JSON.stringify(stCatMiss.loc) === catLocMissBefore,
+    '类别记忆未命中：返回 not-found，不清空/不修改 row.en，不改 loc（供 UI 调 deepseek-flash 回写）');
+  const stCatEmptyZh = fresh();
+  stCatEmptyZh.categories[1].zh = '   ';
+  const catEmptyEnBefore = stCatEmptyZh.categories[1].en;
+  csr = Core.syncEnFromMemory(stCatEmptyZh, 'categories', 1, 'en');
+  check(!csr.ok && csr.reason === 'empty-zh' && csr.key === 'cat:cat_002' && stCatEmptyZh.categories[1].en === catEmptyEnBefore && JSON.stringify(stCatEmptyZh.loc) === JSON.stringify(base.loc),
+    '类别中文为空：返回 empty-zh，不修改 row.en / 不写 loc');
+  check(!Core.resolveEnTarget(base, 'categories', 0, 'zh').ok && Core.resolveEnTarget(base, 'categories', 999, 'en').reason === 'no-entry' && Core.syncEnFromMemory(base, 'categories', 999, 'en').reason === 'no-entry' && !Core.syncEnFromMemory(base, 'categories', 0, 'zh').ok,
+    'resolveEnTarget/syncEnFromMemory(categories)：只接受 field=en 的现有行；zh 字段或不存在行返回明确错误');
 
   // ---- Glyph ----
   const g0 = Core.glyphInfo(base, 'cassette');
@@ -2741,6 +2771,68 @@ async function browserSmoke(tmpBase, ctx) {
     check((await evalText('#table-hint')).includes('类别本地化') && (await evalText('#table-hint')).includes('唯一入口') && (await evalText('#table-footnote')).includes('categoryId') && (await evalText('#table-hint')).includes('仍被 N 件物品使用，不能删除'), '浏览器：类别表说明强调类别本地化唯一入口 / 物品表直接选它 / 使用中不可删 / zh 唯一');
     await snap('browser-category-table.png');
 
+    // ===================== v0.2.13：类别表 English 列统一 .en-cell（↻ / #en-context-menu：同步记忆 → AI 未命中） =====================
+    const catEnCells = await page.$$eval('#table-host .en-cell[data-en-table="categories"]', function (els) { return els.map(function (e) { return { index: e.dataset.enIndex, field: e.dataset.enField, sync: e.dataset.enSync }; }); });
+    check(catEnCells.length === 50 && catEnCells.every(function (c, i) { return c.index === String(i) && c.field === 'en' && c.sync === '1'; }) && (await count('#table-host [data-action="sync-en"][data-sync-table="categories"][data-sync-field="en"]')) === 50 &&
+      (await count('#table-host .en-cell[data-en-table="categories"] input[data-table="categories"][data-index="0"][data-field="en"]')) === 1 && (await count('#table-host [data-table="categories"][data-field="zh"]')) === 50,
+      '浏览器：类别表 English 列全部改为 .en-cell 包装（50 个 data-en-table=categories / 50 个可见 ↻ 同步按钮；zh/id 不包 en-cell）');
+    const catSyncBtn0 = await page.$eval('[data-action="sync-en"][data-sync-table="categories"][data-sync-index="0"][data-sync-field="en"]', function (el) { return { text: el.textContent.trim(), title: el.title, aria: el.getAttribute('aria-label') }; });
+    check(catSyncBtn0.text === '↻' && catSyncBtn0.title === '按中文同步英文' && catSyncBtn0.aria === '按中文同步英文', '浏览器：类别 en ↻ 按钮文案/title/aria=按中文同步英文', JSON.stringify(catSyncBtn0));
+    const catEnSel0 = 'input[data-table="categories"][data-index="0"][data-field="en"]';
+    await page.click(catEnSel0, { button: 'right' }); await sleep(180);
+    const catEnMenu0 = await page.evaluate(function () { const m = document.getElementById('en-context-menu'); return { hidden: m.hidden, syncHidden: document.getElementById('ctx-sync-en').hidden, syncText: document.getElementById('ctx-sync-en').textContent, revertHidden: document.getElementById('ctx-en-revert').hidden, revertText: document.getElementById('ctx-en-revert').textContent, cellHidden: document.getElementById('cell-revert-menu').hidden, rowHidden: document.getElementById('row-context-menu').hidden }; });
+    check(catEnMenu0.hidden === false && catEnMenu0.syncHidden === false && catEnMenu0.syncText.includes('按中文同步英文') && catEnMenu0.syncText.includes('记忆 / deepseek-flash') && catEnMenu0.revertHidden === true && catEnMenu0.cellHidden === true && catEnMenu0.rowHidden === true,
+      '浏览器：类别 en 未改右键 → 打开统一 #en-context-menu；同步项在、回退项隐藏；不弹通用 #cell-revert-menu', JSON.stringify(catEnMenu0));
+    await page.keyboard.press('Escape'); await sleep(120);
+    await setVal(catEnSel0, 'Old Toys', ['input']); await sleep(260);
+    const catEnChangedInfo = await page.evaluate(function () { const s = window.__configEditor.getState(), d = window.__configEditor.getDiff(); return { en: s.categories[0].en, locLen: s.loc.length, count: d.count, fields: d.items.filter(function (x) { return x.table === 'categories'; }).map(function (x) { return x.field; }), valOk: window.__configEditor.getValidation().ok, dirty: window.__configEditor.isDirty() }; });
+    check(catEnChangedInfo.en === 'Old Toys' && catEnChangedInfo.locLen === 257 && catEnChangedInfo.count === 1 && catEnChangedInfo.fields.join(',') === 'en' && catEnChangedInfo.valOk === true && catEnChangedInfo.dirty === true,
+      '浏览器：类别 en 改 Old Toys → 仅 categories.en 1 项 diff，loc 仍 257（不产生类别 loc 词条）', JSON.stringify(catEnChangedInfo));
+    await page.click(catEnSel0, { button: 'right' }); await sleep(180);
+    const catEnMenu1 = await page.evaluate(function () { const m = document.getElementById('en-context-menu'); return { hidden: m.hidden, syncHidden: document.getElementById('ctx-sync-en').hidden, syncText: document.getElementById('ctx-sync-en').textContent, revertHidden: document.getElementById('ctx-en-revert').hidden, revertText: document.getElementById('ctx-en-revert').textContent, cellHidden: document.getElementById('cell-revert-menu').hidden }; });
+    check(catEnMenu1.hidden === false && catEnMenu1.syncHidden === false && catEnMenu1.syncText.includes('记忆 / deepseek-flash') && catEnMenu1.revertHidden === false && catEnMenu1.revertText === '↩ 一键回退该单元格到 HEAD' && catEnMenu1.cellHidden === true,
+      '浏览器：类别 en 已改 Old Toys 右键 → 统一 #en-context-menu 同时显示同步项与「↩ 一键回退该单元格到 HEAD」回退项（不弹通用菜单）', JSON.stringify(catEnMenu1));
+    await snap('browser-category-en-sync-menu.png');
+    await page.keyboard.press('Escape'); await sleep(120);
+    // 翻译记忆命中：↻ 按钮按中文 怀旧潮玩 → Retro Toys，只写 row.en；diff 回 0，loc 条目数不变
+    await page.click('[data-action="sync-en"][data-sync-table="categories"][data-sync-index="0"][data-sync-field="en"]');
+    await waitFn(function () { var t = document.getElementById('toast').textContent; var s = window.__configEditor.getState(); return t.indexOf('已按翻译记忆同步英文：Retro Toys') >= 0 && s.categories[0].en === 'Retro Toys'; }, null, 5000);
+    const catSyncHit = await page.evaluate(function () { const s = window.__configEditor.getState(), d = window.__configEditor.getDiff(); return { en: s.categories[0].en, shown: document.querySelector('input[data-table="categories"][data-index="0"][data-field="en"]').value, locLen: s.loc.length, count: d.count, dirty: window.__configEditor.isDirty(), toast: document.getElementById('toast').textContent, freshEntry: window.ConfigCore.getEntryByKey(s, '怀旧潮玩') }; });
+    check(catSyncHit.en === 'Retro Toys' && catSyncHit.shown === 'Retro Toys' && catSyncHit.locLen === 257 && catSyncHit.count === 0 && catSyncHit.dirty === false && catSyncHit.toast.includes('已按翻译记忆同步英文：Retro Toys') && !catSyncHit.freshEntry,
+      '浏览器：类别 en 翻译记忆同步成功（怀旧潮玩→Retro Toys）→ 写 row.en / 输入回显 / diff 归 0 / dirty false；loc 仍 257 且无对应 loc 条目', JSON.stringify(catSyncHit));
+    check((await count('#table-host .en-cell[data-en-table="categories"]')) === 50 && (await count('#table-host [data-action="sync-en"][data-sync-table="categories"]')) === 50, '浏览器：类别 en 同步后重渲染 → 仍 50 个 .en-cell / 50 个 ↻ 按钮');
+    await page.click(catEnSel0, { button: 'right' }); await sleep(160);
+    check((await page.$eval('#ctx-en-revert', function (el) { return el.hidden; })) === true && (await page.$eval('#ctx-sync-en', function (el) { return el.hidden; })) === false, '浏览器：类别 en 同步回基线后右键 → 同步项仍在 / 回退项隐藏');
+    await page.keyboard.press('Escape'); await sleep(100);
+    // 未命中记忆：改未使用类别 cat_013 的 zh → 点 ↻ 调 deepseek-flash（mock 延迟），busy 状态 → 回写 category.en（不写 loc）
+    const aiZhOld = await page.$eval('[data-table="categories"][data-index="12"][data-field="zh"]', function (el) { return el.value; });
+    const aiEnOld = await page.$eval('input[data-table="categories"][data-index="12"][data-field="en"]', function (el) { return el.value; });
+    await setVal('[data-table="categories"][data-index="12"][data-field="zh"]', 'AI同步类别测试', ['change']); await sleep(280);
+    await installFetchDelay('/api/ai/translate', 700);
+    await page.click('[data-action="sync-en"][data-sync-table="categories"][data-sync-index="12"][data-sync-field="en"]');
+    await sleep(150);
+    const catAiBusy = await page.evaluate(function () { const b = document.querySelector('[data-action="sync-en"][data-sync-table="categories"][data-sync-index="12"][data-sync-field="en"]'); const s = window.__configEditor.getState(); return { text: b.textContent.trim(), disabled: b.disabled, busy: b.classList.contains('is-busy'), aria: b.getAttribute('aria-busy'), en: s.categories[12].en, locLen: s.loc.length }; });
+    check(catAiBusy.text === '翻译中…' && catAiBusy.disabled === true && catAiBusy.busy === true && catAiBusy.aria === 'true' && catAiBusy.en === aiEnOld && catAiBusy.locLen === 257,
+      '浏览器：类别 en 记忆未命中 → 调 deepseek-flash 期间 ↻ 禁用「翻译中…」/ is-busy / aria-busy=true；类别 en 原值、loc 257 未变', JSON.stringify(catAiBusy));
+    await waitFn(function () { return document.getElementById('toast').textContent.indexOf('deepseek-flash 翻译完成：[EN] AI同步类别测试') >= 0; }, null, 10000);
+    await restoreFetch(); await sleep(200);
+    const catAiDone = await page.evaluate(function () { const s = window.__configEditor.getState(), d = window.__configEditor.getDiff(), b = document.querySelector('[data-action="sync-en"][data-sync-table="categories"][data-sync-index="12"][data-sync-field="en"]'); const c = {}; d.items.forEach(function (x) { if (x.table === 'categories') c[x.field] = (c[x.field] || 0) + 1; }); return { en: s.categories[12].en, shown: document.querySelector('input[data-table="categories"][data-index="12"][data-field="en"]').value, zh: s.categories[12].zh, locLen: s.loc.length, count: d.count, catFields: c, valOk: window.__configEditor.getValidation().ok, toast: document.getElementById('toast').textContent, buttonText: b.textContent.trim(), buttonDisabled: b.disabled, buttonBusy: b.classList.contains('is-busy'), entry: window.ConfigCore.getEntryByKey(s, '[EN] AI同步类别测试') }; });
+    check(catAiDone.en === '[EN] AI同步类别测试' && catAiDone.shown === '[EN] AI同步类别测试' && catAiDone.zh === 'AI同步类别测试' && catAiDone.locLen === 257 && catAiDone.count === 2 && catAiDone.catFields.zh === 1 && catAiDone.catFields.en === 1 && catAiDone.valOk === true && catAiDone.buttonText === '↻' && catAiDone.buttonDisabled === false && catAiDone.buttonBusy === false && !catAiDone.entry,
+      '浏览器：类别 en AI 翻译成功 → 写当前类别 row.en=[EN] AI同步类别测试（经 id 查回、不写 loc）；diff 2（zh+en）/ loc 257 / 校验通过 / 按钮恢复 ↻ 可用；无对应 loc 条目', JSON.stringify(catAiDone));
+    // 修改后的类别 en 右键回退到 HEAD（类别 zh 修改保留）：统一 #en-context-menu 的回退项
+    await page.$eval('input[data-table="categories"][data-index="12"][data-field="en"]', function (el) { el.scrollIntoView({ block: 'center', inline: 'center' }); }); await sleep(240);
+    await page.click('input[data-table="categories"][data-index="12"][data-field="en"]', { button: 'right' }); await sleep(180);
+    const catAiMenu = await page.evaluate(function () { const m = document.getElementById('en-context-menu'); return { hidden: m.hidden, syncHidden: document.getElementById('ctx-sync-en').hidden, revertHidden: document.getElementById('ctx-en-revert').hidden, revertText: document.getElementById('ctx-en-revert').textContent, cellHidden: document.getElementById('cell-revert-menu').hidden }; });
+    check(catAiMenu.hidden === false && catAiMenu.syncHidden === false && catAiMenu.revertHidden === false && catAiMenu.revertText === '↩ 一键回退该单元格到 HEAD' && catAiMenu.cellHidden === true,
+      '浏览器：AI 同步修改后的类别 en 右键 → 统一 #en-context-menu 同步项 + 回退项都在', JSON.stringify(catAiMenu));
+    await page.click('#ctx-en-revert');
+    await waitFn(function () { return window.__configEditor.getDiff().count === 1; }, null, 5000); await sleep(180);
+    const catAiReverted = await page.evaluate(function () { const s = window.__configEditor.getState(), d = window.__configEditor.getDiff(); return { en: s.categories[12].en, zh: s.categories[12].zh, locLen: s.loc.length, count: d.count, field: d.items[0] && d.items[0].field, toast: document.getElementById('toast').textContent, valOk: window.__configEditor.getValidation().ok }; });
+    check(catAiReverted.en === aiEnOld && catAiReverted.zh === 'AI同步类别测试' && catAiReverted.locLen === 257 && catAiReverted.count === 1 && catAiReverted.field === 'zh' && catAiReverted.toast.includes('已回退「English name en」到 HEAD') && catAiReverted.valOk === true,
+      '浏览器：类别 en 右键回退 → 恢复 HEAD 英文（旧 en 值），类别 zh 修改与 diff 1（zh）保留，loc 257 未变；toast 已回退 English name en', JSON.stringify(catAiReverted));
+    const dlgCat13 = await reloadClean();
+    check(dlgCat13 === 1 && (await stateInfo()).count === 0 && (await stateInfo()).valOk === true, '浏览器：放弃类别 zh/AI 测试修改并重新载入 → 类别表恢复干净基线（diff 0 / 校验通过）');
+
     // ===================== 星级表基础（保留旧功能） =====================
     await clickTab('rarities', 4);
     const rarityHeads = await page.$$eval('#table-host thead th', function (ths) { return ths.map(function (t) { return t.textContent.trim(); }); });
@@ -4080,10 +4172,14 @@ async function browserRevertFlow(tmpBase, ctx) {
     await setVal('[data-table="categories"][data-index="2"][data-field="en"]', 'Trendy Custom', ['input']);
     await sleep(260);
     await rightClickCell('[data-table="categories"][data-index="2"][data-field="en"]');
-    await page.click('#ctx-cell-revert');
+    const catEnMenu = await page.evaluate(function () { const m = document.getElementById('en-context-menu'), b = document.getElementById('ctx-en-revert'), s = document.getElementById('ctx-sync-en'); return { hidden: m.hidden, syncHidden: s.hidden, syncText: s.textContent, revertHidden: b.hidden, revertText: b.textContent, cellHidden: document.getElementById('cell-revert-menu').hidden }; });
+    check(catEnMenu.hidden === false && catEnMenu.syncHidden === false && catEnMenu.syncText.includes('按中文同步英文') && catEnMenu.revertHidden === false && catEnMenu.revertText === '↩ 一键回退该单元格到 HEAD' && catEnMenu.cellHidden === true,
+      'v0.2.13 类别表 en 修改后右键：统一 #en-context-menu 同时显示同步项与回退项「↩ 一键回退该单元格到 HEAD」；不弹通用 #cell-revert-menu', JSON.stringify(catEnMenu));
+    await page.click('#ctx-en-revert');
     await waitFn(function () { return window.__configEditor.getDiff().count === 0; }, null, 5000);
     await sleep(160);
-    check((await page.evaluate(function () { const s = window.__configEditor.getState(); return s.categories[2].en; })) === 'Designer Toys' && (await evalText('#toast')).includes('已回退「English name en」到 HEAD'), '类别表 en 单格回退：trendy custom → Designer Toys，diff 0；toast 已回退 English name en');
+    check((await page.evaluate(function () { const s = window.__configEditor.getState(); return s.categories[2].en; })) === 'Designer Toys' && (await evalText('#toast')).includes('已回退「English name en」到 HEAD'), '类别表 en 单格回退（经 #ctx-en-revert）：Trendy Custom → Designer Toys，diff 0；toast 已回退 English name en');
+    check((await count('#table-host .en-cell[data-en-table="categories"]')) === 50 && (await count('#table-host [data-action="sync-en"][data-sync-table="categories"]')) === 50, '类别 en 回退后重渲染：.en-cell 仍 50 个 / ↻ 按钮仍 50 个（类别表 re-render 正常）');
     // 物品表 categoryId 下拉单格回退
     await clickTab('items', 48);
     const catSel2 = 'select[data-table="items"][data-index="0"][data-field="categoryId"]';
@@ -4118,11 +4214,14 @@ async function browserRevertFlow(tmpBase, ctx) {
     check((await stateInfo()).count === 3 && (await stateInfo()).counts.categories === 2 && (await stateInfo()).counts.items === 1, '新增类别被引用前置：cat_051 + i301.categoryId=cat_051 → diff 3（categories 2 + items 1）');
     await clickTab('categories', 51);
     await rightClickCell('[data-table="categories"][data-index="50"][data-field="en"]');
-    await page.click('#ctx-cell-revert');
+    const newCatEnMenu = await page.evaluate(function () { const m = document.getElementById('en-context-menu'), b = document.getElementById('ctx-en-revert'), s = document.getElementById('ctx-sync-en'); return { hidden: m.hidden, syncHidden: s.hidden, syncText: s.textContent, revertHidden: b.hidden, revertText: b.textContent, cellHidden: document.getElementById('cell-revert-menu').hidden }; });
+    check(newCatEnMenu.hidden === false && newCatEnMenu.syncHidden === false && newCatEnMenu.syncText.includes('按中文同步英文') && newCatEnMenu.revertHidden === false && newCatEnMenu.revertText === '↩ 回退此新增行（移除整行）' && newCatEnMenu.cellHidden === true,
+      'v0.2.13 新增类别 en 右键 → 统一 #en-context-menu 两项都在：同步项 + 「↩ 回退此新增行（移除整行）」；不弹通用菜单', JSON.stringify(newCatEnMenu));
+    await page.click('#ctx-en-revert');
     await sleep(300);
     const catBlocked = await page.evaluate(function () { const s = window.__configEditor.getState(); return { len: s.categories.length, last: s.categories[50].id, toast: document.getElementById('toast').textContent, banner: document.getElementById('error-banner').textContent, bannerHidden: document.getElementById('error-banner').hidden, diff: window.__configEditor.getDiff().count }; });
     check(catBlocked.len === 51 && catBlocked.last === 'cat_051' && catBlocked.toast.includes('仍被 1 件物品使用，不能删除') && catBlocked.bannerHidden === false && catBlocked.banner.includes('回退失败') && catBlocked.diff === 3,
-      '新增类别被引用时右键任意格回退：阻止移除整行，toast/错误条提示「仍被 1 件物品使用，不能删除」，类别仍在 / diff 仍 3 / 不崩溃', JSON.stringify(catBlocked));
+      '新增类别被引用时右键 en 回退（经 #ctx-en-revert）：阻止移除整行，toast/错误条提示「仍被 1 件物品使用，不能删除」，类别仍在 / diff 仍 3 / 不崩溃', JSON.stringify(catBlocked));
     await clickTab('items', 48);
     await rightClickCell(catSel2);
     await page.click('#ctx-cell-revert');
@@ -4242,7 +4341,7 @@ function stateInfoVal(inf) { return !!(inf && inf.valOk === true && inf.diff ===
 // ======================= 主流程 =======================
 
 async function main() {
-console.log('亿万娃娃屋 · 配表工坊验证 v0.2.12（' + new Date().toISOString() + '）');
+console.log('亿万娃娃屋 · 配表工坊验证 v0.2.13（' + new Date().toISOString() + '）');
   console.log('工程根目录：' + ROOT);
   console.log('Python：' + PYTHON + '   Node：' + process.version);
   const realBefore = realHashes();
@@ -4290,7 +4389,7 @@ console.log('亿万娃娃屋 · 配表工坊验证 v0.2.12（' + new Date().toIS
     root: ROOT,
     node: process.version,
     python: PYTHON,
-    version: '0.2.12',
+    version: '0.2.13',
     args: ARGS,
     passed: passed,
     failed: failed,

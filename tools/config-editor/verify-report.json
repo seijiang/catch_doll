@@ -1,26 +1,27 @@
 {
-  "generatedAt": "2026-12-26T16:35:42.001Z",
+  "generatedAt": "2026-12-27T00:42:22.084Z",
   "root": "D:\\Own\\unity_project\\catch_doll",
   "node": "v24.24.0",
   "python": "python",
-  "version": "0.2.12",
+  "version": "0.2.13",
   "args": [],
-  "passed": 972,
+  "passed": 994,
   "failed": 0,
   "skipped": 0,
-  "total": 972,
+  "total": 994,
   "fatal": null,
   "notes": [
-    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-7YY9LM\\api-repo（如 --keep-temp 保留）",
+    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-vLOZ1Q\\api-repo（如 --keep-temp 保留）",
     "类别表部分提交临时仓库：partial-categories-a / partial-categories-b / partial-categories-c（如 --keep-temp 保留）",
     "部分提交验证临时仓库：partial-a / partial-b / partial-c / partial-d / partial-e（如 --keep-temp 保留）",
     "push 验证临时仓库：push-repo / push-no-remote 及各自 bare remote（*.git，位于临时目录；如 --keep-temp 保留）",
-    "主流程浏览器截图：tools/config-editor/evidence/browser-localization.png, tools/config-editor/evidence/browser-category-table.png, tools/config-editor/evidence/browser-rarity-table.png, tools/config-editor/evidence/browser-ai-translate.png, tools/config-editor/evidence/browser-category-dropdown.png, tools/config-editor/evidence/browser-ai-icon.png, tools/config-editor/evidence/browser-commit-modal.png, tools/config-editor/evidence/browser-after-save.png, tools/config-editor/evidence/browser-push-failed.png, tools/config-editor/evidence/browser-push-synced.png, tools/config-editor/evidence/browser-committed.png",
+    "主流程浏览器截图：tools/config-editor/evidence/browser-localization.png, tools/config-editor/evidence/browser-category-table.png, tools/config-editor/evidence/browser-category-en-sync-menu.png, tools/config-editor/evidence/browser-rarity-table.png, tools/config-editor/evidence/browser-ai-translate.png, tools/config-editor/evidence/browser-category-dropdown.png, tools/config-editor/evidence/browser-ai-icon.png, tools/config-editor/evidence/browser-commit-modal.png, tools/config-editor/evidence/browser-after-save.png, tools/config-editor/evidence/browser-push-failed.png, tools/config-editor/evidence/browser-push-synced.png, tools/config-editor/evidence/browser-committed.png",
     "增删流程浏览器截图：browser-row-context-menu.png（共 3 张）"
   ],
   "browserEvidence": [
     "tools/config-editor/evidence/browser-localization.png",
     "tools/config-editor/evidence/browser-category-table.png",
+    "tools/config-editor/evidence/browser-category-en-sync-menu.png",
     "tools/config-editor/evidence/browser-rarity-table.png",
     "tools/config-editor/evidence/browser-ai-translate.png",
     "tools/config-editor/evidence/browser-category-dropdown.png",
@@ -37,14 +38,14 @@
     "tools/config-editor/evidence/browser-cell-revert.png"
   ],
   "realFileHashes": {
-    "catalog": "e611d2c29f6640de054a572b73635f6af520c56587fca62f34bb96b1b15e2e07",
+    "catalog": "3c2c80d1a725ae98629c1f0599ff89502a5127d66890239b779f5829bded728d",
     "config": "d9d42734b0f523b64e70cd48b345a998c06c9dc8a656bccc9cb1b083d72b40eb",
-    "localization": "8ff906942724c659a0361f48a3e97289eef5303424f3848f58e633f267b88707",
+    "localization": "df66c5b146806567530f671c7a7ae4f9d2cd705fd0ec7c53d8527e0e1bd220ee",
     "manifest": "56d2d9661c5953b0aa90b762fc45303e5ff5052ac08d5eb8d30f431930492ed2",
     "memory": "1d6911e9a01a009222580c935532309a0a766d5e8fbf32f256ffcbf335e64e87"
   },
-  "realGitHeadBefore": "8f45b11d032769a056e98581845c7f08112d162b",
-  "realGitHeadAfter": "8f45b11d032769a056e98581845c7f08112d162b",
+  "realGitHeadBefore": "8165642b18a5942f57baf6777cb9aa3d6493e672",
+  "realGitHeadAfter": "8165642b18a5942f57baf6777cb9aa3d6493e672",
   "checks": [
     {
       "ok": true,
@@ -1044,6 +1045,30 @@
     },
     {
       "ok": true,
+      "name": "resolveEnTarget(categories.en)：返回当前类别目标 zh=怀旧潮玩 / enField=en / kind=category / source=categories / key=cat:cat_001 / entry=当前类别行"
+    },
+    {
+      "ok": true,
+      "name": "syncEnFromMemory(categories)：怀旧潮玩 → Retro Toys 写当前类别 row.en；state.loc 逐字不变（不改 loc、不新增词条）"
+    },
+    {
+      "ok": true,
+      "name": "类别英文记忆同步：同步前仅 categories.en 1 项 diff；同步回记忆值 Retro Toys 后 diff 0（不碰 items/loc）"
+    },
+    {
+      "ok": true,
+      "name": "类别记忆未命中：返回 not-found，不清空/不修改 row.en，不改 loc（供 UI 调 deepseek-flash 回写）"
+    },
+    {
+      "ok": true,
+      "name": "类别中文为空：返回 empty-zh，不修改 row.en / 不写 loc"
+    },
+    {
+      "ok": true,
+      "name": "resolveEnTarget/syncEnFromMemory(categories)：只接受 field=en 的现有行；zh 字段或不存在行返回明确错误"
+    },
+    {
+      "ok": true,
       "name": "glyphInfo：cassette → index 0 / (0,0) / tile 384"
     },
     {
@@ -1568,7 +1593,7 @@
     },
     {
       "ok": true,
-      "name": "serve.py 启动（端口 64779，仅 127.0.0.1）"
+      "name": "serve.py 启动（端口 56175，仅 127.0.0.1）"
     },
     {
       "ok": true,
@@ -2960,6 +2985,58 @@
     },
     {
       "ok": true,
+      "name": "浏览器：类别表 English 列全部改为 .en-cell 包装（50 个 data-en-table=categories / 50 个可见 ↻ 同步按钮；zh/id 不包 en-cell）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：类别 en ↻ 按钮文案/title/aria=按中文同步英文"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：类别 en 未改右键 → 打开统一 #en-context-menu；同步项在、回退项隐藏；不弹通用 #cell-revert-menu"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：类别 en 改 Old Toys → 仅 categories.en 1 项 diff，loc 仍 257（不产生类别 loc 词条）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：类别 en 已改 Old Toys 右键 → 统一 #en-context-menu 同时显示同步项与「↩ 一键回退该单元格到 HEAD」回退项（不弹通用菜单）"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：类别 en 翻译记忆同步成功（怀旧潮玩→Retro Toys）→ 写 row.en / 输入回显 / diff 归 0 / dirty false；loc 仍 257 且无对应 loc 条目"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：类别 en 同步后重渲染 → 仍 50 个 .en-cell / 50 个 ↻ 按钮"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：类别 en 同步回基线后右键 → 同步项仍在 / 回退项隐藏"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：类别 en 记忆未命中 → 调 deepseek-flash 期间 ↻ 禁用「翻译中…」/ is-busy / aria-busy=true；类别 en 原值、loc 257 未变"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：类别 en AI 翻译成功 → 写当前类别 row.en=[EN] AI同步类别测试（经 id 查回、不写 loc）；diff 2（zh+en）/ loc 257 / 校验通过 / 按钮恢复 ↻ 可用；无对应 loc 条目"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：AI 同步修改后的类别 en 右键 → 统一 #en-context-menu 同步项 + 回退项都在"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：类别 en 右键回退 → 恢复 HEAD 英文（旧 en 值），类别 zh 修改与 diff 1（zh）保留，loc 257 未变；toast 已回退 English name en"
+    },
+    {
+      "ok": true,
+      "name": "浏览器：放弃类别 zh/AI 测试修改并重新载入 → 类别表恢复干净基线（diff 0 / 校验通过）"
+    },
+    {
+      "ok": true,
       "name": "浏览器：星级表 8 列（# / rarity / accent / sub / baseWeight / priceWeightExponent / 基础星级概率 / 件数）"
     },
     {
@@ -3212,7 +3289,7 @@
     },
     {
       "ok": true,
-      "name": "浏览器：只提交所选表成功 → 弹窗关闭、toast「已提交并推送」含新 HEAD 短 hash：已提交并推送：e1a9dbc · 配表更新 · 浏览器部分提交 物品+星级（已推送到 origin/master）"
+      "name": "浏览器：只提交所选表成功 → 弹窗关闭、toast「已提交并推送」含新 HEAD 短 hash：已提交并推送：ba48ff3 · 配表更新 · 浏览器部分提交 物品+星级（已推送到 origin/master）"
     },
     {
       "ok": true,
@@ -3824,7 +3901,15 @@
     },
     {
       "ok": true,
-      "name": "类别表 en 单格回退：trendy custom → Designer Toys，diff 0；toast 已回退 English name en"
+      "name": "v0.2.13 类别表 en 修改后右键：统一 #en-context-menu 同时显示同步项与回退项「↩ 一键回退该单元格到 HEAD」；不弹通用 #cell-revert-menu"
+    },
+    {
+      "ok": true,
+      "name": "类别表 en 单格回退（经 #ctx-en-revert）：Trendy Custom → Designer Toys，diff 0；toast 已回退 English name en"
+    },
+    {
+      "ok": true,
+      "name": "类别 en 回退后重渲染：.en-cell 仍 50 个 / ↻ 按钮仍 50 个（类别表 re-render 正常）"
     },
     {
       "ok": true,
@@ -3852,7 +3937,11 @@
     },
     {
       "ok": true,
-      "name": "新增类别被引用时右键任意格回退：阻止移除整行，toast/错误条提示「仍被 1 件物品使用，不能删除」，类别仍在 / diff 仍 3 / 不崩溃"
+      "name": "v0.2.13 新增类别 en 右键 → 统一 #en-context-menu 两项都在：同步项 + 「↩ 回退此新增行（移除整行）」；不弹通用菜单"
+    },
+    {
+      "ok": true,
+      "name": "新增类别被引用时右键 en 回退（经 #ctx-en-revert）：阻止移除整行，toast/错误条提示「仍被 1 件物品使用，不能删除」，类别仍在 / diff 仍 3 / 不崩溃"
     },
     {
       "ok": true,
