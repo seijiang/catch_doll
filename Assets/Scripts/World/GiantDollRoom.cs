@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using CatchDoll.Data;
@@ -38,7 +38,8 @@ namespace CatchDoll.World
         public int CollectedCount { get; private set; }
         /// <summary>累计生成过的娃娃总数（初始 targetDollCount；每次 RestockWave 递增；读档从 GeneratedCountSaveKey 恢复）。</summary>
         public int TotalGenerated { get; private set; }
-        private const string WorldSaveKey = "BigCatchDoll_PhysicalWorld_v2";
+        /// <summary>本批世界已移除娃娃 ID 账本；属于进度存档，删除存档时一并清理。</summary>
+        public const string WorldSaveKey = "BigCatchDoll_PhysicalWorld_v2";
         /// <summary>补货后的累计生成总数持久化键；SpawnInitialSandpile 会删除它。</summary>
         public const string GeneratedCountSaveKey = "BigCatchDoll_PhysicalWorld_v3_generated";
         private readonly HashSet<int> _removedIds = new HashSet<int>();

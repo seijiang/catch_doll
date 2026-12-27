@@ -1,0 +1,8 @@
+PASS
+product=DeleteSaveQA_1227 company=Plush Reserve
+PASS MenuItem=Tools/删除存档
+PASS 非 Play 模式允许删除
+PASS 删除4个进度键 removed=4 saveGone=True
+PASS 保留语言/全屏/音量设置
+PASS 空存档再次删除 removed=0
+（PowerShell 核对）正式产品注册表属性名未变: True

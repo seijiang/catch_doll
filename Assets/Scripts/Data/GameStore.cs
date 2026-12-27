@@ -114,7 +114,8 @@ namespace CatchDoll.Data
     /// </summary>
     public class GameStore
     {
-        private const string PrefKey = "BigCatchDoll_UnitySave_v1";
+        /// <summary>进度存档主键；供编辑器删除存档工具复用，避免字符串漂移。</summary>
+        public const string PrefKey = "BigCatchDoll_UnitySave_v1";
 
         /// <summary>爪瓣数：clawSize Lv0–3 = 3 瓣，Lv4 起升级为 6 瓣（实测 9 瓣在闭合时不稳定，不再采用）。</summary>
         public static int GetFingerCount(int clawSizeLevel)
