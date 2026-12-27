@@ -1,0 +1,25 @@
+PASS 折扇 i613.price_unchanged=true (id=i613)
+PASS 仅折扇为 true，其余 51 件默认 false；trueCount=1
+PASS 折扇 ComputeFixedPrice 在 1/1.5/4.9/0.01 倍率下恒为 ¥19371213
+PASS 折扇兼容入口 ComputeBandPrice 也恒为固定价
+PASS 普通物品（i504）仍按 basePrice × valueMult 计算
+PASS RollItem 真实抽到折扇 108 次，finalPrice/baseRolledPrice 均=¥19371213（mult=3.7），bad=0
+PASS RollItem 其它 6★ 3892 次仍按 ×3.7 计算，bad=0
+PASS 进入普通模式
+PASS 图鉴记录完整价格: Best ¥19,371,213 · ×12
+PASS 图鉴价格记录不溢出/省略 record=Best ¥19,371,213 · ×12
+PASS 图鉴详情完整最高成交: Best sale ¥19,371,213 · Owned ×12
+PASS 1024十连最窄157 卡面价格=¥19,371,213
+PASS 1024十连最窄157 卡面价格不溢出/省略 fontSize=22.1 min=13.4
+PASS 十连大屏246 卡面价格=¥19,371,213
+PASS 十连大屏246 卡面价格不溢出/省略 fontSize=35.2 min=14.3
+PASS 单抽330 卡面价格=¥19,371,213
+PASS 单抽330 卡面价格不溢出/省略 fontSize=47.5 min=19.2
+PASS 悬停提示完整成交价: Sale price ¥19,371,213 overflow=False
+PASS 点击详情完整成交价: Sale price ¥19,371,213
+PASS 售价强化拉满：valueMult=4.90
+PASS 富豪竞价强化拉满：critChance=0.35
+PASS 实际开盒（满售价+满暴击强化）抽到折扇 3 次：finalPrice=¥19371213、isCrit=false、critBonus=0，bad=0（若按倍率本应为 ¥94918936）
+PASS 同批其它物品 397 件仍按倍率计价，暴击加价 146 次，bad=0
+PASS 验收期间强制抑制结尾，未误写 escaped
+退出 错误数=0

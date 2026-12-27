@@ -20,7 +20,7 @@
   var ITEM_MIN = 1;
   var ITEM_MAX = 200;
   var RARITIES = [3, 4, 5, 6];
-  var ITEM_FIELDS = ['id', 'rarity', 'name', 'category', 'basePrice', 'desc', 'glyph', 'accent', 'sub'];
+  var ITEM_FIELDS = ['id', 'rarity', 'name', 'category', 'basePrice', 'price_unchanged', 'desc', 'glyph', 'accent', 'sub'];
   var ICON_PREFIX = 'data:image/png;base64,';
   var MAX_ICON_BYTES = 512 * 1024;
   var RARITY_FIELDS = ['rarity', 'accent', 'sub', 'baseWeight', 'priceWeightExponent'];
@@ -95,7 +95,8 @@
     items: [
       { field: 'id', label: 'id' }, { field: 'rarity', label: '星级 rarity' }, { field: 'name', label: '中文名' },
       { field: 'nameEn', label: 'English name' }, { field: 'categoryId', label: '类别' },
-      { field: 'basePrice', label: '固定价值 basePrice' }, { field: 'desc', label: '中文描述' }, { field: 'descEn', label: 'English description' },
+      { field: 'basePrice', label: '固定价值 basePrice' }, { field: 'price_unchanged', label: '价格不变 price_unchanged' },
+      { field: 'desc', label: '中文描述' }, { field: 'descEn', label: 'English description' },
       { field: 'glyph', label: 'glyph' }, { field: 'icon', label: '图标 icon' }
     ],
     categories: [
@@ -163,6 +164,11 @@
     var n = toNumber(value);
     if (!Number.isSafeInteger(n)) return NaN;
     return n === 0 ? 0 : n;
+  }
+  function toBool(value) {
+    if (value === true || value === 1) return true;
+    if (typeof value === 'string') return value.trim().toLowerCase() === 'true' || value.trim() === '1';
+    return false;
   }
   function round6(n) { return Math.round(n * 1e6) / 1e6; }
   function trimNum(n) { return isFinite(n) ? String(round6(n)) : '—'; }
@@ -478,6 +484,7 @@
       name: getZhForKey(state, row.nameKey),
       category: getCategoryZhForId(state, row.categoryId),
       basePrice: toInt(row.basePrice),
+      price_unchanged: toBool(row.price_unchanged),
       desc: getZhForKey(state, row.descKey),
       glyph: text(row.glyph),
       accent: colors.accent,
@@ -555,6 +562,7 @@
       rarity: raw.rarity === null || raw.rarity === undefined ? '' : raw.rarity,
       categoryId: catId,
       basePrice: raw.basePrice === null || raw.basePrice === undefined ? '' : raw.basePrice,
+      price_unchanged: toBool(raw.price_unchanged),
       glyph: text(raw.glyph),
       icon: text(raw.icon),
       nameKey: bind('nameKey', 'name'),
@@ -689,7 +697,7 @@
           var colors = itemColors(state, row.rarity);
           var item = {
             id: text(row.id), rarity: toInt(row.rarity), name: zh(row.nameKey), categoryId: text(row.categoryId), category: getCategoryZhForId(state, row.categoryId),
-            basePrice: toInt(row.basePrice), desc: zh(row.descKey), glyph: text(row.glyph),
+            basePrice: toInt(row.basePrice), price_unchanged: toBool(row.price_unchanged), desc: zh(row.descKey), glyph: text(row.glyph),
             accent: colors.accent, sub: colors.sub,
             nameKey: row.nameKey, descKey: row.descKey,
             nameEn: en(row.nameKey), descEn: en(row.descKey)
@@ -723,7 +731,7 @@
   // 「未保存修改」比较：只包含可编辑内容（不含 baseline/git）。
   function stateSnapshot(state) {
     return JSON.stringify({
-      catalog: { items: (state.items || []).map(function (r) { return { id: r.id, rarity: r.rarity, categoryId: r.categoryId, basePrice: r.basePrice, glyph: r.glyph, icon: text(r.icon), nameKey: r.nameKey, descKey: r.descKey }; }) },
+      catalog: { items: (state.items || []).map(function (r) { return { id: r.id, rarity: r.rarity, categoryId: r.categoryId, basePrice: r.basePrice, price_unchanged: toBool(r.price_unchanged), glyph: r.glyph, icon: text(r.icon), nameKey: r.nameKey, descKey: r.descKey }; }) },
       config: {
         settings: (state.settings || []).map(function (r) { return { expectedAmount: r.expectedAmount }; }),
         categories: (state.categories || []).map(function (r) { return { id: r.id, zh: r.zh, en: r.en }; }),
@@ -890,7 +898,7 @@
     if (isNaN(pos) || pos < 0) pos = state.items.length;
     if (pos > state.items.length) pos = state.items.length;
     state.items.splice(pos, 0, {
-      id: id, rarity: rarity, basePrice: maxPrice + 1, glyph: glyph,
+      id: id, rarity: rarity, basePrice: maxPrice + 1, price_unchanged: false, glyph: glyph,
       categoryId: (state.categories && state.categories[0] && state.categories[0].id) || '',
       nameKey: nameKey, descKey: descKey
     });
@@ -1406,6 +1414,9 @@
           } else if (field === 'nameEn' || field === 'descEn') {
             oldVal = oldRow ? oldEntry.enFor(field) : '';
             newVal = curRow ? curEntry.enFor(field) : '';
+          } else if (field === 'price_unchanged') {
+            oldVal = oldRow ? String(toBool(oldRow[field])) : '';
+            newVal = curRow ? String(toBool(curRow[field])) : '';
           } else {
             oldVal = oldRow ? s(oldRow[field]) : '';
             newVal = curRow ? s(curRow[field]) : '';
@@ -1615,7 +1626,7 @@
   // ===================== v0.2.10：按表 / 按单元格回退到 HEAD =====================
 
   var CELL_REVERT_NATIVE = {
-    items: ['id', 'rarity', 'categoryId', 'basePrice', 'glyph', 'icon'],
+    items: ['id', 'rarity', 'categoryId', 'basePrice', 'price_unchanged', 'glyph', 'icon'],
     categories: ['zh', 'en'],
     upgrades: ['tag', 'maxLevel', 'baseCost', 'costScale', 'step'],
     consumables: ['tag', 'baseCost'],
@@ -1701,6 +1712,7 @@
   function revertComparable(table, field, value) {
     if (table === 'rarities' && (field === 'accent' || field === 'sub')) return text(value).toUpperCase();
     if (table === 'settings' && field === 'expectedAmount') { var n = toInt(value); return n === null ? text(value) : 'n:' + n; }
+    if (field === 'price_unchanged') return String(toBool(value));
     return (value === null || value === undefined) ? '' : String(value);
   }
 
@@ -1754,6 +1766,7 @@
     }
     var oldVal = (baseRow[field] === undefined) ? null : baseRow[field];
     var newVal = (row[field] === undefined) ? null : row[field];
+    if (field === 'price_unchanged') { oldVal = toBool(oldVal); newVal = toBool(newVal); }
     return { ok: true, changed: revertComparable(table, field, oldVal) !== revertComparable(table, field, newVal), addedRow: false, table: table, index: idx, field: field, fieldLabel: fieldLabel, rowLabel: rowLabel, oldValue: oldVal, newValue: newVal };
   }
 

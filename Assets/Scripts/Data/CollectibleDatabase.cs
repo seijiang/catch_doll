@@ -46,6 +46,8 @@ namespace CatchDoll.Data
         public string category;
         /// <summary>固定价值：同一物品在任何形态/批次/开卡下都是这个价值；卡片面价 = round(basePrice × valueMult)。</summary>
         public long basePrice;
+        /// <summary>为 true 时成交价格永远等于 basePrice，不受任何强化（售价倍率 / 富豪竞价加价）影响。默认 false。</summary>
+        public bool price_unchanged;
         public string desc;
         public string glyph;
         public Color accent;
@@ -88,6 +90,7 @@ namespace CatchDoll.Data
         public string name;
         public string category;
         public long basePrice;
+        public bool price_unchanged;
         public string desc;
         public string glyph;
         public string accent;
@@ -446,6 +449,7 @@ namespace CatchDoll.Data
         public static double ComputeFixedPrice(CollectibleDef item, float valueMult)
         {
             if (item == null) return 0;
+            if (item.price_unchanged) return Math.Max(0L, item.basePrice);
             if (float.IsNaN(valueMult) || float.IsInfinity(valueMult) || valueMult <= 0) valueMult = 1f;
             double price = item.basePrice * (double)valueMult;
             return price < 0 ? 0 : price;
@@ -675,6 +679,7 @@ namespace CatchDoll.Data
                     name = rec.name,
                     category = rec.category,
                     basePrice = rec.basePrice,
+                    price_unchanged = rec.price_unchanged,
                     desc = rec.desc,
                     glyph = rec.glyph,
                     accent = accent,
@@ -764,6 +769,7 @@ namespace CatchDoll.Data
                 sb.Append("      \"name\": ").Append(JsonString(it.name)).Append(",\n");
                 sb.Append("      \"category\": ").Append(JsonString(it.category)).Append(",\n");
                 sb.Append("      \"basePrice\": ").Append(it.basePrice.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(",\n");
+                sb.Append("      \"price_unchanged\": ").Append(it.price_unchanged ? "true" : "false").Append(",\n");
                 sb.Append("      \"desc\": ").Append(JsonString(it.desc)).Append(",\n");
                 sb.Append("      \"glyph\": ").Append(JsonString(it.glyph)).Append(",\n");
                 sb.Append("      \"accent\": ").Append(JsonString(ToHex(it.accent))).Append(",\n");

@@ -1014,6 +1014,15 @@
     return html;
   }
 
+  // price_unchanged 布尔列：true = 成交价固定为 basePrice，不受任何强化/竞价影响；默认 false。
+  function priceUnchangedSelectHtml(i, row) {
+    var v = row.price_unchanged;
+    var cur = v === true || v === 1 || v === '1' || text(v).toLowerCase() === 'true';
+    return '<select class="cell-input category-select" data-table="items" data-index="' + i + '" data-field="price_unchanged" data-commit="change" aria-label="price_unchanged 价格不变" title="price_unchanged：默认 false；true 时成交价格永远等于 basePrice，不受强化/竞价影响">' +
+      '<option value="false"' + (!cur ? ' selected' : '') + '>false</option>' +
+      '<option value="true"' + (cur ? ' selected' : '') + '>true</option></select>';
+  }
+
   function buildItemsTable() {
     var pm = Core.probabilityModel(state);
     var cols = [
@@ -1024,6 +1033,7 @@
       { label: 'English name', w: 196, title: '绑定 key 的 localization.en；↻ 或右键可按中文同步英文' },
       { label: '类别', w: 205, title: '类别下拉：从「类别表」按 categoryId 选择；只维护类别表，本表不编辑类别文本，也不产生类别本地化词条' },
       { label: '固定价值 basePrice', w: 100, title: '正整数；相邻星级价格带不重叠：3★ < 4★ < 5★ < 6★' },
+      { label: 'price_unchanged', w: 126, title: '价格不变开关：默认 false；为 true 时成交价格永远等于固定价值 basePrice，不受售价倍率/富豪竞价等任何强化影响（当前仅折扇为 true）' },
       { label: '基础概率', w: 92, title: ITEM_PROB_TITLE },
       { label: '中文描述', w: 334, title: '绑定 key 的 localization.zh' },
       { label: 'English description', w: 352, title: '绑定 key 的 localization.en；可 ↻ 按中文同步' },
@@ -1046,6 +1056,7 @@
         '<td>' + enCellHtml('items', i, nameKey, 'nameEn', 'English name', { title: sn.title, sharedCount: sn.count > 1 ? sn.count : 0 }) + '</td>' +
         '<td>' + categorySelectHtml(i, row) + '</td>' +
         '<td>' + inputHtml('items', i, 'basePrice', row.basePrice, { numeric: true, label: '固定价值 basePrice' }) + '</td>' +
+        '<td>' + priceUnchangedSelectHtml(i, row) + '</td>' +
         '<td class="prob-cell"><span class="prob-value" data-item-prob="' + i + '" title="' + esc(ITEM_PROB_TITLE) + '">' + esc(Core.formatProbability(prob)) + '</span></td>' +
         '<td>' + textareaHtml('items', i, 'desc', Core.getZhForKey(state, descKey), { commit: 'change', label: '中文描述', title: sd.title, sharedCount: sd.count > 1 ? sd.count : 0 }) + '</td>' +
         '<td>' + enCellHtml('items', i, descKey, 'descEn', 'English description', { textarea: true, title: sd.title, sharedCount: sd.count > 1 ? sd.count : 0 }) + '</td>' +
@@ -1494,6 +1505,7 @@
     var index = parseInt(el.dataset.index, 10);
     var field = el.dataset.field;
     if (!state || isNaN(index)) return;
+    if (table === 'items' && field === 'price_unchanged') return; // 布尔列在 change 时按布尔处理，避免写入字符串
 
     if (table === 'localization') {
       if (field !== 'en') return;
@@ -1522,6 +1534,12 @@
     var field = el.dataset.field;
     if (!state || isNaN(index)) return;
 
+    if (table === 'items' && field === 'price_unchanged') {
+      state.items[index].price_unchanged = el.value === 'true';
+      recompute();
+      renderCurrentTab(true);
+      return;
+    }
     if (table === 'localization' && field === 'zh') {
       Core.setLocZh(state, index, el.value);
     } else if (table === 'categories' && field === 'zh') {

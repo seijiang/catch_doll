@@ -1304,6 +1304,21 @@
       "key": "从上往下升级普通娃\n1-24只，不足24只全升",
       "zh": "升级24只普通娃娃",
       "en": "Upgrade 24 normal dolls"
+    },
+    {
+      "key": "重新开始会清空资金、强化、娃娃仓库和其他进度，\n图鉴会保留，并继续留在自由模式。\n\n确定要重新开始吗？",
+      "zh": "重新开始会清空资金、强化、娃娃仓库和其他进度，\n图鉴会保留，并继续留在自由模式。\n\n确定要重新开始吗？",
+      "en": "Restarting clears money, upgrades, doll stock and other progress.\nYour collection is kept, and you stay in Free Mode.\n\nAre you sure?"
+    },
+    {
+      "key": "重新开始会清空资金、强化、娃娃仓库和其他进度，\n图鉴会保留，将从新档继续游戏。\n\n确定要重新开始吗？",
+      "zh": "重新开始会清空资金、强化、娃娃仓库和其他进度，\n图鉴会保留，将从新档继续游戏。\n\n确定要重新开始吗？",
+      "en": "Restarting clears money, upgrades, doll stock and other progress.\nYour collection is kept. You will continue from a fresh save.\n\nAre you sure?"
+    },
+    {
+      "key": "自由模式重新开始：资金与强化已重置，图鉴保留",
+      "zh": "自由模式重新开始：资金与强化已重置，图鉴保留",
+      "en": "Free Mode restarted: money and upgrades reset. Collection kept."
     }
   ]
 }

@@ -84,7 +84,7 @@ namespace CatchDoll.UI
             _category.text = result.item.category ?? string.Empty;
             _desc.text = string.IsNullOrEmpty(result.item.desc) ? "暂无描述" : result.item.desc;
             _icon.sprite = CollectibleIconFactory.GetIcon(result.item);
-            string priceLine = "成交价 " + CollectibleDatabase.FormatMoney(result.finalPrice, true);
+            string priceLine = "成交价 " + CollectibleDatabase.FormatMoney(result.finalPrice);
             if (result.isCrit && result.critBonus > 0)
                 priceLine += " · 整批加价 +" + CollectibleDatabase.FormatMoney(result.critBonus, true);
             _price.text = priceLine;

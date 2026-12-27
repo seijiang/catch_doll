@@ -514,7 +514,8 @@ namespace CatchDoll.Data
                 // 券按每个实际拆开的娃娃消耗；不能把剩余1张券扩展到整批100抽。
                 float pullLuck = GetUpgradeLevel("luck") * 0.65f + (i < State.feverCharges ? 6f : 0f);
                 var pull = CollectibleDatabase.RollItem(pullLuck, stats.valueMult, minR, d.tier);
-                pull.isCrit = stats.critChance > 0f && UnityEngine.Random.value < stats.critChance;
+                // price_unchanged 物品成交价固定为 basePrice：既不吃 valueMult，也不参与富豪竞价整批加价。
+                pull.isCrit = !pull.item.price_unchanged && stats.critChance > 0f && UnityEngine.Random.value < stats.critChance;
                 if (pull.rarity >= RarityTier.Legend5)
                 {
                     localPity5 = 0;

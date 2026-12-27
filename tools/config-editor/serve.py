@@ -76,7 +76,7 @@ LOGICAL_TABLES = ("items", "categories", "upgrades", "consumables", "rarities", 
 ITEM_MIN = 1
 ITEM_MAX = 200
 RARITIES = (3, 4, 5, 6)
-ITEM_FIELDS = ["id", "rarity", "name", "category", "basePrice", "desc", "glyph", "accent", "sub"]
+ITEM_FIELDS = ["id", "rarity", "name", "category", "basePrice", "price_unchanged", "desc", "glyph", "accent", "sub"]
 RARITY_FIELDS = ["rarity", "accent", "sub", "baseWeight", "priceWeightExponent"]
 # 旧 schema（game-config.json 没有 rarities）加载时使用的默认星级表；与 config-core.js / 真实数据一致。
 DEFAULT_RARITIES = [
@@ -168,6 +168,23 @@ def to_int(value):
     if f is None or not f.is_integer() or abs(f) > MAX_SAFE_INT:
         return None
     return int(f)
+
+
+def to_bool(value, default=False) -> bool:
+    """物品表布尔列：缺省 false；兼容 true/false 字符串与 0/1。"""
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return default
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        s = value.strip().lower()
+        if s in ("true", "1"):
+            return True
+        if s in ("false", "0", ""):
+            return False
+    return default
 
 
 def now_iso() -> str:
@@ -479,6 +496,7 @@ def prepare_save(payload, builtin_keys):
 
         rarity = to_int(raw.get("rarity"))
         price = to_int(raw.get("basePrice"))
+        price_unchanged = to_bool(raw.get("price_unchanged", False))
         if rarity not in RARITIES:
             errors.append(err("items", i, "rarity", label + "：星级必须为 3–6 的整数"))
         if price is None or price <= 0:
@@ -504,6 +522,7 @@ def prepare_save(payload, builtin_keys):
         item_out = {
             "id": it_id, "rarity": rarity,
             "name": binds["name"]["zh"], "category": (cat_row["zh"] if cat_row is not None else ""), "basePrice": price,
+            "price_unchanged": price_unchanged,
             "desc": binds["desc"]["zh"], "glyph": to_text(raw.get("glyph")),
             "accent": colors.get("accent", ""), "sub": colors.get("sub", ""),
         }
@@ -775,6 +794,7 @@ def workspace_from_docs(cat, cfg, loc, builtin_keys, translation_memory=None, pa
         row = {
             "id": raw.get("id"), "rarity": raw.get("rarity"),
             "name": texts["name"], "categoryId": cat_id, "category": cat_row["zh"], "basePrice": raw.get("basePrice"),
+            "price_unchanged": to_bool(raw.get("price_unchanged", False)),
             "desc": texts["desc"], "glyph": raw.get("glyph"), "accent": accent, "sub": sub,
             "icon": to_text(raw.get("icon")),
             "nameKey": keys["nameKey"], "descKey": keys["descKey"],

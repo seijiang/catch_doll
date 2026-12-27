@@ -40,3 +40,13 @@ Unity.exe -batchmode -projectPath <隔离工程> -executeMethod FairgroundBuild.
 - `endingFlag`：普通模式把资金设到目标，验证自动结尾 + 落盘 `escaped=true, freeModeInitialized=false`（下次启动清理），图鉴未被提前清。
 
 结果见 `docs/reports/FreeModeRestart0217/README.md`。
+
+## 0.2.19 物品完整价格 / price_unchanged 验收
+
+`PriceProbe.cs` 复制到 `Assets/QA/`，用 `-priceQA <结果目录>` 运行（可选 `-enTrial`，产品名 `TrialCutQA_1227`）。一次运行覆盖：
+
+- 数据：全 52 件仅 `i613 折扇` 的 `price_unchanged=true`，其余默认 false；`ComputeFixedPrice` 在 1/1.5/4.9/0.01 倍率下折扇恒为 `basePrice`（普通物品照常乘倍率）；`RollItem` 4000 次抽样对比折扇/其它 6★ 的 `finalPrice`。
+- UI：种子图鉴含折扇记录，验证图鉴 `Record`、图鉴详情最高成交、`HoloCardItem` 三档卡宽（157/246/330px）卡面价、`CardHoverTip` 成交价、`CardDetailOverlay.ShowPull` 成交价：均恰为完整数字 `¥19,371,213`，无万/亿、无 overflow/truncation，并保存截图。
+- 实际消费：将 `valueMult` Lv15（×4.90）/`critSell` Lv12（critChance 0.35）/`luck` 拉满，`ExecuteGachaPull` 抽到折扇时 `finalPrice=basePrice`、`isCrit=false`、`critBonus=0`；同批普通物品照常按倍率且可暴击。期间 `SuppressEndingAutoStartForTests=true` 避免触发结尾。
+
+结果与截图见 `docs/reports/PriceUnchanged0219/README.md`。

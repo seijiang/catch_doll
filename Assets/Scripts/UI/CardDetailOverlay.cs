@@ -146,7 +146,7 @@ namespace CatchDoll.UI
             // Meta 仅显示类别 item.category，不再拼 condition/品相。
             _metaText.text = result.item.category;
             _descText.text = string.IsNullOrEmpty(result.item.desc) ? "暂无描述" : result.item.desc;
-            string priceLine = "成交价 " + CollectibleDatabase.FormatMoney(result.finalPrice, true);
+            string priceLine = "成交价 " + CollectibleDatabase.FormatMoney(result.finalPrice);
             if (result.isCrit && result.critBonus > 0)
                 priceLine += $"\n<size=60%><color=#C43A50>触发富豪竞价 · 整批加价 +{CollectibleDatabase.FormatMoney(result.critBonus)}（不计入面价）</color></size>";
             _priceText.text = priceLine;
@@ -167,7 +167,7 @@ namespace CatchDoll.UI
             _metaText.text = item.category + (unlocked ? " · 已入藏" : " · 尚未入藏，抽到后解锁记录");
             _descText.text = string.IsNullOrEmpty(item.desc) ? "暂无描述" : item.desc;
             _priceText.text = unlocked && record != null
-                ? $"最高成交 {CollectibleDatabase.FormatMoney(record.bestPrice, true)} · 已收藏 ×{record.count}"
+                ? $"最高成交 {CollectibleDatabase.FormatMoney(record.bestPrice)} · 已收藏 ×{record.count}"
                 : "尚未入藏";
             gameObject.SetActive(true);
             transform.SetAsLastSibling();

@@ -1657,7 +1657,7 @@ namespace CatchDoll.UI
                 GalleryUI.Place(label.rectTransform, 0.06f, 0.20f, 0.94f, 0.335f);
                 // 记录行含金额/次数 → Noto 粗体；未解锁提示是中文文案 → Noto 常规。
                 label = unlocked
-                    ? GalleryUI.Number(body.transform, "Record", $"最高 {CollectibleDatabase.FormatMoney(record.bestPrice, true)} · ×{record.count}", 24, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false)
+                    ? GalleryUI.Number(body.transform, "Record", $"最高 {CollectibleDatabase.FormatMoney(record.bestPrice)} · ×{record.count}", 24, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false)
                     : GalleryUI.Text(body.transform, "Record", "尚未入藏", 24, GalleryUI.CocoaSoft, TextAlignmentOptions.MidlineLeft, false, false);
                 if (unlocked) label.fontSizeMin = Mathf.Max(12.5f, 24f * 0.58f);
                 GalleryUI.Place(label.rectTransform, 0.06f, 0.052f, 0.94f, 0.20f);

@@ -155,7 +155,7 @@ namespace CatchDoll.UI
             if (priceText != null)
             {
                 // 面价（不含整批加价）；暴击加价只在底栏/详情展示。
-                priceText.text = CollectibleDatabase.FormatMoney(result.finalPrice, true);
+                priceText.text = CollectibleDatabase.FormatMoney(result.finalPrice);
                 priceText.color = GachaVisualStyle.CardPrice;
             }
             ApplyLayout();
@@ -181,7 +181,8 @@ namespace CatchDoll.UI
             if (nameText != null) GalleryUI.Place(nameText.rectTransform, 0.062f, feature ? 0.335f : 0.255f, 0.938f, feature ? 0.432f : 0.375f);
             if (conditionText != null) { GalleryUI.Place(conditionText.rectTransform, 0.062f, 0.282f, 0.938f, 0.330f); conditionText.gameObject.SetActive(feature); }
             if (descText != null) { GalleryUI.Place(descText.rectTransform, 0.062f, 0.135f, 0.938f, 0.278f); descText.gameObject.SetActive(feature); }
-            if (priceText != null) GalleryUI.Place(priceText.rectTransform, 0.062f, feature ? 0.022f : 0.055f, 0.938f, feature ? 0.128f : 0.225f);
+            // 完整数字价格：左右各多让出一点宽度；超长价格（折扇 ¥19,371,213）在窄卡上仍可完整显示。
+            if (priceText != null) GalleryUI.Place(priceText.rectTransform, 0.042f, feature ? 0.022f : 0.055f, 0.958f, feature ? 0.128f : 0.225f);
         }
 
         private void ApplyFaceVisibility(bool front)
@@ -480,7 +481,8 @@ namespace CatchDoll.UI
             SizeLabel(rarityText, (feature ? 22f : 18f) * (feature ? ss : s));
             SizeLabel(nameText, (feature ? 38f : 27f) * (feature ? ss : s), 0.44f);
             SizeLabel(conditionText, 18f * ss);
-            SizeLabel(priceText, (feature ? 46f : 36f) * (feature ? ss : s));
+            // 价格可能是 12 字符完整数字（¥19,371,213），窄卡允许比一般标签更小的最小字号，避免省略号截断。
+            SizeLabel(priceText, (feature ? 46f : 36f) * (feature ? ss : s), 0.38f);
             float bs = Mathf.Clamp(_lastWidth / 230f, 0.98f, 1.35f);
             SizeLabel(_backLabel, 20f * bs);
             SizeDescription(descText, 19f * ss);

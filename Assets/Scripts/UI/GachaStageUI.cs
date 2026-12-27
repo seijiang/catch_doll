@@ -851,7 +851,7 @@ namespace CatchDoll.UI
                 rareFocusRarityText.color = GachaVisualStyle.AccentText(result.rarity);
             }
             if (rareFocusNameText != null) { rareFocusNameText.text = result.item.name; rareFocusNameText.color = GalleryUI.Cocoa; }
-            if (rareFocusPriceText != null) { rareFocusPriceText.text = CollectibleDatabase.FormatMoney(result.finalPrice, true); rareFocusPriceText.color = GalleryUI.StrawberryDeep; }
+            if (rareFocusPriceText != null) { rareFocusPriceText.text = CollectibleDatabase.FormatMoney(result.finalPrice); rareFocusPriceText.color = GalleryUI.StrawberryDeep; }
             if (rareFocusCardRt != null) { rareFocusCardRt.localScale = Vector3.one * 0.84f; rareFocusCardRt.localRotation = Quaternion.identity; }
         }
         private void AnimateRareFocus()
