@@ -1314,6 +1314,16 @@
       "key": "custom_9",
       "zh": "著名歌手的演唱会门票",
       "en": "Tickets to a famous singer's concert"
+    },
+    {
+      "key": "custom_2",
+      "zh": "KPI冠军戒指",
+      "en": "KPI Champion Ring"
+    },
+    {
+      "key": "custom_5",
+      "zh": "著名比赛KPI的冠军戒指",
+      "en": "The championship ring of the famous KPI tournament."
     }
   ]
 }
