@@ -1,0 +1,10 @@
+前一态 money=100006353 upgrades=0 collection=1 escaped=True freeInit=False
+结尾后首次启动 前一态 money=100006353 collection=1 upg=0
+PASS 结尾后首次进自由模式：旧资金/强化等已清 | money=50000 totalCaught=0
+PASS 结尾后首次进自由模式：图鉴保留且数量一致 | now=1 before=1
+PASS 结尾后首次进自由模式：escaped=true freeInit=true
+PASS 结尾后首次进自由模式：World/Generated 键已清
+PASS 结尾后首次进自由模式：开始按钮=自由模式、无开场/结尾 | 自由模式
+PASS 结尾后首次进自由模式：无目标、只显示金额 ¥50,000 | ¥50,000
+PASS 自由模式内可正常获得钱/强化 | money=996000
+退出 错误数=0 mode=postEndingFree

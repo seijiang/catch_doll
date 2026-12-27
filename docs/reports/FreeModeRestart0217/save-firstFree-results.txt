@@ -1,0 +1,11 @@
+首次进入自由模式清理 起始 money=50000 upgrades=-1
+PASS 首次到自由模式：资金/强化/仓库等已清 | money=50000 stash=0
+PASS 首次到自由模式：图鉴完整保留
+PASS 首次到自由模式：escaped=true freeInit=true
+PASS 首次到自由模式：World/Generated 键已清
+PASS 首次到自由模式：房间回到初始娃娃数 | 1800/1800
+PASS 首次到自由模式：开始按钮=自由模式 | 自由模式
+PASS 首次到自由模式：无开场/无结尾
+PASS 首次到自由模式：进入后无目标、仅金额 | ¥50,000
+PASS 自由模式内可正常消费强化 | money=996000
+退出 错误数=0 mode=firstFree

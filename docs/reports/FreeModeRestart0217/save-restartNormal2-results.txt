@@ -1,0 +1,18 @@
+重新开始测试 freeMode=False money=12345678 upg=3 collection=2
+PASS 起始开始按钮=开始游戏 | 开始游戏
+PASS 起始模式=普通 | free=False goal=True money=12345678 escaped=False
+PASS 起始房间 TotalGenerated=1900 | 1900
+PASS ESC 菜单已打开
+PASS 重新开始确认框已打开
+PASS 确认文案=保留图鉴+从新档继续
+确认后 immediate money=50000 escaped=False freeInit=False goalPanel=True isFree=False
+PASS 重新开始：只保留图鉴
+PASS 重新开始：资金/强化/仓库等清零 | money=50000 totalCaught=0 stash=0 upgLv=0
+PASS 重新开始：模式保持 普通模式 | escaped=False freeInit=False isFree=False goalPanel=True
+PASS 重新开始：房间回到初始娃娃数 | 1800/1800
+PASS 重新开始：大门保持 关闭 | False
+PASS 重新开始后继续游戏：模式不变且无暂停 | flow=FreeRoam
+PASS 重新开始后继续游戏：HUD 目标=显示、金额 ¥50,000 | goal=True money=¥50,000 goalText=逃离目标 ¥100,000,000  ·  0.05%
+PASS 重新开始已落盘：escaped/freeInit/金额/强化 | escaped=False init=False money=50000 upg=6
+PASS 重新开始已落盘：图鉴保留
+退出 错误数=0 mode=restartNormal

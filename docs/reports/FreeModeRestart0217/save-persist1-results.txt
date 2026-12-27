@@ -1,0 +1,7 @@
+前一态 money=996000 upgrades=1 collection=2 escaped=True freeInit=True
+自由模式再次启动 前一态 money=996000 upg=1
+PASS 自由模式再启动不重复清理：钱与强化保留 | money=996000 before=996000 lv=1
+PASS 自由模式再启动仍为自由模式 | 自由模式
+PASS 自由模式再启动无开场/结尾
+PASS 自由模式再启动图鉴仍保留 | now=2 before=2
+退出 错误数=0 mode=persistFree

@@ -19,3 +19,15 @@ Unity.exe -batchmode -projectPath <隔离工程> -executeMethod FairgroundBuild.
 - `-screen-width` / `-screen-height` 控制画幅（1024×768 4:3、1600×900、1920×1080）。
 
 结果与截图见 `docs/reports/TrialCut0216/README.md`。
+
+## 0.2.17 存档/自由模式验收
+
+`SaveModeProbe.cs` 复制到测试工程 `Assets/QA/SaveModeProbe.cs`，用 `-saveQA <结果目录> <mode>` 运行；同样只在产品名 `TrialCutQA_1227` 下启动：
+
+- `firstFree`：种子为旧版通关存档（`escaped=true`、无 `freeModeInitialized`、含旧钱/强化/仓库/统计 + 世界账本）；验证首次启动清理 4 项、保留图鉴、房间 1800、无目标栏；随后在自由模式内买强化供 `persistFree` 验证。
+- `restartFree` / `restartNormal`：通过真实 `PauseGame()` → `Restart` 按钮 → `ConfirmReset` 按钮重开；验证只保留图鉴、其余清空、模式不变（自由仍无目标栏/大门开；普通目标栏在）、金库/世界重置、落盘读回；`restartFree` 接着买强化供 `persistFree`。
+- `persistFree`：依赖上一进程同产品名存档，验证自由模式内赚的钱/强化再次启动保留、不重复清理、图鉴仍在。
+- `postEndingFree`：依赖 `TrialProbe -gachaTrial` 完整结尾退出后的真实存档；验证首次进自由模式清旧资金（¥100M+→¥50,000）且图鉴数量保留，并写回一笔强化供 `persistFree`。
+- `endingFlag`：普通模式把资金设到目标，验证自动结尾 + 落盘 `escaped=true, freeModeInitialized=false`（下次启动清理），图鉴未被提前清。
+
+结果见 `docs/reports/FreeModeRestart0217/README.md`。

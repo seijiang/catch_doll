@@ -68,6 +68,7 @@ namespace CatchDoll
             }
 
             Store = new GameStore();
+            bool clearedForFreeMode = Store.PrepareFreeModeOnLaunch();
 
             if (dollRoom == null) dollRoom = FindObjectOfType<GiantDollRoom>();
             if (craneController == null) craneController = FindObjectOfType<CraneController>();
@@ -80,6 +81,13 @@ namespace CatchDoll
             if (dollRoom != null)
             {
                 FairgroundRoom.Dress(dollRoom);
+                if (clearedForFreeMode)
+                {
+                    // 首次进自由模式：原通关世界的补货累计数与已移除 ID 账本也要清掉，从新房间重新开始。
+                    PlayerPrefs.DeleteKey(GiantDollRoom.WorldSaveKey);
+                    PlayerPrefs.DeleteKey(GiantDollRoom.GeneratedCountSaveKey);
+                    PlayerPrefs.Save();
+                }
                 dollRoom.PrepareWorld(Store.State.totalCaught, Store.State.settledDollIds, Store.State.worldBlessings);
                 dollRoom.RestoreVaultState(Store.State.escaped);
             }

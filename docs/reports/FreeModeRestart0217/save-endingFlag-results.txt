@@ -1,0 +1,6 @@
+结尾标记测试 起始 money=99999999 goal=100000000
+PASS 起始为普通模式
+PASS 达标自动进入结尾
+PASS 结尾占位：escaped=true freeInit=false，下次启动清理 | escaped=True init=False
+PASS 结尾占位：图鉴未被提前清
+退出 错误数=0 mode=endingFlag

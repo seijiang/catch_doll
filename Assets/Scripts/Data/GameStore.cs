@@ -43,6 +43,8 @@ namespace CatchDoll.Data
         public long money = 50_000; // 开局可承担数次基础升级；旧存档资金保持原值。
         public long totalEarned = 0;
         public bool escaped = false;
+        /// <summary>首次进入自由模式的一次性清理是否已完成（保留图鉴，清掉资金/强化等进度）。</summary>
+        public bool freeModeInitialized = false;
         public int totalCaught = 0;
         public int totalOpened = 0;
         public int pity5Counter = 0;
@@ -637,6 +639,7 @@ namespace CatchDoll.Data
         {
             if (State.money < CollectibleDatabase.GoalMoney) return;
             State.escaped = true;
+            State.freeModeInitialized = false; // 下次启动进入自由模式时执行一次性清理
             Notify();
         }
 
@@ -644,6 +647,45 @@ namespace CatchDoll.Data
         {
             if (dt <= 0 || float.IsNaN(dt) || float.IsInfinity(dt)) return;
             State.playTimeSeconds = Mathf.Clamp(State.playTimeSeconds + dt, 0, float.MaxValue);
+        }
+
+        /// <summary>
+        /// 首次进入自由模式：保留图鉴，清空上一次通关留下的资金、强化、仓库、账本与统计，只执行一次。
+        /// 旧存档（escaped=true 但没有 freeModeInitialized 字段）也会在此补做一次清理。
+        /// </summary>
+        public bool PrepareFreeModeOnLaunch()
+        {
+            if (!State.escaped || State.freeModeInitialized) return false;
+            RestartProgress(true);
+            return true;
+        }
+
+        /// <summary>
+        /// 重新开始：只保留图鉴（collection，含每件藏品的数量/最高价/最佳品相），其余回到新档初始状态。
+        /// keepFreeMode=true 时保持自由模式（escaped 继续为 true）；普通模式传 false。
+        /// </summary>
+        public void RestartProgress(bool keepFreeMode)
+        {
+            var keptCollection = new List<CollectionRecord>();
+            foreach (var c in _collectionMap.Values)
+            {
+                if (c == null || c.count <= 0) continue;
+                keptCollection.Add(new CollectionRecord
+                {
+                    itemId = c.itemId,
+                    count = c.count,
+                    bestPrice = c.bestPrice,
+                    bestCond = c.bestCond
+                });
+            }
+            State = new SaveData
+            {
+                collection = keptCollection,
+                escaped = keepFreeMode,
+                freeModeInitialized = keepFreeMode
+            };
+            RebuildMaps();
+            Notify();
         }
 
         public void ResetSave()

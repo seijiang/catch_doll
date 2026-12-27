@@ -1,0 +1,7 @@
+0.2.17 Release
+- Build: Succeeded errors=0 warnings=0 bytes=183636454 time=00:00:10.3204987
+- Smoke: title=巨型娃娃屋 responding=True rect=0,0,1920,1080 closed=True exit=0; Player.log no Exception/Error matches
+- Release DLL: PrepareFreeModeOnLaunch=True RestartProgress=True freeModeInitialized=True; TrialProbe=False PresentationTour=False FairgroundBuild=False; new zh/en texts present (UTF-16)
+- Zip: PlushReserve-v0.2.17-Windows-20261227.zip  63,058,396 bytes  entries=161  testzip=None  no QA/build scripts
+- SHA256: 549b150954ec29e81a9d1e4d754433382b7cfcc94c9fd9b06ecca7ca5d802a4e
+- 使用说明首行: # 巨型娃娃屋 · 晴空绒绒游园会 0.2.17

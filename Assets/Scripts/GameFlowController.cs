@@ -78,11 +78,11 @@ namespace CatchDoll
                     _hud.SetRoamPrompt(false);
                     return;
                 }
-                // 重开/清档后把已打开的大门恢复关闭；通关存档保持打开。
+                // 普通模式重开清档后关闭大门；自由模式（escaped 保持 true）即使清零资金，大门仍保持打开。
                 if (_entranceDoor != null && _entranceDoor.IsOpen && _bootstrap != null && _bootstrap.Store != null)
                 {
                     var state = _bootstrap.Store.State;
-                    if (!state.escaped || state.money < CollectibleDatabase.GoalMoney) _entranceDoor.SetOpenImmediate(false);
+                    if (!state.escaped) _entranceDoor.SetOpenImmediate(false);
                 }
                 bool canControl = !_hud.IsPaused && !_hud.IsBlockingOverlayOpen;
                 if (_player != null) _player.SetControlEnabled(canControl);

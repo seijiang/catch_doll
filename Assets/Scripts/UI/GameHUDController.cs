@@ -1109,15 +1109,21 @@ namespace CatchDoll.UI
         {
             if (Active(_confirmModal)) return;
             if (_collectionDetail != null) _collectionDetail.Hide();
-            _confirmText.text = "重新开始会清空资金、强化、图鉴与娃娃仓库，\n且无法恢复。\n\n确定要重新开始吗？";
+            bool keepFreeMode = IsFreeMode;
+            _confirmText.text = keepFreeMode
+                ? "重新开始会清空资金、强化、娃娃仓库和其他进度，\n图鉴会保留，并继续留在自由模式。\n\n确定要重新开始吗？"
+                : "重新开始会清空资金、强化、娃娃仓库和其他进度，\n图鉴会保留，将从新档继续游戏。\n\n确定要重新开始吗？";
             _confirmAction = () =>
             {
                 if (_boxShopModal != null) _boxShopModal.SetActive(false);
                 _collectionModal.SetActive(false); _victoryModal.SetActive(false);
-                _freeModeAtStart = false;
-                _store.ResetSave();
-                if (_room != null) { _room.PrepareWorld(0, _store.State.settledDollIds, _store.State.worldBlessings); _room.SpawnInitialSandpile(); }
-                ShowToast(CollectibleDatabase.RestartToast, GalleryUI.Strawberry);
+                _store.RestartProgress(keepFreeMode); // 只保留图鉴；自由模式重新开始仍保持自由模式
+                if (_room != null)
+                {
+                    _room.SpawnInitialSandpile();
+                    _room.RestoreVaultState(_store.State.escaped);
+                }
+                ShowToast(keepFreeMode ? "自由模式重新开始：资金与强化已重置，图鉴保留" : CollectibleDatabase.RestartToast, GalleryUI.Strawberry);
             };
             _confirmModal.SetActive(true); LockInputs();
         }
