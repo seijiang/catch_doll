@@ -95,7 +95,7 @@ namespace CatchDoll
                 if (canControl && Input.GetKeyDown(KeyCode.F))
                 {
                     if (nearGate) BeginGateOpen();
-                    else if (nearConsole) EnterClawModeInternal();
+                    else if (nearConsole) EnterClawMode();
                 }
                 return;
             }
@@ -158,6 +158,8 @@ namespace CatchDoll
         {
             if (CurrentMode != FlowMode.FreeRoam || _hud.IsPaused || _hud.IsBlockingOverlayOpen) return false;
             EnterClawModeInternal();
+            // 第一次按 F 进入操控台：三步娃娃教学（已看过的存档不会重复弹出）。
+            _hud.TryShowClawTutorial();
             return true;
         }
 

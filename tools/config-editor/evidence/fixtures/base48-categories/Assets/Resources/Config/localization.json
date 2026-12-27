@@ -1319,6 +1319,36 @@
       "key": "自由模式重新开始：资金与强化已重置，图鉴保留",
       "zh": "自由模式重新开始：资金与强化已重置，图鉴保留",
       "en": "Free Mode restarted: money and upgrades reset. Collection kept."
+    },
+    {
+      "key": "WASD或者滑动左下角轮盘选择抓取位置",
+      "zh": "WASD或者滑动左下角轮盘选择抓取位置",
+      "en": "Use WASD or drag the joystick at the bottom left to choose where to grab."
+    },
+    {
+      "key": "按空格或者点击下方按钮开始抓取，可再按一次提前结束抓取",
+      "zh": "按空格或者点击下方按钮开始抓取，可再按一次提前结束抓取",
+      "en": "Press Space or tap the button below to start grabbing. Press again to end early."
+    },
+    {
+      "key": "按Tab或者点击右下角打开商店，可以抽卡或者进行强化",
+      "zh": "按Tab或者点击右下角打开商店，可以抽卡或者进行强化",
+      "en": "Press Tab or tap the bottom-right shop to pull cards and upgrade."
+    },
+    {
+      "key": "下一步",
+      "zh": "下一步",
+      "en": "Next"
+    },
+    {
+      "key": "知道了",
+      "zh": "知道了",
+      "en": "Got it"
+    },
+    {
+      "key": "再看一遍",
+      "zh": "再看一遍",
+      "en": "Show again"
     }
   ]
 }

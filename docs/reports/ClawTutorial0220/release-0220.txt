@@ -1,0 +1,10 @@
+0.2.20 Release / 包 / 工坊
+- Build: Succeeded errors=0 warnings=0 bytes=183648734 time=00:00:09.1448387
+- DLL vs 0.2.19: changed=True (578560 vs 569856 bytes); ConsoleTutorialUI new=True old=False; clawTutorialSeen new=True old=False; MarkClawTutorialSeen new=True; TryShowClawTutorial new=True; TutorialProbe=False; ShowFinalReceipt=False; FairgroundBuild=False; price_unchanged=True
+- Smoke: title=巨型娃娃屋 responding=True rect=0,0,1920,1080 closed=True exit=0; Player.log no Exception/Error matches
+- Zip: PlushReserve-v0.2.20-Windows-20261227.zip  63,064,673 bytes  entries=161  testzip=None  no QA/build scripts
+- SHA256: 36523d3bc76485ba8cdaf7f5021afb9c52ad376ceca364a887f2c51329d66185
+- 使用说明首行: # 巨型娃娃屋 · 晴空绒绒游园会 0.2.20
+- verify --no-browser: 749 passed / 0 failed / 3 skipped (browser flows skipped; total 752)
+- TutorialProbe: 1024/1600/1920/en1024 each 57 PASS / 0 FAIL (228 total)
+- Regression: PriceProbe 1024 24 PASS / 0 FAIL; TrialProbe -gachaTrial 59 PASS / 0 FAIL

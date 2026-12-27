@@ -45,6 +45,8 @@ namespace CatchDoll.Data
         public bool escaped = false;
         /// <summary>首次进入自由模式的一次性清理是否已完成（保留图鉴，清掉资金/强化等进度）。</summary>
         public bool freeModeInitialized = false;
+        /// <summary>首次按 F 进入操控台的三步娃娃教学是否已完成（「知道了」置 true；重新开始/首启自由模式保留）。</summary>
+        public bool clawTutorialSeen = false;
         public int totalCaught = 0;
         public int totalOpened = 0;
         public int pity5Counter = 0;
@@ -644,6 +646,13 @@ namespace CatchDoll.Data
             Notify();
         }
 
+        public void MarkClawTutorialSeen()
+        {
+            if (State.clawTutorialSeen) return;
+            State.clawTutorialSeen = true;
+            Notify();
+        }
+
         public void AddPlayTime(float dt)
         {
             if (dt <= 0 || float.IsNaN(dt) || float.IsInfinity(dt)) return;
@@ -667,6 +676,7 @@ namespace CatchDoll.Data
         /// </summary>
         public void RestartProgress(bool keepFreeMode)
         {
+            bool keepTutorialSeen = State.clawTutorialSeen;
             var keptCollection = new List<CollectionRecord>();
             foreach (var c in _collectionMap.Values)
             {
@@ -683,7 +693,8 @@ namespace CatchDoll.Data
             {
                 collection = keptCollection,
                 escaped = keepFreeMode,
-                freeModeInitialized = keepFreeMode
+                freeModeInitialized = keepFreeMode,
+                clawTutorialSeen = keepTutorialSeen
             };
             RebuildMaps();
             Notify();

@@ -1,0 +1,58 @@
+PASS 进入自由区：未弹教学（需按 F 进操控台才触发）
+PASS 新档 clawTutorialSeen=false
+PASS ForceStartClawForTests（非 F 路径）不弹教学
+PASS 退出操控台回到自由区
+PASS 首次 F 进入操控台弹出教学
+PASS step1 到第 1 步 current=0
+PASS step1 文案正确: WASD或者滑动左下角轮盘选择抓取位置
+PASS step1 步骤计数 1 / 3
+PASS step1 高亮目标=MovementDock（期望 MovementDock）
+PASS step1 娃娃贴近目标按钮 distLocal=206.6
+PASS step1 高亮圈显示
+PASS step1 按钮组合正确（前两步下一步；末步知道了+再看一遍）
+PASS step1 下一步按钮文案=下一步
+PASS step1 教学文字无溢出/省略 
+PASS 教学期间 IsBlockingOverlayOpen=true
+PASS 教学中 PauseGame 无效
+PASS 教学中 Esc 不关闭也不暂停
+PASS 教学中 OpenGacha 被拒绝
+PASS 教学中 TryStartDrop() 被输入锁拒绝（空格/下爪不可用）
+PASS 教学中 CraneController._inputLocked=true
+PASS step2 到第 2 步 current=1
+PASS step2 文案正确: 按空格或者点击下方按钮开始抓取，可再按一次提前结束抓取
+PASS step2 步骤计数 2 / 3
+PASS step2 高亮目标=Drop（期望 Drop）
+PASS step2 娃娃贴近目标按钮 distLocal=331.6
+PASS step2 高亮圈显示
+PASS step2 按钮组合正确（前两步下一步；末步知道了+再看一遍）
+PASS step2 下一步按钮文案=下一步
+PASS step2 教学文字无溢出/省略 
+PASS step3 到第 3 步 current=2
+PASS step3 文案正确: 按Tab或者点击右下角打开商店，可以抽卡或者进行强化
+PASS step3 步骤计数 3 / 3
+PASS step3 高亮目标=BoxEntry（期望 BoxEntry）
+PASS step3 娃娃贴近目标按钮 distLocal=170.5
+PASS step3 高亮圈显示
+PASS step3 按钮组合正确（前两步下一步；末步知道了+再看一遍）
+PASS step3 末步按钮文案=知道了 / 再看一遍
+PASS step3 教学文字无溢出/省略 
+PASS 走完三步但未点知道了：尚未写已看
+PASS replay-step1 到第 1 步 current=0
+PASS replay-step1 文案正确: WASD或者滑动左下角轮盘选择抓取位置
+PASS replay-step1 步骤计数 1 / 3
+PASS replay-step1 高亮目标=MovementDock（期望 MovementDock）
+PASS replay-step1 娃娃贴近目标按钮 distLocal=206.6
+PASS replay-step1 高亮圈显示
+PASS replay-step1 按钮组合正确（前两步下一步；末步知道了+再看一遍）
+PASS replay-step1 下一步按钮文案=下一步
+PASS replay-step1 教学文字无溢出/省略 
+PASS 再看一遍后仍未写已看
+PASS 重看后再次到第 3 步
+PASS 点知道了：教学层关闭并销毁
+PASS 点知道了：已看标记写入存档
+PASS 教学结束后回到操控台，可继续操作
+PASS 教学结束后 Crane 输入锁解除、下爪按钮恢复可用
+PASS 第二次按 F 进入操控台：不再弹出教学
+PASS 重新开始后教学已看标记保留
+PASS 重新开始后再进操控台：教学不重复弹出
+退出 错误数=0

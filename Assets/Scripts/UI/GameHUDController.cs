@@ -51,6 +51,9 @@ namespace CatchDoll.UI
         public bool IsOpeningActive => _opening != null && _opening.IsPlaying;
         private EndingSequenceUI _ending;
         public bool IsEndingActive => _ending != null;
+        private ConsoleTutorialUI _clawTutorial;
+        /// <summary>首次进入操控台的三步教学是否正在显示；显示时锁住操控台输入与所有弹层。</summary>
+        public bool IsClawTutorialActive => _clawTutorial != null && _clawTutorial.IsPlaying;
         /// <summary>本次启动读到的存档已通关：开始按钮显示自由模式，进入后无目标只显示金额。</summary>
         private bool _freeModeAtStart;
         public bool IsFreeMode => _freeModeAtStart && _store != null && _store.State.escaped;
@@ -66,7 +69,7 @@ namespace CatchDoll.UI
         public int BoxShopTab => _boxShopTab;
         /// <summary>当前在飞的入仓 token 数（只读，验收用）。</summary>
         public int PendingTokenCount => _flyTokens.Count;
-        public bool IsBlockingOverlayOpen => IsOpeningActive || IsEndingActive || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || _gateSequence || (_gachaStage != null && _gachaStage.IsOpen) || (_collectionDetail != null && _collectionDetail.IsOpen);
+        public bool IsBlockingOverlayOpen => IsOpeningActive || IsEndingActive || IsClawTutorialActive || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || _gateSequence || (_gachaStage != null && _gachaStage.IsOpen) || (_collectionDetail != null && _collectionDetail.IsOpen);
         /// <summary>左下角钥匙槽当前是否可见（验收/测试用）。</summary>
         public bool IsKeyBadgeVisible => _keyBadge != null && _keyBadge.activeInHierarchy;
         private Image _escapeFill;
@@ -301,7 +304,7 @@ namespace CatchDoll.UI
         /// </summary>
         public void HandleTabShortcut()
         {
-            if (_boxShopModal == null || !_started || _paused || _gateSequence || IsOpeningActive) return;
+            if (_boxShopModal == null || !_started || _paused || _gateSequence || IsOpeningActive || IsClawTutorialActive) return;
             if (_gachaStage != null && _gachaStage.IsOpen) return;
             if (Active(_confirmModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal) || Active(_settingsModal)) return;
             if (_collectionDetail != null && _collectionDetail.IsOpen) return;
@@ -317,6 +320,7 @@ namespace CatchDoll.UI
         public void HandleEscape()
         {
             if (_gateSequence || IsEndingActive) return;
+            if (IsClawTutorialActive) return; // 教学必须点「下一步 / 知道了 / 再看一遍」，ESC 不关闭也不暂停
             if (IsOpeningActive) { if (_opening != null) _opening.Skip(); return; }
             if (_collectionDetail != null && _collectionDetail.IsOpen) _collectionDetail.Hide();
             else if (Active(_confirmModal)) CancelConfirmation();
@@ -331,7 +335,7 @@ namespace CatchDoll.UI
         private static bool Active(GameObject go) => go != null && go.activeSelf;
         private void LockInputs()
         {
-            bool locked = !_started || _paused || !_clawMode || _gateSequence || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || (_gachaStage != null && _gachaStage.IsOpen);
+            bool locked = !_started || _paused || !_clawMode || _gateSequence || IsClawTutorialActive || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal) || Active(_confirmModal) || Active(_settingsModal) || (_gachaStage != null && _gachaStage.IsOpen);
             if (_crane != null) _crane.SetInputLocked(locked);
             if (_cameraCtrl != null) _cameraCtrl.SetInputLocked(locked);
             if (locked && _joystick != null && _joystick.Direction != Vector2.zero) _joystick.ResetInput();
@@ -484,7 +488,7 @@ namespace CatchDoll.UI
         public void OpenGacha(int count)
         {
             // 自由区也能开盒/抽卡（去掉 _clawMode 限制）；大门开启序列/暂停/其他弹层时拒绝。
-            if (!_started || _paused || _gateSequence || _gachaStage == null || Active(_confirmModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal)) return;
+            if (!_started || _paused || _gateSequence || IsClawTutorialActive || _gachaStage == null || Active(_confirmModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_victoryModal)) return;
             int pendingNow = _store != null ? _store.State.dollStash.Count : 0;
             if (count <= 0) return;
             // 十连门槛：不足 10 只时十连按钮禁用+变暗，真实点击不会触发；即使直接调用 OpenGacha(10) 也不放行（含空仓，直接忽略不弹错）。
@@ -566,6 +570,7 @@ namespace CatchDoll.UI
         public void EnterFreeRoam()
         {
             _started = true; _paused = false; _clawMode = false; _gateSequence = false;
+            if (_clawTutorial != null) { _clawTutorial.Cancel(); _clawTutorial = null; }
             UISound.Bgm(2); FlashScreen();
             CloseTransientOverlays();
             if (_menuRoot != null) _menuRoot.gameObject.SetActive(false);
@@ -591,6 +596,39 @@ namespace CatchDoll.UI
             if (_safeRoot != null) _safeRoot.gameObject.SetActive(true);
             RefreshHudChrome();
             LockInputs(); RefreshHUD(); _shownCraneState = (CraneState)(-1); _shownOverChute = false; UpdateDropButtonState();
+        }
+        /// <summary>
+        /// 第一次按 F 进入操控台时创建三步教学；已看过的存档（clawTutorialSeen=true）直接返回 false。
+        /// 点击「知道了」才写入已看标记；「再看一遍」在层内从第 1 步重新播放。
+        /// </summary>
+        public bool TryShowClawTutorial()
+        {
+            if (_store == null || _store.State.clawTutorialSeen) return false;
+            if (IsClawTutorialActive) return true;
+            if (!_clawMode || _canvasRoot == null || _movementDock == null || _dropButton == null || _boxEntryRt == null) return false;
+            var go = new GameObject("ConsoleTutorial", typeof(RectTransform));
+            go.transform.SetParent(_canvasRoot, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            var tutorial = go.AddComponent<ConsoleTutorialUI>();
+            _clawTutorial = tutorial;
+            tutorial.Begin(_canvasRoot,
+                _movementDock.transform as RectTransform,
+                _dropButton.transform as RectTransform,
+                _boxEntryRt,
+                OnClawTutorialClosed);
+            if (_dropButton != null) _dropButton.interactable = false;
+            LockInputs();
+            return true;
+        }
+        private void OnClawTutorialClosed(bool completed)
+        {
+            _clawTutorial = null;
+            if (completed && _store != null) _store.MarkClawTutorialSeen();
+            _shownCraneState = (CraneState)(-1);
+            _shownOverChute = false;
+            LockInputs();
+            UpdateDropButtonState();
         }
         /// <summary>
         /// 自由区交互提示：null/空 = 默认「F  接管操控台」；有钥匙靠近大门时 GameFlow 传「F  用钥匙打开大门」。
@@ -659,7 +697,7 @@ namespace CatchDoll.UI
         }
         public void PauseGame()
         {
-            if (IsOpeningActive || !_started || _paused || _gateSequence || Active(_confirmModal) || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_settingsModal) || Active(_victoryModal) || (_gachaStage != null && _gachaStage.IsOpen)) return;
+            if (IsOpeningActive || IsClawTutorialActive || !_started || _paused || _gateSequence || Active(_confirmModal) || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_settingsModal) || Active(_victoryModal) || (_gachaStage != null && _gachaStage.IsOpen)) return;
             _paused = true;
             _timeScaleBeforeMenu = Time.timeScale;
             _menuOwnsTimeScale = true;
@@ -746,6 +784,7 @@ namespace CatchDoll.UI
         private void UpdateDropButtonState()
         {
             if (_dropButton == null || _dropLabel == null || _crane == null) return;
+            if (IsClawTutorialActive) { _dropButton.interactable = false; return; }
             CraneState state = _crane.CurrentState;
             bool overChute = state == CraneState.Idle && _crane.IsOverChute;
             if (state == _shownCraneState && overChute == _shownOverChute) return;
@@ -798,7 +837,7 @@ namespace CatchDoll.UI
             if (open)
             {
                 // 开盒/商店在自由区与抓取区都可用（去掉 _clawMode 限制）；大门开启序列/暂停/其他弹层时拒绝。
-                if (!_started || _paused || _gateSequence || (_gachaStage != null && _gachaStage.IsOpen) || Active(_confirmModal) || Active(_collectionModal) || Active(_victoryModal) || Active(_helpModal) || Active(_audioModal)) return;
+                if (!_started || _paused || _gateSequence || IsClawTutorialActive || (_gachaStage != null && _gachaStage.IsOpen) || Active(_confirmModal) || Active(_collectionModal) || Active(_victoryModal) || Active(_helpModal) || Active(_audioModal)) return;
                 if (_collectionDetail != null) _collectionDetail.Hide();
                 _boxShopModal.SetActive(true);
                 SetBoxShopTab(tab);
@@ -930,7 +969,7 @@ namespace CatchDoll.UI
             if (SuppressEndingAutoStartForTests || IsEndingActive || _store == null) return;
             var state = _store.State;
             if (state.escaped || state.money < CollectibleDatabase.GoalMoney) return;
-            if (!_started || _paused || _gateSequence || IsOpeningActive) return;
+            if (!_started || _paused || _gateSequence || IsOpeningActive || IsClawTutorialActive) return;
             if (Active(_confirmModal) || Active(_victoryModal) || Active(_boxShopModal) || Active(_collectionModal) || Active(_helpModal) || Active(_audioModal) || Active(_settingsModal)) return;
             if (_collectionDetail != null && _collectionDetail.IsOpen) return;
             if (_gachaStage != null && _gachaStage.IsOpen) return;

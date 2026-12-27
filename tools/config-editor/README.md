@@ -2,9 +2,13 @@
 
 把**物品表、类别表、强化表、道具表、星级表、本地化文本**做成表格式本地网页：浏览器里直接改中英文与数值，实时校验，**保存回工程**（原子写入三份运行时 JSON），并用左侧「本地修改」栏对比 Git HEAD、在「提交到 Git」弹窗里**按逻辑表部分提交**；提交成功后**自动 push 当前分支到 origin**（不 force；失败保留本地 commit 并可在侧栏「推送到远端」重试）。页面零 CDN / 零第三方库；`serve.py` 仅用 Python 3 标准库；AI 只使用 **deepseek-flash** 一个模型。
 
+> **v0.2.20 · 操控台三步教学 6 条新通用词（fixture 270 / 158 / 318）**
+> - 新增 6 条通用词：`WASD或者滑动左下角轮盘选择抓取位置`、`按空格或者点击下方按钮开始抓取，可再按一次提前结束抓取`、`按Tab或者点击右下角打开商店，可以抽卡或者进行强化`、`下一步`（Next）、`知道了`（Got it）、`再看一遍`（Show again）。真实数据 **278 本地化（120 表内绑定 + 158 通用）/ builtin 158 / translation-memory 318**；fixture `base48-categories` 同步到 **270 loc（112 绑定 + 158 通用）/ 158 / 318**。
+> - `verify.cjs` 的计数再 +6（264→270、265→271、266→272、268→274；152→158、153→159；312→318；删除 i301/i303 后 268→266 等）；工坊逻辑无变化。本轮 `verify --no-browser`：verify --no-browser：**749 通过 / 0 失败 / 3 跳过**（总 752；跳过 3 项无头浏览器流程；`verify-report.json` 已更新；浏览器全量未运行）（浏览器全量未运行）。
+
 > **v0.2.19 · 物品表新增 `price_unchanged` 列（默认 false，仅折扇 true）**
 > - `catalog.json` 每个物品在 `basePrice` 后新增布尔列 `price_unchanged`（默认 **false**）；`price_unchanged=true` 的成交价固定为 `basePrice`，不吃售价倍率/富豪竞价强化；当前真实数据仅 `i613 折扇` 为 true。字段顺序 `id,rarity,name,category,basePrice,price_unchanged,desc,glyph,accent,sub[,icon]`；`serve.py` 的 `ITEM_FIELDS`/`to_bool`/写盘/读取与 `config-core.js` 的字段、payload、snapshot、diff（旧基线缺省 false 等价）、单元格/整表回退、新增行默认 false 全部接入。
-> - 工坊「物品表」在「固定价值 basePrice」后新增 **price_unchanged** 列（`true/false` 下拉，`data-field="price_unchanged"`；change 写布尔值并刷新校验/diff）。旧数据无该字段 → 读取默认 false。当前 fixture 已同步 v0.2.17 的 3 条新通用词：**264 loc（绑定 112 + 通用 152）/ builtin 152 / memory 312**；`verify.cjs` 物品基础字段 9→10、新增行 diff 13→14、新增 2 行 26→28、混合 28→30 等同步更新，并新增 price_unchanged 默认/保存/序列化/diff/回退/新增行/编辑器列 9 项断言。`--no-browser` 结果见 `docs/reports/PriceUnchanged0219/README.md`（本次未跑浏览器全量）。
+> - 工坊「物品表」在「固定价值 basePrice」后新增 **price_unchanged** 列（`true/false` 下拉，`data-field="price_unchanged"`；change 写布尔值并刷新校验/diff）。旧数据无该字段 → 读取默认 false。当前 fixture 已同步 v0.2.17 的 3 条 + v0.2.20 的 6 条教学通用词：**270 loc（绑定 112 + 通用 158）/ builtin 158 / memory 318**；`verify.cjs` 物品基础字段 9→10、新增行 diff 13→14、新增 2 行 26→28、混合 28→30 等同步更新，并新增 price_unchanged 默认/保存/序列化/diff/回退/新增行/编辑器列 9 项断言。`--no-browser` 结果见 `docs/reports/PriceUnchanged0219/README.md`（本次未跑浏览器全量）。
 > - 运行时（`Assets/Scripts`，不在本工具目录）：`CollectibleDatabase.ComputeFixedPrice` 对 `price_unchanged` 直接返回 `basePrice`；`GameStore.ExecuteGachaPull` 对该物品不滚 `isCrit`（无 critBonus）。本工具只写/读该列，不做定价。
 
 > **v0.2.16 · 全局配置 → 预期金额（亿） + 只读目标金额 + settings 逻辑表（diff / 部分提交 / 回退）**

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T06:26:59.043Z",
+  "generatedAt": "2026-12-27T07:00:48.469Z",
   "root": "D:\\Own\\unity_project\\catch_doll",
   "node": "v24.24.0",
   "python": "python",
@@ -13,7 +13,7 @@
   "total": 752,
   "fatal": null,
   "notes": [
-    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-Egabij\\api-repo（如 --keep-temp 保留）",
+    "HTTP 验证临时仓库：C:\\Users\\XUCHAI~1\\AppData\\Local\\Temp\\catch-doll-config-editor-verify-HD3s6n\\api-repo（如 --keep-temp 保留）",
     "全局配置 settings 临时仓库：settings-partial-a / settings-partial-b（如 --keep-temp 保留）",
     "类别表部分提交临时仓库：partial-categories-a / partial-categories-b / partial-categories-c（如 --keep-temp 保留）",
     "部分提交验证临时仓库：partial-a / partial-b / partial-c / partial-d / partial-e（如 --keep-temp 保留）",
@@ -21,14 +21,14 @@
   ],
   "browserEvidence": [],
   "realFileHashes": {
-    "catalog": "79263c9abbaa96ccfcdc632c80210587af8f4cfc36953639c939d32b273fbd90",
+    "catalog": "6ad592cfa00f8970cff792b0a08864663dd8db225daa57c4e82a9c9277d715ad",
     "config": "924ad1a404d629fe4c28f156740d5f2783a8bb0d9359a4b4d5bb200535e7a32c",
-    "localization": "51a338db51a4649de018cd0434af8efae58e7cf0daae55f39f1271345183417d",
-    "manifest": "cf9863a2fa65c51772d5d477a68430eff7f70b19f636d817784f34654b5347d3",
-    "memory": "e9b0a1eff444495e5e9aeb50d18f998f02ca6f994f3389c6e351478e4c9ceb5f"
+    "localization": "61a318d07c6fa906a9ffec2258ed14bb7b5b810b0597c4023a270d599b183f5c",
+    "manifest": "33128d857f55d66f3c5147d3e69756cd67f812a43e8c409722dff5d9e2a2b12d",
+    "memory": "7c08edf4ecbc6547ccc44a0c58f107ad57200a6d1d69137a657040f7521965a7"
   },
-  "realGitHeadBefore": "9d2bfee769977f4cfc34bbb6d2cbe695bf2ded14",
-  "realGitHeadAfter": "9d2bfee769977f4cfc34bbb6d2cbe695bf2ded14",
+  "realGitHeadBefore": "ba2c3005870d0bf3b78f7007181305a657796c3b",
+  "realGitHeadAfter": "ba2c3005870d0bf3b78f7007181305a657796c3b",
   "checks": [
     {
       "ok": true,
@@ -36,7 +36,7 @@
     },
     {
       "ok": true,
-      "name": "localization.json 为 264 条（304 − 47 类别词条）"
+      "name": "localization.json 为 270 条（304 − 47 类别词条）"
     },
     {
       "ok": true,
@@ -44,11 +44,11 @@
     },
     {
       "ok": true,
-      "name": "264 个稳定 key / zh 唯一"
+      "name": "270 个稳定 key / zh 唯一"
     },
     {
       "ok": true,
-      "name": "builtin-keys.json 152 个通用 key 保持不变"
+      "name": "builtin-keys.json 158 个通用 key 保持不变"
     },
     {
       "ok": true,
@@ -88,7 +88,7 @@
     },
     {
       "ok": true,
-      "name": "新 schema 基线 validateWorkspace 通过（48/50/4/6/2/264）"
+      "name": "新 schema 基线 validateWorkspace 通过（48/50/4/6/2/270）"
     },
     {
       "ok": true,
@@ -96,7 +96,7 @@
     },
     {
       "ok": true,
-      "name": "locStats：总 264 / 名称+描述绑定隐藏 112 / 通用可见 152"
+      "name": "locStats：总 270 / 名称+描述绑定隐藏 112 / 通用可见 158"
     },
     {
       "ok": true,
@@ -152,7 +152,7 @@
     },
     {
       "ok": true,
-      "name": "translation-memory.json 共 312 条"
+      "name": "translation-memory.json 共 318 条"
     },
     {
       "ok": true,
@@ -164,11 +164,11 @@
     },
     {
       "ok": true,
-      "name": "extract --check：通用内置 152 + 表内 112（无类别 loc）"
+      "name": "extract --check：通用内置 158 + 表内 112（无类别 loc）"
     },
     {
       "ok": true,
-      "name": "serve.py --check 通过（48/50/4/6/2/264）"
+      "name": "serve.py --check 通过（48/50/4/6/2/270）"
     },
     {
       "ok": true,
@@ -236,11 +236,11 @@
     },
     {
       "ok": true,
-      "name": "状态条目数：loc 264 / 内置通用 key 152 / 类别 50"
+      "name": "状态条目数：loc 270 / 内置通用 key 158 / 类别 50"
     },
     {
       "ok": true,
-      "name": "locStats：总 264 / 名称+描述绑定隐藏 112 / 通用可见 152"
+      "name": "locStats：总 270 / 名称+描述绑定隐藏 112 / 通用可见 158"
     },
     {
       "ok": true,
@@ -252,11 +252,11 @@
     },
     {
       "ok": true,
-      "name": "新增自定义行：total 265 / bound 112 / generic 153，新行可见（原始索引 264）"
+      "name": "新增自定义行：total 271 / bound 112 / generic 159，新行可见（原始索引 270）"
     },
     {
       "ok": true,
-      "name": "自定义 key 被物品名称引用后：该词条隐藏、旧名称变未使用（bound 112 / generic 153 / total 265）"
+      "name": "自定义 key 被物品名称引用后：该词条隐藏、旧名称变未使用（bound 112 / generic 159 / total 271）"
     },
     {
       "ok": true,
@@ -268,7 +268,7 @@
     },
     {
       "ok": true,
-      "name": "状态含 translationMemory（312 条）"
+      "name": "状态含 translationMemory（318 条）"
     },
     {
       "ok": true,
@@ -296,7 +296,7 @@
     },
     {
       "ok": true,
-      "name": "item 改选类别 categoryId → payload category=工艺摆件；loc 仍 264，不产生类别词条"
+      "name": "item 改选类别 categoryId → payload category=工艺摆件；loc 仍 270，不产生类别词条"
     },
     {
       "ok": true,
@@ -600,7 +600,7 @@
     },
     {
       "ok": true,
-      "name": "删除 i301：48→47、loc 264→262（只清独占名称/描述 2 条绑定词；类别表不动）"
+      "name": "删除 i301：48→47、loc 270→268（只清独占名称/描述 2 条绑定词；类别表不动）"
     },
     {
       "ok": true,
@@ -608,7 +608,7 @@
     },
     {
       "ok": true,
-      "name": "删除共享类别行 i303（3★）：类别表 潮流手办(cat_003) 仍保留；只删独占名称/描述（264→262）"
+      "name": "删除共享类别行 i303（3★）：类别表 潮流手办(cat_003) 仍保留；只删独占名称/描述（270→268）"
     },
     {
       "ok": true,
@@ -616,7 +616,7 @@
     },
     {
       "ok": true,
-      "name": "再删 i402：类别表 潮流手办 仍保留（使用件数 0，可手动删除）；loc 262→260（只清自身名称/描述）"
+      "name": "再删 i402：类别表 潮流手办 仍保留（使用件数 0，可手动删除）；loc 268→266（只清自身名称/描述）"
     },
     {
       "ok": true,
@@ -632,7 +632,7 @@
     },
     {
       "ok": true,
-      "name": "新增物品：只追加 2 条绑定的自定义本地化词条（custom_1 名称 / custom_2 描述），loc 264→266"
+      "name": "新增物品：只追加 2 条绑定的自定义本地化词条（custom_1 名称 / custom_2 描述），loc 270→272"
     },
     {
       "ok": true,
@@ -640,7 +640,7 @@
     },
     {
       "ok": true,
-      "name": "新增物品：localization zh 全局唯一、key 唯一（266 条）"
+      "name": "新增物品：localization zh 全局唯一、key 唯一（272 条）"
     },
     {
       "ok": true,
@@ -648,7 +648,7 @@
     },
     {
       "ok": true,
-      "name": "新增物品后：localization 266 / 表内绑定 114 / 通用仍 152"
+      "name": "新增物品后：localization 272 / 表内绑定 114 / 通用仍 158"
     },
     {
       "ok": true,
@@ -660,7 +660,7 @@
     },
     {
       "ok": true,
-      "name": "再次新增：id=i314、basePrice=10206、custom_3/4、localization 268"
+      "name": "再次新增：id=i314、basePrice=10206、custom_3/4、localization 274"
     },
     {
       "ok": true,
@@ -672,19 +672,19 @@
     },
     {
       "ok": true,
-      "name": "删除第 2 件自定义物品：只清理它独占的 custom_3/4 → localization 268→266"
+      "name": "删除第 2 件自定义物品：只清理它独占的 custom_3/4 → localization 274→272"
     },
     {
       "ok": true,
-      "name": "删除第 1 件自定义物品：localization 266→264，恢复 48 件"
+      "name": "删除第 1 件自定义物品：localization 272→270，恢复 48 件"
     },
     {
       "ok": true,
-      "name": "删除两件自定义物品后校验通过（回 48 / 264）"
+      "name": "删除两件自定义物品后校验通过（回 48 / 270）"
     },
     {
       "ok": true,
-      "name": "删除自定义物品：名称 key custom_1 仍被 i301 引用则保留，只删独占的 custom_2 描述（266→265）"
+      "name": "删除自定义物品：名称 key custom_1 仍被 i301 引用则保留，只删独占的 custom_2 描述（272→271）"
     },
     {
       "ok": true,
@@ -692,7 +692,7 @@
     },
     {
       "ok": true,
-      "name": "删除新增物品：名称绑定的 复古游戏卡带 仍被 i301 引用不误删；只清独占描述（266→265）"
+      "name": "删除新增物品：名称绑定的 复古游戏卡带 仍被 i301 引用不误删；只清独占描述（272→271）"
     },
     {
       "ok": true,
@@ -1260,7 +1260,7 @@
     },
     {
       "ok": true,
-      "name": "addItem(state, 1) 插入下一行：新行在 index=1（原 i302 顺延到 index=2），i313 / 3★ / 10205 / glyph=custom_icon_1 / custom_1-2；loc 264→266"
+      "name": "addItem(state, 1) 插入下一行：新行在 index=1（原 i302 顺延到 index=2），i313 / 3★ / 10205 / glyph=custom_icon_1 / custom_1-2；loc 270→272"
     },
     {
       "ok": true,
@@ -1268,7 +1268,7 @@
     },
     {
       "ok": true,
-      "name": "addItem(state, length) 追加到最后一行：i314 / custom_3-4；loc 268"
+      "name": "addItem(state, length) 追加到最后一行：i314 / custom_3-4；loc 274"
     },
     {
       "ok": true,
@@ -1404,7 +1404,7 @@
     },
     {
       "ok": true,
-      "name": "v0.2.12 回退矩阵前置：items 17（新增行 14 = 10 原生 + 4 绑定 loc + i301 name/basePrice 3）/ upgrades 5 / rarities 2 / localization 2 / categories 0；49 件 / 266 loc 实际 {\"items\":17,\"categories\":0,\"upgrades\":5,\"consumables\":0,\"rarities\":2,\"settings\":0,\"localization\":2}"
+      "name": "v0.2.12 回退矩阵前置：items 17（新增行 14 = 10 原生 + 4 绑定 loc + i301 name/basePrice 3）/ upgrades 5 / rarities 2 / localization 2 / categories 0；49 件 / 272 loc 实际 {\"items\":17,\"categories\":0,\"upgrades\":5,\"consumables\":0,\"rarities\":2,\"settings\":0,\"localization\":2}"
     },
     {
       "ok": true,
@@ -1444,7 +1444,7 @@
     },
     {
       "ok": true,
-      "name": "revertTable(items) 恢复被删行：deleteItem(i301) 后回退 → 48 件 / 264 loc / 旧名与独占名称/描述绑定词恢复 / diff 0"
+      "name": "revertTable(items) 恢复被删行：deleteItem(i301) 后回退 → 48 件 / 270 loc / 旧名与独占名称/描述绑定词恢复 / diff 0"
     },
     {
       "ok": true,
@@ -1564,7 +1564,7 @@
     },
     {
       "ok": true,
-      "name": "revertCell(新增物品任意格 glyph)：移除整条新增行 + 独占 custom_1/2（名称/描述）loc（49→48 / 266→264）；其他行 basePrice 4681 仍保留（items 1）"
+      "name": "revertCell(新增物品任意格 glyph)：移除整条新增行 + 独占 custom_1/2（名称/描述）loc（49→48 / 272→270）；其他行 basePrice 4681 仍保留（items 1）"
     },
     {
       "ok": true,
@@ -1572,7 +1572,7 @@
     },
     {
       "ok": true,
-      "name": "revertCell(新增通用词条任意格 en)：移除整条自定义词条（265→264），已有通用词条 en 修改保留（localization 1）"
+      "name": "revertCell(新增通用词条任意格 en)：移除整条自定义词条（271→270），已有通用词条 en 修改保留（localization 1）"
     },
     {
       "ok": true,
@@ -1696,7 +1696,7 @@
     },
     {
       "ok": true,
-      "name": "serve.py 启动（端口 55069，仅 127.0.0.1）"
+      "name": "serve.py 启动（端口 62797，仅 127.0.0.1）"
     },
     {
       "ok": true,
@@ -1708,7 +1708,7 @@
     },
     {
       "ok": true,
-      "name": "GET 条目数：48 / 6 / 2 / 264"
+      "name": "GET 条目数：48 / 6 / 2 / 270"
     },
     {
       "ok": true,
@@ -1752,11 +1752,11 @@
     },
     {
       "ok": true,
-      "name": "GET translationMemory 312 条"
+      "name": "GET translationMemory 318 条"
     },
     {
       "ok": true,
-      "name": "GET meta.builtinKeys = 152 条通用内置 key（含 开始游戏；不含表内绑定词 狂热幸运券 / 复古游戏卡带）"
+      "name": "GET meta.builtinKeys = 158 条通用内置 key（含 开始游戏；不含表内绑定词 狂热幸运券 / 复古游戏卡带）"
     },
     {
       "ok": true,
@@ -1792,7 +1792,7 @@
     },
     {
       "ok": true,
-      "name": "/api/translation-memory 返回 312 条"
+      "name": "/api/translation-memory 返回 318 条"
     },
     {
       "ok": true,
@@ -1800,7 +1800,7 @@
     },
     {
       "ok": true,
-      "name": "/api/health：version 2 / atlasAvailable / memoryCount 312 / builtinCount 152（无 builtinItemCount）/ aiModel deepseek-flash / aiMock"
+      "name": "/api/health：version 2 / atlasAvailable / memoryCount 318 / builtinCount 158（无 builtinItemCount）/ aiModel deepseek-flash / aiMock"
     },
     {
       "ok": true,
@@ -1840,7 +1840,7 @@
     },
     {
       "ok": true,
-      "name": "保存摘要：48 / 4 / 6 / 2 / 264"
+      "name": "保存摘要：48 / 4 / 6 / 2 / 270"
     },
     {
       "ok": true,
@@ -2004,11 +2004,11 @@
     },
     {
       "ok": true,
-      "name": "D2. 新增自定义词条落盘并可 GET 回读（custom_1，265 条）"
+      "name": "D2. 新增自定义词条落盘并可 GET 回读（custom_1，271 条）"
     },
     {
       "ok": true,
-      "name": "D2. 自定义 key 不进入 builtinKeys（仍 152 条通用内置）"
+      "name": "D2. 自定义 key 不进入 builtinKeys（仍 158 条通用内置）"
     },
     {
       "ok": true,
@@ -2020,7 +2020,7 @@
     },
     {
       "ok": true,
-      "name": "D3. 删除自定义行落盘并可 GET 回读（回到 264 条）"
+      "name": "D3. 删除自定义行落盘并可 GET 回读（回到 270 条）"
     },
     {
       "ok": true,
@@ -2396,7 +2396,7 @@
     },
     {
       "ok": true,
-      "name": "I. 新增后 localization 266 / 表内绑定 114 / 通用 152"
+      "name": "I. 新增后 localization 272 / 表内绑定 114 / 通用 158"
     },
     {
       "ok": true,
@@ -2404,7 +2404,7 @@
     },
     {
       "ok": true,
-      "name": "I. 新增物品 POST 保存成功：摘要 物品 49 / 本地化 266 / 星级 4 / 类别 50"
+      "name": "I. 新增物品 POST 保存成功：摘要 物品 49 / 本地化 272 / 星级 4 / 类别 50"
     },
     {
       "ok": true,
@@ -2424,19 +2424,19 @@
     },
     {
       "ok": true,
-      "name": "I. localization.json 落盘 266 条：仅新增 custom_1 名称 / custom_2 描述（无类别词条）"
+      "name": "I. localization.json 落盘 272 条：仅新增 custom_1 名称 / custom_2 描述（无类别词条）"
     },
     {
       "ok": true,
-      "name": "I. 落盘 localization 266 条 key / zh 均唯一"
+      "name": "I. 落盘 localization 272 条 key / zh 均唯一"
     },
     {
       "ok": true,
-      "name": "I. 重新 GET：49 件 / 266 词条 / 校验通过"
+      "name": "I. 重新 GET：49 件 / 272 词条 / 校验通过"
     },
     {
       "ok": true,
-      "name": "I. 重新 GET 后新增物可删、原 48 件同样可删；绑定 114 / 通用 152"
+      "name": "I. 重新 GET 后新增物可删、原 48 件同样可删；绑定 114 / 通用 158"
     },
     {
       "ok": true,
@@ -2480,15 +2480,15 @@
     },
     {
       "ok": true,
-      "name": "I. 删除自定义物品：物品 49→48，localization 266→264（清理独占 2 条名称/描述）"
+      "name": "I. 删除自定义物品：物品 49→48，localization 272→270（清理独占 2 条名称/描述）"
     },
     {
       "ok": true,
-      "name": "I. 删除自定义物品后校验通过、绑定 112 / 通用 152"
+      "name": "I. 删除自定义物品后校验通过、绑定 112 / 通用 158"
     },
     {
       "ok": true,
-      "name": "I. 删除后保存成功：catalog 回 48 条 / localization 回 264 条，GET 回读一致"
+      "name": "I. 删除后保存成功：catalog 回 48 条 / localization 回 270 条，GET 回读一致"
     },
     {
       "ok": true,
@@ -2496,7 +2496,7 @@
     },
     {
       "ok": true,
-      "name": "I2. 删除原 48 件之一 i301：47 件 / localization 262 条（清理独占名称/描述 2 条绑定词），下一行 i302 顺延为 index 0"
+      "name": "I2. 删除原 48 件之一 i301：47 件 / localization 268 条（清理独占名称/描述 2 条绑定词），下一行 i302 顺延为 index 0"
     },
     {
       "ok": true,
@@ -2504,11 +2504,11 @@
     },
     {
       "ok": true,
-      "name": "I2. 删除 i301 后 POST 保存成功 → GET 回读 47 件 / 262 条，绑定词 复古游戏卡带 不再在 localization"
+      "name": "I2. 删除 i301 后 POST 保存成功 → GET 回读 47 件 / 268 条，绑定词 复古游戏卡带 不再在 localization"
     },
     {
       "ok": true,
-      "name": "I3. 删除共享类别行 i303：只删独占名称/描述（262→260）；类别表 cat_003 潮流手办 保留且仍被 i402 引用（usage=1）"
+      "name": "I3. 删除共享类别行 i303：只删独占名称/描述（268→266）；类别表 cat_003 潮流手办 保留且仍被 i402 引用（usage=1）"
     },
     {
       "ok": true,
@@ -2520,7 +2520,7 @@
     },
     {
       "ok": true,
-      "name": "无 Git 目录：GET /api/data 仍正常（48 件 / rarities 4 / 通用内置 key 152）"
+      "name": "无 Git 目录：GET /api/data 仍正常（48 件 / rarities 4 / 通用内置 key 158）"
     },
     {
       "ok": true,
@@ -2728,7 +2728,7 @@
     },
     {
       "ok": true,
-      "name": "P-C2. 再删除共享类别行 i303：46 件 / localization 260 条（只删独占 2 条；类别表 cat_003 潮流手办 保留）"
+      "name": "P-C2. 再删除共享类别行 i303：46 件 / localization 266 条（只删独占 2 条；类别表 cat_003 潮流手办 保留）"
     },
     {
       "ok": true,
@@ -2748,7 +2748,7 @@
     },
     {
       "ok": true,
-      "name": "P-C6. HEAD localization：独占绑定词（名称/描述）随行删除（264→260），类别 潮流手办 不在 loc（只在 config categories）"
+      "name": "P-C6. HEAD localization：独占绑定词（名称/描述）随行删除（270→266），类别 潮流手办 不在 loc（只在 config categories）"
     },
     {
       "ok": true,

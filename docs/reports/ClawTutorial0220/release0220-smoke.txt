@@ -1,0 +1,1 @@
+﻿0.2.20 Release smoke: title=巨型娃娃屋 responding=True rect=0,0,1920,1080 closed=True exit=0 Player.log no Exception/Error matches

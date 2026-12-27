@@ -50,3 +50,15 @@ Unity.exe -batchmode -projectPath <隔离工程> -executeMethod FairgroundBuild.
 - 实际消费：将 `valueMult` Lv15（×4.90）/`critSell` Lv12（critChance 0.35）/`luck` 拉满，`ExecuteGachaPull` 抽到折扇时 `finalPrice=basePrice`、`isCrit=false`、`critBonus=0`；同批普通物品照常按倍率且可暴击。期间 `SuppressEndingAutoStartForTests=true` 避免触发结尾。
 
 结果与截图见 `docs/reports/PriceUnchanged0219/README.md`。
+
+## 0.2.20 首次 F 进操控台三步娃娃教学验收
+
+`TutorialProbe.cs` 复制到 `Assets/QA/`，用 `-tutorialQA <结果目录>` 运行（可选 `-enTrial`）。会先清空 PlayerPrefs、种子 `OpeningSeen=1` + 新档（`clawTutorialSeen=false`），从开始页点开始进入自由区，再验证：
+
+- 自由区不弹；`ForceStartClawForTests()` 不弹；首次 `Flow.EnterClawMode()`（GameFlow F 分支同一入口）弹第 1 步。
+- 第 1/2/3 步文案（中/英）、`1/3` 计数、目标名 `MovementDock → Drop → BoxEntry`、按钮（前两步仅 `TutorialNext`；末步 `TutorialDone` + `TutorialReplay`）与按钮文案、无 TMP 溢出、娃娃到目标局部距离、高亮圈。
+- 教学期间 `IsBlockingOverlayOpen`、`PauseGame`/`HandleEscape`/`OpenGacha` 无效、`TryStartDrop()` 被 `_inputLocked` 拒绝。
+- 「再看一遍」回第 1 步且未写已看；「知道了」关闭并写 `clawTutorialSeen`、解锁 Crane/下爪；第二次 F 不弹；`RestartProgress(false)` 保留标记。
+- 四档：1024×768 / 1600×900 / 1920×1080 / 1024 英文；每档 57 项。
+
+截图与结果见 `docs/reports/ClawTutorial0220/README.md`。
