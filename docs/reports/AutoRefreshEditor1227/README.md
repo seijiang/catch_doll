@@ -41,6 +41,18 @@
 
 证据摘录：`autorefresh-verification.txt`。
 
+
+## 5. 2026-12-28 更正：撤回全局 Auto Refresh，只保留 catch_doll 项目内自动刷新
+
+用户反馈：全局自动刷新影响到了 `X:\PM02\client` 项目。复核确认：
+
+- **Unity 的 Auto Refresh 是用户级（全局）Editor 偏好，不是项目级设置**；昨天通过 `EditorPrefs` 设的 `kAutoRefreshMode=1` / `kAutoRefresh=true` 会影响本机所有 Unity Editor 项目（包括 PM02）。这是这次处理不当的地方；`catch_doll` 的项目级 `AssetsAutoRefresh.cs` 本身不会影响 PM02。
+- **`C:\Users\xuchaijun\Desktop\Unity.lnk` 没有被改**：LastWriteTime = 2026-12-17 16:49:39（早于本次改动），Target = `X:\PM02\unity\Editor\Unity.exe`，Arguments 为空。它只是 PM02 的 Unity 快捷方式，和自动刷新设置无关。
+- **`X:\PM02\client` 里没有我们的脚本**：`Assets/Scripts/Editor/AssetsAutoRefresh.cs` / `ConfigAutoRefresh.cs`（以及 `Assets/Editor/...`）都不存在；PM02 受影响只来自全局 EditorPrefs。
+- **已恢复全局偏好**：`kAutoRefreshMode_h2874646975` 从 `1` 改回 `0`（Disabled），并删除我新增的 `kAutoRefresh_h2404942332`（恢复为原先不存在）。5 秒后复查仍为 `mode=0`、旧键缺失。
+- 现在：全局 Auto Refresh 关闭（PM02/client 恢复原来的手动 Ctrl+R 行为）；`catch_doll` 仍靠 **项目内** `Assets/Scripts/Editor/AssetsAutoRefresh.cs` 在 EditMode 自动 Refresh/重编译，靠原有 `ConfigAutoRefresh.cs` 做配表自动导入/Play 热重载。两个脚本都只存在于 catch_doll，不依赖全局偏好。
+- 提醒：若 PM02 的 Unity 窗口在改回偏好后仍保留旧的内存状态，切回/重启一次 PM02 Unity 即可（当前注册表已是 Disabled）。项目级“自动刷新开/关”无法用 Unity 内置项目设置完成，只能由项目里的 Editor 脚本控制（本项目的 `AssetsAutoRefresh` 就是这种方式）。
+
 ## 4. 范围/限制
 
 - 只改开发期 Editor：新增 `Assets/Scripts/Editor/AssetsAutoRefresh.cs`（+meta），改 Unity 用户级 EditorPrefs；**未改游戏运行时代码、未改版本号（仍 0.2.24）、未重打玩家包/未上传 latest**（Editor 脚本不进玩家包，不影响已发布的 0.2.24）。

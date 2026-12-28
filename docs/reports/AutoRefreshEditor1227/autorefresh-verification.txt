@@ -35,3 +35,13 @@ MCP read_console types=error: 0 entries；无编译/自动刷新异常
 
 [清理]
 _autorefresh_probe.txt(.meta) / AutoRefreshTempProbe.cs(.meta) / _autorefresh_final_probe.txt(.meta) 均已删除（exists=False）
+
+
+===== 2026-12-28 更正：撤回全局 Auto Refresh =====
+Desktop\Unity.lnk: LastWriteTime 2026/12/17 16:49:39 (未改), Target=X:\PM02\unity\Editor\Unity.exe, Arguments=(empty)
+PM02 client 中我们的脚本: AssetsAutoRefresh.cs=False, ConfigAutoRefresh.cs=False
+PM02 running Unity: PID 43096, X:\PM02\unity\Editor\Unity.exe, 2022.3.62f2
+全局 before restore: kAutoRefreshMode_h2874646975 = 1 ; kAutoRefresh_h2404942332 = 1
+全局 after restore : kAutoRefreshMode_h2874646975 = 0 ; kAutoRefresh_h2404942332 = (deleted)
+5 秒后复查: kAutoRefreshMode_h2874646975 = 0 ; 旧键仍缺失
+结论: 全局 Auto Refresh 恢复 Disabled；catch_doll 仅靠项目内 AssetsAutoRefresh.cs 自动刷新，不再改任何全局偏好。
