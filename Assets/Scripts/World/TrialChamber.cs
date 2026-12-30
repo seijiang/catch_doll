@@ -1,26 +1,44 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using CatchDoll.Data;
+using CatchDoll.UI;
 
 namespace CatchDoll.World
 {
     /// <summary>结尾镜头的封闭试炼室。门墙各一批，顶棚与地坪共一批。</summary>
     public sealed class TrialChamber : MonoBehaviour
     {
-        const int Black = 0x20282F, Iron = 0x44535A, Steel = 0x829499, Paint = 0xD3D5C3;
+        const int Black = 0x20282F, Iron = 0x44535A, Steel = 0x829499;
         const int Red = 0xFF2715, Ice = 0xCEF6FF, Hazard = 0xEBA141, Deck = 0x576770;
         static readonly int Seconds = Shader.PropertyToID("_Seconds");
         readonly List<Mesh> meshes = new List<Mesh>(5);
         Material material;
+
+        /// <summary>四面墙的门号（TrialDoor_0..3）：3/4/5/6 对应 3★/4★/5★/6★。 </summary>
+        public static readonly int[] DoorRanks = { 3, 4, 5, 6 };
+
+        /// <summary>门牌数字用对应星级的主色（薄荷 / 葡萄紫 / 奶黄金 / 草莓红）。</summary>
+        public static int DoorTint(int index)
+        {
+            Color c = GachaVisualStyle.Accent((RarityTier)DoorRanks[index]);
+            return (Mathf.RoundToInt(c.r * 255f) << 16) | (Mathf.RoundToInt(c.g * 255f) << 8) | Mathf.RoundToInt(c.b * 255f);
+        }
+
+        public static int DigitMask(int digit)
+        {
+            // 七段式钢印，从上横开始顺时针，最后为中横；含 5、6 的遮罩。
+            return digit == 0 ? 63 : digit == 1 ? 6 : digit == 2 ? 91 : digit == 3 ? 79 : digit == 4 ? 102 : digit == 5 ? 109 : digit == 6 ? 125 : 0;
+        }
 
         public void Build()
         {
             if (material) return;
             material = new Material(Resources.Load<Shader>("TrialChamber")) { name = "试炼室 · 冷轧钢" };
             var batch = new Batch();
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < DoorRanks.Length; i++)
             {
-                BuildWall(batch, i + 1);
+                BuildWall(batch, DoorRanks[i], DoorTint(i));
                 Quaternion yaw = Quaternion.Euler(0, i * 90, 0);
                 Mount(batch, "TrialDoor_" + i, yaw * Vector3.forward * 5f, yaw);
             }
@@ -57,7 +75,7 @@ namespace CatchDoll.World
         }
 
         // 门墙以墙面中点为原点，负 Z 指向室内。所有门号从室内看均为正向。
-        static void BuildWall(Batch b, int number)
+        static void BuildWall(Batch b, int number, int tint)
         {
             b.Box(0, 2.3f, .09f, 10, 4.6f, .18f, Black);
             b.Box(0, 4.19f, -.18f, 9.7f, .49f, .38f, Iron);
@@ -88,8 +106,8 @@ namespace CatchDoll.World
                 }
                 BuildBay(b, side);
             }
-            Digit(b, -.565f, 0);
-            Digit(b, .565f, number);
+            Digit(b, -.565f, 0, tint);
+            Digit(b, .565f, number, tint);
             b.Box(0, 1.026f, -.324f, .98f, .26f, .14f, Black);
             b.Box(0, 1.026f, -.406f, .75f, .15f, .053f, Iron);
             b.Box(0, 1.026f, -.442f, .34f, .048f, .021f, Red);
@@ -126,10 +144,9 @@ namespace CatchDoll.World
                 new Vector3(x - cut, top, z), new Vector3(x, top - cut, z), new Vector3(x, 0, z) };
         }
 
-        static void Digit(Batch b, float x, int digit)
+        static void Digit(Batch b, float x, int digit, int tint)
         {
-            // 七段式钢印，从上横开始顺时针，最后为中横。
-            int mask = digit == 0 ? 63 : digit == 1 ? 6 : digit == 2 ? 91 : digit == 3 ? 79 : 102;
+            int mask = DigitMask(digit);
             if (digit == 1) x -= .224f;
             for (int i = 0; i < 7; i++)
             {
@@ -137,7 +154,7 @@ namespace CatchDoll.World
                 bool horizontal = i % 3 == 0;
                 float dx = horizontal ? 0 : i < 3 ? .224f : -.224f;
                 float dy = horizontal ? (i == 0 ? .46f : i == 3 ? -.46f : 0) : i == 1 || i == 5 ? .23f : -.23f;
-                b.Box(x + dx, 1.912f + dy, -.24f, horizontal ? .436f : .107f, horizontal ? .107f : .429f, .009f, Paint);
+                b.Box(x + dx, 1.912f + dy, -.24f, horizontal ? .436f : .107f, horizontal ? .107f : .429f, .009f, tint);
             }
         }
 

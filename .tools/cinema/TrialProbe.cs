@@ -7,6 +7,7 @@ using System.Reflection;
 using CatchDoll;
 using CatchDoll.Data;
 using CatchDoll.UI;
+using CatchDoll.World;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -151,7 +152,13 @@ public sealed class TrialProbe : MonoBehaviour
                 yield return new WaitForSecondsRealtime(phase=="room"?1.95f:phase=="armed"?1.65f:phase=="gather"?1.3f:phase=="card"?.96f:.4f);
                 var texts=hud.GetComponentsInChildren<TMP_Text>().Select(x=>x.text).Where(x=>!string.IsNullOrEmpty(x)).ToArray();
                 if(phase=="gather"||phase=="key"||phase=="flight"||phase=="door"||phase=="room"||phase=="armed") Check(texts.Length==0,"无解说与残余 HUD "+phase+" "+string.Join("|",texts.Take(4)));
-                if(phase=="room")Check(Enumerable.Range(0,4).All(i=>GameObject.Find("TrialDoor_"+i)!=null),"四面门齐全");
+                if(phase=="room"){
+                    Check(Enumerable.Range(0,4).All(i=>GameObject.Find("TrialDoor_"+i)!=null),"四面门齐全");
+                    Check(string.Join(",",TrialChamber.DoorRanks)=="3,4,5,6","试炼室门号 03/04/05/06 对应 3/4/5/6 星");
+                    var tints=Enumerable.Range(0,4).Select(TrialChamber.DoorTint).ToArray();
+                    Check(tints.SequenceEqual(new[]{0x74D6C4,0xAA9CEC,0xF6BE4F,0xF0526B}),"门牌数字=3★薄荷/4★葡萄紫/5★奶黄金/6★草莓红 "+string.Join(",",tints.Select(x=>x.ToString("X6"))));
+                    Check(new[]{0,3,4,5,6}.Select(TrialChamber.DigitMask).SequenceEqual(new[]{63,79,102,109,125}),"0/3/4/5/6 七段数字遮罩");
+                }
                 if(phase=="armed")Check(GameObject.Find("TrialSidearm")!=null,"第一人称持枪");
                 if(phase=="welcome"||phase=="survive")Check(texts.Any(x=>x.Contains(GameLocalization.T(phase=="welcome"?"欢迎来到新的试炼":"试着活下来吧"))) && GameObject.Find("TrialNarrator").GetComponent<Image>().sprite==GachaVisualStyle.PlushDollIcon,"开场同一只兔子及对白 "+phase);
                 if(phase=="card"){
@@ -167,7 +174,7 @@ public sealed class TrialProbe : MonoBehaviour
     }
     IEnumerator Framing(EndingSequenceUI seq){
         float[] time={2.39f,5.56f,8.34f,9.92f,11.62f,13.75f,14.68f};
-        string[] labels={"key-silhouette","light","door04","door01","door02","door03","lift"};
+        string[] labels={"key-silhouette","light","door06","door03","door04","door05","lift"};
         for(int i=0;i<time.Length;i++){
             while(seq.Elapsed<time[i])yield return null;
             if(i>=2 && i<=5){

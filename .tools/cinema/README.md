@@ -98,3 +98,10 @@ Unity.exe -batchmode -projectPath <隔离工程> -executeMethod FairgroundBuild.
 - **PhaseC 无 5★/6★ 的 2 连（tier0，避开 10 连第 10 张 5★ 保底）**：不弹 RareFocus、横幅不显示出货。
 - **PhaseD 多张 6★ 的 10 连（seed=1）**：旧逻辑第一张 6★ `#0 绯红星核红宝石 ¥1,049,348`，后段 `#5 亿万密室逃生钥 ¥2,419,948` 最贵 → 现在弹 `#5 ¥2,419,948`。
 - 总共 **44 PASS / 0 FAIL**（`docs/reports/RevealAllMostValuable0224/showcase-results.txt`）；回归完整结尾 47/0、gachaTrial 59/0。注意 10 连第 10 张有 5★ 保底（所以无高星回退用 2 连）。改动的选卡逻辑在 `GachaStageUI.BestShowcaseCard/PreferShowcase/CelebrateRare(force)`；逐张翻牌规则未改。
+
+## 0.2.25 试炼室门号 03–06 / 星级数字色验收
+
+`TrialProbe.cs` 更新（复制到 `Assets/QA/` 后用 `FairgroundBuild.Test` 构建；`-trialQA <目录>` 完整结尾 1600×900）：
+- `phase=="room"` 新增 3 项断言：`TrialChamber.DoorRanks==3,4,5,6`、`DoorTint(0..3)==#74D6C4,#AA9CEC,#F6BE4F,#F0526B`、`DigitMask(0/3/4/5/6)==63/79/102/109/125`。
+- `Framing` 的四个门截图名更新为 `door06→door03→door04→door05`（与前缀 `TrialDoor_` 的墙顺序 `(i+1)%4` 对应；旧为 door04/door01/door02/door03）。
+- 0.2.25 结果：完整结尾 **50 PASS / 0 FAIL**（旧 47 + 3），`gachaTrial` **62/0**（旧 59 + 3），`GachaShowcaseProbe` **44/0**；截图/报告见 `docs/reports/TrialDoorRanks0225/`。1600×900 实拍数字：03 薄荷 #74D6C4、04 葡萄紫 #AA9CEC、05 奶黄金 #F6BE4F、06 草莓红 #F0526B。
